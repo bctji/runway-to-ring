@@ -104,6 +104,30 @@ deck's hold, and the velocity the path wants, moved toward as `test_autoland.cpp
   where it is 0.008 with the director off, and its dearest step was 12.3 ms (`director cost pad`, the machine busy with other
   flights). From the fix on it adds 0.002 ms and no dear step.
 
+## The Ring to runway 17C (960 flights: 147 land inside the judge's landing, 323 are down and stopped on the runway)
+
+`.lane/integration/director/home-d9e5ac50.txt`. The crew flies home from the insertion orbit and the person takes it at one of
+twelve moments, from the wait for the pass to 20 s before the flare. Eight people. The judge is the flight home's own.
+
+- **One kind of person lands from every moment:** 0.3 s late, a stick, calm hands (71 of its 120 flights, wanders and all). The
+  same person with free hands, the page's own, follows within 0.2 degrees of pitch and 0.9 of bank on the mean from the wait
+  for the pass and is down and stopped on the runway having passed 33.6 kPa where the limit is 20 (#0; 30.2 kPa taken as the
+  entry begins, #96): from the terminal glide on it lands inside every limit. 1.0 s late, or on keys, most never reach the
+  runway from before the approach: taken half down the approach all eight land.
+- **How long a lapse** that best person comes back from: waiting for the pass, 90 s let go; as the burn begins, 10 s (30 s comes down
+  2,757 km short, #540) and half way through it none; falling to the air, 10 s; in the entry and the terminal glide, 90 s; on the approach, 30 s (90 s: at rest
+  4.9 km past the threshold, #2292); 20 s before the flare, 10 s. A child's 10 s: it lands from six of the twelve moments.
+- **Led wrong: 308 flights.** 140 are down and stopped on the runway outside a limit, 142 down and not on the runway, 26 never
+  down: all with the cues followed nine tenths of the time. The table lists each.
+- **The guard** took the craft from a following person in 357 of the 960 flights, 192 of them under 40 m up.
+- **A step's cost:** in the entry the shadow's predictor adds 0.02 ms a step on the mean and its dearest step is 3.1 ms
+  (`director cost home`, the machine idle).
+
+Here "held" is "let go": the person has just taken the craft from the crew and holds a stick at rest.
+
 ## Where it stands, and what is next
 
-Flown: the runway to orbit, orbit to the hold point and to docked, round the field, the hub to a pad; the flight home is being flown. Next: the same numbers on the two lanes' hand-backs (`director`, `rendezvous`), and "within reason" in plain words.
+Flown: the runway to orbit, orbit to the hold point and to docked, round the field, the hub to a pad, the flight home: table 1 is whole
+(`.lane/integration/director/TABLE-1-d9e5ac50.md`, with "within reason" in plain words). Next: the same numbers on the two lanes'
+hand-backs (`director`, `rendezvous`): `bash .lane/integration/director/again.sh <name> <folder of the base's .tsv>` builds,
+flies every stretch and writes what changed, flight by flight. The lines of this base are in the lane's artifact (tables/).
