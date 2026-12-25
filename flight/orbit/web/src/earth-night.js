@@ -5,6 +5,7 @@
 
 import * as THREE from 'three';
 import { AIR_GLSL } from './earth-air.js';
+import { lampsInSight } from './earth-lights.js';
 import { PRINT_GLSL, SKY_VIEW_GLSL } from './earth-sky.js';
 import { townsAt } from './earth-town.js';
 import { RE } from './frames.js';
@@ -209,6 +210,9 @@ export class Night {
     g.setAttribute('position', attr(w.dir, 3));
     g.setAttribute('light', attr(w.light, 2));
     this.put(this.far, 'world', new THREE.Points(g, this.materials.world), 14);
+    g.setIndex(new THREE.BufferAttribute(new Uint32Array(w.count), 1).setUsage(THREE.DynamicDrawUsage));   // which of them are sent (reach)
+    g.setDrawRange(0, 0);
+    this.world = { geometry: g, from: w.from, up: null, reach: 0 };
     g = new THREE.BufferGeometry();
     g.setAttribute('position', attr(h.at, 3));
     g.setAttribute('light', attr(h.light, 4));
@@ -270,5 +274,20 @@ export class Night {
     const lowest = Math.asin(Math.min(1, Math.max(-1, up.dot(e.uDay.value)))) - dip;
     const here = up.applyMatrix3(e.uToEcef.value), off = Math.min(...POLES.map(([la, lo]) => here.angleTo(dir(la, lo))));
     for (const c of this.far.children) c.visible = c.name === 'aurora' ? alt > 2000 && off < dip + 0.75 : lowest < (c.name === 'flash' ? -0.05 : -0.037);
+    if (lowest < -0.037) this.reach(here, dip + 0.02);   // (a lamp stands 700 m up, and is seen so much further round)
+  }
+
+  // Sends the world's lamps that the horizon reaches from the place `here`, `reach` radians round the globe: some of them, of 125 000 at low
+  // and 626 000 at the most. With a degree and a half to spare, so that it is done again only every so often.
+  reach(here, reach) {
+    const w = this.world, spare = 0.026;
+    if (w.up && here.angleTo(w.up) + reach < w.reach && w.reach < reach + 3 * spare) return;
+    w.up = here.clone();
+    w.reach = reach + spare;
+    const index = w.geometry.index, count = lampsInSight(w.from, here.toArray(), w.reach, index.array);
+    index.clearUpdateRanges();
+    index.addUpdateRange(0, count);
+    index.needsUpdate = true;
+    w.geometry.setDrawRange(0, count);
   }
 }
