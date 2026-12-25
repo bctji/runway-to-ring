@@ -11,7 +11,8 @@ export const SCENE = { runway: 0, aerobatics: 1, final: 2, edge: 3, orbit: 4, po
 // What to press first. key: as a keyboard has it; touch: the same on a screen, null where a screen has no such thing; does:
 // what it does (doesTouch where a screen's words differ). For a test to press it: cmd, the page's command where it is one, and auto, who then flies; or hands, what
 // the hands ask. The first is the one to press.
-// homeward: a flight home is under way, so that the crew handed the craft lands it. built: false would say that the core has
+// homeward: a flight home is under way, so that the crew handed the craft lands it. play: a place to fly about in, on the way to nowhere: the flight
+// director, which would show the way down to 17C from there, keeps out of it until the runway's approach is flown (fd-hud.js, fdWanted). built: false would say that the core has
 // no such scene yet.
 //
 // The cards are in the order of the journey: out, at the Ring, and home; and then the two places that are on no way to anywhere.
@@ -35,7 +36,7 @@ export const CARDS = [
       { key: '`', touch: 'TV', does: 'turned on its own thrust', cmd: 'tv' },
       { key: 'R', touch: 'RETURN', does: 'the crew lands it', cmd: 'return', auto: AUTO.return },
     ],
-    view: 'chase', look: { az: 0, el: 0.16, dist: 62 }, homeward: true,
+    view: 'chase', look: { az: 0, el: 0.16, dist: 62 }, homeward: true, play: true,
     say: 'Over Dallas, 3 km up. Your controls',
   },
   {
@@ -45,7 +46,7 @@ export const CARDS = [
       { key: 'S D', touch: 'the stick', does: 'round the towers, on edge', hands: { pitch: 0.6, roll: 1 } },
       { key: '= −', touch: 'THR', does: 'the power', hands: { throttle: 1 } },
     ],
-    view: 'chase', look: { az: 0, el: 0.12, dist: 56 }, homeward: true,
+    view: 'chase', look: { az: 0, el: 0.12, dist: 56 }, homeward: true, play: true,
     say: 'Dallas. Between the towers, or over them',
   },
   {

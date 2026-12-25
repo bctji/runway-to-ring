@@ -43,6 +43,11 @@ export function fdShown(s, mode) {
   return mode === 'always' || Math.round(s.auto) === AUTO.off;
 }
 
+// Whether the director is wanted by whoever flies by hand from a start point that is a place to fly about in (scenes-cards.js, play: a street of Dallas,
+// the air over it): only on an approach, which is the runway's ILS received, or asked for with the 8 key. The core's director is on its way home to 17C
+// from there, and its instrument said APPROACH · GEAR DOWN under a craft in a street, and TERMINAL AREA over its tail in a loop.
+export const fdWanted = (play, mode, ils) => !play || mode === 'always' || Boolean(ils);
+
 // The cues, in pixels from the aircraft symbol at the middle of a display R pixels to its edge (x right, y
 // down), each on a soft scale, R e / (|e| + k), so a small error reads finely and a large one still shows
 // its side:

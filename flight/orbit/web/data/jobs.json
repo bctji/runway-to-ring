@@ -18,10 +18,10 @@
       "keys": [["S W", "the nose up, down"], ["A D", "lean"]], "touch": "The stick is under your left thumb; the power is up already.",
       "text": ["Zero-One, good morning; you have the runway, and the whole of Dallas is still asleep.", "Go out low over the towers and through the sound barrier, and see to that."],
       "asks": [
-        { "must": 0, "ask": "up", "over": 25, "line": "Hold S at the end of the numbers: lift off", "words": "off the runway", "said": "You are off. Come left, toward the Sun: the towers are under it." },
+        { "must": 0, "ask": "up", "over": 25, "line": "Take off: let it run, then hold S to lift the nose", "thumb": "Take off: let it run, then pull the stick back", "air": "Off the ground: keep the nose up, and climb", "words": "off the runway", "said": "You are off. Come left, toward the Sun: the towers are under it." },
         { "must": 1, "ask": "pass", "e": 21143, "n": -14922, "u": 150, "within": 460, "line": "Out over the towers, toward the Sun", "words": "over the towers of Dallas", "mark": "Dallas", "said": "Dallas has looked up from its breakfast." },
-        { "must": 1, "ask": "mach", "mach": 1, "line": "And faster than sound: hold = and let it run", "words": "through Mach 1", "said": "That was the sound barrier. They will write to us about that." },
-        { "may": true, "ask": "act", "act": "thread", "times": 1, "words": "between two of the towers, not over them", "said": "Between them? We had said over." },
+        { "must": 1, "ask": "mach", "mach": 1, "line": "And faster than sound: hold = and let it run", "thumb": "And faster than sound: THR to the top, and let it run", "words": "through Mach 1", "said": "That was the sound barrier. They will write to us about that." },
+        { "may": true, "ask": "act", "act": "thread", "times": 1, "among": 250, "words": "between two of the towers, not over them", "said": "Between them? We had said over." },
         { "may": true, "ask": "act", "act": "bang", "times": 1, "words": "Mach 1 under 300 m, for whoever is not up yet", "said": "Well, that is everybody up." }
       ],
       "done": ["Good. Leave it anywhere; somebody will come for it.", "There is a man on a roof down there, dancing.", "Eleven complaints, Zero-One, and one proposal of marriage."]
@@ -68,7 +68,7 @@
       "keys": [["S W A D", "fly; in the hover, which way"], ["6", "hover"], ["= −", "in the hover, up and down"]], "touch": "HOVER brings it to a stand: then the stick moves it, and the power is up and down.",
       "text": ["There are nine people on the platform, and a hundred and ten metres of water on its way to it.", "Set down on their deck, stand still for twenty seconds, and be off before it comes."],
       "asks": [
-        { "must": 0, "ask": "aboard", "many": 9, "line": "6 to hover, a kilometre before the platform", "hover": "Over its deck by W A S D, and − down onto it", "doing": "Stand still", "words": "nine people, aboard", "mark": "the deck", "at": [243190.8, -455519.4, -20917.4], "during": [[1, "One. Keep it still, keep it still."], [3, "Three."], [6, "Six. Somebody has gone back for the cat."]], "said": "Nine, and a cat. Up, up, up.", "lost": "Too late: they are in the lifeboat" },
+        { "must": 0, "ask": "aboard", "many": 9, "line": "6 to hover, a kilometre before the platform", "hover": "Over its deck by W A S D, and − down onto it", "thumb": "HOVER, a kilometre before the platform", "hoverThumb": "Over its deck by the stick, and THR down onto it", "doing": "Stand still", "words": "nine people, aboard", "mark": "the deck", "at": [243190.8, -455519.4, -20917.4], "during": [[1, "One. Keep it still, keep it still."], [3, "Three."], [6, "Six. Somebody has gone back for the cat."]], "said": "Nine, and a cat. Up, up, up.", "lost": "Too late: they are in the lifeboat" },
         { "must": 1, "ask": "crest", "under": 0, "line": "Up, and over the wave", "words": "over the wave" },
         { "may": true, "ask": "crest", "under": 40, "words": "over its crest by forty metres or less", "said": "They say they could have washed their hands in that." },
         { "kept": true, "until": 1, "ask": "time", "within": 160, "words": "the last of them in with forty seconds to spare" }
@@ -84,8 +84,8 @@
       "keys": [["Space", "the crew, or you"], ["P", "the crew docks"], [".", "time faster"]], "touch": "CREW flies it up and DOCK brings it in; TIME + makes the way shorter.",
       "text": ["The person behind you is a doctor, and up here is a small boy with a large temperature.", "Runway to hub in one go, and never over three g: the doctor has just had lunch."],
       "asks": [
-        { "must": 0, "ask": "orbit", "over": 150000, "line": "Up, and into orbit: Space has the crew fly it", "words": "up, and into orbit", "said": "You are up. Quiet, isn't it. The doctor has stopped talking, too." },
-        { "must": 1, "ask": "dock", "speed": 0, "off": 0, "line": "To the hub: P has the crew dock it, and a hand is quicker", "words": "docked at the hub" },
+        { "must": 0, "ask": "orbit", "over": 150000, "line": "Up, and into orbit: Space has the crew fly it", "thumb": "Up, and into orbit: CREW has the crew fly it", "words": "up, and into orbit", "said": "You are up. Quiet, isn't it. The doctor has stopped talking, too." },
+        { "must": 1, "ask": "dock", "speed": 0, "off": 0, "line": "To the hub: P has the crew dock it, and a hand is quicker", "thumb": "To the hub: DOCK has the crew dock it", "words": "docked at the hub" },
         { "keep": true, "ask": "load", "most": 3, "words": "never over three g", "lost": "Over three g: the doctor is not well, and now there are two of them" },
         { "kept": true, "ask": "time", "within": 1500, "words": "before his bedtime, in twenty-five minutes" },
         { "kept": true, "ask": "hand", "words": "by your own hand, all the way" }
@@ -115,7 +115,7 @@
       "keys": [["W", "held: keep going; let go, it stops"], ["A D", "sideways"], ["= −", "up and down"]], "touch": "Hold the stick forward to keep going; let go and it stops. The power is up and down.",
       "text": ["Zero-One, the floods on the pads have gone, and the man with the fuses is asleep in the Round Town.", "Your own lamps will have to do: down through the air to pad 2, by hand, and mind the masts."],
       "asks": [
-        { "must": 0, "ask": "pad", "pad": -1, "sink": 0, "off": 25, "line": "Down on a pad: hold W to keep going, − sinks, let go to stop", "words": "down on a pad, in the dark", "mark": "pad 2", "said": "Down. And there are the floods. Of course there are." },
+        { "must": 0, "ask": "pad", "pad": -1, "sink": 0, "off": 25, "line": "Down on a pad: hold W to keep going, − sinks, let go to stop", "thumb": "Down on a pad: stick forward to keep going, THR down sinks", "words": "down on a pad, in the dark", "mark": "pad 2", "said": "Down. And there are the floods. Of course there are." },
         { "keep": true, "ask": "hand", "words": "by hand", "lost": "The crew has it, and can see in the dark: this one was yours" },
         { "keep": true, "ask": "left", "least": 400, "words": "with something left in the tank", "lost": "That was the tank: the crew takes it down on what is left, and says nothing" },
         { "may": true, "ask": "pad", "pad": 1, "sink": 0.5, "off": 3, "words": "on pad 2's cross, within three metres" },
@@ -146,7 +146,7 @@
       "keys": [["S W", "the nose up, down"], ["A D", "lean"], ["G", "the wheels, when you are over the grass"]], "touch": "The stick is under your left thumb, and GEAR puts the wheels down.",
       "text": ["Something the size of a pea went through your tank up there, and what was in it is a cloud over Louisiana now.", "There is no drive, no second try, and no hurry: bring it down on 17C."],
       "asks": [
-        { "must": 0, "ask": "land", "from": 0, "to": 3000, "sink": 6, "off": 22, "line": "Glide it in, and stop on 17C: G puts the wheels down", "words": "down on 17C, and stopped", "mark": "17C", "at": [0, -450, 2], "lost": "Down, and in one piece, but that is not runway 17C" },
+        { "must": 0, "ask": "land", "from": 0, "to": 3000, "sink": 6, "off": 22, "line": "Glide it in, and stop on 17C: G puts the wheels down", "thumb": "Glide it in, and stop on 17C: GEAR puts the wheels down", "words": "down on 17C, and stopped", "mark": "17C", "at": [0, -450, 2], "lost": "Down, and in one piece, but that is not runway 17C" },
         { "keep": true, "ask": "hand", "words": "by hand", "lost": "There is nothing in the tank for a crew to fly with" },
         { "may": true, "ask": "land", "from": 0, "to": 3000, "sink": 1.5, "off": 22, "tell": "sink", "words": "at 1.5 m/s or less" },
         { "may": true, "ask": "land", "from": 300, "to": 600, "sink": 6, "off": 5, "tell": "off", "words": "300 to 600 m down it, and on the line" }
@@ -161,7 +161,7 @@
       "keys": [["S W", "the nose up, down"], ["A D", "lean"], ["= −", "power"]], "touch": "The stick is under your left thumb, the power under your right.",
       "text": ["Once round the floor, Zero-One, against the spin: that way the faster you go the less you weigh.", "The air is only down low, so stay in it; the yoke you are under is the line."],
       "asks": [
-        { "must": 0, "ask": "lap", "times": 1, "under": 250, "line": "Once round, against the spin: = is power, W keeps it low", "words": "once round the wheel, under the yokes", "said": "That is once round. The lakes are still rocking." },
+        { "must": 0, "ask": "lap", "times": 1, "under": 250, "line": "Once round, against the spin: = is power, W keeps it low", "thumb": "Once round, against the spin: THR is power, and keep it low", "words": "once round the wheel, under the yokes", "said": "That is once round. The lakes are still rocking." },
         { "kept": true, "ask": "time", "within": 100, "words": "round in 1:40" },
         { "may": true, "ask": "lap", "times": 1, "under": 60, "words": "all of it under 60 m, down in the thick air" }
       ],

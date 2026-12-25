@@ -455,7 +455,7 @@ export const boom = {
       this.things(ctx);
       const colour = THROWN[floor.kind], bright = clamp(dot(ctx.sunSite, up) * 3 + 0.15, 0.03, 1);
       if (dt > 0) this.ground.raise(this.flown, Math.max(fast.from, t - dt), Math.min(fast.to, t), this.near, up, (P) => heightOver(P) - floor.h, SEED, floor.h, floor.kind === 'cloud' ? 1 : 2);
-      this.line.set(this.trace(t, up, floor), cam, view === GROUND_VIEW ? 11 : floor.kind === 'cloud' ? 14 : this.beside ? 7 : 3.2, bright * (view === GROUND_VIEW ? 0.8 : 1), floor.h);   // over the grass at one's feet it is a gust, not a line
+      this.line.set(this.trace(t, up, floor), cam, view === GROUND_VIEW ? 11 : floor.kind === 'cloud' ? 14 : this.beside ? 7 : 3.2, bright * (view === GROUND_VIEW ? 0.8 : 1), floor.h, window.innerHeight / (2 * Math.tan((ctx.camera.fov * Math.PI) / 360)));   // over the grass at one's feet it is a gust, not a line
       this.ground.set({ t, cam, up, colour, light: 1.05 * bright });
     } else if (this.ground) {
       this.line.mesh.visible = false;

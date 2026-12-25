@@ -59,3 +59,16 @@ export class NerveNews {
 export const STORE = 'runway-to-ring.nerve';
 export function loadBest(storage) { try { const v = Number(storage().getItem(STORE)); return Number.isInteger(v) && v > 0 && v < 1e9 ? v : 0; } catch { return 0; } }
 export function keepBest(best, storage) { try { storage().setItem(STORE, String(Math.round(best))); } catch { /* nothing to keep it in: it stands while the page is open */ } }
+
+const GAP = 8;                    // px kept between the numbers and a mark's words
+// Where the numbers stand so as to lie over none of the marks in the sky (game-mark.js): at [x, y] if that is clear, or else straight under or over the
+// mark in the way, whichever is nearer, between the heights top and bottom. boxes: [left, top, right, bottom] each.
+export function clearOf([x, y], [wide, high], boxes, [top, bottom]) {
+  const hits = (at) => boxes.find((b) => x < b[2] + GAP && x + wide > b[0] - GAP && at < b[3] + GAP && at + high > b[1] - GAP);
+  let at = y;
+  for (let tries = 0, b; tries < 4 && (b = hits(at)); tries++) {
+    const under = b[3] + GAP, over = b[1] - GAP - high, ways = [under, over].filter((v) => v >= top && v <= bottom && !hits(v)).sort((p, q) => Math.abs(p - y) - Math.abs(q - y));
+    at = ways.length ? ways[0] : under <= bottom ? under : over;
+  }
+  return [x, at];
+}
