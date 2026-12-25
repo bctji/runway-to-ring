@@ -96,22 +96,4 @@ export class Stones {
   }
 }
 
-// ---- what is said of the next one ------------------------------------------------------------------------------------------
-
-const TURNS = 12.6, SURE = 14;   // s to turn the craft about, and m to spare as it stops
-
-/** One line on how to go about the next stone, by where the craft is with it: k: the readouts; s: the craft's; sas: what holds it (SAS); push: m/s2 the whole drive gives it. */
-export function stoneHint(k, s, SAS, { touch = false, push = 16 } = {}) {
-  const i = Math.round(k.next) - 1;
-  if (i < 0) return '';
-  const range = k[`range${i}`], closing = k[`closing${i}`], sas = Math.round(s.sas), at = touch ? 'HOLD: the Ring' : '4', about = touch ? 'HOLD: retrograde' : '3', go = touch ? 'THR' : '=';
-  const stops = (closing * closing) / (2 * 0.92 * push) + SURE + 0.4 * closing;
-  if (sas === SAS.retrograde) {
-    if (closing > 1 && range + 18 < stops + 1.2 * closing) return `${go}, now: brake, and blow it off · keep it on past the stop`;
-    if (closing > 1) return `the bells at it · ${go} as it gets near: ${Math.max(0, (range + 18 - stops) / closing).toFixed(0)} s`;
-    return k[`push${i}`] > 0.004 ? `${go}: keep it on, it is going` : `${at}: the nose at it, and in again`;
-  }
-  if (closing * TURNS + stops > range + 18 && closing > 6) return `${about}, now: turn the bells to it`;
-  if (sas === SAS.target) return closing > 12 ? `${about}: turn the bells to it, in good time` : `${go}, two or three seconds: off you go`;
-  return `${at}: the nose at the next stone`;
-}
+export { hintKeys, stoneHint } from './stones-shape.js';

@@ -47,3 +47,50 @@ export function stoneShape(i, fine = 4) {
 }
 /** How the i-th has turned by a time of the flight, s: { axis, angle }, angle in rad. */
 export const turned = (i, t) => ({ axis: unit([seeded(i, 101) - 0.5, seeded(i, 102) - 0.5, seeded(i, 103) - 0.5]), angle: (0.05 + 0.09 * seeded(i, 104)) * t });
+
+// ---- what is said of the next one ------------------------------------------------------------------------------------------
+
+const TURNS = 12.6, SURE = 14;   // s to turn the craft about, and m to spare as it stops
+export const AIMED = 12, BELLS = 25;   // degrees: the nose within this of the stone, and it points at it; and the bells, which point the way the craft comes, and that is not quite at it
+const LAGS = 0.27;                     // s: the drive goes on pushing for this much of its whole push after the lever is shut
+export const DRIVE = 706079;     // N: the whole drive, T_MAX (core/internal.h): over the craft's mass it is what it brakes at
+
+/** How far the craft's nose is off the i-th stone, degrees: 0 with the nose at it, 180 with the bells. k: the stones' readouts; s: the craft's. */
+export function aimOff(k, i, s) {
+  const { qw: w, qx: x, qy: y, qz: z } = s, nose = [1 - 2 * (y * y + z * z), 2 * (x * y + w * z), 2 * (x * z - w * y)], to = [k[`e${i}`] - s.siteE, k[`n${i}`] - s.siteN, k[`u${i}`] - s.siteU], far = Math.hypot(...to) || 1;
+  return (Math.acos(Math.min(1, Math.max(-1, (nose[0] * to[0] + nose[1] * to[1] + nose[2] * to[2]) / far))) * 180) / Math.PI;
+}
+
+// How fast to come at a stone that is so far off, m/s: so that there is time to turn about (it takes thirteen seconds) and two or three to stop.
+export const comeAt = (range) => Math.min(45, Math.max(4, (range - 30) / 17));
+const OFF = -34, CLEAR = 170, TAIL = 17;   // m/s: going away from it this fast, it has had what the drive can give it; m: passing the hub by this much, it is off its way; and m from the craft's middle to its bells
+
+/** One line on how to go about the next stone, by where the craft is with it and what it is doing: k: the readouts; s: the craft's; SAS: the holds' numbers; push: m/s2 the
+    whole drive gives it; lever: where the throttle's lever stands, which stays where it is put (Z full, X shut). It is the way the core's own test flies it
+    (test_stones.cpp): the nose at it, on to a speed the way left allows, about, and the drive in its face from where that just stops the craft, kept on past the stop.
+    A line begins with the keys to press now, if there are any; with none, hands off. */
+export function stoneHint(k, s, SAS, { touch = false, push = DRIVE / (s.mass > 1 ? s.mass : 44000), lever = s.throttle } = {}) {
+  const i = Math.round(k.next) - 1;
+  if (i < 0) return '';
+  const range = k[`range${i}`], closing = k[`closing${i}`], sas = Math.round(s.sas), at = touch ? 'HOLD: the Ring' : '4', about = touch ? 'HOLD: retrograde' : '3', go = touch ? 'THR up' : 'Z', shut = touch ? 'THR down' : 'X';
+  const off = s.qw === undefined ? 0 : aimOff(k, i, s), want = comeAt(range), burns = s.throttle > 0.3;
+  const stops = (closing * closing) / (2 * 0.92 * push) + SURE + 0.4 * Math.max(0, closing) + TAIL;
+  // whatever is to be done next that is not the drive's, the drive is shut first: its lever stays where it was put
+  const quiet = (keys, words) => (lever > 0.05 ? (keys ? `${shut}${touch ? ', ' : ' '}${keys}: ${words}` : `${shut}: shut the drive · ${words}`) : keys ? `${keys}: ${words}` : words);
+  if (sas === SAS.retrograde) {
+    const turned = off > 180 - BELLS, braking = burns && off > 90;   // the drive lit with the bells its way: that is a stop begun, and it is seen through whatever the bells do meanwhile
+    if (closing <= OFF || (closing <= 0 && k[`miss${i}`] > CLEAR)) return quiet(at, 'it is off; the nose at the next, or at it again');
+    if (closing <= 1) return k[`push${i}`] > 0.004 || braking ? `${go}: keep it on, it is going` : quiet(at, 'the nose at it, and in again');
+    if (braking || (turned && range < stops)) return `${go}, now: brake in its face · keep it on past the stop`;
+    if (closing < 0.5 * want && range > stops + 40) return quiet(at, 'too slow to brake at; the nose at it');   // as the hold was left by the last stone, or after a pass that missed
+    if (!turned) return quiet('', 'the bells are coming round to it: wait');
+    return quiet('', `the bells are at it · ${go} when near: ${Math.max(0, (range - stops) / closing).toFixed(0)} s`);
+  }
+  if (sas !== SAS.target) return closing > 0.8 * want ? quiet(about, 'the bells at the next stone') : quiet(at, 'the nose at the next stone');
+  if (burns ? closing >= want - LAGS * push * s.throttle : closing > 0.8 * want) return quiet(about, 'fast enough; turn the bells to it');
+  if (off > AIMED && !burns) return quiet('', 'the nose is coming round to it: wait');
+  return `${go}: go, to ${want.toFixed(0)} m/s · ${Math.max(0, closing).toFixed(0)}`;
+}
+
+/** The keys a line of stoneHint's begins with, as a keyboard has them: [] where it says hands off. */
+export const hintKeys = (line) => ((line.match(/^((?:[XZ34] )*[XZ34])[:,]/) || ['', ''])[1].split(' ').filter(Boolean));

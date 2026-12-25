@@ -218,12 +218,28 @@ over, how well, and what lost it. Row and words are checked as the page starts, 
 | `the-milk-run` | a crate for a hut under the glacier: up the Range's valley, through its gorge, over the lake, past the door at 165 m/s or less, and never far over the ground | 6,000 of nerve on the way; within three minutes | done beautifully, 2:57, low along the river at 235 m/s, 6,600 |
 | `house-call` | a doctor from 17C to the hub in one go, never over three g; the crew may fly any of it, and time runs faster at a key | all of it within 25 minutes; all of it by hand | done, 30:06, by the crew alone |
 | `knock-gently` | from 300 m off, dock by hand | at 0.12 m/s or less; within 4½ minutes | done beautifully, 4:05, 0.09 m/s |
+| `twenty-seconds` | the Gulf's platform, nine people on it, and the great wave 200 s off: to a stand by the hover, down on the deck, still while they run aboard, up, and over the crest | the crest forty metres or less under; the ninth in with forty seconds to spare | done well, 3:19, the ninth in after 2:27; another, down on the way and up as the wave is there: done beautifully, the crest 38 m under. One who has not flown it (whole keys every half second, 0.4 s late), the key struck 500 m, 1 km and 2 km out: done, all in 32 to 60 s before the crest |
+| `stones` | 300 m off the hub, three lumps of snow drifting in at its port: fly at each, turn the bells to it, and brake in its face | all three within three minutes; 3.4 t left in the tank | done beautifully, 2:14, 3.5 t left; one who does only what the line under it says: done, 3:05 |
 | `the-quiet-one` | the tank dry 12 km from 17C at 2,700 m: land it, by hand | at 1.5 m/s or less; 300 to 600 m down it and on the line | done well, 2:32: 348 m, 0.4 m/s, 7 m off the line |
 
 A job begins with its name over the place it begins at, and the keys it is flown by, for four seconds, and the hands are the pilot's from the first. One line says what to do next, and a mark
 stands in the sky on it. With the last of it done its clock stops, and it is not over in the middle of something: it waits for the chain in the air to end, and in a town for the craft to be out of it, a minute at the most. **Again** is one key at any moment (Backspace), at the start of the job with no words between. At its end the core stands still while one
 reads a sentence, the marks and the measures, and the best three moments are seen again behind them from cameras the flight was not flown by
 (`game-reel.js`, from the same tape as "The last landing again"); Enter is again.
+
+**Twenty Seconds** is flown on the hover ("The hover", below), and its line says when to ask for that: a kilometre before the platform. Nearer, at 200 m/s, the hover's only way to a stand is
+straight up (200 to 300 m out it stands a kilometre over the deck), and from 350 m to 2 km it stands 850 m and more past the platform and is flown back by W A S D, which is what the line then says;
+if the deck lies behind the craft, it says that, and which keys turn the nose. On the deck the nine come as the core counts them (`core/rig.cpp`), and wait for a craft that stands there until
+thirteen seconds before the crest, for one that lifts off later than some ten is not over it. With all aboard the eye goes round to where the wave is seen: shoreward of the craft and aside,
+looking out to sea, and it stays under the craft as that climbs, so that the water stands over it until the crest is there (`waveEyeOf`, `game-reel.js`). The supply ship has cast off by then and
+is seen climbing the wave; it never came nearer to those flights than 95 m.
+
+**Stones** begins in the chase, not in the port's cockpit, and its stones are the core's (`core/stones.cpp`, `orbit_stones.h`; `game-stones.js` draws them, with the snow the plume beats off one). The mark stands on the
+next of them, and under the job's line a second one says what to do about it now, by where the craft is with it (`stoneHint`, `stones-shape.js`): the keys it begins with, Z and X for the drive, whose lever stays where it
+is put, 4 and 3 for the nose and the bells; or no key, and then hands off. It is the way the core's own test flies it: on to a speed the way left allows, about, the drive in its face from where
+that just stops the craft, and kept on past the stop. With the bells at a stone nearer than 500 m the eye goes beyond the craft from it and looks back over the craft, for from behind the
+tail the stone is behind the eye (`stoneEyeOf`). It is not an easy job: the core's test pilot does three stones in six lots of ten, and one who follows the line alone in two of ten; the job's own
+three (seed 4) both do.
 
 **The radio** (`game-radio.js`) is the wheel's dispatcher, in words at the foot of the picture: one line for a thing done, for the time running out, now and then for the guard's work, and a last one at the end, by the
 mark. One at a time, none talked over in its first second and a half, none twice in a flight. The words are the job's own, in `jobs.json`; what a pilot has to know is never only in them.
