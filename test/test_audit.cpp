@@ -544,7 +544,9 @@ void walls_are_solid_where_drawn() {
 // Over the open Ring by hand with the guard on from the start, and the stick, the lever, the thrusters, the gear, thrust vectoring and the
 // holds thrown about from a seed until the tank runs low. These four ended dry and wrecked until 2026-12-24: the guard called the
 // craft down without counting how high the climb it was in would take it, let it down at 8 m/s from a kilometre and a half, and
-// brought back to land one that was leaving the wheel.
+// brought back to land one that was leaving the wheel. Since the approach's start is the solved landing's (8587f25) the three from
+// there are other flights than those: 100012 is held on the drive 600 m up, over the walls' tops, until 400 kg are left of 1,422, and
+// was wrecked again until the tank was counted up there too (ring_guard.cpp, heldUp).
 void the_ring_guard_minds_the_tank() {
     const struct { unsigned seed; int scene; double secs; } flight[] = {{10000, OC_SCENE_APPROACH, 200}, {30002, OC_SCENE_APPROACH, 180}, {100009, OC_SCENE_HOVER, 180}, {100012, OC_SCENE_APPROACH, 180}};
     for (const auto& f : flight) {

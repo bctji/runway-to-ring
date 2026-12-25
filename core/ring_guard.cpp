@@ -62,6 +62,7 @@ const int EVERY = 10;                       // steps between the moments at whic
                                             // own count: a gap between two spokes is open only so long, and a later look must find it where the first did
 const int AGAIN = 5;                        // steps between the looks at a recovery as it is flown
 const int TRUST = 25;                       // steps of the pilot's own hands, as they are, that must be safe before they have the craft back
+const int LAND_EVERY = 50, LAND_STEPS = 2500;   // steps between the looks at a landing all the way down, from a way out; and how long such a look lasts at most: 50 s
 
 double all(const State& s) { return s.prop > 0 ? T_MAX / (M_DRY + s.prop) : 0; }   // m/s2: the whole drive
 
@@ -386,7 +387,17 @@ double toLand(const State& s, const Over& o) {
 // goes round. To bring that one down costs the most there is, and to let it go next to nothing.
 bool leaves(const Over& o) { return o.hd > 0 && o.h + o.hd * o.hd / (2 * std::fmax(o.rho * o.psid * o.psid, 0.05)) > R - OC_RING_RIM_M; }
 
-bool dry(const State& s, const Over& o) { return overBand(s, o) && !s.deck.onDeck && !leaves(o) && s.prop < toLand(s, o); }   // what is left is what that takes: down, now
+// Whether, over the walls' tops, it is held up over the floor all the same: left to itself it is down in the Ring's air within the time a coast is followed for.
+// (The tank was counted under the walls' tops alone. Left hovering 450 m up, a craft was thrown out past the Ring on its last 121 kg; and one held 600 m up until
+// 400 kg were left of 1,400 was let fall in with half of what the way down takes.)
+bool heldUp(const State& s, const Over& o) {
+    if (!ringOpen(s) || std::fabs(o.c) >= W2 || o.h < R - OC_RING_RIM_M) return false;
+    const Frame f = frameAt(timeOf(s));
+    double room, when;
+    return meets(s, f, s.r - f.c, s.v - f.vc, {0, 0, 0}, 0, {0, 0, 0}, ROOM, COAST_S, &room, &when) == OC_DOCK_HIT_DECK;
+}
+
+bool dry(const State& s, const Over& o) { return !s.deck.onDeck && s.prop < toLand(s, o) && (overBand(s, o) ? !leaves(o) : heldUp(s, o)); }   // what is left is what that takes: down, now
 
 struct Look { bool safe, clear; double low, room; int off; int steps; };   // safe: over, or as good as; clear: at least nothing struck for as long as it was followed; low: the least height of any part of it over the floor; room: how clear the ball about it stays of the rest, WIDE at most
 
@@ -470,12 +481,14 @@ bool cruises(const State& s, const Local& L, const Over& o) {
 // the real one then had no way, and 6 flights in 120 struck something that struck nothing before.)
 // The recovery flown from here, on a copy, to where it is over or strikes something. fresh: the state has just been stepped, and
 // its contacts are still to be judged. bare: how near the floor the craft was already: lower than FLOOR_M it is only kept from
-// going lower.
-Look ahead(State s, const Way& w, bool fresh, double bare, bool chosen) {
+// going lower. landed: a way down followed for this many steps, and safe only once it stands on its wheels as flyOn hands it back, with LEFT in the tank: not,
+// as else, for having struck nothing in the twelve seconds a look lasts.
+const double LEFT = 30;   // kg
+Look ahead(State s, const Way& w, bool fresh, double bare, bool chosen, int landed = 0) {
     Look l{false, false, 1e9, WIDE, OC_DOCK_HIT_NONE, 0};
     const double ease = chosen ? 0.5 : 1, ball = ROOM - (chosen ? EASE : 0), keepFloor = clampd(bare, 0.05, FLOOR_M * ease);
     double keepWall = WALL_M * ease, askew = 1;
-    const int most = w.kind == ROLL ? ROLLS : MOST;
+    const int most = landed ? landed : w.kind == ROLL ? ROLLS : MOST;
     for (int i = 0; i <= most; ++i) {
         l.steps = i;
         const Frame f = frameAt(timeOf(s));
@@ -507,7 +520,7 @@ Look ahead(State s, const Way& w, bool fresh, double bare, bool chosen) {
             if (const int what = dockWithin(s, keepWall + between)) { l.off = what; l.low = std::fmin(l.low, 0.0); return l; }
         }
         const Local L = localOf(s);
-        if (w.kind == STAND || w.kind == RISE ? stands(s, f, o, askew) : w.kind == WING ? cruises(s, L, o) : w.kind == SETTLE ? s.deck.onDeck && norm(o.u) < 1 && s.thr < 0.05 : w.kind == ROLL ? s.deck.onDeck && norm(o.u) < 0.4 && s.thr < 0.05
+        if (w.kind == STAND || w.kind == RISE ? stands(s, f, o, askew) : w.kind == WING ? cruises(s, L, o) : w.kind == SETTLE ? s.deck.onDeck && (landed ? norm(o.u) < 0.5 && s.prop > LEFT : norm(o.u) < 1 && s.thr < 0.05) : w.kind == ROLL ? s.deck.onDeck && norm(o.u) < 0.4 && s.thr < 0.05
             : (s.n % EVERY == 0 && coasts(s, f, ball) == OC_DOCK_HIT_NONE) || (w.kind == HALT && norm(s.v - f.vc) < 0.05 && dockRests(s) > 0.5)) { l.safe = l.clear = true; return l; }
         if (w.kind == DRIFT) {
             if (i % 5 == 0) {
@@ -526,7 +539,7 @@ Look ahead(State s, const Way& w, bool fresh, double bare, bool chosen) {
         ++s.n;
     }
     l.clear = true;
-    if (w.kind == SETTLE) { l.safe = true; return l; }
+    if (w.kind == SETTLE) { l.safe = !landed; return l; }
     if (w.kind == ROLL) {   // still rolling: only with room for the rest of it (the brakes take off 3.6 m/s2)
         const Over e = overOf(s.r, s.v, frameAt(timeOf(s)));
         const double rest = norm(e.u) / (2 * 3.0);
@@ -748,9 +761,14 @@ bool flyOn(State& s, const Local& L, double* throttle) {
     const Frame f = frameAt(timeOf(s));
     const Over o = overOf(s.r, s.v, f);
     Way w = kept(r);
-    if (w.kind != SETTLE && dry(s, o) && (s.n - k.since) % AGAIN == 0) {   // down, now: if that way is clear; else first out of what it is in
+    if (w.kind != SETTLE && (s.n - k.since) % AGAIN == 0 && dry(s, o)) {   // down, now: if that way is clear; else first out of what it is in
         const Way down{SETTLE, {0, 0, 0}, 0.35};
-        if (ahead(s, down, false, bareOf(s), false).clear) { w = down; keep(r, w); }
+        // A way down is clear when nothing is struck in the twelve seconds it is followed for, and the tank's sum answers for the rest of it. With too little left
+        // for that, a way that was found to take the craft clear of everything is given up only for a landing that is seen made, all the way to the floor: looked
+        // for once a second. (Called down 378 m up with 392 kg of the 819 that takes, off a way out that would have left it 99, a craft was 187 m up when the look
+        // first reached the floor, and found it sliding there: it hovered until dry, and fell.)
+        const bool out = s.prop < 0.8 * toLand(s, o) && (w.kind == AWAY || w.kind == HALT || w.kind == DRIFT) && ahead(s, w, false, bareOf(s), true).safe;
+        if (out ? (s.n - k.since) % LAND_EVERY == 0 && ahead(s, down, false, bareOf(s), false, LAND_STEPS).safe : ahead(s, down, false, bareOf(s), false).clear) { w = down; keep(r, w); }
     }
     if ((w.kind == AWAY || w.kind == HALT) && s.n % EVERY == 0 && norm(s.v - f.vc) > 0.5 && coasts(s, f) == OC_DOCK_HIT_NONE) { w = {DRIFT, {0, 0, 0}, 0}; keep(r, w); }   // clear from here: as it was looked at, it pushes no further. (Pushing on, it left the way that was clear.)
     const bool waits = s.autoMode != OC_AUTO_OFF;   // a crew does, for a craft in order: not round on the wing for ever, but to a hover

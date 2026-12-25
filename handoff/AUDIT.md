@@ -15,6 +15,9 @@ programs.
    tank runs low lost 3 flights of 64. Three causes: `toLand` left out the climb the craft was in (one called down at 400 m
    topped out at 1,671); it came down at 8 m/s from any height; and it brought back to land a craft that was leaving the
    wheel, the dearest thing there is. *Mended here (0548ff9): the same 64 flights, none lost.* `the_ring_guard_minds_the_tank`.
+   *One was lost again on the 25th (100012), when the approach began as the solved landing has it and the flight became another: held on the drive 600 m up,
+   over the walls' tops, where nobody counted the tank, and then called down with half of what that takes, off a way out. Mended in `ring_guard.cpp`
+   (`heldUp`; `flyOn`'s look all the way down).*
 3. **A crew called in trouble flew into the ground** (at 236a55d): 118 of 300 calls of Space in a dive. *Mended by the guard's lane (72a19cc).*
 4. **A dive from over 180 km was first looked at at 45 km**, too late, 9 of 9. *Mended (0d81212, `topFor`): 4 of 4 saved.*
 5. **On its wheels by a terrace the guard had no brakes**: a landed craft nudged at 0.9 m/s struck it, "recovered" by a way down that was
@@ -76,5 +79,6 @@ Dallas in still air but for 50 landings.
 ## Worth knowing
 
 - The guard near the Ring looks 12 s ahead. A way down that takes longer is taken for safe until its last 12 s, and what goes wrong
-  after that (a tank that ends) it sees too late. The propellant's sums now stand in for the rest; a longer look would be surer.
+  after that (a tank that ends) it sees too late. The propellant's sums now stand in for the rest; a longer look would be surer. It has one since the
+  25th, to the floor, for the one case in which the sums do not: a way out about to be given up for a landing by a craft with less than four fifths of them.
 - Its promise rests on flights flown, as GK10 says. Sixty-four more found nothing; the next thousand may.

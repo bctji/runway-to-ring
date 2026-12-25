@@ -3141,13 +3141,14 @@ itself, on a copy of its state, with its own contacts to say whether it struck, 
 flown, step for step. It knows eight ways and asks for the first that serves: to coast; over the floor, to stop and stand on the drive,
 the craft level, or first with the drive's axis turned straight up from however it lies; on its wing, to stay there; on its wheels, to
 brake; among the stars, to stop at a place nothing sweeps through, or to push out of the way; and to land while the tank still
-allows it. Over the floor it leaves the craft hovering in the deck's hold, and the page sets the lever to its middle and says so; from the
+allows it. Held up on the drive over the floor, under the walls' tops or over them, it counts the tank and comes down while that still gets it
+down; a craft that comes in with too little for that is set down only if the landing is seen made, all the way to the floor, and else taken out of the wheel. Over the floor it leaves the craft hovering in the deck's hold, and the page sets the lever to its middle and says so; from the
 wing it leaves it on the wing. A docking the latches take and a touchdown the legs bear are not crashes, and are let happen. A crew
 that can fly from where a person calls it has the craft at once, to the bit: the core flies it ahead on a copy, for twenty seconds, or
 the autoland all the way to the pad, and looks whether it strikes anything. One that cannot waits until the craft is brought to order,
 and begins from there; and one that cannot even then gives the craft back.
 
-Measured by the tests (`test/test_ring_guard.cpp`, 19), the hands thrown from a seed: keys held for moments, the lever and the gear
+Measured by the tests (`test/test_ring_guard.cpp`, 20), the hands thrown from a seed: keys held for moments, the lever and the gear
 lever thrown, the holds and thrust vectoring switched, in the open band with a wind on some days:
 
 | | without it | with it |
@@ -3160,10 +3161,11 @@ lever thrown, the holds and thrust vectoring switched, in the open band with a w
 | a good pilot: docking at 0.1 m/s, landing on a pad, a lap on the wings 23 m up, weaving, along the floor in the hold, nine times through the wheel between the spokes at 60 to 900 m/s | | never met it |
 | the nose pushed down on the wings at 95 m/s, 20 m up | the lake | taken at the last, 5.4 m up at the lowest, given back after 3.5 s on the wing |
 | the drive shut in a hover 25 m up | the floor | caught 3.6 m up, and left hovering |
-| left hovering until dry: 30, 220 and 450 m up | | down on its wheels with 228 and 321 kg left; and from over the walls' tops out past the Ring |
+| left hovering until dry: 30, 220, 450 and 700 m up, the last two over the walls' tops | | down on its wheels with 228, 273, 273 and 274 kg left |
+| falling into the wheel from 450 m with half of what the way down takes, or less, and no hand on it: 8 | | 1 set down with 83 kg left, 7 taken out of the wheel with 116 to 284; none wrecked |
 
 It costs more than over the ground: a look flies up to twelve seconds ahead at some 5 µs a step, and near the floor every step of the
-hands is looked at. By that child's flights, native, four at once on this machine: 0.4 ms a step on the mean, over 8 ms ten
+hands is looked at. One look goes all the way down, up to fifty seconds: where a way out would be given up for a landing, once a second. By that child's flights, native, four at once on this machine: 0.4 ms a step on the mean, over 8 ms ten
 times in a minute of flight, over 16 ms once in three or four minutes, 0.06 s at the most, and at a crew's call up to 0.12. In WebAssembly it is a third more.
 
 ### Rigour
