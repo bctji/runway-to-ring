@@ -15,7 +15,7 @@ import { LAND_PLAN, landHeard, newPlace } from './sound-land.js';
 import { lifeHeard, newLife, ringLife, sunAt } from './sound-life.js';
 import { handsOf, newHands, needleOf, newWatch, watchFor } from './sound-alerts.js';
 import { goingBy, newBy } from './sound-nerve.js';
-import { Range, newValley } from './sound-range.js';
+import { Mountains, OPEN, newValley } from './sound-range.js';
 import { newSea, seaHeard } from './sound-sea.js';
 import { rng } from './sound-beds.js';
 import { joinSound, joined, onJoin, taken } from './sound-bus.js';
@@ -77,7 +77,7 @@ const st = {
   saidTill: 0,          // the craft is speaking to its pilot until then
   hands: newHands(),    // the guard's (sound-alerts.js)
   by: newBy(),          // what goes by (sound-nerve.js)
-  range: undefined, valley: newValley(),   // the mountains (sound-range.js): undefined until asked for, null where the core has none
+  mountains: null, valley: newValley(),   // the core's, once one is near; and what is heard of them (sound-range.js)
   sea: newSea(), sweptAt: -1,   // the Gulf (sound-sea.js), and when its platform went
   watch: newWatch(), needle: { deck: null, tv: null, dots: NaN }, field: null,
   random: rng(0x50),   // what varies from one moment to the next, the same in every run
@@ -358,12 +358,14 @@ function listen(ctx, owned) {
   i.hands = g.level; i.handsLow = g.low; i.handsHigh = g.high;
   const by = goingBy(owned ? null : ctx.core.nerve, ctx.camera && ctx.camera.matrixWorldInverse ? ctx.camera.matrixWorldInverse.elements : null, st.ac.currentTime, st.by);
   i.byGap = by.gap; i.byPast = by.past; i.byPan = by.pan;
-  if (!st.range && st.range !== null) st.range = Range.of(ctx.core.m, ctx.START);
-  const v = st.valley, near = !owned && st.range && s.alt < 5000 ? st.range.at(s.lat, s.lon, s.alt, ctx.camera && ctx.camera.matrixWorldInverse ? ctx.camera.matrixWorldInverse.elements : null, v) : Object.assign(v, newValley());
-  i.valley = near.closed; i.valleyLeft = near.left; i.valleyRight = near.right; i.valleyPan = near.pan; i.river = near.river; i.riverPan = near.riverPan; i.cataract = near.falls; i.cataractPan = near.fallsPan;
+  st.mountains = st.mountains || new Mountains(ctx.START);
+  const v = st.valley, range = !owned && s.alt < 5000 ? st.mountains.near(ctx.core.m, s, 60e3) : null;
+  if (range) range.at(s.lat, s.lon, s.alt, ctx.camera && ctx.camera.matrixWorldInverse ? ctx.camera.matrixWorldInverse.elements : null, v); else if (v.closed + v.river + v.falls > 0 || v.left < 1e9 || v.right < 1e9) Object.assign(v, newValley());
+  i.valleyLeft = v.left; i.valleyRight = v.right; i.valleyLeftSquare = v.leftSquare; i.valleyRightSquare = v.rightSquare; i.valleyPan = v.pan;
+  i.river = v.river; i.riverPan = v.riverPan; i.cataract = v.falls; i.cataractPan = v.fallsPan;
   if (!idle) {   // the Gulf moves with the flight's time
     const sea = seaHeard(owned ? null : ctx.core.sea, ctx.core.rig || null, dt, st.sea);
-    i.sea = sea.on ? 1 : 0; i.swash = sea.swash; i.drain = sea.drain; i.dread = sea.dread; i.dreadHz = sea.dreadHz; i.hill = sea.hill; i.hillOpen = sea.open;
+    i.sea = sea.on ? 1 : 0; i.swash = sea.swash; i.drain = sea.drain; i.dread = sea.dread; i.dreadHz = sea.dreadHz; i.hill = sea.hill; i.hillOpen = sea.open; i.seaOver = sea.under;
   }
   i.warp = owned ? 1 : ctx.state.running ?? ctx.state.warp;   // as it runs: a part of the page may hold the time back
   i.skipping = ctx.state.skipping ? 1 : 0;
@@ -442,7 +444,7 @@ function play(ctx, owned) {
   if (i.scene > 0.5) e.roomFor(i.scene, i.open > 0.5);
   if (i.open > 0.5 || i.onRing > 0) e.openAir(i.open > 0.5);
   if (i.sea > 0.5) e.openSea();
-  if (i.valley > 0) e.openValley();
+  if (Math.min(i.valleyLeft, i.valleyRight) < OPEN) e.openValley();
   if (i.river > 0.01) e.openRiver();
   if (i.cataract > 0.005) e.openFalls();
   bakeSoon();
@@ -482,7 +484,7 @@ function play(ctx, owned) {
   else st.struck = NaN;
   if (st.by.whip > 0) e.whip(t, st.by.whip, st.by.pan);
   if (st.sea.taken > 0 && !(st.sweptAt === ctx.s.t)) { st.sweptAt = ctx.s.t; e.swept(t, st.sea.taken); }   // once, though two frames show one step
-  if (st.sea.groans > 0 && st.random() < st.sea.groans * st.passed) e.creak(t, 0.6 + 0.6 * st.random(), e.ext);   // the platform's steel, in the air
+  if (st.sea.groans > 0 && st.random() < st.sea.groans * st.passed) e.creak(t, 0.34 + 0.34 * st.random(), e.beyond);   // the platform's steel, in the air
   if (st.hands.said) {
     e[st.hands.said](t);
     if (piloted(ctx, i)) {   // everything stops for a breath, drawn in as the guard takes the craft; and let go as it gives it back
@@ -695,6 +697,7 @@ const api = {
   get on() { return audible(); },
   get state() { return st.failed ? `failed: ${st.failed}` : !st.ac ? (st.wanted ? 'waiting for a key or a tap' : 'off') : st.wanted ? st.ac.state : 'muted'; },
   get context() { return st.ac; },
+  get valley() { return st.valley; },   // the mountains about one (sound-range.js)
   get speaking() { return Boolean(st.ac) && st.ac.currentTime < st.saidTill; },   // the craft, to its pilot
   get making() { return { left: SHARED.queue.length, longest: SHARED.longest }; },   // the beds still to be made, and the longest a frame waited for one, ms
   get engine() { return st.engine; },   // the instrument, for the page's tests to watch

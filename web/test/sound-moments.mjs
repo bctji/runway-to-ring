@@ -2,11 +2,17 @@
 // then happens while it is heard. All of it is the core's own flight, flown by its crews or by a script of the hands. Each:
 // { seconds, start(L), before(L, t) each frame ahead of the core's steps, each(L, t) after them }. MIT.
 
-import { RE, siteAxes } from '../src/frames.js';
+import { RE, cross, dot, scale, siteAxes, sub, unit } from '../src/frames.js';
 import { Nearing } from '../src/score-near.js';
 import { Range } from '../src/sound-range.js';
 import { SCENE } from '../src/scenes-cards.js';
 import { alongShore, crestAhead, greatAt } from '../src/sea-level.js';
+
+// The turn, a quaternion [w, x, y, z], that takes a craft's axes, forward, right and down, to these of the site's.
+function turnTo(f, r, d) {
+  const w = Math.sqrt(Math.max(0, 1 + f[0] + r[1] + d[2])) / 2, x = Math.sqrt(Math.max(0, 1 + f[0] - r[1] - d[2])) / 2, y = Math.sqrt(Math.max(0, 1 - f[0] + r[1] - d[2])) / 2, z = Math.sqrt(Math.max(0, 1 - f[0] - r[1] + d[2])) / 2;
+  return [w, Math.sign(r[2] - d[1] || 1) * x, Math.sign(d[0] - f[2] || 1) * y, Math.sign(f[1] - r[0] || 1) * z];
+}
 
 // ---- the walk ------------------------------------------------------------------------------------
 
@@ -72,7 +78,8 @@ export const MOMENTS = {
   // and the last twenty metres of it alone
   openHover: { seconds: 12, start: (L) => { approach(L); L.until(() => L.core.autoland.phase >= L.AL_PH.hover, 5); } },
   // the great wave, from beside a craft that stands on the platform with its drive stopped: let go by the core for its crest to come args.wave s from now, heard from args.from
-  // of them on. The core's own craft is elsewhere: what is read of it is put on the platform here, and of the sea what the core has at the platform
+  // of them on. The core's own craft is elsewhere: what is read of it is put on the platform here, and of the sea what the core has at the platform; and it is a wreck, as the core has it, once the water
+  // is over the deck, lies where it fell, and has the water over its head
   greatWave: { seconds: 150, start: (L) => {
     L.core.m._oc_scene(SCENE.gulf); if (L.core.m._oc_wave(L.args.wave || 170) !== 1) L.log('frame: the wave is refused');
     L.core.read();
@@ -80,8 +87,9 @@ export const MOMENTS = {
     L.stands = Object.fromEntries(['siteE', 'siteN', 'siteU', 'alt', 'qw', 'qx', 'qy', 'qz', 'pitch', 'roll', 'hdg', 'beta'].map((key) => [key, L.core.s[key]])); },
     each: (L, t) => {
       const k = L.core.sea, [along, aside] = alongShore(0, 0), h = greatAt(k, along, aside)[0];
-      Object.assign(L.core.s, L.stands, { throttle: L.args.throttle || 0, onGround: 1, tas: 0, mach: 0, qbar: 0, vs: 0, alpha: 0, g: 1, gear: 1, crashed: 0, auto: 0 });
-      Object.assign(k, { x: 0, y: 0, near: 1, over: Math.max(2, (L.args.over || 42) - h), waveAway: k.wave > 0.5 ? along - k.waveCrest - crestAhead(aside) : 0 });
+      if (h > 38 || L.core.rig.gone > 0.5) L.lost = true;
+      Object.assign(L.core.s, L.stands, { throttle: L.lost ? 0 : L.args.throttle || 0, onGround: 1, tas: 0, mach: 0, qbar: 0, vs: 0, alpha: 0, g: 1, gear: 1, crashed: L.lost ? 1 : 0, auto: 0 });
+      Object.assign(k, { x: 0, y: 0, near: 1, over: (L.args.over || 42) - h, waveAway: k.wave > 0.5 ? along - k.waveCrest - crestAhead(aside) : 0 });
       if (Math.round(60 * t) % 300 === 0) L.log(`${k.waveEta.toFixed(0)} s to the crest: water ${h.toFixed(0)} m, gone ${L.core.rig.gone}`); } },
   // coming nearer: the craft held as it is, and the way to a place halved each nine seconds, from args.from m: the Ring in the quiet above the air (and at 45 s its port), or with args.pass the mountains, at cruise
   nearing: { seconds: 66, start: (L) => {
@@ -93,14 +101,21 @@ export const MOMENTS = {
       s.t = L.t0 + t;
       if (a.pass) Object.assign(s, { siteE: L.n[0] + d, siteN: L.n[1], siteU: L.n[2] + 700, alt: 3000 });
       else { Object.assign(s, { ringE: s.siteE + d, ringN: s.siteN, ringU: s.siteU, ringRange: d }); L.core.dock.docked = t > 45 ? 1 : 0; } } },
-  // between the gorge's walls, args.along m into the Way and args.up over the river, the craft held there: half throttle, and at 4 s none
+  // between the gorge's walls, args.along m into the Way, args.up over the river and args.off to the right of its middle, the nose along it: carried through at args.v m/s, or held there; half
+  // throttle, and from args.cut s on none. args.nowhere: the same, with no mountains about
   gorge: { seconds: 12, start: (L) => {
-    const a = L.args, m = L.core.m, p = m._oc_range_way_out() / 8, n = m._oc_range_way_out_len(), w = m.HEAPF64.subarray(p, p + n), A = siteAxes(37.5, -105.5);
-    let i = 0; while (i < n - 8 && w[i + 5] < (a.along ?? 16000)) i += 8;
-    const [hx, hy] = [w[i + 6], w[i + 7]], x = w[i] + hy * (a.off || 0), y = w[i + 1] - hx * (a.off || 0), q = [0, 1, 2].map((k) => A.up[k] * Math.sqrt(1 - (x * x + y * y) / RE ** 2) + (A.east[k] * x) / RE + (A.north[k] * y) / RE);
+    const a = L.args, m = L.core.m, p = m._oc_range_way_out() / 8, n = m._oc_range_way_out_len(), w = m.HEAPF64.slice(p, p + n), A = siteAxes(37.5, -105.5), S = siteAxes(L.ctx.START.lat, L.ctx.START.lon), site = (v) => [dot(v, S.east), dot(v, S.north), dot(v, S.up)];
     L.until((s) => s.tas > 120 && s.onGround < 0.5, 5); L.core.auto(L.AUTO.off); L.core.read(); L.hold = true;
-    Object.assign(L.core.s, { lat: (Math.asin(q[2]) * 180) / Math.PI, lon: (Math.atan2(q[1], q[0]) * 180) / Math.PI, alt: w[i + 2] + (a.up ?? 120), gear: 0, throttle: 0.55, tas: a.tas ?? 0, mach: (a.tas ?? 0) / 340, qbar: 0.6 * (a.tas ?? 0) ** 2 }); },
-    before: (L, t) => { if (t > (L.args.cut ?? 4)) L.core.s.throttle = Math.max(0, 0.55 - (t - (L.args.cut ?? 4)) * 4); } },
+    let i = 0;
+    L.put = (along) => {
+      while (i < n - 16 && w[i + 13] < along) i += 8;
+      const f = Math.min(1, Math.max(0, (along - w[i + 5]) / (w[i + 13] - w[i + 5]))), at = (k) => w[i + k] + (w[i + 8 + k] - w[i + k]) * f, long = Math.hypot(at(6), at(7)), hx = at(6) / long, hy = at(7) / long, x = at(0) + hy * (a.off || 0), y = at(1) - hx * (a.off || 0), alt = at(2) + (a.up ?? 120);
+      const q = [0, 1, 2].map((k) => A.up[k] * Math.sqrt(1 - (x * x + y * y) / RE ** 2) + (A.east[k] * x) / RE + (A.north[k] * y) / RE), up = site(q), P = scale(up, RE + alt), ahead = site([0, 1, 2].map((k) => A.east[k] * hx + A.north[k] * hy)), fwd = unit(sub(ahead, scale(up, dot(ahead, up)))), v = a.v ?? 0;
+      const [qw, qx, qy, qz] = turnTo(fwd, cross(fwd, up), scale(up, -1)), nowhere = a.nowhere ? 0 : 1;
+      Object.assign(L.core.s, { lat: nowhere * (Math.asin(q[2]) * 180) / Math.PI, lon: nowhere * (Math.atan2(q[1], q[0]) * 180) / Math.PI, alt, siteE: P[0], siteN: P[1], siteU: P[2] - RE, qw, qx, qy, qz, gear: 0, onGround: 0, vs: 0, tas: v, mach: v / 335, qbar: 0.55 * v * v, alpha: v ? 3 : 0, g: 1 });
+    };
+    L.put(a.along ?? 16000); L.core.s.throttle = a.thr ?? 0.55; },
+    before: (L, t) => { const a = L.args, cut = a.cut ?? 4; if (a.v) { L.core.s.t += 1 / 60; L.put((a.along ?? 16000) + a.v * t); } if (a.move) (0, eval)(`(${a.move})`)(L, t); if (t > cut) L.core.s.throttle = Math.max(0, (a.thr ?? 0.55) - (t - cut) * 4); } },
   // down a street: the craft held as it is just off the runway, at 160 m/s, and towers going by on either side; what nerve reads of them made up here as
   // the core works it out (orbit_nerve.h): the nearest solid thing, m off, the way there, m/s past it; and an act called at each it goes by closely
   street: { seconds: 16, start: (L) => { L.until((s) => s.tas > 158 && s.onGround < 0.5, 5); L.core.auto(L.AUTO.off); L.core.read(); L.hold = true; Object.assign(L.core.s, { gear: 0, throttle: L.args.throttle ?? 0.5 });
