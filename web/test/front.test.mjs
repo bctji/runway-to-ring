@@ -42,12 +42,12 @@ test('the title says what this is in a breath, and gives three things to press, 
   const words = (t) => t.replace(/<[^>]+>/g, ' ').trim().split(/\s+/).length;
   const what = html.match(/<p class="what">([^]*?)<\/p>/)[1], ways = [...html.matchAll(/<button type="button" data-first="(\w+)"><b>([^<]+)<\/b><span class="k">([^<]+)<\/span><span class="t">([^<]+)<\/span><kbd>([^<]+)<\/kbd>/g)];
   assert.match(html, /<h1>Runway to Ring<\/h1>/);
-  for (const thing of [/spaceplane/, /runway/, /orbit/, /ring|wheel/i, /[Ff]ly it/]) assert.match(what, thing);
-  assert.deepEqual(ways.map((w) => w[1]), ['tour', 'crew', 'scenes']);
+  for (const thing of [/spaceplane/, /orbit/, /wheel/i, /will not let you crash/, /fly at things/]) assert.match(what, thing);
+  assert.deepEqual(ways.map((w) => w[1]), ['log', 'places', 'tour']);
   // ten seconds at four words a second (chosen: an unhurried reader's pace), the headings and the first way's line with it
   assert.ok(words(what) + ways.reduce((n, w) => n + words(w[2]), 0) <= 45, `${words(what)} words and the ways' names`);
   for (const [, way, , long, short, key] of ways) {
-    assert.equal(key, KEYS[way], `${way}'s key`);
+    assert.equal(key, { log: 'Enter', places: KEYS.scenes, tour: KEYS.tour }[way], `${way}'s key`);
     assert.ok(words(long) <= 14 && words(short) <= 9, `${way}: "${long}", "${short}"`);
   }
 });
@@ -80,7 +80,7 @@ test('the key a button shows gives the same command, and is in the help', () => 
   for (const [c, key] of Object.entries(KEYS)) {
     if (own[c]) assert.equal(key.toLowerCase(), own[c]);
     else if (c === 'sas-next') for (const n of '123456') assert.deepEqual(press(n), [`sas${n - 1}`]);
-    else if (key === 'Shift-C' || key === 'Shift-G' || key === 'Shift-F') assert.deepEqual(press(key.at(-1), { shiftKey: true }), [c]);
+    else if (['Shift-C', 'Shift-F', 'Shift-G', 'Shift-T'].includes(key)) assert.deepEqual(press(key.at(-1), { shiftKey: true }), [c]);
     else assert.deepEqual(press(key === 'Space' ? ' ' : key.length === 1 ? key.toLowerCase() : key), [c], key);
     if (c !== 'sas-next') assert.ok(caps.includes(key), `${key} is not in the help`);
   }
@@ -98,7 +98,7 @@ test('the help is whole: every key that gives a command is on a page, and every 
   }
   assert.ok(gives >= 28, `${gives} keys`);
   for (const p of HELP_PAGES) assert.ok(p.name && p.rows.length >= 4 && p.rows.length <= 9, `${p.name}: ${p.rows.length} rows`);
-  const labels = [...html.matchAll(/data-cmd="[\w-]+"[^>]*>([^<]+)<\/button>/g)].map((m) => m[1]).concat('TOUR', 'START AT', 'AUTOLAND', 'LAND DECK', 'TAKE OFF', 'MAP', 'SOUND', 'STICKS', 'TV', 'FREE');
+  const labels = [...html.matchAll(/data-cmd="[\w-]+"[^>]*>([^<]+)<\/button>/g)].map((m) => m[1]).concat('TOUR', 'THE LOG', 'START AT', 'AUTOLAND', 'LAND DECK', 'TAKE OFF', 'MAP', 'SOUND', 'STICKS', 'TV', 'FREE');
   for (const l of labels.filter((x) => x !== 'HELP')) assert.ok(HELP_TOUCH.some(([k]) => k === l || (/^TIME/.test(l) && /^TIME/.test(k))), `${l} is not in the phone's help`);
 });
 
@@ -286,6 +286,6 @@ test('no title over an address that says where to begin', () => {
   const said = html.match(/if \(\/(.+?)\/\.test\(location\.search\)\)/);
   assert.ok(said, 'the title\'s own script asks the address');
   const where = new RegExp(said[1]);
-  for (const q of ['?at=60', '?scene=orbit', '?challenge=pad', '?tour', '?tour=landing', '?q=low&tour', '?walk=floor', '?sticks', '?bare']) assert.ok(where.test(q), q);
+  for (const q of ['?at=60', '?scene=orbit', '?challenge=pad', '?job=first-light', '?tour', '?tour=landing', '?q=low&tour', '?walk=floor', '?sticks', '?bare']) assert.ok(where.test(q), q);
   for (const q of ['', '?q=low', '?world=roofed', '?date=2026-11-12', '?perf', '?volume=0.5']) assert.ok(!where.test(q), q);
 });

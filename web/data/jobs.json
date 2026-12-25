@@ -1,0 +1,112 @@
+{
+  "nerve": "Nerve is earned near things, and fast. Every different act multiplies it: a gap, a wall, a roof, on edge, hard round.",
+  "radio": {
+    "saved": [
+      "The guard had that one. You live; the points do not.",
+      "That was close, says the computer. It says so every time.",
+      "Something down there would like its paint back.",
+      "It had you, and now you have it. Carry on.",
+      "Nobody saw that. Well. Everybody saw that.",
+      "The computer asks whether you meant to. We said yes."
+    ],
+    "wreck": "We have another one. We have not got another you: come in and have some tea."
+  },
+  "jobs": [
+    {
+      "id": "first-light", "no": 1, "name": "First Light", "where": "Runway 17C, at dawn", "minutes": 4,
+      "scene": "runway", "ready": { "brake": 0, "throttle": 1, "gear": false },
+      "keys": [["S W", "the nose up, down"], ["A D", "lean"]], "touch": "The stick is under your left thumb; the power is up already.",
+      "text": ["Zero-One, good morning; you have the runway, and the whole of Dallas is still asleep.", "Go out low over the towers and through the sound barrier, and see to that."],
+      "asks": [
+        { "must": 0, "ask": "up", "over": 25, "line": "Hold S at the end of the numbers: lift off", "words": "off the runway", "said": "You are off. Come left, toward the Sun: the towers are under it." },
+        { "must": 1, "ask": "pass", "e": 21143, "n": -14922, "u": 150, "within": 460, "line": "Out over the towers, toward the Sun", "words": "over the towers of Dallas", "mark": "Dallas", "said": "Dallas has looked up from its breakfast." },
+        { "must": 1, "ask": "mach", "mach": 1, "line": "And faster than sound: hold = and let it run", "words": "through Mach 1", "said": "That was the sound barrier. They will write to us about that." },
+        { "may": true, "ask": "act", "act": "thread", "times": 1, "words": "between two of the towers, not over them", "said": "Between them? We had said over." },
+        { "may": true, "ask": "act", "act": "bang", "times": 1, "words": "Mach 1 under 300 m, for whoever is not up yet", "said": "Well, that is everybody up." }
+      ],
+      "done": ["Good. Leave it anywhere; somebody will come for it.", "There is a man on a roof down there, dancing.", "Eleven complaints, Zero-One, and one proposal of marriage."]
+    },
+    {
+      "id": "between-appointments", "no": 2, "name": "Between Appointments", "where": "Dallas, late in the afternoon", "minutes": 4,
+      "scene": "streets",
+      "keys": [["S W", "the nose up, down"], ["A D", "lean"], ["=", "power"]], "touch": "The stick is under your left thumb, the power under your right.",
+      "text": ["A man on the fortieth floor holds the paper on your engines and wants to see the number on your side.", "He is free for four minutes: past his window on three sides, near enough to read."],
+      "asks": [
+        { "must": 0, "ask": "gate", "e": 21211, "n": -14913, "u": 112, "way": -7.8, "wide": 40, "high": 42, "line": "Past the fortieth floor, three sides of the tallest tower", "words": "past his window on the east", "mark": "his window" },
+        { "must": 0, "ask": "gate", "e": 21074, "n": -14932, "u": 112, "way": -7.8, "wide": 40, "high": 42, "line": "Past the fortieth floor, three sides of the tallest tower", "words": "on the west", "mark": "his window" },
+        { "must": 0, "ask": "gate", "e": 21151, "n": -14979, "u": 112, "way": 82.2, "wide": 40, "high": 42, "line": "Past the fortieth floor, three sides of the tallest tower", "words": "and on the south", "mark": "his window" },
+        { "keep": true, "ask": "time", "within": 240, "words": "before his next appointment", "lost": "Four minutes are up, and he has gone in to his next appointment" },
+        { "may": true, "ask": "act", "act": "edge", "times": 1, "words": "between two walls on a wing's edge", "said": "On its side, he says. He had to turn his head to read it." },
+        { "may": true, "ask": "bank", "points": 12000, "words": "12,000 of nerve, for the rest of the building", "said": "The whole building is at the windows now." }
+      ],
+      "count": ["One. He has put his glasses on.", "Two. He is reading it out to somebody.", "Three, and he is waving his papers at you."],
+      "left": [[120, "Two minutes. His secretary is looking at the clock."], [30, "Half a minute, Zero-One. He has his hat on."]],
+      "done": ["He says it is a good number, and he will hold on to the paper.", "He would like to know whether you do this on Thursdays.", "He has cancelled the rest of his day."],
+      "gone": "He is free again tomorrow at four."
+    },
+    {
+      "id": "the-milk-run", "no": 3, "name": "The Milk Run", "where": "The Range, on a cold morning", "minutes": 4,
+      "scene": "range",
+      "keys": [["S W", "the nose up, down"], ["A D", "lean"], ["=", "power"]], "touch": "The stick is under your left thumb, the power under your right.",
+      "text": ["There is a hut under the glacier with eleven schoolchildren in it, and no milk.", "Take the gorge and stay down in it: over the ridges the wind would have the crates off you."],
+      "asks": [
+        { "must": 0, "ask": "pass", "e": -736449, "n": 544000, "u": -65636, "within": 280, "line": "Up the valley, along the river, and into the gorge", "words": "into the gorge", "mark": "the gorge", "said": "In you go. It bends, and then it bends the other way." },
+        { "must": 1, "ask": "pass", "e": -738673, "n": 548011, "u": -66105, "within": 250, "line": "Through the gorge, under its walls and round its bends", "words": "round its bends", "mark": "the gorge", "said": "They can hear you already." },
+        { "must": 2, "ask": "pass", "e": -741040, "n": 549358, "u": -66389, "within": 260, "line": "Through the gorge, and out over the lake", "words": "out over the lake", "mark": "the lake", "said": "That is the lake. Left at the end of it, and up." },
+        { "must": 3, "ask": "pass", "e": -749315, "n": 546300, "u": -66953, "within": 110, "fast": -165, "line": "Low and slow past the hut's door: 165 m/s or less", "words": "past the door of the hut, slowly enough", "mark": "the hut" },
+        { "keep": true, "ask": "below", "over": 650, "secs": 5, "words": "down between the mountains", "lost": "Up over the ridges, and the wind has had the crates: there is milk all over the mountain" },
+        { "may": true, "ask": "bank", "points": 6000, "words": "6,000 of nerve on the way", "said": "They are counting your bends on the blackboard." },
+        { "kept": true, "ask": "time", "within": 180, "words": "while it is still cold, in three minutes" }
+      ],
+      "left": [[60, "Two minutes gone. Somebody is laying the table."]],
+      "done": ["It is milk. Mostly.", "They say thank you, and is there any cocoa.", "Eleven white moustaches, Zero-One, and a drawing of you on its way."],
+      "gone": "They are having it on toast instead."
+    },
+    {
+      "id": "house-call", "no": 7, "name": "House Call", "where": "17C to the hub, in one go", "minutes": 9,
+      "scene": "runway", "art": "orbit", "ready": { "brake": 0, "throttle": 1, "gear": false },
+      "keys": [["Space", "the crew, or you"], ["P", "the crew docks"], [".", "time faster"]], "touch": "CREW flies it up and DOCK brings it in; TIME + makes the way shorter.",
+      "text": ["The person behind you is a doctor, and up here is a small boy with a large temperature.", "Runway to hub in one go, and never over three g: the doctor has just had lunch."],
+      "asks": [
+        { "must": 0, "ask": "orbit", "over": 150000, "line": "Up, and into orbit: Space has the crew fly it", "words": "up, and into orbit", "said": "You are up. Quiet, isn't it. The doctor has stopped talking, too." },
+        { "must": 1, "ask": "dock", "speed": 0, "off": 0, "line": "To the hub: P has the crew dock it, and a hand is quicker", "words": "docked at the hub" },
+        { "keep": true, "ask": "load", "most": 3, "words": "never over three g", "lost": "Over three g: the doctor is not well, and now there are two of them" },
+        { "kept": true, "ask": "time", "within": 1500, "words": "before his bedtime, in twenty-five minutes" },
+        { "kept": true, "ask": "hand", "words": "by your own hand, all the way" }
+      ],
+      "left": [[600, "Ten minutes to bedtime. He has asked whether you have a siren."], [120, "Two minutes. He is in his pyjamas."]],
+      "done": ["The doctor is with him. He was only pretending to be asleep.", "The doctor is with him, and he wants to hear about the sound barrier.", "It is a cold. He has your picture over his bed now, crooked."],
+      "gone": "We have sent up some soup. Come and have some yourselves."
+    },
+    {
+      "id": "knock-gently", "no": 8, "name": "Knock Gently", "where": "300 m off the hub", "minutes": 5,
+      "scene": "port",
+      "keys": [["I K", "in, back"], ["J L", "left, right"], ["U M", "up, down"]], "touch": null,
+      "text": ["The night watch has put the kettle on and set the cups out on the table by the port.", "Dock by hand, and dock so that they stay there."],
+      "asks": [
+        { "must": 0, "ask": "dock", "speed": 0, "off": 0, "line": "I in, K back, J L U M across: touch the port in its middle", "words": "docked, by hand" },
+        { "keep": true, "ask": "hand", "words": "by hand all the way", "lost": "The crew has it: this one is knocked on by hand" },
+        { "may": true, "ask": "dock", "speed": 0.12, "off": 0, "words": "touching at 0.12 m/s or less: not a cup moved" },
+        { "kept": true, "ask": "time", "within": 270, "words": "before the kettle boils, in four and a half minutes" }
+      ],
+      "left": [[150, "The kettle is on. No hurry; it is a slow one."], [45, "It has begun to sing."]],
+      "done": ["You are in. One saucer; it was an ugly saucer.", "The spoons moved. The cups did not.", "Nobody in here noticed. That is the most they ever say."],
+      "gone": "Next time, then. The cups will keep."
+    },
+    {
+      "id": "the-quiet-one", "no": 11, "name": "The Quiet One", "where": "12 km from 17C, at dusk", "minutes": 4,
+      "scene": "glide", "ready": { "brake": 1 },
+      "keys": [["S W", "the nose up, down"], ["A D", "lean"], ["G", "the wheels, when you are over the grass"]], "touch": "The stick is under your left thumb, and GEAR puts the wheels down.",
+      "text": ["Something the size of a pea went through your tank up there, and what was in it is a cloud over Louisiana now.", "There is no drive, no second try, and no hurry: bring it down on 17C."],
+      "asks": [
+        { "must": 0, "ask": "land", "from": 0, "to": 3000, "sink": 6, "off": 22, "line": "Glide it in, and stop on 17C: G puts the wheels down", "words": "down on 17C, and stopped", "mark": "17C", "at": [0, -450, 2], "lost": "Down, and in one piece, but that is not runway 17C" },
+        { "keep": true, "ask": "hand", "words": "by hand", "lost": "There is nothing in the tank for a crew to fly with" },
+        { "may": true, "ask": "land", "from": 0, "to": 3000, "sink": 1.5, "off": 22, "tell": "sink", "words": "at 1.5 m/s or less" },
+        { "may": true, "ask": "land", "from": 300, "to": 600, "sink": 6, "off": 5, "tell": "off", "words": "300 to 600 m down it, and on the line" }
+      ],
+      "after": [[14, "It wants to fly, with or without a drive. Let it."], [60, "We have turned the radio down, so as not to disturb."]],
+      "done": ["Down. Somebody is coming out to you with a rope.", "Down, and not a sound. The fire engine has gone home to bed.", "They have found the pea. It is on the mantelpiece."],
+      "gone": "You are down, and that is the main thing. It is a long walk home, though."
+    }
+  ]
+}

@@ -305,6 +305,20 @@ bool seaRises(V3 place, double within, double t) {
     return std::fabs(aside) < OC_GREAT_GONE_M + within && along > from - 4.5 * std::fmax(k.back, then.back) - within && along < to + long_ + within;
 }
 
+bool seaCrest(const State& s, double* away, double* high) {
+    if (!s.sea.wave) return false;
+    const double t = timeOf(s);
+    const Great k = greatNow(t);
+    const V3 place = earthFixed(s.r, t);
+    if (!k.on || !over(place, 0)) return false;
+    double x, y, along, aside;
+    onLevel(place, &x, &y);
+    alongShoreward(x, y, &along, &aside);
+    *away = along - k.crest - ahead(aside);
+    *high = norm(place) - RE - level(x, y, t);
+    return std::fabs(aside) < OC_GREAT_FULL_M;
+}
+
 bool seaTakes(const State& s) {
     const double t = timeOf(s), high = norm(s.r) - RE;
     if (high > seaMost() + HULL_OUT) return false;

@@ -135,7 +135,13 @@ export async function play({ page = PAGE, query = '', q = 'low', size = [1366, 6
     },
     // a thumb that stays down and moves: thumb('touchStart', x, y), 'touchMove', and 'touchEnd'
     thumb: (type, x = 0, y = 0) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y, id: 1 }] }),
-    async start(place) { await p.keyboard.press('\\'); await run(0.2); await p.keyboard.press(String(place)); await run(0.6); },   // START AT, by a card's number
+    async start(place) {                                                       // free flight, by a card's number: \ opens the menu where it was left, and C turns its pages
+      await p.keyboard.press('\\');
+      await run(0.2);
+      for (let i = 0; i < 2 && !(await p.evaluate(() => document.querySelector('#scenes .tabs [aria-selected="true"]').textContent === 'FREE FLIGHT')); i++) await p.keyboard.press('c');
+      await p.keyboard.press(String(place));
+      await run(0.6);
+    },
     // the page's time passes until a test holds: an expression of o (orbitSketch), s (the readouts), c (the core); at most sec
     async until(test, sec = 60, step = 0.25) {
       for (let t = 0; t < sec; t += step) {

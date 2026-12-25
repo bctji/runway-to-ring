@@ -113,7 +113,7 @@
   @media (max-height: 600px) { #buttons, #buttons .group { gap: 3px; } #buttons .group { padding: 5px; } #buttons .group::before { display: none; } #buttons button { min-height: 23px; padding-top: 3px; padding-bottom: 3px; } }
   /* a crew flying and no hand on anything: the panels step back from the picture, and are there again at a touch (front-view.js, quiet) */
   #buttons, #readouts, .mark { transition: opacity 0.18s; }
-  body.quiet #buttons, body.quiet #readouts, body.quiet .mark { opacity: 0; transition: opacity 1.4s; }
+  body.quiet #buttons, body.quiet #readouts, body.quiet .mark, body.alone #buttons { opacity: 0; transition: opacity 1.4s; }
   #touch { display: none; }
   #stick { position: absolute; left: var(--edge-l); bottom: var(--edge-b); width: 128px; height: 128px; border-radius: 50%;
     border: 1px solid var(--line); background: var(--glass); pointer-events: auto; touch-action: none; }
@@ -154,7 +154,7 @@
     #buttons.open .group:not(.bare)::before { display: none; }
   }
   /* the view alone (front-view.js, clear): what the page says is left, and the pages that open over everything */
-  body.clear #hud > :not(#say, #scenes, #sticks, #help, #score, #replay) { visibility: hidden !important; }
+  body.clear #hud > :not(#say, #scenes, #sticks, #help, #score, #ending, #replay) { visibility: hidden !important; }
   @media (pointer: coarse) and (orientation: landscape) { #say { top: calc(var(--edge-t) + 62px); left: auto; right: var(--edge-r); transform: none; max-width: 46vw; } body.tasked #say { top: calc(var(--edge-t) + 118px); } }   /* beside the numbers, off the craft; under a challenge's */
   @media (max-width: 520px) {
     #statusline { font-size: 12px; }
@@ -242,11 +242,11 @@
 </div>
 <div id="first" role="region" aria-label="What this is">
   <h1>Runway to Ring</h1>
-  <p class="what">A spaceplane takes off from a runway in Dallas like an aeroplane, climbs to orbit, and lands on the inside of a turning wheel ten kilometres across. Fly it, or watch it flown.</p>
+  <p class="what">You fly Zero-One, the one spaceplane of a town inside a wheel in orbit. It turns like a fighter, stands in the air like a hummingbird, and will not let you crash: fly at things.</p>
   <div class="ways">
-    <button type="button" data-first="tour"><b>Watch it flown</b><span class="k">Out to the Ring and home again in twelve minutes, told as it goes</span><span class="t">To the Ring and home, told as it goes</span><kbd>0</kbd></button>
-    <button type="button" data-first="crew"><b>Take the controls</b><span class="k">The runway is yours: hold the&nbsp;=&nbsp;key for power, S to lift off</span><span class="t">THR up for power, the stick back to lift</span><kbd>Space</kbd></button>
-    <button type="button" data-first="scenes"><b>Start somewhere else</b><span class="k">Over Dallas, in the mountains, at the Ring: twelve places to begin</span><span class="t">Twelve places, from Dallas to the Ring</span><kbd>\</kbd></button>
+    <button type="button" data-first="log"><b>Fly the first job</b><span class="k">First Light: off the runway at dawn, low over Dallas, through the sound barrier</span><span class="t">First Light: off the runway at dawn</span><kbd>Enter</kbd></button>
+    <button type="button" data-first="places"><b>Free flight</b><span class="k">The runway, the city, orbit, inside the wheel: begin where you like</span><span class="t">Begin where you like, nothing asked</span><kbd>\</kbd></button>
+    <button type="button" data-first="tour"><b>The tour</b><span class="k">Out to the Ring and home again in twelve minutes, told as it goes</span><span class="t">To the Ring and home, told as it goes</span><kbd>0</kbd></button>
   </div>
   <p class="wait">Loading…</p>
 </div>
@@ -256,7 +256,7 @@
   // chosen meanwhile is remembered and taken once it has (hud.js, ready).
   (function () {
     var first = document.getElementById('first');
-    if (/[?&](at|scene|challenge|tour|walk|sticks|bare)\b/.test(location.search)) { first.remove(); return; }
+    if (/[?&](at|scene|challenge|job|tour|walk|sticks|bare)\b/.test(location.search)) { first.remove(); return; }
     document.body.classList.add('first');
     function ask(way) {
       if (!way || first.dataset.ready) return;
@@ -264,7 +264,7 @@
       first.dataset.asked = way;
     }
     first.addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('button'); ask(b && b.dataset.first); });
-    addEventListener('keydown', function (e) { ask({ 0: 'tour', ' ': 'crew', '\\': 'scenes' }[e.key]); });
+    addEventListener('keydown', function (e) { ask({ 0: 'tour', ' ': 'crew', '\\': 'places', Enter: 'log' }[e.key]); });
   })();
 </script>
 <!--SCRIPTS-->
