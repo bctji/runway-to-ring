@@ -1371,6 +1371,12 @@ void guardPilot(State& s, const Local& L, double* throttle) {
         pilotFlies(s, L, throttle);
         return;
     }
+    // And a hover that holds, watched beside a wall in fast air (silentFor), is taken only while the guard has a way out of its own: where it has none already,
+    // the hover's hold is the better of the two. (Taken there all the same, it was stood on its drive into the ridge: the same attack, flown again.)
+    if (hoverKeepsClear(s) && !good(now.look, a, floor)) {
+        pilotFlies(s, L, throttle);
+        return;
+    }
     k.hopeless = !good(now.look, a, floor);
     take(s, now.look.kind == SLOW ? judge(b, a, 1e9, true) : now);
     guardFly(s, L, throttle);

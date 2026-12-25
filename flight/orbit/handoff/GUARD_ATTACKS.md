@@ -140,3 +140,34 @@ from the glide's and the final's start points, calm hands and free: 12 of 12; fl
 - Not done: GS10.
 - `ring_guard.cpp` was not touched. `attack ring`: 117 and 109 flights from the Ring's five start points, none wrecked, with propellant or without.
 - `begin.nothing_of_this_earths_in_the_way` was red before anything here was changed (it wants a mountain over 2,000 m where it looks, and finds 1,664 m).
+
+## 7 · On the line at d9e5ac50: the hover's hands, flown for longer
+
+The integrating session found `places range 40024 40025 child`: a hover that holds, walked by the stick into the gorge's wall in 35 m/s of air, the guard silent.
+It wrecks on this lane's own head too. Flown for longer with the hover's hands it is not one flight but a kind, and most of it is the hover's own.
+
+What was changed, and what each change does by measurement:
+
+- `hover.cpp`, `sees`: sinking and driven at rising ground the hover eases its sink by how fast that ground closes on it (the sink and the rise together, against
+  what the drive stops in the room left), not by the room under it alone. Ground steeper than a slope is still a wall, and kept off as one.
+- `guard.cpp`, `silentFor`, `wallBeside`: beside steep ground (within 40 m, 8 m higher than what is under it, reaching the craft's height) in air faster than
+  20 m/s, a hover that holds is watched as a pilot is. And in `guardPilot`: it is taken only while the guard has a way out of its own; where its own look is
+  already hopeless the hover is left to hold. (Without that, flown again, the guard took one such hover and stood it into a ridge: child #70798.)
+- Test `hover.blown_at_a_wall`: 30 flights of 75 s of any keys on the hover in the gorge in the strongest wind there is. Neither change: 2 wrecked. The
+  guard's alone: 1. The hover's alone: 1. Both: 0. All 30 of the hover's tests pass.
+
+Tried and taken out again: watching the hover whenever the ground closes fast (3 of 30 wrecked, and two of the hover's tests red); watching it beside a wall from
+8 m/s of air (`hover.beside_a_cliff`: the guard took it and met the cliff). The guard's own way out, up and away on the drive, is a poorer one beside a wall
+than the hover's hold: it keeps 3 m and more where the hover works at 2.4.
+
+**Not mended: #40024 itself.** With the last form of the rule it wrecks again (with the rule's first form it did not, and #70798 did). And flown for longer:
+
+| hand | place | flown | wrecked, propellant | which |
+|---|---|---|---|---|
+| hover | the Range | 1,011 | 4 | #50323, #50362, #60404: the hover holding or settling, **in still air**, 5 to 11 m/s, a wing into a wall of rock; #50203: the guard itself, easing out at 56 degrees of pitch in a gale |
+| child | the Range | 534 | 1 | #70798 (the guard's rule in its first form; gone with the second) |
+| hover | Dallas | 1,266 | 1 (and 1 in the reserve) | #50341: the hover holding 5.5 m from a tower, blown and pushed in at 2.5 m/s in 10 to 19 m/s of air |
+
+(Those runs were flown on the rule's first form.) The three in still air and #50341 wreck the same without anything of this section: they are the hover's keeping
+off a wall, which lets a wing reach one where the rock stands steeper than a slope, and they were there before; the hover's own test flies 14 flights and
+meets none. That is `pushedOff`, `stopsClear` and `nearOf` in hover.cpp, and wants its owner or a lane of its own.
