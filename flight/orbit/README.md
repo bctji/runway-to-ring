@@ -2241,29 +2241,34 @@ between frames, and asked for while the Ring is still 300 km off, or the rooms' 
 | the hub's lobby | near-silence: its vents, the wheel, no town |
 | the hatch | its latches, the seal's breath, its weight swinging shut, going in and coming back aboard |
 
-**The mountains** (`orbit_range.h`, `web/src/sound-range.js`). The core has the Way through them, a place every twenty-five metres: from the nearest, how high the walls stand, how wide the
-floor is and how far one is off its middle, one knows how far off either wall is. In the gorge, ten kilometres of it, each sends the drive back as late as it is far, 1.04 s in the middle 120 m up, half a second from
-the one and a second and a half from the other by a wall, and on its own hand; and what has come back from the one goes over to the other, a little duller each time. So a drive stopped there goes on for five
-seconds, from −25 LUFS by way of −30, −37 and −41, a step a second, where in the broad valley it is gone in half of one. Another part's sound goes into the same walls by `engine.valley`: a boom's, which then rolls. The
-river is as white as it falls: hardly heard in the broad valley, a rush in the gorge, loudest where it comes down from the glacier, and still on the lake. Where the Way's water comes down more than twenty metres from one place to the next there are falls: from far off their weight alone, white at
-their foot, by how near and on which side (the core of 24 December has none yet; they are found by themselves when it does).
+**The mountains** (`orbit_range.h`, `web/src/sound-range.js`). A steady roar thrown back is a steady roar, and nobody hears it: what one hears of a gorge in flight is that its walls are not flat. A face
+of rock that stands square to one's way throws the drive's sound straight back, and the next, turned a little, throws it elsewhere. So the rock on either side, level with the craft, is looked for in the
+core's own ground and kept hold of, a dozen of its heights a frame. Each side answers as late as it is far, 1.04 s in the gorge's middle 120 m up, and the stronger the squarer its face there stands: two
+or three go by in a second at 165 m/s, each side at its own time. Flown through at that speed by the core's own pilot, at some 45 % throttle, the gorge is up to 2.5 dB louder than the same flight with no mountains
+about, behind the craft and aboard, and left and right swing against each other by 2.2 dB where without it by 0.7. How strongly rock answers is chosen, and more than it would in truth; past Mach 1 nothing comes after one. What has come
+back from the one side goes over to the other, a little duller each time: from a craft that hangs there a drive that is stopped goes on for five seconds, from −24 LUFS down to −43, where in the broad valley it is gone in one. Another
+part's sound may be led into the same walls (`engine.valley`); none is yet. The river is as white as it runs steep: hardly heard in the broad valley, a rush in the gorge, loudest where it comes down from the
+glacier, still on the lake, and none over the pass. Where the Way's water comes down more than twenty metres from one place to the next there are falls: from far off their weight alone, white at their foot, by how near and
+on which side (the core of 24 December has none yet; they are found by themselves when it does). The core unpacks its mountains when it is first asked for any of them, 0.3 s of work, 0.9 s on a machine four times slower:
+the sound does not ask before the craft is within sixty kilometres of their middle, nor the music before six hundred, by when the page has had them made.
 
 **The Gulf, and the great wave** (`orbit_sea.h`, `web/src/sound-sea.js`). Low over the water there is its swell, hissing as it runs back, by the very waves that are solid under one. The great
 wave is heard by what stops. It is told by the seconds until its crest is over one; from beside a craft that stands on the platform with its drive stopped, the loudness of three seconds, LUFS at the page's volume:
 
 | s before | what is heard | outside | aboard |
 |---|---|---|---|
-| over 160 | the swell about the legs | −44 | −42, its own fans |
-| 160 to 112 | it dies away; and then for some seconds nothing at all | −51 | −42 |
-| 104 to 48 | a note under hearing, 24 Hz and very slowly rising, that beats against itself every few seconds: felt first, and stronger by twenty-three decibels in a minute. A small loudspeaker cannot give it, so its sixth to eleventh overtones go with it, softly, and in them an ear finds the note that is not there | −50 to −42 | −42 to −39 |
-| 48 to 22 | the water going down the platform's legs, as fast as the core has it sink, sixteen metres in half a minute and fastest at 28 s; the steel groaning as it is left to carry itself | −31 | −33 |
+| over 160 | the swell about the legs | −45 to −42 | −42, its own fans |
+| 160 to 112 | it dies away; and then for some seconds nothing at all | −54 | −42 |
+| 104 to 48 | a note under hearing, 24 Hz and very slowly rising, that beats against itself every few seconds: felt first, and stronger by twenty-three decibels in a minute. A small loudspeaker cannot give it, so its sixth to eleventh overtones go with it, softly, and in them an ear finds the note that is not there | −53 to −42 | −42 to −39 |
+| 48 to 23 | the water going down the platform's legs, as fast as the core has it sink, sixteen metres in half a minute and fastest at 28 s; the steel groaning as it is left to carry itself | up to −27 | up to −32 |
 | 22 | it turns: a hush | | |
-| 21 to 8 | the water coming up again, slower | −31 to −25 | −31 to −27 |
-| 4.5 | the platform goes, all at once | | |
-| 8 to 0 | the wave: a roar that opens as the hill climbs, a hundred metres in seven seconds | −17.7 | −20 |
-| after | water running off what is left, and in a minute the sea again | | |
+| 21 to 8 | the water coming up again, slower | up to −24 | up to −27 |
+| 5 | the platform goes, all at once, and the craft with it. The wave does not stop for a wreck, and a wreck has no wall against it | −20 | −20 |
+| 4 to −4 | it: a roar, a hundred metres in seven seconds, and for some eight of them dull, for the water is over one's head | −18.3 | −18.2 |
+| after | it opens as the back of the hill goes by, water running off what is left; in half a minute −40, and in a minute the sea again | | |
 
-A smooth hill of water is all but silent in truth: its roar and its low note are chosen. When the water sinks and climbs, and how fast, is the core's.
+A smooth hill of water is all but silent in truth: its roar and its low note are chosen. When the water sinks and climbs, and how fast, is the core's. Where the wave breaks, over the shoals and up the
+beach, it is another thing: a line of white water twenty-odd metres high, slower and slower, heard from five kilometres off.
 
 **The score** (`web/src/score.js`, `score-play.js`, `score-view.js`; MUSIC, or Shift-Y) is a quiet one, composed as the flight goes and never
 twice the same but by the same flight. It is off until asked for, and on in the tour unless put off. No tune is written down: chords
