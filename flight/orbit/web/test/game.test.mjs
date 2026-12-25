@@ -13,10 +13,10 @@ import { bodyAxes } from '../src/frames.js';
 import { DECK_OUT } from '../src/deck-hud.js';
 import { DOCK_OUT } from '../src/dock-hud.js';
 import { ACT, ACTS, CALLS_OUT, DONE_OUT, END, NERVE, NERVE_NO, NERVE_OUT, NerveNews, actWords, keepBest, loadBest, points } from '../src/game-nerve.js';
-import { ASKS, FIELDS, JOB, JOBS, JOB_OUT, JOB_ROWS_OUT, KEPT, MARKS, RADIO, ROWS, WAYS, aheadWords, beginJob, gotWords, jobOf, keepDone, lapClock, lineOf, loadLog, nerveOf, nextJob, readLog, rowOf, saidOf } from '../src/game-jobs.js';
+import { ASKS, FIELDS, JOB, JOBS, JOB_OUT, JOB_ROWS_OUT, KEPT, MARKS, RADIO, ROWS, STONES_MOST, WAYS, aheadWords, beginJob, gotWords, jobOf, keepDone, lapClock, lineOf, loadLog, nerveOf, nextJob, readLog, rowOf, saidOf } from '../src/game-jobs.js';
 import { EVERY, Lap, ahead, keepGhost, keyOf, loadGhost, packed, poseOf, unpacked } from '../src/game-ghost.js';
 import { Radio } from '../src/game-radio.js';
-import { WAVE_EYE, moments, reelOf, waveEyeOf } from '../src/game-reel.js';
+import { STONE_EYE, WAVE_EYE, moments, reelOf, stoneEyeOf, waveEyeOf } from '../src/game-reel.js';
 import { JOB_HOURS, hourOf, jobHour } from '../src/hours.js';
 import { HOVER, HOVER_OUT } from '../src/hover-hud.js';
 import { HELP_PAGES } from '../src/input.js';
@@ -25,6 +25,7 @@ import { RIG, RIG_OUT } from '../src/rig-shape.js';
 import { RING_AIR_OUT } from '../src/ring-air.js';
 import { floorOf } from '../src/ring-fly.js';
 import { SCENE, handsFor } from '../src/scenes-cards.js';
+import { AIMED, BELLS, DRIVE, STONES_OUT, aimOff, comeAt, hintKeys, stoneHint } from '../src/stones-shape.js';
 import { SEA_OUT } from '../src/sea-level.js';
 import { SHIP_OUT } from '../src/ship-shape.js';
 import { alongLine, floorHand, holdHand, hoverer, ontoLine, player, racer } from './player.mjs';
@@ -128,6 +129,11 @@ test('jobs.json is whole, its words are few, and a job that asks for what there 
   assert.throws(but((j) => { j.left = [[5, 'Soon.']]; }), /no time to be left/);
   assert.throws(but((j) => { j.musik = 1; }), /has no "musik"/);
   assert.throws(but((j) => { j.asks[1].hover = 'Down'; }), /hover: the line/);
+  assert.throws(but((j) => { j.view = 'map'; }), /its view is the chase or the cockpit/);
+  assert.throws(but((j) => { j.stones = { many: 3, soon: 400, apart: 40, seed: 1 }; }), /nothing to do about them/);
+  assert.throws(but((j) => { j.asks[0] = { must: 0, ask: 'stones', clear: 150, line: 'l', words: 'w', lost: 'x' }; }), /none come/);
+  assert.throws(but((j) => { j.asks[0] = { must: 0, ask: 'stones', clear: 150, line: 'l', words: 'w', lost: 'x' }; j.stones = { many: 5, soon: 400, apart: 40, seed: 1 }; }), /its stones: so many, 1 to 4/);
+  assert.throws(but((j) => { j.asks[0] = { must: 0, ask: 'stones', clear: 150, line: 'l', words: 'w' }; j.stones = { many: 3, soon: 400, apart: 40, seed: 1 }; }), /nothing to say when it is broken/);
   assert.equal(readLog({ jobs: [(() => { const j = structuredClone(good); j.asks[0].hover = 'Down'; return j; })()] })[0].asks[0].hover, 'Down');
   assert.throws(but((j) => { j.asks.push({ keep: true, ask: 'time', within: 5, words: 'soon' }); }), /nothing to say when it is broken/);
   assert.throws(() => readLog({ jobs: [good, good] }), /twice/);
@@ -200,6 +206,15 @@ test('with all aboard the eye goes round to the wave: shoreward of the craft and
   assert.ok(Math.abs(dot(sub(waveEyeOf(high, up, shore, { climbed: 70, rise: 1 }).eye, high), up) - WAVE_EYE.over) < 0.05 && WAVE_EYE.risen > 0 && WAVE_EYE.rises < 5);
 });
 
+test('with the bells at a stone the eye is beyond the craft from it: the stone in the middle of the picture, the craft before it and not over it', () => {
+  const P = [100, 200, 300], stone = [100, 200 + 150, 300 + 40], up = [0, 0, 1], e = stoneEyeOf(P, stone, up), sub = (a, b) => a.map((x, i) => x - b[i]), dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], len = (a) => Math.hypot(...a);
+  const looks = sub(e.target, e.eye), toCraft = sub(P, e.eye), off = Math.acos(dot(looks, toCraft) / (len(looks) * len(toCraft))) * 180 / Math.PI;
+  assert.deepEqual(e.target, stone);
+  assert.ok(len(looks) > len(sub(stone, P)) + 0.9 * STONE_EYE.back, 'the craft is between the eye and the stone');
+  assert.ok(off > 8 && off < 30 && len(toCraft) > 25 && len(toCraft) < 40, `the craft ${off.toFixed(0)} degrees from the stone in the picture, ${len(toCraft).toFixed(0)} m from the eye`);
+  assert.ok(Math.abs(len(e.up) - 1) < 1e-9 && Math.abs(dot(e.up, looks)) / len(looks) < 0.2 && dot(e.up, up) > 0.9);
+});
+
 test('the line of a thing to do: its own, another once the hover holds, and that its place is behind a craft that would fly there backward', () => {
   const job = jobOf('twenty-seconds'), j = { next: 1, settled: 0, stage: 0, t: 30 }, rows = { stands0: 0, got0: 0 };
   assert.match(lineOf(job, j, rows, { eta: 170 }), /^6 to hover, a kilometre before the platform · the wave in 2:50$/);
@@ -207,6 +222,43 @@ test('the line of a thing to do: its own, another once the hover holds, and that
   assert.match(lineOf(job, j, rows, { hover: true, behind: true }), /^The deck is behind you: Q or E turns the nose$/);
   assert.match(lineOf(job, j, rows, { hover: true, behind: true, coming: 2 }), /^Stand still · 0 of 9 aboard$/);
   assert.ok(lineOf(job, j, rows, { hover: true, behind: true, eta: 100 }).length <= 70);
+});
+
+test('the stones\' readouts are orbit_stones.h\'s, and the hint under the line goes by where the craft is with the next of them', () => {
+  const h = header('orbit_stones.h'), fields = names(h, 'OC_STONE_E', 'OC_STONE_FIELDS').map((n) => camel(n.replace('STONE_', ''))), most = number(h, 'OC_STONES');
+  assert.deepEqual(STONES_OUT, [...names(h, 'OC_STONES_N', 'OC_STONES_HEAD').map((n) => camel(n.replace('STONES_', ''))), ...Array.from({ length: most }, (_, i) => fields.map((f) => `${f}${i}`)).flat()]);
+  assert.equal(STONES_MOST, most);
+  assert.ok(Math.abs(DRIVE - 1.2 * 60000 * 9.80665) < 1 && /T_MAX = 1\.2 \* \(M_DRY \+ M_PROP0\) \* G0/.test(header('internal.h')), 'the drive is the core\'s');
+  // the craft at the site's middle, its nose east; a stone east of it, or west
+  const s = (sas, more = {}) => ({ sas, mass: 34000, throttle: 0, siteE: 0, siteN: 0, siteU: 0, qw: 1, qx: 0, qy: 0, qz: 0, ...more }), k = (more) => ({ next: 1, e0: 600, n0: 0, u0: 0, radius0: 5, range0: 600, closing0: 2, push0: 0, miss0: 0, ...more });
+  assert.equal(aimOff(k({}), 0, s(0)), 0);
+  assert.equal(Math.round(aimOff(k({ e0: -600 }), 0, s(0))), 180);
+  assert.equal(stoneHint({ next: 0 }, s(0), SAS), '');
+  assert.match(stoneHint(k({}), s(SAS.hold), SAS), /^4: the nose at the next stone$/);
+  assert.match(stoneHint(k({ e0: 0, n0: 600 }), s(SAS.target), SAS), /^the nose is coming round to it: wait$/);
+  assert.match(stoneHint(k({}), s(SAS.target), SAS), /^Z: go, to 34 m\/s · 2$/);
+  assert.equal(comeAt(600), (600 - 30) / 17);
+  assert.match(stoneHint(k({ closing0: 33 }), s(SAS.target, { throttle: 1 }), SAS), /^X 3: fast enough; turn the bells to it$/, 'the drive pushes on a little after the lever is shut, and its lever stays where it is put');
+  assert.match(stoneHint(k({ closing0: 20 }), s(SAS.target, { throttle: 1 }), SAS), /^Z: go/);
+  assert.match(stoneHint(k({ closing0: 30 }), s(SAS.retrograde), SAS), /^the bells are coming round to it: wait$/);
+  assert.match(stoneHint(k({ closing0: 30 }), s(SAS.retrograde), SAS, { lever: 1 }), /^X: shut the drive · the bells are coming round to it: wait$/);
+  const west = { e0: -600 };   // the bells at it now
+  assert.match(stoneHint(k({ ...west, closing0: 30 }), s(SAS.retrograde), SAS), /^the bells are at it · Z when near: 1[0-9] s$/);
+  assert.match(stoneHint(k({ ...west, closing0: 30, range0: 60 }), s(SAS.retrograde), SAS), /^Z, now: brake in its face · keep it on past the stop$/);
+  assert.match(stoneHint(k({ ...west, closing0: 9, range0: 30, e0: -30, n0: 20 }), s(SAS.retrograde, { throttle: 1 }), SAS), /^Z, now: brake/, 'a stop begun is seen through, wherever the bells have swung to');
+  assert.match(stoneHint(k({ ...west, closing0: -3, range0: 30, push0: 0.05 }), s(SAS.retrograde, { throttle: 1 }), SAS), /^Z: keep it on, it is going$/);
+  assert.match(stoneHint(k({ ...west, closing0: -3, range0: 40, push0: 0.03, miss0: 180 }), s(SAS.retrograde, { throttle: 1 }), SAS), /^X 4: it is off/);
+  assert.match(stoneHint(k({ ...west, closing0: -40, range0: 90 }), s(SAS.retrograde, { throttle: 1 }), SAS), /^X 4: it is off/);
+  assert.match(stoneHint(k({ ...west, closing0: 3, range0: 900 }), s(SAS.retrograde), SAS), /^4: too slow to brake at; the nose at it$/);
+  assert.match(stoneHint(k({}), s(SAS.target), SAS, { touch: true }), /^THR up: go/);
+  assert.match(stoneHint(k({ closing0: 33 }), s(SAS.target, { throttle: 1 }), SAS, { touch: true }), /^THR down, HOLD: retrograde: fast enough/);
+  assert.deepEqual([hintKeys('X 3: fast enough'), hintKeys('Z, now: brake'), hintKeys('the bells are at it · Z when near: 12 s'), hintKeys('X: shut the drive · wait'), hintKeys('4: the nose')], [['X', '3'], ['Z'], [], ['X'], ['4']]);
+  for (const sas of [SAS.hold, SAS.target, SAS.retrograde]) for (const closing0 of [-50, -5, 0.5, 8, 45]) for (const range0 of [10, 90, 900]) for (const throttle of [0, 1]) for (const e0 of [600, -600]) for (const touch of [false, true]) {
+    const w = stoneHint(k({ closing0, range0, e0 }), s(sas, { throttle }), SAS, { touch });
+    assert.ok(w.length > 8 && w.length <= (touch ? 78 : 62) && !/NaN|undefined|-\d/.test(w), w);
+    if (!touch && throttle) assert.ok(/^[XZ]/.test(w), `the drive is on, and the line does not say what of it: ${w}`);
+  }
+  assert.ok(AIMED < BELLS && BELLS <= 25);
 });
 
 // ---- flown ---------------------------------------------------------------------------------------------------------------
@@ -227,6 +279,7 @@ async function core() {
   c.addBlock('hover', '_oc_hover_out', '_oc_hover_out_len', HOVER_OUT);
   c.addBlock('ship', '_oc_ship_out', '_oc_ship_out_len', SHIP_OUT);
   c.addBlock('ringAir', '_oc_ring_air_out', '_oc_ring_air_out_len', RING_AIR_OUT);
+  c.addBlock('stones', '_oc_stones_out', '_oc_stones_out_len', STONES_OUT);
   return c;
 }
 const D = Math.PI / 180, clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
@@ -337,6 +390,30 @@ const PLAYERS = {
     h.roll = moves ? tap(e * Math.cos(a) - n * Math.sin(a), H.right) : 0;
     h.throttle = m.hover === 3 ? (c.sea.over < 170 && !(bold && c.sea.waveEta > 15.5) ? 1 : 0.5) : (m.hover === 2 && !(r.onDeck > 0.5)) || (bold && moves && far < 400 && r.above > 14) ? 0 : 0.5;   // the lever: up, down, and its middle
   },
+  // the core's own way (test_stones.cpp), by the readouts: the nose at the next stone (4); when it has stopped turning, the drive until it comes at it as fast as the way
+  // left allows, five seconds at the most; the bells to it (3); the drive again from where that just stops the craft, and kept on past the stop until the stone is off
+  stones: ({ c, s, h, m }) => {
+    const k = c.stones, next = Math.round(k.next) - 1, t = s.t;
+    (m.hints ??= new Set()).add(stoneHint(k, s, SAS).replace(/[\d.]+( m\/s| s)?/g, 'n'));
+    h.throttle = 0;
+    if (next < 0) return;
+    const range = k[`range${next}`] - 18.3, closing = k[`closing${next}`], push = DRIVE / s.mass, aim = aimOff(k, next, s), turns = m.aim === undefined ? 99 : Math.abs(aim - m.aim) / Math.max(1e-3, t - m.t);
+    Object.assign(m, { aim, t });
+    if (next !== m.was) Object.assign(m, { was: next, stage: 0, since: t });
+    const want = comeAt(range), about = () => { m.stage = 2; c.sas(SAS.retrograde); m.passes = (m.passes || 0) + 1; };
+    if (m.stage === 0) {
+      if (closing > 0.8 * want) about();
+      else if (Math.round(s.sas) !== SAS.target) c.sas(SAS.target);
+      else if (t - m.since > 1 && turns < 1.2) Object.assign(m, { stage: 1, since: t });
+    } else if (m.stage === 1) {
+      h.throttle = closing < want ? 1 : 0;
+      if (closing >= want || t - m.since > 5) about();
+    } else {
+      if (m.stage === 2 && aim > 168 && range < (closing * closing) / (2 * 0.92 * push) + 14 + 0.4 * closing) m.stage = 3;
+      if (m.stage === 3) { const off = closing <= -34 || (closing <= 0 && k[`miss${next}`] > 170); h.throttle = off ? 0 : 1; if (off) m.was = -1; }
+      if (m.stage === 2 && closing < 1) m.was = -1;   // past it: again
+    }
+  },
   // the glide: the nose where it keeps the speed, what is too high flown off from side to side across the line, then the gear, a flare and the brakes
   'the-quiet-one': ({ s, h, m }) => {
     const c = Math.cos(0.3 * D), n = Math.sin(0.3 * D), along = -(s.siteN * c + s.siteE * n), off = -(s.siteE * c - s.siteN * n);
@@ -416,6 +493,21 @@ test('Twenty Seconds beautifully: down soon, and up only as the wave is there', 
   t.diagnostic(`${saidOf(job, r.j)}: ${job.asks.map((q, i) => `${r.stands[i] > 0 ? '+' : '-'} ${q.words} ${gotWords(q, r.got[i], c.ret)}`).join(' | ')}; saved ${r.saved}`);
   assert.equal(r.now, JOB.done, saidOf(job, r.j));
   assert.equal(r.mark, 3);
+});
+
+test('Stones by one who does only what stands under the line: the keys it begins with, and hands off when it begins with none', { skip: noCore }, async (t) => {
+  const c = await core(), job = jobOf('stones'), seen = new Set();
+  const r = await flyJob(c, job, ({ s, h }) => {
+    const hint = stoneHint(c.stones, s, SAS, { lever: h.throttle }), keys = hintKeys(hint);
+    seen.add(hint.replace(/[\d.]+( m\/s| s)/g, 'n').replace(/· \d+$/, '· n'));
+    if (keys.includes('Z')) h.throttle = 1;   // the lever stays where a key has put it
+    if (keys.includes('X')) h.throttle = 0;
+    if (keys.includes('4') && Math.round(s.sas) !== SAS.target) c.sas(SAS.target);
+    if (keys.includes('3') && Math.round(s.sas) !== SAS.retrograde) c.sas(SAS.retrograde);
+  });
+  t.diagnostic(`${saidOf(job, r.j)}: ${(r.got[2] / 1000).toFixed(1)} t left, touched ${c.stones.touched}; ${[...seen].join(' > ')}`);
+  assert.equal(r.now, JOB.done, saidOf(job, r.j));
+  assert.ok(r.j.t < job.minutes * 60 && c.stones.touched === 0 && seen.size >= 7);
 });
 
 // Somebody who has not flown it: the hover asked for where the line says, or sooner or later than that; then the keys held by the ring on the deck, coarse and late; − down;
@@ -632,6 +724,10 @@ test('left alone, each that can be lost is lost, and says why in a sentence', { 
   assert.match(saidOf(jobOf('between-appointments'), r.j), /^Four minutes are up/);
   const s = await flyJob(c, jobOf('knock-gently'), ({ s }) => { if (s.t > 1102) c.auto(AUTO.dock); });
   assert.match(saidOf(jobOf('knock-gently'), s.j), /^The crew has it/);
+  const st = await flyJob(c, jobOf('stones'), () => {});
+  assert.equal(st.now, JOB.lost);
+  assert.match(saidOf(jobOf('stones'), st.j), /^One of them has knocked at the port/);
+  assert.ok(Math.abs(st.j.t - jobOf('stones').stones.soon) < 15 && c.stones.struck === 1, `after ${st.j.t} s`);
   const q = await flyJob(c, jobOf('the-quiet-one'), ({ s, h }) => { h.gear = true; h.brake = s.onGround > 0.5 ? 1 : 0; });
   assert.equal(q.now, JOB.lost);
   assert.match(saidOf(jobOf('the-quiet-one'), q.j), /not runway 17C|craft is lost/);

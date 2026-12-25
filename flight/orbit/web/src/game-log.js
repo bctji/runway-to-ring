@@ -3,7 +3,7 @@
 // happened in a sentence, the marks, and the best of it seen again behind, with one key for again. Backspace is again at any moment, and nothing
 // stands between two tries. ?job=<id> in the address begins one. MIT.
 
-import { AUTO, RING } from './core.js';
+import { AUTO, RING, SAS } from './core.js';
 import { fd } from './fd-view.js';
 import { RE, add, dot, length, scale, siteAxes, sub } from './frames.js';
 import { game } from './game-view.js';
@@ -12,11 +12,13 @@ import { JOB, JOBS, JOB_OUT, JOB_ROWS_OUT, MARKS, RADIO, aheadWords, nerveOf, be
 import { Lap, ahead, keepGhost, loadGhost, poseOf } from './game-ghost.js';
 import { GhostView } from './game-ghost-view.js';
 import { Gates } from './game-gates.js';
+import { Stones } from './game-stones.js';
+import { STONES_OUT, stoneHint } from './stones-shape.js';
 import { SkyMark } from './game-mark.js';
 import { capsOf } from './game-log-page.js';
 import { ladderEye } from './game-people.js';
 import { Radio } from './game-radio.js';
-import { EARTH, WAVE_EYE, aside, joined, ownShots, reelCamera, reelOf, scratchFor, setUp, waveEyeOf } from './game-reel.js';
+import { EARTH, STONE_EYE, WAVE_EYE, aside, joined, ownShots, reelCamera, reelOf, scratchFor, setUp, stoneEyeOf, waveEyeOf } from './game-reel.js';
 import { handsStatus } from './hands-hud.js';
 import { jobHour } from './hours.js';
 import { HOVER, hoverStatus } from './hover-hud.js';
@@ -95,6 +97,7 @@ export const log = {
     this.ctx = ctx;
     this.j = ctx.core.addBlock('job', '_oc_job_out', '_oc_job_out_len', JOB_OUT);
     this.rows = ctx.core.addBlock('jobRows', '_oc_job_rows_out', '_oc_job_rows_out_len', JOB_ROWS_OUT);
+    this.rocks = ctx.core.addBlock('stones', '_oc_stones_out', '_oc_stones_out_len', STONES_OUT);
     this.touch = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
     this.still = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
     this.done = loadLog(() => window.localStorage);
@@ -130,6 +133,7 @@ export const log = {
     if (jobHour(job.id) !== null && !sky.fixed) sky.date(core, jobHour(job.id));   // its own hour, where its start point's is another (hours.js); a date in the address holds for all
     if (Math.round(core.s.auto) !== AUTO.off) core.auto(AUTO.off);   // the runway's start has a crew on it
     Object.assign(input.hands, job.ready || {});
+    if (job.view) state.view = Math.max(0, ctx.VIEWS.indexOf(job.view));   // where its start point's own view is for something else: the port's is the cockpit's, to dock by
     game.ask(ctx);
     if (!beginJob(core, job)) throw new Error(`the core does not know what ${job.name} asks`);
     // The flight director has another way in mind (quiet, below), and the status line would offer the crew the way home at every moment: asked for, they still get it.
@@ -138,11 +142,13 @@ export const log = {
     this.radio = new Radio(job, RADIO, this.radio ? this.radio.tries : 0);
     this.gates = new Gates(ctx, job);
     this.people = peopleOf(job);
+    this.stones = job.stones ? new Stones(ctx, job.stones.many) : null;   // drawn where the core has them (game-stones.js)
     this.boards = Boolean(this.people) || job.asks.some((q) => q.ask === 'aboard');   // somebody comes aboard in it
     // the best lap there has been, to fly beside; and this one, kept as it is flown, in case it is a better
     this.ghost = job.ghost ? { best: loadGhost(() => window.localStorage, job.id), lap: new Lap(), view: new GhostView(ctx), row: job.asks.findIndex((q) => q.must !== undefined && q.ask === 'lap'), ahead: null } : null;
     this.early = null;
-    this.coming = this.near = this.out = 0;
+    this.coming = this.near = this.out = this.back = 0;
+    this.rock = null;
     this.low = null;
     this.acts = [];
     this.news = new NerveNews();
@@ -166,7 +172,8 @@ export const log = {
     this.stopReel();
     if (this.gates) this.gates.dispose(this.ctx);
     if (this.ghost) this.ghost.view.dispose(this.ctx);
-    this.gates = this.people = this.ghost = null;
+    if (this.stones) this.stones.dispose(this.ctx);
+    this.gates = this.people = this.ghost = this.stones = null;
     deckView.out = false;
     this.job = this.result = this.ctx.game.job = null;
     this.shown = false;
@@ -207,7 +214,8 @@ export const log = {
     const extras = this.job.asks.filter((q, i) => (q.may || q.kept) && !(this.j.settled > 0 && this.rows[`stands${i}`] !== 0)).map((q) => q.words).join(' · ');
     // round the Ring's floor, what the lap is flown by is under the line all the way: the height, which is the air there is, the speed, and the ghost
     if (this.ghost) { const d = ctx.core.deck; return { line, hint: [`${d.height.toFixed(0)} m over the floor`, `${Math.hypot(d.along, d.across).toFixed(0)} m/s`, this.j.t < EXTRAS_S ? extras : aheadWords(this.ghost.ahead)].filter(Boolean).join(' · ') }; }
-    const goes = held || (own && /WING/.test(own.line)) ? own.hint : '', wheels = ctx.s.onGround > 0.5 || ctx.s.gear > 0.5;
+    const stone = this.stones && !(this.j.settled > 0) ? stoneHint(this.rocks, ctx.s, SAS, { touch: this.touch, lever: ctx.input.hands.throttle }) : '';
+    const goes = stone || (held || (own && /WING/.test(own.line)) ? own.hint : ''), wheels = ctx.s.onGround > 0.5 || ctx.s.gear > 0.5;
     return { line, hint: goes || (wheels && coach(ctx.s, hands, this.touch)) || (this.j.t < EXTRAS_S || this.j.settled > 0 ? extras : '') || (own && own.hint) || extras };
   },
 
@@ -230,6 +238,7 @@ export const log = {
     if (this.boards) this.crowd(ctx);
     if (this.ghost) this.haunt(ctx);
     deckView.out = Boolean(this.job.dark) && !this.result && !(this.j.settled > 0);   // the floods are out until the craft is down: then somebody finds the switch
+    if (this.stones) this.stones.update(ctx, this.rocks);
     if (this.reel) { this.lens(ctx); return; }   // after those that set the page's own
     const j = this.j, now = Math.round(j.now), next = Math.round(j.next);
     for (const e of this.news.look(ctx.core.nerve, ctx.core.nerveCalls)) if (e.act) this.acts.push(e);
@@ -239,7 +248,9 @@ export const log = {
     if (this.told.classList.contains('shown') !== (!!words && !naming)) this.told.classList.toggle('shown', !!words && !naming);
     const q = !this.result && next > 0 ? this.job.asks[next - 1] : null;
     this.gates.update(ctx, this.result ? 0 : next, this.job.asks.map((_, i) => Math.round(this.rows[`stands${i}`])));
-    if (q && (q.at || q.e !== undefined) && !(this.coming > 0)) this.mark.show(ctx, q.at || [q.e, q.n, q.u], q.mark || '');
+    const rock = q && q.ask === 'stones' ? Math.round(this.rocks.next) - 1 : -1;
+    if (rock >= 0) this.mark.show(ctx, [this.rocks[`e${rock}`], this.rocks[`n${rock}`], this.rocks[`u${rock}`]], q.mark || '');   // the one to see to next
+    else if (q && (q.at || q.e !== undefined) && !(this.coming > 0)) this.mark.show(ctx, q.at || [q.e, q.n, q.u], q.mark || '');
     else if (q && q.ask === 'pad' && q.mark && ctx.P && ctx.core.deck.onDeck < 0.5) this.mark.show(ctx, poseOf([((q.pad >= 0 ? q.pad : 1) - 1) * RING.deck.padSpacing, 0, 0, 0, 0, 0], floorOf(ctx.s, ctx.P), ctx.core.deck.sectorS, ctx.P).at, q.mark);   // a pad goes round with the floor: where it is now (any pad asked: the middle one)
     else this.mark.hide();
     if (!this.result && (now === JOB.done || now === JOB.lost)) {
@@ -283,7 +294,7 @@ export const log = {
       // All aboard, and the great wave on its way: the eye goes round to where one sees it come, shoreward of the craft and a little to a side, and looks out to sea
       // over it. Only from the chase, only while the hover has the craft (its keys are height then, and the nose's way is nothing to steer by), and never against a hand
       // that looks about for itself.
-      const sees = this.waveEye(ctx, base, at);
+      const sees = this.waveEye(ctx, base, at) || this.stoneEye(ctx, base, at);
       if (sees) return sees;
       const there = this.boards && this.coming > 0 && !this.result && ctx.input.hands.throttle < 0.6 && ctx.VIEWS[ctx.state.view] === 'chase';
       this.near = Math.min(1, Math.max(0, (this.near || 0) + (there ? ctx.dt / 2.2 : -ctx.dt / 1.2)));
@@ -305,6 +316,16 @@ export const log = {
     const high = Math.hypot(P[0], P[1], P[2] + RE) - RE;
     if (on) this.low = Math.min(this.low ?? high, high);
     const to = waveEyeOf(P, up, shore, { climbed: high - (this.low ?? high), rise: Math.min(1, Math.max(0, (WAVE_EYE.rises - sea.waveEta) / (WAVE_EYE.rises - WAVE_EYE.risen))) }), u = this.still ? Number(this.out > 0.5) : eased(this.out), mix = (a, b) => a.map((x, i) => x + (b[i] - x) * u);
+    return { ...base, eye: mix(base.eye, to.eye), target: mix(base.target, to.target), up: mix(base.up, to.up) };
+  },
+  // With the bells turned to a stone and that near, the eye goes beyond the craft from it and looks back at it over the craft (game-reel.js, stoneEyeOf): only from the chase.
+  stoneEye(ctx, base, { P, up }) {
+    const k = this.rocks, i = this.stones && !this.result ? Math.round(k.next) - 1 : -1;
+    const on = i >= 0 && Math.round(ctx.s.sas) === SAS.retrograde && k[`range${i}`] < STONE_EYE.from && k[`closing${i}`] > -30 && ctx.VIEWS[ctx.state.view] === 'chase' && !ctx.input.look.dragging;
+    this.back = Math.min(1, Math.max(0, (this.back || 0) + (on ? ctx.dt / STONE_EYE.turns : -ctx.dt / 1.2)));
+    if (i >= 0) this.rock = [k[`e${i}`], k[`n${i}`], k[`u${i}`]];
+    if (!(this.back > 0) || !this.rock) return null;
+    const to = stoneEyeOf(P, this.rock, up), u = this.still ? Number(this.back > 0.5) : eased(this.back), mix = (a, b) => a.map((x, j) => x + (b[j] - x) * u);
     return { ...base, eye: mix(base.eye, to.eye), target: mix(base.target, to.target), up: mix(base.up, to.up) };
   },
   lens(ctx) { if (ctx.camera.fov !== this.reel.fov) { ctx.camera.fov = this.reel.fov; ctx.camera.updateProjectionMatrix(); } },

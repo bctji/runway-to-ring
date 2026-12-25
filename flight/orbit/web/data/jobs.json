@@ -127,6 +127,20 @@
       "gone": "It is down, and nobody will say how. Tea?"
     },
     {
+      "id": "stones", "no": 10, "name": "Stones", "where": "300 m off the hub, and something coming", "minutes": 6,
+      "scene": "port", "view": "chase", "stones": { "many": 3, "soon": 400, "apart": 40, "seed": 4 },
+      "keys": [["4", "the nose at the next stone"], ["Z X", "the drive, full; and shut"], ["3", "the bells at it"]], "touch": "HOLD turns the craft to the next stone, or its bells; THR is the drive.",
+      "text": ["Three lumps of old snow the size of a house are drifting in at the port, and the night watch has only just painted it.", "Your drive is the only broom up here: fly at each, turn your bells to it, and brake in its face."],
+      "asks": [
+        { "must": 0, "ask": "stones", "clear": 150, "line": "Fly at each stone, turn about, and brake in its face", "words": "three stones, swept off the port's way", "mark": "the next stone", "during": [[1, "One. It has gone to look at the stars instead."], [2, "Two. The night watch has stopped holding the paint pot."]], "said": "Three, and the port still wet. Nobody will ever know.", "lost": "One of them has knocked at the port, and did not knock gently" },
+        { "kept": true, "ask": "time", "within": 180, "words": "all three in three minutes" },
+        { "kept": true, "ask": "left", "least": 3400, "words": "with 3.4 tonnes still in the tank" }
+      ],
+      "after": [[20, "They come at a walk. Go and meet them: farther out, a small push is enough."]],
+      "done": ["Swept. There is snow all over the port, mind.", "Swept, and you are in time for the second coat.", "The night watch asks whether you do windows."],
+      "gone": "It is only paint. And a door. And the cups."
+    },
+    {
       "id": "the-quiet-one", "no": 11, "name": "The Quiet One", "where": "12 km from 17C, at dusk", "minutes": 4,
       "scene": "glide", "ready": { "brake": 1 },
       "keys": [["S W", "the nose up, down"], ["A D", "lean"], ["G", "the wheels, when you are over the grass"]], "touch": "The stick is under your left thumb, and GEAR puts the wheels down.",
