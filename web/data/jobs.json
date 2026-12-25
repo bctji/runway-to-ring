@@ -45,7 +45,7 @@
       "gone": "He is free again tomorrow at four."
     },
     {
-      "id": "the-milk-run", "no": 3, "name": "The Milk Run", "where": "The Range, in the evening", "minutes": 4,
+      "id": "the-milk-run", "no": 3, "name": "The Milk Run", "where": "The Range, on a cold afternoon", "minutes": 4,
       "scene": "range",
       "keys": [["S W", "the nose up, down"], ["A D", "lean"], ["=", "power"]], "touch": "The stick is under your left thumb, the power under your right.",
       "text": ["There is a hut up at the pass with eleven schoolchildren in it, and no milk for their supper.", "Under the bridge and up the gorge, and stay down in it: over the ridges the wind would have the crates off you."],
