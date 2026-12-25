@@ -1692,6 +1692,46 @@ globe's shader has the towns' lamps to work out as well, in the old page as in t
 with how its brightness is spread, and before beside after; `tools/reel.mjs` shows the page as it moves, on a clock of its own, so
 that a slow machine shows the camera everybody else will see.
 
+### People, anywhere
+
+`web/src/folk.js` puts people wherever a part of the page wants them, by one call a frame, from its `update`:
+
+```js
+ctx.folk.put([
+  { kind: 'suit', at: [e, n, u], way: [e, n, u], does: 'run', since: 3.2, pace: 4.6, wind: [e, n, u], look: 'craft' },
+  { kind: 'climber', at, way, does: 'hold', since: 8, arm: 'shield', wind },
+]);
+ctx.folk.hatch();                                        // the craft's hatch open and its ladder down, this frame
+ctx.folk.put([ctx.folk.aboard(2.1, { kind: 'suit' })]);  // somebody 2.1 s up that ladder; .done once they are in, after 3.8 s at the 0.62 m/s they climb
+```
+
+Whoever is not asked for again is gone. `at` is where their feet are and `way` where they face (a vector, or a course in radians clockwise from north), in the
+site's axes, as everything of the core's; up is away from the Earth's middle unless it is said. `since` is how long they have been at it: a pose is a function
+of that, of a number of their own (`own`, 0 to 1) and of the wind, and nothing is kept, so a replay has the same people. `was` and `before` say what they did until then, and the one goes over into
+the other in a third of a second. On anything else, the Ring's floor say, `new Folk(parent).put(list, light, eye, when)` does the same in the parent's own axes.
+
+| | |
+|---|---|
+| `does` | `stand`, `walk`, `run`, `hold` (or `crouch`: down on a knee, a hand on the ground, or on `grip`), `climb`, `sit`; and in one word `look`, `wave`, `shield`, `helmet`, `point` |
+| `arm`, beside any of them | `wave`, `shield` (the forearm before the brow), `helmet` (a hand on it), `point` |
+| `kind` | `suit` (orange, for the sea: a waistcoat that floats, a hood, a helmet), `climber` (harness, helmet, pack, rope), `hut` (wool and a cap), `doctor` (a long coat, open, and a red pack), `crew` (the flight deck's), `shirt`, `dress`, `pack` |
+| `light`, the second argument, what is not given being what near things there are lit by | `sun`, `sunLight`, `sky`, `ground`, `lamp`, `air`, `plane` (one floor for all, so that shadows that cross are no darker), `over`; and for each person `shade`, how much of the Sun gets to them |
+
+**How they move** (`folk-pose.js`) is worked out as a skeleton of thirteen bones, in plain numbers. The feet are put where the gait has them and the legs bent to reach: on the ground a
+foot goes back exactly as fast as its owner goes forward, so it stays where it was put down; a runner at 4.6 m/s bears on each
+foot for 27 % of a stride and is off the ground for the other 46. Hands are put on a rung, on the ground, before the brow. A wind is leaned into as far as its push over their weight, and what they wear lies over with it and beats.
+
+**The drawing.** A person is a row of a small texture, bones and colours; a kind is a draw, and one more for its shadow, which is their own shape laid flat along the Sun's
+light on the ground they stand on. From 2,476 to 3,882 triangles whole, within 14 m at medium; 922 to 1,522 past that; past 32 m, 356 to 518. Twelve in suits at 50 m are 5,880 triangles, and as many
+again for their shadows, which low does not draw. In software (SwiftShader, four cores, 960×540, the middle of thirteen frames each way) low went from 86 to 93 ms a frame with them, and medium,
+shadows and all, from 457 to 441, which is to say that they are lost in its noise; working out their poses is 0.6 ms of the processor. On a graphics card it has not been timed.
+
+**To look at them**: `node flight/orbit/tools/folk.mjs --out <folder>`, nine running to the eye across the platform's deck with the great wave behind them, four at five metres, and some about the
+craft with two on its ladder; it is also the call, made three times.
+
+**What is not here.** They walk through one another and through things: whoever puts them says where they go. A foot does not feel a slope or a step. Their
+shadows fall on a plane and not on what stands on it, and nothing else's shadow falls on them but by `shade`. The two of a rope are not tied by it.
+
 ### The open Ring, as a place
 
 In the open world (`?world=open` in the address; `orbit_ring_air.h`) the Ring has no roof and no bulkheads, and what is
