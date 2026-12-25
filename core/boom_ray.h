@@ -15,9 +15,11 @@ struct Column {
     int nKinks, flat;
     WindState wind;        // standardColumn's own
     double lat, lon, t;
+    double west;           // m/s: orbit_boom.h's, oc_boom_air
     const double* own;     // a test's own
 };
-Column standardColumn(const WindState& w, double lat, double lon, double t);   // the standard atmosphere and the day's mean wind; rad, s
+// The standard atmosphere and the day's mean wind, or on a day without one the listeners' own; rad, s, m/s.
+Column standardColumn(const WindState& w, double lat, double lon, double t, double west = 0);
 
 // The way down from zTop to zLow, cut where the air bends and strewn with the points the integrals are taken at.
 const int PATH_MAX = 160;

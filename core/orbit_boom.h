@@ -114,6 +114,12 @@ int oc_boom_ears_out_len(void);
 void oc_boom_ear(int ear, double lat_deg, double lon_deg, double height_m);
 void oc_boom_ear_off(int ear);
 
+/* A west wind for the listeners alone, on a day that has none of its own (orbit_wind.h): from the west at west_mps 11 km up,
+   where a jet stream is, falling evenly to a twelfth of that over the ground and to a fifth of it at 20 km, and no wind of the flight's: the
+   craft does not feel it. The sound's way down bends by it, so a craft coming home from the west is heard at the runway from
+   which still air would bend its boom away. 0 for none, as it begins; under 0, over 80 or not a number is refused. */
+void oc_boom_air(double west_mps);
+
 /* The shocks near by, in the air the craft is in now: r metres out from its path, on the side its lift pushes the air
    to. out4: the bow shock's jump, Pa; the metres from it to the tail shock, along the path; how far ahead of the
    Mach line from the nose it stands, m; and K_S. All 0 below Mach 1, or for an r under 1 m or not a number. */

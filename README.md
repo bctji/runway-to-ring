@@ -16,7 +16,7 @@ a simulation of any real vehicle and is fit for nothing but a look.
 Build it (below) and open `flight/orbit/build-web/index.html`. It runs from `file://` and fetches
 nothing. It opens on a title with three ways in: **watch it flown** (0: the tour), **take the controls**
 (Space: the line at the top left then says what to do next, a step at a time, until you are flying), or
-**start somewhere else** (`\`, START AT: ten places, from the runway to the Ring and home). Add
+**start somewhere else** (`\`, START AT: twelve places, the runway, the Ring, the mountains and the sea). Add
 `?scene=hover` to the address to begin at one of them ("Start points", below), `?at=775` for any number of
 seconds into the crew's flight, or `?bare` to go without the title.
 
@@ -41,6 +41,7 @@ can be run faster (`.` or TIME +), or **TO ORBIT** skips ahead. Take the control
 | C | | in orbit near the Ring: the crew lands on the Ring's flight deck |
 | Shift-C | | the autoland (AUTOLAND): down a glide path into the open Ring, which it opens if the craft is far enough; again on the way in, another pad; again on the final, wave off |
 | 7 | | on the deck: the crew takes off, out of the Ring to the hold point (TAKE OFF) |
+| Shift-T | | over the Gulf: the great wave is let go, two minutes from the platform (WAVE); again: gone |
 | O | Start | skip ahead to orbit |
 | , . | bumpers | time slower, faster (up to 100×) |
 | V | B | view: chase, cockpit, from the Ring (on the autoland's approach: from beside the pad), from the ground (someone by the runway, or under the path where the boom will come down) |
@@ -49,7 +50,7 @@ can be run faster (`.` or TIME +), or **TO ORBIT** skips ahead. Take the control
 | 8 | | the flight director: shown while you fly, while the crew flies too, off |
 | 9 | | graphics: auto, low, medium, high, ultra (also GFX) |
 | drag, wheel | | look round the craft, zoom |
-| \\ | | START AT: ten places to begin; then a number, a click, or the arrows and Enter; C there: the challenges |
+| \\ | | START AT: twelve places to begin; then its key, a click, or the arrows and Enter; C there: the challenges |
 | [ | | the last landing or docking again, from outside (REPLAY) |
 | ] | | the view alone: every panel put away, and the gates drawn in the air (CLEAR VIEW); again, Esc or a click on the view brings them back |
 | / | | STICKS: every stick, throttle, pedal and game pad connected, moving as you move it, and what does what |
@@ -144,7 +145,7 @@ and leaves out what is this Earth's own, the towers, the trees and the Ring, unt
 | `final` | 14.9 km from 17C and in line, level at 752 m, the gear down, 900 m short of the glide path's start | you | the magenta gates; R: the crew lands it |
 | `range` | in the mouth of the Range's broad valley, 200 m over its river, flying in at 200 m/s, half a tank; mid-afternoon there | you | up the valley, and through |
 | `glide` | 12 km from 17C and in line, 2,700 m up at 122 m/s, the gear up and nothing in the tank | you | a challenge's (below), with no card of its own: it glides 5.7 m for each it sinks |
-| `gulf` | 50 m over the Gulf at 200 m/s, 8 km from the platform and flying at it, the Sun 10° up behind it | you | down to ten metres; under its decks; no card of its own yet ("The Gulf", below) |
+| `gulf` | 50 m over the Gulf at 200 m/s, 8 km from the platform and flying at it, the Sun 10° up behind it | you | down to ten metres; under its decks; Shift-T sends the great wave ("The Gulf", below) |
 
 **How they are made.** The edge of space and the orbit are the crew's own climb, stopped: flown on from the edge, the
 crew ends in the orbit's state to the last bit. The rest are set: the clock, the place, the velocity, the attitude
@@ -1083,37 +1084,56 @@ by Whitham's equal-area rule. And the boom on the ground:
   wave that left earlier and folded at its focus. One stands beside 17C from the start; `oc_boom_ear` puts two
   more anywhere.
 
-**What a player gets.** The first time in a flight, everything. Time comes down to one to one before Mach 0.90,
-however fast it ran, and is given back eight seconds after (TIME + in between lets it go). The buffet shakes the
-eye and the instruments in five low modes of the hull. The chase camera draws level, close by the shoulder; the
-Mach number counts up in the corner, 0.994, 0.995; the instruments step back. The air over the wings, cooled by
-its own speed, gives up its water: drops grow on the haze as they cross the wing, so the cloud begins as nothing at the
-shoulder, thickens, and ends flat at the shock, dense and white at 300 m, a veil at 7 km, a ghost at 10, with a
-corona's colours toward the Sun. At Mach 1 come two blows on the hull, and the words: the height and the
-temperature, and then the speed of sound there. Four shocks stand up on the craft, on its nose, its canopy, its
-wing and its bells, and grow outward: seen as lines, and only where the eye looks along them, as schlieren
-pictures have them. The camera eases out to 50 m, and then, as a chase plane must, stays under the speed of sound: the
-craft goes across the picture and out of it, and one after another the shocks go over the eye, each a line that
-stands clearest as it strikes. Then it catches up. (A hand on the view, or the cockpit, keeps its own eye; a system
-that asks for less motion gets an eighth of the shake and no such flight of the camera.) From the cockpit it goes
-strangely quiet: the drive's roar cannot catch the craft up. Later crossings are true and brief. Low down the shocks
-strike the ground in a line that races along under the craft and shakes a skin of dust loose.
+**What a player gets.** Every time the craft goes up through Mach 1, all of it. From Mach 0.94 the air tears white off the
+canopy and the shoulders of the wing and thickens to a cone with a flat back, 44 m across at Mach 1, a quarter more than
+the craft is long, and thin enough that the craft is seen in it. The buffet shakes the eye and the instruments, in five low
+modes of the hull, harder and harder. For the last half second everything else goes quiet, a breath held. Then it goes off. A
+flash runs round the cloud's rim; its skirt lets go, is left behind in the air, opens to a hoop and is gone; and two shells
+go out, the sound that left the nose as it went through Mach 1 and, 0.38 s after, that which left the tail: at the speed of
+sound, about the place in the air where each was let go, most of each square across the craft's way, a ring of cloud with the
+world bent at its edge. The craft flies out of the middle of both. Each goes over the eye with a blow. The picture is
+kicked outward from the craft, drawn out in streaks and split in its colours for a tenth of a second, and only the craft stays
+whole; and it is heard: *boom*, the nose's, and *boom*, the tail's, deeper and longer; and the roll of them goes away over the
+land. What stays of the cone slides back along the craft and clears; nothing shakes any more; and for some seconds two clean
+cones of glass stand on the craft, the nose's and the tail's, seen by their edges alone. Down through Mach 1 the shocks let go
+and run on ahead: one softer blow. A craft that only hangs there, a thousandth over and a thousandth under, does not boom each time.
+
+All of it is lit as the craft is, by the scene's own Sun and sky: gold in the sunrise the flight begins with, white at
+noon. The flash and the blows overexpose the picture rather than whiten it, and by less the darker it is, so that the land
+under a dawn stays dark under the streaks.
+
+The first time in a flight, more: time comes down to one to one before Mach 0.90, however fast it ran, and is given back
+six seconds after (TIME + in between lets it go; later passages are held only through the moment itself). The Mach number counts up, 0.998, 0.999;
+the instruments step back; the chase camera draws level 32 m off the flank, falls back to the quarter as the cone opens, where
+its round is seen and the craft before and behind it, and at Mach 1 it all but stops in the air, as a chase plane slower than sound
+would: the craft goes on out of the rings while they open. Then it catches up. The words are struck with the second blow: the height and the temperature, and then the speed of sound there. (A hand on the view
+keeps its own eye; a system that asks for less motion gets an eighth of the shake, a fifth of the flash and the blows,
+and no such flight of the camera.) Low down there is a second shot, when the first of the craft's own shocks lands, some six
+seconds after: from beside the path, the craft, its shocks as lines where the eye looks along them, and the dust where
+they strike.
+
+From the cockpit the cloud goes by outside the glass in streaks and lights the cabin up, there are two slams through the
+hull, everything loose rattles, and then it is strangely quiet: the drive's roar cannot catch the craft up.
 
 **From the ground** (V). Someone 1.7 m tall: beside 17C while the craft is near it; to the side of a low pass, by half as
 much again as it is high; or where the shocks leaving now will come down. Their lens keeps the horizon in the
 picture for as long as it can. The craft crosses in silence while the count runs down to the core's hour, its shocks
 raking down the sky and closing on them; then two cracks at once, the picture jolts, the grit jumps off the
 field and a skin of dust stands up behind the shock; and only after it comes the drive, from where the craft was
-when that sound left it.
+when that sound left it. Coming home they stand beside 17C, and the double boom rolls over the field out of an empty
+sky, nine minutes before the craft stands on the runway. In still air it would not: its last ray is bent away 25 km short. So for
+the way home, on a day without a wind of its own, the listeners have one (`oc_boom_air`), the west wind that an autumn jet
+has over Texas, 35 m/s at 11 km and less above and below; nothing that flies feels it. Whoever is aboard has it faintly, as by
+radio.
 
-From the tests and runs (`test/test_boom.cpp`, 30 tests; `web/test/boom*.test.mjs`; native, no wind unless said):
+From the tests and runs (`test/test_boom.cpp`, 31 tests; `web/test/boom*.test.mjs`; native, no wind unless said):
 
 | | |
 |---|---|
 | the crew's climb | up through Mach 1 at 98.88 s, 7,455 m, −33 °C, 310.4 m/s, 27.0 kPa, the nose 51° up; the buffet 0.095 g rms at its worst, at 92 s |
 | what the ground hears of it | nothing for 100 s more: it climbs so steeply that its shocks go up and forward. The first ray down leaves at 199.5 s, Mach 2.10, 41.8 km up, and lands 136 km from the runway at 553 s; those after it land nearer, back to 126.5 km, where the two families of rays meet: 90 Pa there, 2.9 times a steady craft's. Nobody hears anything nearer than that; 3 km farther they hear it twice |
 | a pilot at 300 m over Dallas | through Mach 1 38 s after letting the brakes go, the buffet 0.21 g; 2.3 kPa on the ground in the focus just past it, 1.8 at Mach 1.1 (38 lb/ft²; the strongest ever measured is 144, an F-4 at 95 ft), 0.146 s from bow to tail |
-| the flight home | down through Mach 1 23.2 km up, 78 km from the field. In still air no boom reaches the runway: the last ray grazes the ground 25 km short of it; under its path, at Mach 2.5 to 1.5 and 30 km up, 36 to 39 Pa and 0.4 s. On six of seven days of light to severe wind a faint one does, 0.2 to 5.0 Pa, from the north-west, 7 to 8½ minutes before the touchdown |
+| the flight home | down through Mach 1 23.2 km up, 78 km from the field. In still air no boom reaches the runway: the last ray grazes the ground 25 km short of it; under its path, at Mach 2.5 to 1.5 and 30 km up, 36 to 39 Pa and 0.4 s. On six of seven days of light to severe wind a faint one does, 0.2 to 5.0 Pa, from the north-west, 7 to 8½ minutes before the touchdown. With the listeners' own west wind, 8.8 Pa and 0.304 s, from 303°, 540 s before the craft stands still on the runway: it is 36 km off then, 11.5 km up, at Mach 0.37. Any such wind from 30 to 36 m/s, from the west to the west-north-west, brings between 6.9 and 8.8 Pa |
 | still, uniform air | Whitham's closed form for the age, the pressure and the length, to 2 × 10⁻¹⁵, from Mach 1.02 to 4 and 300 m to 15 km |
 | air that moves as a whole, 15 to 110 m/s | the same wave to 2 × 10⁻¹⁵ |
 | the ray tubes against TP-1122's charts, 10 to 40 km | the pressure's factor within 4.5 %, the duration's within 2.6 %, the distance's within 2.5 %. His program's atmosphere was the 1962 standard; no number of his is in ours |
@@ -1124,16 +1144,35 @@ From the tests and runs (`test/test_boom.cpp`, 30 tests; `web/test/boom*.test.mj
 | what the readouts say of the ground against a listener put there, 8 places, 4 windy | 0.1 ms, 0.2 % of the pressure, 0.1 % of the length |
 | a fold, held | flying level at 10 km, 246 Pa on the ground at 10⁻⁵, 10⁻⁶ and 10⁻⁷ of Mach over the cut-off, the cube-root law's 245 or 246; climbing at 37.14° at 40 km and Mach 2, 83 for 83. A craft speeding up at 5 m/s² at Mach 1.3: at a² M β² / A, 20.7 km along the ray, 3.0 times as strong (flights: "on the order of two to five", NASA SP-2014-622) |
 | the front the page draws, over a listener under a low pass | 1 ms and 4 % from the core's own boom |
-| the first crossing in the page, time set to 50× | held at 1× throughout; the nose's shock over the camera 2.62 s after Mach 1, the canopy's, the wing's and the bells' 0.15, 0.37 and 0.55 s later, 0.93 kPa the first and the last |
-| the cloud, 12 m of it, half as thick in the mean as at the shock | hides 98 % at 300 m, 32 % at 7,455 m, 9 % at 10 km; its drops 2.8, 0.8 and 0.4 µm in radius when the shock ends them |
-| the boom rendered | nothing above −60 dBFS before the shock, with the craft gone over; two shocks 131.0 ms apart for a wave of 131; −4.6 dBFS at its peak for 2.3 kPa, −14.7 for 34 Pa; aboard, 12 dB quieter in the seconds after Mach 1 than before the buffet |
-| what it costs | watching, 2 to 5 µs of a step of the core in the air; the readouts, once a call, 33 µs in still air and 104 in a wind while the boom comes down, under 2 while it does not; in the page's frame outside the event, 0.13 ms |
+| the first passage in the page, time set to 50× | held at 1× throughout; the nose's blow 0.21 s after Mach 1 and the tail's 0.40 s after that, at seven frames a second as at thirty. In a second passage, by hand, the same two again, as hard; between them, down through Mach 1, one at 0.4 of it, 0.13 s after the core is sure of it (at Mach 0.98), slowing by 0.022 of Mach a second or by 0.006. A craft made to waver five ten-thousandths of Mach either side of Mach 1, three times a second: none |
+| single frames of that half second, no words in them, shown three at a time to people who knew nothing of it (subagents: the best this lane had) and asked what has just happened | of the version now, before Mach 1, half a second after and a tenth after: "a delta-winged jet has just punched through the sound barrier" (90 % sure), "a jet climbing away has gone supersonic and thrown out a big ring of cloud" (65 %), "the jet has gone supersonic and a huge white shock disc has blown off behind it" (50 %; its disc has been opened since, for it hid the craft). Of the ones before it: "a force field"; "a hard pull-up", the cloud "a pleated bedsheet"; "something has just blown up"; "lost its back end in a burst of smoke" |
+| the cloud that the air of the day would give by itself, 12 m of it | hides 98 % at 300 m, 32 % at 7,455 m, 9 % at 10 km; its drops 2.8, 0.8 and 0.4 µm in radius when the shock ends them, which is where its colours toward the Sun come from. As it is drawn, six metres of its back hide 97 % low down and 92 % at 14 km, and what is in front of the craft is a quarter as thick |
+| the boom rendered, at the full volume | beside the craft: the drive −16.3 dBFS, the breath −38.5, the two booms −6.4 each over a tenth of a second and −28.1 between them, the roll −14.7 and, one to two seconds on, −19.4 (with no roll it would be −33 there), and then the drive again; −1.2 at its peak. Half the nose's power is over 217 Hz and half the tail's over 108; 60 and 30 % is over 180, which a laptop has. On the ground nothing above −60 dBFS before the shock, with the craft gone over; two blows 132 ms apart for a wave of 131; −1.3 dBFS at its peak for 2.3 kPa, −7.8 for 34 Pa. Aboard: the buffet adds 2.5 dB to the drive at the climb's 0.095 g and 3.4 at 0.2; the slams −5.6 and −5.9; then −34.3 against −20.8 before it all, and −20.6 again seven seconds on |
+| the same in the film of the climb, at the page's own volume | by the loudness of 0.4 s: the drive −25 LUFS, the breath −51, the booms −8 |
+| what it costs | watching, 2 to 5 µs of a step of the core in the air; the readouts, once a call, 33 µs in still air and 104 in a wind while the boom comes down, under 2 while it does not; in the page's frame outside the event, 0.13 ms. The event itself, in software drawing at 960 × 540, over the same frame without it, medians of five with nothing else running: at low up to as much again in the last second and a half, one to two and a half times as much again in the half second after, as much again 1.2 s after and a tenth at three; at medium (640 × 360) a seventh more just before, up to seven tenths in the half second after, a third 1.2 s after and nothing to speak of at three. Every shader of it is made ready at Mach 0.93, and none in it. The governor that sizes the picture by the frame rate (`adapt.js`) leaves those seconds out |
 
-**What is stronger than life.** A shock bends light by a hundred-thousandth of a radian, a hundredth of a pixel:
-the sheets are drawn bending it 400 times as much, and the dark and the bright line of each, which a shadowgraph has and
-an eye seldom does, are drawn by eye. The canopy's and the wing's shocks are shares of the bow's, chosen. The
-shake is what a hull this size might do, made large enough to see. The low note under each crack stands for the
-infrasound no loudspeaker gives. Aboard a real craft Mach 1 is hardly felt at all; the two blows are the page's.
+**What is stronger than life.** Where and when Mach 1 is, which way everything goes and when the ground hears it are the core's.
+What a passage looks and sounds like is made for somebody to see and hear it for what it is, and chosen:
+
+- **The cloud.** Such a cone stands on fighters low over the sea on a damp day. Here it is as thick at 7.5 km as down there,
+  44 m wide, and lets go at Mach 1 all at once, with a flash no cloud has; and it is thinner where the craft is behind it, so that
+  the craft is always to be seen.
+- **The shells.** Where they are is where the sound of that moment has got to. But it is a shock only close by; the cloud
+  behind it is a blast's; and it bends light as nothing in the air does. (The craft's own shocks, in the second shot and
+  from the ground, are drawn bending it 400 times as much as they do, a hundred-thousandth of a radian; the dark and the
+  bright line of each, which a shadowgraph has and an eye seldom does, are drawn by eye, and the canopy's and the wing's
+  are shares of the bow's.)
+- **The two blows.** For the eye beside the craft they are let go 0.38 s apart, as the Shuttle's two were on the ground; the craft's own
+  length would make it 0.11. On the ground they are as far apart as the core says.
+- **The shake** before it is the buffet's root, ten times over at a tenth of a g. Aboard a real craft Mach 1 is hardly
+  felt at all; the blows are the page's.
+- **The calm's cones** of glass lean as they would at Mach 1.5: a craft just past Mach 1 has its shocks nearly flat across
+  its way, and no eye sees them.
+- **The light** of a low Sun on the cloud, twice what it is where it is weak, down by the ground, and gold where it would be
+  so red that a cloud between it and a blue sky is pink.
+- **The sound**: not the wave a microphone has, most of which no loudspeaker gives, but a snap, a blast and a falling
+  thump with overtones that a small one can sound. The low note stands for the infrasound.
+- **The wind on the way home**, the listeners' alone.
 
 **What it does not do.** Only the direct rays: none that go up, turn in the stratosphere or the thermosphere and come
 down as a second, far, faint boom; no sound creeping into the shadow past the carpet's edge, which is silent here;
@@ -1674,14 +1713,14 @@ For a browser that asks for less motion it keeps still, and cuts.
 **The crew's shots** (`web/src/crew-shots.js`). Square on behind the craft is what one flies by, and a dull place to watch from. So
 while a crew flies, up or home, and nobody has touched the view, the chase camera goes with the flight: low by the wing on the
 runway, toward the Sun; round behind as the craft turns east into the light; off its shoulder as the horizon falls away and
-bends; and square behind it again in orbit, where the Ring is dead ahead. It is a function of the readouts, so the same
+bends; and in orbit nearly behind it again, so far to one side that the Ring, dead ahead, stands beside it. It is a function of the readouts, so the same
 moment has the same picture, and never goes round faster than 7½° a second of the crew's own climb.
 
 **The field round the start** (`web/src/airfield-view.js`, its layout in `airfield-plan.js`), over flight/web's drawing of KDFW: the
 overrun the craft waits on, 122 m of it, with its chevrons, and the approach's lights let into it; grass that stands up before a
 low eye, blades lit through when the Sun is behind them; boards with the thousands of feet left; concrete that is damp in the
 morning and gives back the sky at a glance and, dark, the craft; and the ground mist of a cold clear dawn, hung on rings round
-the eye so that the craft stands in it and not behind it, thickest at sunrise and gone by the time the Sun is 11° up. The tier says how much (`field` in `quality.js`); low has the overrun, the boards and a thinner mist.
+the eye so that the craft stands in it and not behind it, thickest at sunrise and gone by the time the Sun is 11° up. The tier says how much (`field` in `quality.js`); low has the overrun and the boards.
 
 **One light.** Near things in the air, the craft and the field, are lit from the globe's own tables: the Sun reddened and dimmed by
 the air it came through, the sky, what the ground gives back, at the exposure the globe is seen by. They had a Sun of the page's own,
@@ -1696,9 +1735,54 @@ a touch screen the buttons stay, for a thumb would press what it cannot see.
 **High cloud** seen from under it or beside it (`earth-cloud.js`, `highAt`) has its fibres, combed out along the wind and thinning away at their
 ends. Without them the sky over the runway had one smooth white pebble in it.
 
+**What it costs**, 960 × 540 in software (SwiftShader, four cores: it compares, it does not say how fast a card is), the median of 25 frames at low and of
+7 at medium, against the page as it was before all this and at the same hour: at low 114 → 100 ms standing on the runway, 138 → 136 on
+the roll, 118 → 118 a minute up; at medium 433 → 584, 458 → 552 and 540 → 586, which is the field's grass and mist. The hour itself is not free: with the Sun low the
+globe's shader has the towns' lamps to work out as well, in the old page as in this, and against the old one at one in the afternoon low is 98 → 100, 118 → 142 and 95 → 120.
+
 **To judge it by**: `tools/film.mjs` puts thirty frames of the whole journey on one sheet, each as somebody who touches nothing sees it,
 with how its brightness is spread, and before beside after; `tools/reel.mjs` shows the page as it moves, on a clock of its own, so
 that a slow machine shows the camera everybody else will see.
+
+### People, anywhere
+
+`web/src/folk.js` puts people wherever a part of the page wants them, by one call a frame, from its `update`:
+
+```js
+ctx.folk.put([
+  { kind: 'suit', at: [e, n, u], way: [e, n, u], does: 'run', since: 3.2, pace: 4.6, wind: [e, n, u], look: 'craft' },
+  { kind: 'climber', at, way, does: 'hold', since: 8, arm: 'shield', wind },
+]);
+ctx.folk.hatch();                                        // the craft's hatch open and its ladder down, this frame
+ctx.folk.put([ctx.folk.aboard(2.1, { kind: 'suit' })]);  // somebody 2.1 s up that ladder; .done once they are in, after 3.8 s at the 0.62 m/s they climb
+```
+
+Whoever is not asked for again is gone. `at` is where their feet are and `way` where they face (a vector, or a course in radians clockwise from north), in the
+site's axes, as everything of the core's; up is away from the Earth's middle unless it is said. `since` is how long they have been at it: a pose is a function
+of that, of a number of their own (`own`, 0 to 1) and of the wind, and nothing is kept, so a replay has the same people. `was` and `before` say what they did until then, and the one goes over into
+the other in a third of a second. On anything else, the Ring's floor say, `new Folk(parent).put(list, light, eye, when)` does the same in the parent's own axes.
+
+| | |
+|---|---|
+| `does` | `stand`, `walk`, `run`, `hold` (or `crouch`: down on a knee, a hand on the ground, or on `grip`), `climb`, `sit`; and in one word `look`, `wave`, `shield`, `helmet`, `point` |
+| `arm`, beside any of them | `wave`, `shield` (the forearm before the brow), `helmet` (a hand on it), `point` |
+| `kind` | `suit` (orange, for the sea: a waistcoat that floats, a hood, a helmet), `climber` (harness, helmet, pack, rope), `hut` (wool and a cap), `doctor` (a long coat, open, and a red pack), `crew` (the flight deck's), `shirt`, `dress`, `pack` |
+| `light`, the second argument, what is not given being what near things there are lit by | `sun`, `sunLight`, `sky`, `ground`, `lamp`, `air`, `plane` (the ground their shadows fall on, where it is not what each stands on: on a ladder nobody has a shadow without it), `over`; and for each person `shade`, how much of the Sun gets to them |
+
+**How they move** (`folk-pose.js`) is worked out as a skeleton of thirteen bones, in plain numbers. The feet are put where the gait has them and the legs bent to reach: on the ground a
+foot goes back exactly as fast as its owner goes forward, so it stays where it was put down; a runner at 4.6 m/s bears on each
+foot for 27 % of a stride and is off the ground for the other 46. Hands are put on a rung, on the ground, before the brow. A wind is leaned into as far as its push over their weight, and what they wear lies over with it and beats.
+
+**The drawing.** A person is a row of a small texture, bones and colours; a kind is a draw, and one more for its shadow, which is their own shape laid flat along the Sun's
+light on the ground they stand on, and no darker where two cross. What is worn under something, trousers in a boot or a shirt under a coat, no wind moves, or it would come out through it. From 2,476 to 3,794 triangles whole, within 14 m at medium; 922 to 1,482 past that; past 32 m, 356 to 518. Twelve in suits at 50 m are 5,880 triangles, and as many
+again for their shadows, which low does not draw. In software (SwiftShader, four cores, 960×540, the middle of thirteen frames each way) low went from 86 to 93 ms a frame with them, and medium,
+shadows and all, from 457 to 441, which is to say that they are lost in its noise; working out their poses is 0.6 ms of the processor. On a graphics card it has not been timed.
+
+**To look at them**: `node flight/orbit/tools/folk.mjs --out <folder>`, nine running to the eye across the platform's deck with the great wave behind them, four at five metres, and some about the
+craft with two on its ladder; it is also the call, made three times.
+
+**What is not here.** They walk through one another and through things: whoever puts them says where they go. A foot does not feel a slope or a step. Their
+shadows fall on a plane and not on what stands on it, and nothing else's shadow falls on them but by `shade`. The two of a rope are not tied by it.
 
 ### The open Ring, as a place
 
@@ -1859,7 +1943,8 @@ plate about two gratings, 17.6 m each side of the middle, where the drive's jets
 there is air for it; the grating they struck glows, and steams, and is dark again in a minute and a half. The craft is lit by the four floods it stands
 under, with their highlights, and the Sun reaches it only where it gets in over the walls. Eight seconds after the drive stops the pad's crew of nine go in, each to a
 place of their own about the craft, with a power cart, a tanker and a bus, which steer round their corners and draw up where they hide nothing of the craft from the autoland's eye; all are there within 61 s, and clear within 32 when the drive is lit
-again. The rest of the deck's day goes on: 92 people and 22 trucks, which wait before the taxi way of a pad with a craft on its way.
+again. They are the promenade's people (`folk-shape.js`) in bright coats, helmets, goggles and gloves, and by day their shadows are fine enough to be theirs when the eye is on
+foot among them. The rest of the deck's day goes on: 92 people and 22 trucks, which wait before the taxi way of a pad with a craft on its way.
 
 **The roofed Ring's deck** is the same place in a vacuum: no water, no spray, no haze in the lamps. Its side walls go on up to the rim as bays of
 lit floors between tall fins, and at each end the bulkhead, 300 m tall and a kilometre wide, is made as a great window: ribs that rise from the deck and part near
@@ -2038,8 +2123,12 @@ land from the air goes on, up the valley and overhead. The parts are modules of 
   the walls and the Earth, worked out ray by ray, and the bank from a picture of it turned over about the water. The
   water is part of a cylinder, not a plane, so each thing is turned over about the water straight below it, which keeps
   its foot at its reflection's foot all along a canal.
-- **People** (`ground-folk.js`, `ground-life.js`). They walk the ways at their own pace, some two by two, sit on the
-  benches; birds wheel over the water; boats go up and down it. Who is where follows from the plan, seeds and the flight's
+- **People** (`folk-shape.js`, `ground-folk.js`, `ground-life.js`). One shape for everybody, on the flight deck too: a body lofted from
+  outlines, each limb one skin over its joint, a brow, a nose and a mouth, and on them a face painted by the shader; clothes that hang in
+  folds; a shirt, a dress, a jacket, for some a pack and for some a bun; skin, hair and cloth by a number of each one's own. Whoever is near
+  is drawn whole, 2,476 to 2,890 triangles, within 11 m at medium, 20 at high and 34 at ultra; the rest are of 942 to 1,484. They walk the
+  ways at their own pace, some two by two, and the foot that bears stays where it was put down; they stand in twos and threes and talk; they sit on
+  the benches; birds wheel over the water; boats go up and down it. Who is where follows from the plan, seeds and the flight's
   clock, so the same moment has the same people in it. The walker has a shadow too.
 - **What is solid** (`ground-solid.js`) is told to the walk's core from the same decisions the meshes are built from: 27,217
   things round the wheel, at most 54 to a tile of 32 m by 31 (the core holds 96).
@@ -2141,8 +2230,8 @@ thinned as 1 / r, its high notes taken by the distance first, and from where the
 craft leaves the runway. Past the speed of sound only a camera inside the drive's Mach cone hears it, and in the
 crew's steep climb the chase camera, trailing level behind, is outside it. What it still hears is its own rush: it
 goes through the air as fast as the craft does, and that thins to nothing by itself. Mach 1, and the cone going over a
-listener, are the sound barrier's own part's ("The sound barrier", above), which plays through this engine's hull,
-limiter and volume (`boom-sound.js`); the engine's own simpler ones, a thump aboard and an N-wave (`nwave`, a rule of
+listener, are the sound barrier's own part's ("The sound barrier", above), which plays through this engine's hull
+and volume, and past its limiter to a ceiling of its own, for it is the loudest thing there is (`boom-sound.js`); the engine's own simpler ones, a thump aboard and an N-wave (`nwave`, a rule of
 scale), sound only where that part is not. Time run faster is played 3 dB quieter at each doubling and not at all from 50×, and the moments only
 near real time.
 
@@ -2597,7 +2686,8 @@ the most half of what the guard allows for between two looks, and no look came t
 those. A split S begun at 250, 400 or 700 m, which needs 1,250, becomes a pull-out that clears the ground by 12 to 21 m; the
 craft is given back within four seconds, and the hands are as free as before.
 
-ATTACKTABLE
+Flown at everything there is with these hands, apart from the tests (dives, held keys, low at Mach 1 to 3, landings, take-offs, towers, rolls between them, a child at the keys): 650 flights, 12.7
+hours, none crashed ("The guard", below).
 
 ### Thrust vectoring
 
@@ -2771,56 +2861,55 @@ it has, and says that it may not be enough.
 **The recovery.** With speed, the wing's: the lift rolled upright by the way round that has less to do, counting the roll the
 craft already has, no faster than the craft can hold itself in, and up to 9 g, the drive's swivel helping. Slow, sideways or
 tail first there are three to choose from, and it takes the best: the nose into the wind and then the pull, from two speeds,
-or the thrust pointed straight up by the least turn there is. It turns the craft on the drive's gimballed bells, as thrust
+or the thrust pointed straight up by the least turn there is. Falling out of space, faster than any pull could stop in the air there is, it goes
+broadside to the wind until it is slow enough to pull. Between walls it may level the wings first and only then pull, so that a roll in a street of
+towers stays the pilot's. It turns the craft on the drive's gimballed bells, as thrust
 vectoring does, whether that mode is on or not. It is looked at again ten times a second as it is flown.
 
 **The look ahead** is a model of the craft of its own: six degrees of freedom, the force model's own expressions, the bells with
 their travel and their rate, one evaluation a step and long steps where little changes: some fifteen of them to a look with the
-craft thrown about. Against the core flying the same recovery, over 3,600 states thrown any way and tumbling, none came lower
-than the look said by more than the clearance it keeps for its own errors: 3 m and 3 % of the height a recovery takes, 8 % for
-a slow one, more in a wind. The furthest any fell short was 9.4 m.
+craft thrown about. Its steps are shorter the faster the craft is: at Mach 5 the wing takes hold in tenths of a second. Against the core flying the same
+recovery, over 3,600 states thrown any way and tumbling, one came lower than the look said by more than the clearance it keeps for its own errors: 3 m
+and 3 % of the height a recovery takes, 8 % for a slow one, more in a wind and more over 900 m/s. The furthest any fell short was 8.9 m.
 
 **Landings are not crashes.** With the wheels down it lets the craft down onto any ground, and takes only a touch the gear would
 not bear (over 6.5 m/s of sink; the gear breaks at 8), a wing or the tail about to scrape, or a dive: a dive on its wheels is
 still a dive. A landing never flared, or 25° banked, it sets down itself. On its wheels the craft is the pilot's, but that it
 cannot be stood on its nose, sat on its tail or skidded over a wing.
 
-**What stands.** The Earth here is smooth, but not bare: from the air one sees the downtowns of Dallas, Fort Worth and Las Colinas, 136 towers to 231 m,
+**What stands.** Round Dallas the Earth is smooth, but not bare: from the air one sees the downtowns of Dallas, Fort Worth and Las Colinas, 136 towers to 231 m,
 and round the field sheds, houses and trees to 13 m. The towers are solid (`core/skyline.cpp`): a craft flown into one is a wreck. With the guard on it cannot be. The
 recovery climbs over what stands in its way, as steeply as that takes, and the look ahead follows its path past every wall and roof
 near it, with the craft's own outline; so fly at a tower as hard as you like, and half a second before the wall the craft is hauled up over the roof. Fly
 between them, down a street forty metres wide, and nobody minds: that is a stunt, not a crash. With the wheels up the craft is kept over the tops of the
 trees and the houses as well, but on the field's own ground; those are not solid, and without the guard one flies through them.
-For a host whose Earth has hills there is a door (`oc_ground_by`): it gives the ground's height at a place, and the wheels, the wreck and the
-guard go by it. This page has none to give. Tried with a made-up range of 1,800 m peaks, the craft came through it as it does between towers.
+The Range's mountains and the Gulf's water are ground that is not
+flat, and in the great wave's case ground that comes at one: the look asks how high it will be at each place by the time the craft is there, and for a
+craft that all but stands still, how fast it is coming up. A host with an Earth of its own gives its heights through a door (`oc_ground_by`), and the wheels,
+the wreck and the guard go by them.
 
 **A crew called in trouble.** Space in a dive used to be a wreck as often as not, for a crew holds the attitude it is handed. With
 the guard on, the crew waits while the craft is brought level, and is watched as the pilot was until the ground is out of its
 reach. A crew that begins its own flight is left alone, to the bit.
 
-Measured by the tests (`test/test_guard.cpp`, 24; `web/test/guard.test.mjs`, 7), the hands thrown from a seed: keys held for
-seconds, a stick anywhere, the throttle shut, wide open, the stick held forward:
+Measured by the tests (`test/test_guard.cpp`, 27, and what `test_skyline.cpp`, `test_range.cpp` and `test_sea.cpp` ask of it; `web/test/guard.test.mjs`, 7), the hands thrown from
+a seed: keys held for seconds, a stick anywhere, the throttle shut, wide open, the stick held forward:
 
 | | |
 |---|---|
-| the normal law, from 60, 200 and 1,500 m, some with the gear lever thrown too: 1,270 flights, 22 hours | none crashed, nothing touched; 0.94 m at the least, 2.99 with the wheels left up; taken 4 times a minute, flown 14 % of the time, 9.7 g at most |
-| thrust vectoring kept on, or switched on and off in the middle of it, from 60 and 200 m: 1,000 flights, 17 hours | none crashed, nothing touched; 0.44 m at the least with the gear lever thrown, 2.51 without; taken 8 times a minute, flown 25 % of the time |
-| all of it mixed, winds among it, from other seeds, flown once and apart from the tests: 1,548 flights, 48 of them ten minutes long | none crashed, nothing touched |
-| crews called and taken back at random while the craft is thrown about: 1,294 calls in 300 flights | none crashed; without the guard, 69 of 100 flights did |
-| 2,100 upsets, any attitude, tumbling, 40 to 900 m up | 1,647 saved; of the rest, 452 that nothing else tried saves either, 1 that another way would have |
-| the promise itself, over 255,633 steps of the pilot's in both laws | a recovery from there always kept 2.77 m or more |
-| the stick held forward for ten minutes, the throttle open, at 0.4, shut | 169, 92 and 113 skips; 5.0, 4.4 and 3.8 m clear at the least, 105 m up at the most |
-| until the tank is dry: 40 flights of ten minutes | none crashed; 24 ran dry, and 17 of those stand on their wheels at the end; the hardest touch 6.5 m/s |
-| winds of strength 1, 2 and 3, gusts and all | nothing touched; 5.5, 5.6 and 8.7 m at the least; 10.1, 10.6 and 10.7 g |
-| landings that crash without it: 5 and 7° never flared, the nose pushed down at the last, 25° of bank | down at 1.7 to 2.8 m/s |
-| rolling out with everything thrown about, 80 times | 55 go over without it, none with it |
-| a good pilot, light and heavy, 33 flights: level at 30, 12 and 8 m and 200 m/s, dives at 20 and 45° pulled out 60 m up, banked 75° at 40 m, approaches flared, touches at 5.5 and 6 m/s, take-offs pulled hard | never met it, and flew to the bit as without it |
-| flown at a tower, under its roof, at 60 to 460 m/s: 30 flights without the guard, 60 with it | 24 crashed; none, 3.80 m from a wall at the least, taken 0.6 s before it on the mean |
-| a child at the keys among the towers, 24 without, 48 with | 23 crashed; none, 5.78 m from a wall at the least |
-| slowly among them, in thrust vectoring, 30 | none crashed, 6.25 m |
-| down the streets of Dallas between the towers, by a hand that can, 24 | never met it, 6.46 m from a wall at the least |
-| through the made-up mountains, 16 without, 24 with | 15 crashed; none, 2.79 m over them at the least |
-| given back | the turn changes by 69 °/s² at the most, the load by 1.0 g in the next tenth of a second |
+| the normal law, from 60, 200 and 1,500 m, some with the gear lever thrown too: 1,270 flights, 22 hours | none crashed, nothing touched; 1.66 m at the least; taken 4 times a minute, flown 13 % of the time, 9.7 g at most |
+| thrust vectoring kept on, or switched on and off in the middle of it, from 60 and 200 m: 1,000 flights, 17 hours | none crashed, nothing touched; 2.76 m at the least; taken 8 times a minute, flown 22 % of the time |
+| low at 350 to 1,050 m/s: 542 flights, 9 hours | none crashed; 4.22 m at the least, 20 g at most |
+| dives at 900 to 2,600 m/s, apart from the tests: 723 | none struck; 8 m at the least |
+| straight down under full thrust from 172 to 400 km up, at up to 4,700 m/s | out at 22 km, at 35 to 83 g |
+| free hands, flown once and apart from the tests: dives, held keys, low at Mach 1 to 3, landings, take-offs, at towers, rolls between them, a child at the keys: 650 flights, 12.7 hours | none crashed |
+| re-entries by hand, all the way down | none crashed but where the tank had run dry on the way: then it glides the craft down, and that may be onto its belly |
+| flown at the towers, 60 flights, and a child at the keys among them, 48 | none crashed; 4.2 m from a wall at the least; without the guard 47 of 54 |
+| flown at the Range's mountains, 40 flights, and a child at the keys among them, 40 | none crashed; 6.0 m at the least; without the guard 41 of 44 |
+| flown at the great wave, over it, along it and before it, 120 flights, and a child at the keys, 80 | none lost; 5.3 m from the water at the least; without the guard 77 of 100 |
+| crews called and taken back at random while the craft is thrown about: 1,299 calls in 300 flights | none crashed; without the guard, 58 of 100 flights did |
+| 2,100 upsets, any attitude, tumbling, 40 to 900 m up | 1,648 saved; of the rest, 451 that nothing else tried saves either, 1 that another way would have |
+| the promise itself, over 258,381 steps of the pilot's in both laws | a recovery from there always kept 3.20 m or more |
 
 **What it costs.** Nothing it can help far from the ground: it works out how long hands could take to use up the height that is
 left, and looks again then. Level at 200 m it looks 1.7 times a second. Near the ground in thrust vectoring, where a hair can
@@ -2902,10 +2991,14 @@ MetaSounds) is compiled here against stand-ins of our own and played in them, fr
 
 `handoff/FIRST_DAY.md` has the steps on Windows, from the zip to the craft climbing out of DFW, with what to expect at
 each and what to do when one fails. `unreal/README.md` says how it is made, what each check shows and cannot show, and
-what was measured. `INVARIANTS.md` has its promises (U1 to U10) and its gaps (UG1 to UG9).
+what was measured. `INVARIANTS.md` has its promises (U1 to U15) and its gaps (UG1 to UG11).
 
 Its tests are `ctest -R unreal`; `-DORBIT_UNREAL=OFF` leaves them out. `node
 flight/orbit/unreal/tools/export-shapes.mjs` writes this page's craft and Ring as glTF files for it.
+
+**The craft alone, for another project.** `node flight/orbit/unreal/tools/package-craft.mjs` makes one zip of it: the shape with its paint baked and its pictures, the core with what
+proves it, a second plugin that is a guest in a project not its own, the ideas in plain words with their numbers, and recorded flights to hold a port against. `handoff/CRAFT_PACKAGE.md`
+says what for, `unreal/README.md` how it is made and what has been checked; `ctest -R unreal.package` unpacks it in an empty folder, builds it and flies it.
 
 ## Build and test
 

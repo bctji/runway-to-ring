@@ -44,6 +44,8 @@ const char* pick(const char* const (&list)[N], int i, const char* otherwise = ""
 constexpr double PROP_FULL = 30000;   // kg at the start (internal.h, M_PROP0)
 
 std::string coach(const Snapshot& s, const Hands& hands);
+// whether it climbs away, and the wheels are to come up: on its power, or well up and on no way down to the runway (hud.js, climbsAway)
+bool climbsAway(const Snapshot& s, const Hands& hands);
 
 // ---- docking ----
 
@@ -88,6 +90,17 @@ std::string letsGo(const Snapshot& s) {
     return s.out[OC_AIR_LAW] > 0.5 ? "it holds the pitch and bank you leave" : pick(W, whole(s.out[OC_SAS]));
 }
 
+// Docking by hand, a tap at a time: which thruster now, by where the craft is off the port's axis and how it slides, and by how fast it closes for how
+// far there is still to go (dock-hud.js, portCoach). Empty where nothing is due: it goes as it should.
+std::string portCoach(const double* d) {
+    const auto aside = [](double off, double rate) { const double sign = off > 0 ? 1 : off < 0 ? -1 : 0, more = -sign * std::fmin(0.35, std::fabs(off) / 14) - rate; return std::fabs(more) > (std::fabs(off) < 1 ? 0.035 : 0.09) ? (more > 0 ? 1 : -1) : 0; };
+    const int y = aside(d[OC_DOCK_OFF_Y], d[OC_DOCK_RATE_Y]), z = aside(d[OC_DOCK_OFF_Z], d[OC_DOCK_RATE_Z]);
+    const double off = std::hypot(d[OC_DOCK_OFF_Y], d[OC_DOCK_OFF_Z]), gap = d[OC_DOCK_GAP], closing = d[OC_DOCK_CLOSING], may = std::fmax(0.1, std::fmin(4, gap / 55)), most = off > std::fmax(0.3, gap / 20) ? 0.5 * may : may;
+    std::string o = closing > 1.35 * most + 0.03 ? "K: slower" : closing > -0.05 && closing < 0.55 * most - 0.01 ? "I: closer" : "";   // backing away on purpose is let be
+    if (y || z) o += say({o.empty() ? "" : T_DOT, "tap ", y < 0 ? "J" : y > 0 ? "L" : "", y && z ? " and " : "", z < 0 ? "U" : z > 0 ? "M" : "", ": ", off < 0.3 ? "it slides" : num(off, off < 10 ? 1 : 0) + " m off the middle"});
+    return o;
+}
+
 bool dockStatus(const Snapshot& s, Status* o) {
     const double* d = s.dock;
     const int phase = whole(d[OC_DOCK_PHASE]), flier = whole(s.out[OC_AUTO]);
@@ -107,7 +120,8 @@ bool dockStatus(const Snapshot& s, Status* o) {
         return true;
     }
     if (flier == OC_AUTO_OFF && whole(s.out[OC_SAS]) == OC_SAS_PORT && d[OC_DOCK_RANGE] < 5000) {
-        *o = {say({"HAND" T_DOT "ON THE PORT" T_DOT, portDistance(d[OC_DOCK_GAP]), ", ", way(d[OC_DOCK_CLOSING])}), "I K in, out" T_DOT "J L left, right" T_DOT "U M up, down"};
+        const std::string taps = portCoach(d);
+        *o = {say({"HAND" T_DOT "ON THE PORT" T_DOT, portDistance(d[OC_DOCK_GAP]), ", ", way(d[OC_DOCK_CLOSING])}), taps.empty() ? "I K in, out" T_DOT "J L left, right" T_DOT "U M up, down" : taps};
         return true;
     }
     return false;
@@ -144,13 +158,17 @@ bool homeStatus(const Snapshot& s, const Seat& seat, Status* o) {
         *o = {"HAND" T_DOT "let go, and " + letsGo(s), "Space: the crew flies home from here"};
         const std::string next = coach(s, seat.hands);
         if (!next.empty()) o->hint = next;
+        const size_t on = o->hint.find("goes on from here");
+        if (on != std::string::npos) o->hint.replace(on, 17, "flies home from here");
         return true;
     }
-    if (flier != OC_AUTO_RETURN) return false;
+    // stopped after a landing by hand: what is next is not the take-off's first line, until the power comes up
+    const bool done = flier == OC_AUTO_OFF && r[OC_RET_STOPPED] > 0.5 && s.out[OC_TAS] < 2 && seat.hands.throttle < 0.1 && !landingText(s).empty();
+    if (flier != OC_AUTO_RETURN && !done) return false;
     const std::string togo = distance(r[OC_RET_TOGO]), burn = wait(r[OC_RET_T_EVENT]);
     const std::string skip = r[OC_RET_T_EVENT] >= SKIP_UNTIL_S ? "R again: skip ahead to the burn" T_DOT : "";
     const int event = whole(r[OC_RET_EVENT]);
-    switch (whole(r[OC_RET_PHASE])) {
+    switch (done ? OC_RET_PH_STOPPED : whole(r[OC_RET_PHASE])) {
     case OC_RET_PH_DEPART: {
         const double opening = s.out[OC_RING_RATE];
         *o = {say({"HOME" T_DOT "LEAVING THE RING" T_DOT, distance(s.out[OC_RING_RANGE]), " out", opening > 0.5 ? ", " + num(opening, 0) + " m/s" : ""}),
@@ -210,7 +228,7 @@ void homeLines(const Snapshot& s, std::vector<std::string>* out) {
         out->push_back(say({"WIND ", zeros(from, 3), T_DEG " ", num(wind, 0), " m/s, as the crew reckons it from air data"}));
     }
     if (r[OC_RET_TOUCHED] > 0) {
-        out->push_back(say({"DOWN ", num(r[OC_RET_TD_ALONG], 0), " m past the threshold, ", num(std::fabs(r[OC_RET_TD_OFF]), 1), " m ", r[OC_RET_TD_OFF] >= 0 ? "right" : "left", " of the line, sinking ",
+        out->push_back(say({"DOWN ", r[OC_RET_TD_ALONG] < 0 ? distance(-r[OC_RET_TD_ALONG]) + " short of the runway, " : num(r[OC_RET_TD_ALONG], 0) + " m past the threshold, ", num(std::fabs(r[OC_RET_TD_OFF]), 1), " m ", r[OC_RET_TD_OFF] >= 0 ? "right" : "left", " of the line, sinking ",
                             num(r[OC_RET_TD_SINK], 2), " m/s", r[OC_RET_STOPPED] > 0 ? "   stopped at " + distance(r[OC_RET_STOP_ALONG]) : ""}));
     }
 }
@@ -238,16 +256,16 @@ const char* const DECK_LABELS[] = {"", "TO HOLD POINT", "OUT", "COAST", "FINAL",
 
 bool deckStatus(const Snapshot& s, Status* o) {
     const double* d = s.deck;
-    const char* take = "Space: take the controls";
+    const char *take = "Space: take the controls", *minutes = "Space: take the controls" T_DOT ".: faster";   // the second where there are minutes of it
     const int phase = whole(d[OC_DECK_PHASE]), flier = whole(s.out[OC_AUTO]);
     if (s.out[OC_CRASHED] > 0) return false;
     const std::string pad = padName(d[OC_DECK_PAD]), left = d[OC_DECK_PLAN_TIME] >= 0 ? T_DOT + num(d[OC_DECK_PLAN_TIME], 0) + " s" : "";
     const std::string swivel = "swivel " + num(d[OC_DECK_NOZZLE_DEG], 0) + T_DEG, hold = distance(s.out[OC_PORT_RANGE]) + " to the hold point";
     if (flier == OC_AUTO_DECK) {
         switch (phase) {
-        case OC_DECK_PH_TRANSFER: *o = {"DECK" T_DOT + hold, take}; break;
+        case OC_DECK_PH_TRANSFER: *o = {"DECK" T_DOT + hold, minutes}; break;
         case OC_DECK_PH_DEPART: *o = {say({"DECK" T_DOT "OUT INTO THE RING" T_DOT, pad, left}), take}; break;
-        case OC_DECK_PH_WAIT: *o = {say({"DECK" T_DOT "COAST" T_DOT, pad, left, T_DOT "the deck by at ", num(std::fabs(d[OC_DECK_ALONG]), 0), " m/s"}), take}; break;
+        case OC_DECK_PH_WAIT: *o = {say({"DECK" T_DOT "COAST" T_DOT, pad, left, T_DOT "the deck by at ", num(std::fabs(d[OC_DECK_ALONG]), 0), " m/s"}), minutes}; break;
         case OC_DECK_PH_GLIDE:
             *o = {say({"DECK" T_DOT "FINAL" T_DOT, pad, " ", distance(d[OC_DECK_S]), T_DOT, num(std::fabs(d[OC_DECK_ALONG]), 0), " m/s against the deck" T_DOT, swivel, left}), take};
             break;
@@ -263,7 +281,7 @@ bool deckStatus(const Snapshot& s, Status* o) {
         switch (phase) {
         case OC_DECK_PH_LIFT: *o = {say({"TAKE-OFF" T_DOT "LIFT" T_DOT, num(d[OC_DECK_HEIGHT], 1), " m over ", pad}), take}; break;
         case OC_DECK_PH_CLIMB: *o = {say({"TAKE-OFF" T_DOT "CLIMB" T_DOT, distance(d[OC_DECK_HEIGHT]), " over the floor" T_DOT, swivel, left}), take}; break;
-        case OC_DECK_PH_COAST: *o = {say({"TAKE-OFF" T_DOT "COAST" T_DOT, hold, left}), take}; break;
+        case OC_DECK_PH_COAST: *o = {say({"TAKE-OFF" T_DOT "COAST" T_DOT, hold, left}), minutes}; break;
         case OC_DECK_PH_ARRIVE: *o = {say({"TAKE-OFF" T_DOT "ARRIVE" T_DOT, hold, left}), take}; break;
         default: *o = {std::string("TAKE-OFF" T_DOT) + pick(DECK_LABELS, phase), take}; break;
         }
@@ -410,7 +428,7 @@ bool vectoringStatus(const Snapshot& s, Status* o) {
     if (state == Vectoring::Waits) {
         const int why = whole(t[OC_TV_WHY]);
         if (why == OC_TV_NO_DECK) return false;   // the deck hold's own line says more: its height and its speed
-        const std::string how = why == OC_TV_NO_GROUND ? "it takes up ten metres off the runway" : why == OC_TV_NO_THRUST ? "it takes up over " + open + " throttle" : why == OC_TV_NO_PROP ? "the drive is out" : "";
+        const std::string how = why == OC_TV_NO_GROUND ? "it takes up ten metres off the runway" : why == OC_TV_NO_THRUST ? "Z: full power, and it wakes" : why == OC_TV_NO_PROP ? "the drive is out" : "";
         *o = {std::string("HAND" T_DOT "TV WAITS: ") + vectoringWhy(why), (how.empty() ? "" : how + T_DOT) + "N: off"};
         return true;
     }
@@ -419,7 +437,7 @@ bool vectoringStatus(const Snapshot& s, Status* o) {
         return true;
     }
     const bool slow = s.out[OC_TAS] < 75 && s.out[OC_ALT] < 60000 && std::fabs(s.out[OC_THROTTLE] - t[OC_TV_HOVER]) > CATCH;
-    *o = {"TV" T_DOT "THE STICK TURNS THE CRAFT", slow ? "nose high and the throttle at " + stand + ": it stands on its thrust" T_DOT "N: off" : "S: pull, past the stall" T_DOT "Q E: swing the nose" T_DOT "A D: roll" T_DOT "N: off"};
+    *o = {"TV" T_DOT "THE STICK TURNS THE CRAFT", slow ? "to hang in the air: the nose straight up, the throttle at " + stand + T_DOT "N: level flight again" : "S: pull, past the stall" T_DOT "Q E: swing the nose" T_DOT "A D: roll" T_DOT "N: off"};
     return true;
 }
 
@@ -451,7 +469,7 @@ bool guardStatus(const Snapshot& s, Status* o) {
     else if (!byHand(s) && !hopeless) *o = {doing, "the crew has it as soon as it is clear of the ground"};
     else if (hopeless) *o = {guardNearRing(s) ? "GUARD" T_DOT "TOO NEAR TO BE SURE" : "GUARD" T_DOT "TOO LOW TO BE SURE", "it flies the best there is from here"};
     else if (s.out[OC_PROP] <= 0) *o = {"GUARD" T_DOT "NO PROPELLANT" T_DOT + loud(guardDoing(whole(g[OC_GUARD_DOING]))), "the softest arrival there is from here: without thrust it cannot save everything"};
-    else *o = {doing, "yours again as soon as it is clear of the ground" T_DOT "Shift-G: off"};
+    else *o = {doing + (kept.empty() ? "" : T_DOT "OFF " + loud(kept)), "yours again as soon as it is clear of " + (kept.empty() ? "the ground" : kept.compare(0, 2, "a ") == 0 ? "the " + kept.substr(2) : kept) + T_DOT "Shift-G: off"};
     return true;
 }
 
@@ -467,6 +485,27 @@ void guardLines(const Snapshot& s, std::vector<std::string>* out) {
     if (no == OC_GUARD_NO_HIGH || no == OC_GUARD_NO_WRECK) return;
     if (g[OC_GUARD_FLYING] > 0.5) { out->push_back(say({"GUARD FLIES: ", guardDoing(whole(g[OC_GUARD_DOING])), "  ", fixed(g[OC_GUARD_LOAD], 1), " g"})); return; }
     out->push_back("GUARD on" + (no == OC_GUARD_NO_NONE && g[OC_GUARD_LOW_M] < 1000 ? "   pulled out from here, clear by " + distance(std::fmax(0, g[OC_GUARD_LOW_M])) : ""));
+}
+
+// ---- free hands (hands-hud.js) ----
+
+bool handsStatus(const Snapshot& s, const Seat& seat, Status* o) {
+    const double *t = s.tv, *out = s.out;
+    if (whole(t[OC_TV_HANDS]) != OC_HANDS_FREE || !byHand(s) || t[OC_TV_ON] > 0.5 || t[OC_TV_BACK] > 0.5) return false;
+    const std::string near = coach(s, seat.hands);
+    if (!(t[OC_TV_FREE] > 0.5)) {
+        if (out[OC_ON_GROUND] > 0.5 || !(out[OC_GEAR] > 0.5) || out[OC_ALT] > 5000 || out[OC_AIR_LAW] < 0.5) return false;   // on the runway, at the Ring, in space: the flight's own words
+        *o = {"HAND" T_DOT "CALM WHILE THE WHEELS ARE DOWN", climbsAway(s, seat.hands) ? "G: wheels up, and the stick is free" : near};
+        return true;
+    }
+    const bool atField = !(std::hypot(out[OC_SITE_E], out[OC_SITE_N]) > 9000);   // m: the coach's hints are for the way up from the runway and down to it
+    constexpr double LETS_GO = 0.12, GONE = 0.35;   // of the shake: the wing is letting go; and of how far the craft flies on its wing: under this it has
+    const bool up = !(out[OC_ON_GROUND] > 0.5), gone = up && t[OC_TV_WING] < GONE, going = up && !gone && t[OC_TV_SHAKE] > LETS_GO, open = seat.hands.throttle > 0.25;
+    if (gone && out[OC_TAS] < 45 && open) *o = {"HAND" T_DOT "FREE" T_DOT "ON THE DRIVE ALONE", "W S: swing the nose" T_DOT "Q E: turn it" T_DOT "let go: it holds"};
+    else if (gone) *o = {"HAND" T_DOT "FREE" T_DOT "THE WING HAS LET GO", open ? "the drive turns it now" T_DOT "let go and it flies again" : "let go: the nose falls, and it flies again" T_DOT "=: power"};
+    else if (going) *o = {"HAND" T_DOT "FREE" T_DOT "THE WING IS LETTING GO", "ease off S, or go on through"};
+    else *o = {"HAND" T_DOT "FREE", !near.empty() && out[OC_ALT] < 700 && atField ? near : std::string("S: pull, right round" T_DOT "A D: roll" T_DOT "Q E: rudder" T_DOT "let go: it holds") + (seat.homeward ? T_DOT "Space: the crew flies home" : "")};
+    return true;
 }
 
 // ---- the display (tv-figures.js) ----
@@ -603,6 +642,12 @@ std::vector<std::string> openLines(const double* w, double warp) {
     return out;
 }
 
+// Up against the side of the lift's housing that has no door, the one that is seen from the hatch (walk-math.js, atLiftsBack).
+bool atLiftsBack(const double* w) {
+    const double round = 2 * PI_D * OC_WALK_LOBBY_M, s = w[OC_WALK_S] - std::floor(w[OC_WALK_S] / round + 0.5) * round, half = OC_WALK_CAR_M / 2 + OC_WALK_SHAFT_WALL_M;
+    return std::fabs(s) < half + 1.5 && w[OC_WALK_C] > OC_WALK_LIFT_C_M - half - 16 && w[OC_WALK_C] < OC_WALK_LIFT_C_M;
+}
+
 Status walkStatus(const Snapshot& s, double warp) {
     const double* w = s.walk;
     if (outside(w) && !(w[OC_WALK_ABOARD] > 0.5)) return openStatus(w);
@@ -616,6 +661,7 @@ Status walkStatus(const Snapshot& s, double warp) {
     else o.line = say({"WALK" T_DOT "LIFT ", spokeName(w[OC_WALK_SPOKE]), T_DOT "AT THE ", lift == OC_LIFT_AT_HUB ? "HUB" : "FLOOR", T_DOT, g});
     if (carMoves(w)) o.hint = std::string("holding the rail") + (warp < 10 ? T_DOT ".: time faster" : "");
     else if (!use.empty()) o.hint = use;
+    else if (where == OC_WALK_IN_HUB && atLiftsBack(w)) o.hint = "the lift's door is on the far side: follow the yellow line round";
     else o.hint = "W A S D: walk" T_DOT "the mouse: look" T_DOT "Shift: run" T_DOT "Space: jump";
     return o;
 }
@@ -655,6 +701,10 @@ std::vector<std::string> walkLines(const Snapshot& s, double warp) {
 
 // What a pilot on the runway or near it does next, one thing at a time (hud.js, coach): the brakes, the power, the nose up at
 // the speed the crew lifts it at, the gear; and on the way in the gear and the brakes. Empty where nothing is due.
+bool climbsAway(const Snapshot& s, const Hands& hands) {
+    const int directed = whole(s.out[OC_FD_PHASE]);
+    return s.out[OC_VS] > 1 && (hands.throttle >= 0.4 || (s.out[OC_ALT] > 60 && directed != OC_FD_PH_APPROACH && directed != OC_FD_PH_APPROACH + 1));
+}
 std::string coach(const Snapshot& s, const Hands& hands) {
     constexpr double LIFT_MS = 95, ROLL_POWER = 0.6;
     const double *o = s.out, power = hands.throttle;
@@ -666,8 +716,13 @@ std::string coach(const Snapshot& s, const Hands& hands) {
         return "Q E: keep to the centre line" T_DOT "at " + num(LIFT_MS, 0) + " m/s, S lifts the nose";
     }
     if (!(o[OC_ALT] < 3000)) return "";
-    if (o[OC_GEAR] > 0.5 && o[OC_VS] > 1) return "G: gear up";
+    if (o[OC_GEAR] > 0.5 && climbsAway(s, hands)) return "G: gear up";
     if (o[OC_GEAR] < 0.5 && o[OC_VS] < -1 && o[OC_ALT] < 700 && o[OC_TAS] < 160) return "G: gear down";
+    if (o[OC_GEAR] > 0.5 && o[OC_TAS] < 160) {   // on the way down to 17C by hand: who does only this lands
+        constexpr double FLARE_M = 22;           // how high the nose comes up
+        if (o[OC_ALT] < FLARE_M && power < 0.4 && o[OC_TAS] > 40) return "S, a little: the nose up, and let it settle";
+        if (whole(o[OC_FD_PHASE]) == OC_FD_PH_APPROACH) return "W S A D: keep the white mark on the pink one" T_DOT "= " T_MINUS ": the power";
+    }
     if (o[OC_GEAR] < 0.5 && o[OC_VS] > 1) return "fly it, or Space: the crew goes on from here";
     return "";
 }
@@ -792,6 +847,13 @@ std::string contactText(const Snapshot& s) {
     return "No capture: " + dockVerdict(s.dock);
 }
 std::string crashText(const Snapshot& s) { return s.dock[OC_DOCK_HIT] > 0 ? "Crashed: " + hitText(s.dock) : "Crashed"; }
+// Of a touchdown on 17C by hand, once: how it went, before its numbers; nothing of one beside the runway, or far off along it (return-view.js, touchText)
+std::string landingText(const Snapshot& s) {
+    const double *r = s.ret, sink = r[OC_RET_TD_SINK], aside = r[OC_RET_TD_OFF], off = std::fabs(aside);
+    if (!(r[OC_RET_TOUCHED] > 0) || off > 30 || r[OC_RET_TD_ALONG] < -60 || r[OC_RET_TD_ALONG] > 3400) return "";
+    return say({sink < 1.5 ? "Down, and softly: " : sink < 3 ? "Down, firmly: " : "Down, and hard: ", num(sink, 1), " m/s, ", num(r[OC_RET_TD_ALONG], 0), " m past the threshold, ",
+                off < 1.5 ? "on the line" : num(off, 0) + (aside >= 0 ? " m right" : " m left") + " of the line"});
+}
 std::string touchdownText(const Snapshot& s) { return "Touchdown: " + deckVerdict(s.deck); }
 
 const char* dockRefusal(int why) {
@@ -848,7 +910,7 @@ std::string autolandEngaged(const Snapshot& s, bool opened) {
 }
 bool aboutTheDeck(const Snapshot& s) {
     const double* a = s.autoland;
-    return approachByHand(s) && !(a[OC_AL_TO_GO] > 60 && a[OC_AL_SPEED] > 12) && a[OC_AL_HEIGHT] < 60;
+    return approachByHand(s) && !(a[OC_AL_TO_GO] > 60 && a[OC_AL_SPEED] > 12);
 }
 bool downThePath(const Snapshot& s) { return approachByHand(s) && !aboutTheDeck(s); }
 bool approachByHand(const Snapshot& s) { return whole(s.out[OC_AUTO]) == OC_AUTO_OFF && whole(s.out[OC_SAS]) == OC_SAS_DECK && s.autoland[OC_AL_FD_VALID] > 0.5; }
@@ -859,6 +921,7 @@ const char* vectoringWhy(int why) {
 }
 Vectoring vectoring(const Snapshot& s) {
     const double* t = s.tv;
+    if (t[OC_TV_FREE] > 0.5) return Vectoring::Off;   // free hands fly on the same law, and have their own words
     if (t[OC_TV_FLYING] > 0.5) return t[OC_TV_BACK] > 0.5 ? Vectoring::Returns : t[OC_TV_HANG] > 0.5 ? Vectoring::Stands : Vectoring::Flies;
     return t[OC_TV_ON] > 0.5 ? Vectoring::Waits : Vectoring::Off;
 }
@@ -877,7 +940,7 @@ const char* guardDoing(int doing) {
     return pick(W, doing);
 }
 const char* guardOff(int what) {
-    static const char* const W[] = {"", "the Ring's hull", "the Ring's roof", "a rim wall", "a spoke", "the hub", "the port", "the Ring's floor", "a bulkhead", "a radiator", "the solar mast", "a yoke"};
+    static const char* const W[] = {"", "the Ring's hull", "the Ring's roof", "a rim wall", "a spoke", "the hub", "the port", "the Ring's floor", "a bulkhead", "a radiator", "the solar mast", "a yoke", "a tower", "a hill"};
     return pick(W, what);
 }
 std::string guardSays(const Snapshot& was, const Snapshot& s) {
@@ -967,7 +1030,7 @@ const char* sceneName(int scene) {
 Status status(const Snapshot& s, const Seat& seat) {
     if (s.walking) return walkStatus(s, seat.warp);
     Status o;
-    if (guardStatus(s, &o) || dockStatus(s, &o) || vectoringStatus(s, &o) || showStatus(s, &o) || homeStatus(s, seat, &o) || (!downThePath(s) && deckStatus(s, &o)) || autolandStatus(s, &o)) {}
+    if (guardStatus(s, &o) || dockStatus(s, &o) || vectoringStatus(s, &o) || handsStatus(s, seat, &o) || showStatus(s, &o) || homeStatus(s, seat, &o) || (!downThePath(s) && deckStatus(s, &o)) || autolandStatus(s, &o)) {}
     else o = flightStatus(s, seat);
     if (seat.warp == 0) o.hint = "paused" T_DOT ".: time runs again";
     return o;
@@ -1014,6 +1077,7 @@ std::vector<std::string> readouts(const Snapshot& s, const Seat& seat) {
         say({"ENG  thrust ", num(o[OC_THROTTLE] * 100, 0), "%   propellant ", num(o[OC_PROP] / 1000, 2), " t (", num(o[OC_PROP] / PROP_FULL * 100, 0), "%)   gear ", o[OC_GEAR] > 0.5 ? "DOWN" : "up", brakes ? "   BRAKES" : ""}),
         say({"RING ", distance(o[OC_RING_RANGE]), "   ", o[OC_RING_RATE] <= 0 ? "closing " + num(-o[OC_RING_RATE], 1) : "opening " + num(o[OC_RING_RATE], 1), " m/s   rel ", num(passing(s), 1), " m/s"}),
     };
+    if (o[OC_RING_RANGE] > 1e11) out.pop_back();   // a guest's: there is no Ring to be so far from (Desk.cpp)
     guardLines(s, &out);
     dockLines(s, &out);
     vectoringLines(s, &out);

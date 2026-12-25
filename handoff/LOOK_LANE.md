@@ -13,19 +13,26 @@ Read this, then `git log --oneline -15`, then go on at **Next**. Newest state fi
   the air (`fx.js`), or it would be counted twice.
 - **A camera nobody touches takes the crew's shots** (`crew-shots.js`), by height; a pilot's is the plain one.
 
+- **People are one shape and two ways to draw it.** On the promenade and the flight deck a shader has the walk in closed form (`folk-shape.js`, `POSE`), for a crowd; anywhere
+  else `folk.js` has a skeleton for each, worked out in plain numbers (`folk-pose.js`), for a few who do things. Asked for afresh each frame, so that nothing is kept.
+
 ## How to look
 
 `tools/film.mjs --out <dir> [--before <dir>] [--q medium|ultra] [--jobs 3]`: thirty frames on a sheet, four minutes at medium on four cores.
-`tools/reel.mjs --query scene=runway --from 0 --to 36 --every 2`: the camera as it moves. `web/tools/look.mjs`: the Earth's places.
+`tools/folk.mjs --out <dir>`: people staged in three places. `tools/reel.mjs --query scene=runway --from 0 --to 36 --every 2`: the camera as it moves. `web/tools/look.mjs`: the Earth's places.
 
 ## Files touched outside the lane's own
 
-`main.js` (near lights from the tables; `ctx.chase`), `sky.js` (the hour, the field's lamps), `scenes.js` (the hour of a start), `front.js`, `front-view.js` (the title's
-other camera taken out), `index.html` (the title), `pipeline.js` (the glow's hue), `fx.js` (night by degrees, the print's exposure, no wing
-ropes on the wheels), `craft-skin.js` (the fins' floodlights halved), `earth.js` (the airglow by its slant), `quality.js` (`field`), `features.js`.
+`main.js` (near lights from the tables; `ctx.chase`), `sky.js` (the hour, the field's lamps), `scenes.js`, `scenes-cards.js` (the hour of a start; the look in orbit), `front.js`,
+`front-view.js` (the title's other camera taken out; `quiet`), `index.html` (the title), `pipeline.js` (the glow's hue), `fx.js` (night by degrees, the print's exposure, no wing
+ropes on the wheels), `fx-plume.js` (the sheet between the jets, thicker as it goes), `craft-skin.js` (the fins' floodlights halved; the belly's streaks faint), `earth.js` (the airglow by its
+slant), `earth-cloud.js` (fibres in the high cloud), `earth-night.js`, `autoland-view.js`, `autoland-path.js`, `fd-view.js` (the path gone while nobody flies; the eye in after a landing), `ground-folk.js`, `ground-life.js`,
+`ring-deck-life.js`, `ring-deck-built.js` (the people), `ring-deck-shade.js` (the Sun's shadows finer on foot), `ground-paint.js` (the setts), `quality.js` (`field`), `features.js`.
 
 ## Next
 
-1. Close to, people are dolls: the crew on the deck and the folk on the promenade (`ring-deck-crew.js`, `ground-folk.js`).
-2. The pad after the touch: the eye stands far off with an empty deck before it.
-3. Ultra: a sheet at that tier, looked at as hard as medium's.
+1. By daylight the field and the land under the final are plain: brown slabs of one height from 700 m up, lawn without a blade from 12.
+2. The hub from the port: flat white on black, with nothing between; it wants a grey of its own and something small beside it.
+3. On the wet deck a flood's reflection near the eye is a white sheet cut off along a slab's edge; and the pools of light have hard rims.
+4. The guide (`guide/guide.html`) is an edition of 21 November; its next one has the hours to tell of.
+5. Dawn costs low a fifth more on the roll and in the climb than one in the afternoon does, in the globe's own shader (the README's figures).

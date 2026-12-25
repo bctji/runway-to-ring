@@ -74,6 +74,61 @@ Camera fromRing(const Moment& m) {
     return camera(eye, m.craft - eye, verticalAt(eye));
 }
 
+namespace {
+Vec3 turned(Vec3 v, Vec3 axis, double by) { return v * std::cos(by) + cross(axis, v) * std::sin(by) + axis * (dot(axis, v) * (1 - std::cos(by))); }
+double between(Vec3 a, Vec3 b) { return std::atan2(length(cross(a, b)), dot(a, b)); }
+}
+
+void Follow::step(Vec3 to, Vec3 skin, Vec3 up, double dt, Vec3 heading) {
+    constexpr double FOLLOWS = 0.22, RIGHTS = 1.7, RIGHTS_MOST = 2.4, STEADY = 0.1;   // s behind the way; 1/s and rad/s: how it rights itself; rad/s: slower than this the way goes straight on
+    if (!going_) {
+        going_ = true;
+        dir_ = unit(heading);
+        up_ = unit(up - dir_ * dot(up, dir_));
+        was_ = to;
+    }
+    const double bent = dt > 0 ? between(was_, to) / dt : 0;
+    was_ = to;
+    bends_ += (bent - bends_) * (1 - std::exp(-dt / 0.3));
+    // toward the way, by the shorter side, and what is up carried with it
+    const double off = between(dir_, to);
+    if (off > 1e-6) {
+        const Vec3 axis = off > 3.1 ? up_ : unit(cross(dir_, to));
+        const double by = off * (1 - std::exp(-dt / FOLLOWS));
+        dir_ = unit(turned(dir_, axis, by));
+        up_ = turned(up_, axis, by);
+    }
+    up_ = unit(up_ - dir_ * dot(up_, dir_));
+    // and upright again
+    const Vec3 flat = up - dir_ * dot(up, dir_);
+    const double much = length(flat);
+    if (much > 0.05) {
+        const Vec3 w = flat * (1 / much);
+        const double lean = std::atan2(dot(cross(up_, w), dir_), dot(up_, w)), far = std::fabs(lean), sign = lean < 0 ? -1 : 1;
+        if (far < 2.9) side_ = sign;   // nearly upside down either way will do: the one it has begun
+        if (far < PI_D / 2 || dot(skin, up) > 0.2 || bends_ < STEADY) {
+            const double by = std::fmin(far, std::fmin(RIGHTS * far, RIGHTS_MOST) * much * dt);
+            up_ = unit(turned(up_, dir_, by * (far < 2.9 ? sign : side_)));
+        }
+    }
+}
+bool Follow::level(Vec3 heading, Vec3 up) const { return !going_ || (between(dir_, heading) < 0.01 && dot(up_, up) > 0.9999); }
+Camera Follow::eye(Vec3 craft, const Look& look) const {
+    const Vec3 side = cross(dir_, up_), way = dir_ * std::cos(look.az) + side * std::sin(look.az);
+    Vec3 at = craft - way * (std::cos(look.el) * look.dist) + up_ * (std::sin(look.el) * look.dist);
+    const Vec3 on = craft + up_ * 2.5, world = verticalAt(at);
+    const double high = heightOf(at);
+    if (high < 2) at = at + world * (2 - high);   // never under the ground
+    return camera(at, on - at, up_);
+}
+void buffet(double t, double k, double* across, double* up) {
+    constexpr double SHAKES = 0.0075;   // rad at the most
+    *across = *up = 0;
+    if (!(k > 0.01)) return;
+    *across = (std::sin(t * 71.3) * 0.6 + std::sin(t * 113.9 + 1.7) * 0.4) * 0.6 * k * SHAKES;
+    *up = (std::sin(t * 83.7 + 0.6) * 0.55 + std::sin(t * 131.1 + 2.9) * 0.45) * k * SHAKES;
+}
+
 bool worthSeeing(View v, const Snapshot& s) {
     return v != View::FromRing || s.out[OC_RING_RANGE] < 2e5;
 }

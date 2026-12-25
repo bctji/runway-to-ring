@@ -34,14 +34,16 @@ bool valleyAlong(V3 place, V3 v, double* turn, double* rise, double* sure);   //
 bool groundUneven(V3 place, double within);  // whether any of it may be other than flat within so many m of a place, Earth-fixed
 double groundMost(V3 place, double within);  // m: the highest it may be there
 double groundHighest(V3 from, V3 to, double t, double over);   // m: the highest it is on the way between two places a hundred metres or so apart, so that no crest stands between two looks at it; where that is not over `over`, any height that is not
-double groundOff(V3 place, double clear);        // m: no nearer than this, to whichever side, is any of it to a point so high over it
-double groundSteep(V3 place, double within); // how steep it is within so many m of a place, rise over run, near enough; under nought where nobody knows
+bool groundRocky(V3 place, double within);   // whether any of the mountains of the Range, whose steepness and valleys are known, may be within so many m
+double groundOff(V3 place, double clear);    // m: no nearer than this, to whichever side, is any of them to a point so high over the ground
+double groundSteep(V3 place, double within); // how steep they are within so many m of a place, rise over run, near enough; nought elsewhere
 // And as the guard has it, which cannot go by each wave: hills to be gone over one by one, or a level, which over the sea lies among its highest crests.
 bool groundHilly(V3 place, double within, double t);
 double groundLevel(V3 place, double within);
 double groundKept(V3 place, double t);
 bool groundWater(V3 place, double t);        // whether what lies under a place is a sea that moves, and no deck over it
 void skylineReset(const Site& at);          // the towers, for a start point
-void skylineNone();                         // and none, nor trees, until the next: on a host's Earth (oc_begin)
+void skylineNone();                         // and none, nor trees, mountains or sea, until the next: on a host's Earth (oc_begin)
+bool skylineOwn();                          // whether it is this Earth's, or a host's
 
 }   // namespace oc

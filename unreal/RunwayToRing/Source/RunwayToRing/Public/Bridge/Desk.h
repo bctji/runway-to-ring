@@ -37,7 +37,7 @@ struct Sticks {
 // itself. Doubles place everything as well either way; but at the Ring the station and the craft go together at 7 km/s
 // past the field, and an engine that keeps shadows and light from one frame to the next by their place in its world has
 // to make them all again in every one. The change from one to the other is a cut.
-enum class Still : int { Field, Near };
+enum class Still : int { Field, Near, Craft };   // Craft: the craft itself, always, for a host that puts it on an Earth of its own
 
 // A place worth marking on the screen, in the engine's world.
 struct Mark {
@@ -72,6 +72,9 @@ struct Picture {
     Quat sunlight;               // the turn of a light that shines along its own X, from the Sun
     bool sunlit = true;          // the craft out of the Earth's shadow
     double height = 0;           // the eye's over the sphere, m
+    Where where;                 // the craft's place on the Earth: latitude, longitude, height over the sea
+    Pose level;                  // and the level frame there: X east, Y south, Z up. A guest's host lays it on its own Earth, and all the rest with it
+    bool refused = false;        // a guest's: it cannot begin there (oc_begin)
     double lens = 0;             // how much the eye takes in, degrees top to bottom; 0: the engine's own camera's
 
     View view = View::Chase;
@@ -84,6 +87,7 @@ struct Picture {
 
     Pose bones[BONES];                  // the craft's moving parts, each from where it is drawn to where it is, in the craft's axes (Rig.h)
     Actuators actuators;
+    double brakes = 0;                  // how hot the hotter of them is, 0 to 1
     PlumePlace plumes[2];               // a cone at each duct's mouth, left and right
     Plume plume;
     Sound sound;
@@ -110,6 +114,11 @@ struct Options {
     Still still = Still::Field;
     bool sketch = true;
     bool guard = true;          // the guard is asked for as each flight begins, as the page asks: the core by itself starts without
+    bool freeHands = true;      // and so are free hands, a fighter's: the core by itself starts with an airliner's
+    // A guest: the craft alone, on a host's Earth. It begins at `place` instead of the runway; there is no Ring, no crew and no
+    // other start point, the keys that ask for them do nothing, and time runs as the host's does.
+    bool guest = false;
+    Place place;
 };
 
 class Desk {
@@ -118,6 +127,8 @@ public:
     RTR_API Desk(Link* link, const Options& options);
 
     RTR_API void press(Press p);
+    // A guest's: begun again from another place.
+    RTR_API void begin(const Place& p);
     // One frame: the player's seconds since the last, and the sticks. The Picture is good until the next.
     RTR_API const Picture& frame(double seconds, const Sticks& sticks);
     const Picture& picture() const { return pic_; }
@@ -141,7 +152,7 @@ public:
 
 private:
     // what a command was asked for, so that its answer can be put into words
-    enum class Asked : int { Nothing, Crew, Approach, Dock, Deck, Takeoff, Home, HomeAgain, Autoland, Pad, Waveoff, Show, Scene, World, Vectoring, Walk };
+    enum class Asked : int { Nothing, Crew, Approach, Dock, Deck, Takeoff, Home, HomeAgain, Autoland, Pad, Waveoff, Show, Scene, World, Vectoring, Walk, Begin };
     struct Pending {
         int serial;
         Asked what;
@@ -176,6 +187,9 @@ private:
     void draw(double seconds, double f);
     void mark(const Moment& m);
     void sign(double seconds, const Camera& c);
+    void eyes(const Moment& m, Camera* c);
+    static bool forGuests(Press p);
+    static std::string forGuests(const std::string& hint);
 
     Link* link_;
     Options options_;
@@ -212,7 +226,10 @@ private:
     int figure_ = -1;
     double lens_ = 0;
 
-    bool guard_ = true;               // the player's wish: asked for again with every flight
+    bool guard_ = true, free_ = true;   // the player's wishes: asked for again with every flight
+    bool toldFree_ = false;           // that the stick is free, once in a flight
+    Follow follow_;                   // the chase eye while free hands fly
+    double followed_ = 0;             // the flight's time it was last carried on to, s
     double closed_ = 0, held_ = -1, gone_ = -1, bends_ = 0;   // the guard's sign: how far its hands have closed, s since it took the craft, s since it gave it back, and which way
 
     bool cut_ = true, help_ = false, sketch_ = true, few_ = false;
