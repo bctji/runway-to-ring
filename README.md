@@ -3916,7 +3916,7 @@ why it holds and what enforces it. The rules cover conservation in a vacuum, thi
 in orbit, work and energy on the ascent, the propellant's bookkeeping, one frame seen three ways, replay
 bit for bit, readouts that are finite and derived from the state, the Ring's one set of numbers, a
 receipt for every number, a flight director that is the crew's guidance and changes nothing (O15,
-held by `test/test_fd.cpp`), and a rendezvous that keeps an appointment and never a path (R1 to R5,
+held by `test/test_fd.cpp`), and a rendezvous that keeps an appointment and never a path (R1 to R6,
 `test/test_rendezvous.cpp`). `test/test_invariants.cpp` holds the rest as physics, with tolerances derived from
 RK4's order and the steps' rounding, and shows each check able to fail (`ctest -R invariants`).
 Three defects it found are fixed and their tests run with the rest: the hash missed fields, non-finite
