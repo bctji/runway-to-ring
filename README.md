@@ -2786,56 +2786,55 @@ it has, and says that it may not be enough.
 **The recovery.** With speed, the wing's: the lift rolled upright by the way round that has less to do, counting the roll the
 craft already has, no faster than the craft can hold itself in, and up to 9 g, the drive's swivel helping. Slow, sideways or
 tail first there are three to choose from, and it takes the best: the nose into the wind and then the pull, from two speeds,
-or the thrust pointed straight up by the least turn there is. It turns the craft on the drive's gimballed bells, as thrust
+or the thrust pointed straight up by the least turn there is. Falling out of space, faster than any pull could stop in the air there is, it goes
+broadside to the wind until it is slow enough to pull. Between walls it may level the wings first and only then pull, so that a roll in a street of
+towers stays the pilot's. It turns the craft on the drive's gimballed bells, as thrust
 vectoring does, whether that mode is on or not. It is looked at again ten times a second as it is flown.
 
 **The look ahead** is a model of the craft of its own: six degrees of freedom, the force model's own expressions, the bells with
 their travel and their rate, one evaluation a step and long steps where little changes: some fifteen of them to a look with the
-craft thrown about. Against the core flying the same recovery, over 3,600 states thrown any way and tumbling, none came lower
-than the look said by more than the clearance it keeps for its own errors: 3 m and 3 % of the height a recovery takes, 8 % for
-a slow one, more in a wind. The furthest any fell short was 9.4 m.
+craft thrown about. Its steps are shorter the faster the craft is: at Mach 5 the wing takes hold in tenths of a second. Against the core flying the same
+recovery, over 3,600 states thrown any way and tumbling, one came lower than the look said by more than the clearance it keeps for its own errors: 3 m
+and 3 % of the height a recovery takes, 8 % for a slow one, more in a wind and more over 900 m/s. The furthest any fell short was 8.9 m.
 
 **Landings are not crashes.** With the wheels down it lets the craft down onto any ground, and takes only a touch the gear would
 not bear (over 6.5 m/s of sink; the gear breaks at 8), a wing or the tail about to scrape, or a dive: a dive on its wheels is
 still a dive. A landing never flared, or 25° banked, it sets down itself. On its wheels the craft is the pilot's, but that it
 cannot be stood on its nose, sat on its tail or skidded over a wing.
 
-**What stands.** The Earth here is smooth, but not bare: from the air one sees the downtowns of Dallas, Fort Worth and Las Colinas, 136 towers to 231 m,
+**What stands.** Round Dallas the Earth is smooth, but not bare: from the air one sees the downtowns of Dallas, Fort Worth and Las Colinas, 136 towers to 231 m,
 and round the field sheds, houses and trees to 13 m. The towers are solid (`core/skyline.cpp`): a craft flown into one is a wreck. With the guard on it cannot be. The
 recovery climbs over what stands in its way, as steeply as that takes, and the look ahead follows its path past every wall and roof
 near it, with the craft's own outline; so fly at a tower as hard as you like, and half a second before the wall the craft is hauled up over the roof. Fly
 between them, down a street forty metres wide, and nobody minds: that is a stunt, not a crash. With the wheels up the craft is kept over the tops of the
 trees and the houses as well, but on the field's own ground; those are not solid, and without the guard one flies through them.
-For a host whose Earth has hills there is a door (`oc_ground_by`): it gives the ground's height at a place, and the wheels, the wreck and the
-guard go by it. This page has none to give. Tried with a made-up range of 1,800 m peaks, the craft came through it as it does between towers.
+The Range's mountains and the Gulf's water are ground that is not
+flat, and in the great wave's case ground that comes at one: the look asks how high it will be at each place by the time the craft is there, and for a
+craft that all but stands still, how fast it is coming up. A host with an Earth of its own gives its heights through a door (`oc_ground_by`), and the wheels,
+the wreck and the guard go by them.
 
 **A crew called in trouble.** Space in a dive used to be a wreck as often as not, for a crew holds the attitude it is handed. With
 the guard on, the crew waits while the craft is brought level, and is watched as the pilot was until the ground is out of its
 reach. A crew that begins its own flight is left alone, to the bit.
 
-Measured by the tests (`test/test_guard.cpp`, 24; `web/test/guard.test.mjs`, 7), the hands thrown from a seed: keys held for
-seconds, a stick anywhere, the throttle shut, wide open, the stick held forward:
+Measured by the tests (`test/test_guard.cpp`, 27, and what `test_skyline.cpp`, `test_range.cpp` and `test_sea.cpp` ask of it; `web/test/guard.test.mjs`, 7), the hands thrown from
+a seed: keys held for seconds, a stick anywhere, the throttle shut, wide open, the stick held forward:
 
 | | |
 |---|---|
-| the normal law, from 60, 200 and 1,500 m, some with the gear lever thrown too: 1,270 flights, 22 hours | none crashed, nothing touched; 0.94 m at the least, 2.99 with the wheels left up; taken 4 times a minute, flown 14 % of the time, 9.7 g at most |
-| thrust vectoring kept on, or switched on and off in the middle of it, from 60 and 200 m: 1,000 flights, 17 hours | none crashed, nothing touched; 0.44 m at the least with the gear lever thrown, 2.51 without; taken 8 times a minute, flown 25 % of the time |
-| all of it mixed, winds among it, from other seeds, flown once and apart from the tests: 1,548 flights, 48 of them ten minutes long | none crashed, nothing touched |
-| crews called and taken back at random while the craft is thrown about: 1,294 calls in 300 flights | none crashed; without the guard, 69 of 100 flights did |
-| 2,100 upsets, any attitude, tumbling, 40 to 900 m up | 1,647 saved; of the rest, 452 that nothing else tried saves either, 1 that another way would have |
-| the promise itself, over 255,633 steps of the pilot's in both laws | a recovery from there always kept 2.77 m or more |
-| the stick held forward for ten minutes, the throttle open, at 0.4, shut | 169, 92 and 113 skips; 5.0, 4.4 and 3.8 m clear at the least, 105 m up at the most |
-| until the tank is dry: 40 flights of ten minutes | none crashed; 24 ran dry, and 17 of those stand on their wheels at the end; the hardest touch 6.5 m/s |
-| winds of strength 1, 2 and 3, gusts and all | nothing touched; 5.5, 5.6 and 8.7 m at the least; 10.1, 10.6 and 10.7 g |
-| landings that crash without it: 5 and 7° never flared, the nose pushed down at the last, 25° of bank | down at 1.7 to 2.8 m/s |
-| rolling out with everything thrown about, 80 times | 55 go over without it, none with it |
-| a good pilot, light and heavy, 33 flights: level at 30, 12 and 8 m and 200 m/s, dives at 20 and 45° pulled out 60 m up, banked 75° at 40 m, approaches flared, touches at 5.5 and 6 m/s, take-offs pulled hard | never met it, and flew to the bit as without it |
-| flown at a tower, under its roof, at 60 to 460 m/s: 30 flights without the guard, 60 with it | 24 crashed; none, 3.80 m from a wall at the least, taken 0.6 s before it on the mean |
-| a child at the keys among the towers, 24 without, 48 with | 23 crashed; none, 5.78 m from a wall at the least |
-| slowly among them, in thrust vectoring, 30 | none crashed, 6.25 m |
-| down the streets of Dallas between the towers, by a hand that can, 24 | never met it, 6.46 m from a wall at the least |
-| through the made-up mountains, 16 without, 24 with | 15 crashed; none, 2.79 m over them at the least |
-| given back | the turn changes by 69 °/s² at the most, the load by 1.0 g in the next tenth of a second |
+| the normal law, from 60, 200 and 1,500 m, some with the gear lever thrown too: 1,270 flights, 22 hours | none crashed, nothing touched; 1.66 m at the least; taken 4 times a minute, flown 13 % of the time, 9.7 g at most |
+| thrust vectoring kept on, or switched on and off in the middle of it, from 60 and 200 m: 1,000 flights, 17 hours | none crashed, nothing touched; 2.76 m at the least; taken 8 times a minute, flown 22 % of the time |
+| low at 350 to 1,050 m/s: 542 flights, 9 hours | none crashed; 4.22 m at the least, 20 g at most |
+| dives at 900 to 2,600 m/s, apart from the tests: 723 | none struck; 8 m at the least |
+| straight down under full thrust from 172 to 400 km up, at up to 4,700 m/s | out at 22 km, at 35 to 83 g |
+| free hands, flown once and apart from the tests: dives, held keys, low at Mach 1 to 3, landings, take-offs, at towers, rolls between them, a child at the keys: 650 flights, 12.7 hours | none crashed |
+| re-entries by hand, all the way down | none crashed but where the tank had run dry on the way: then it glides the craft down, and that may be onto its belly |
+| flown at the towers, 60 flights, and a child at the keys among them, 48 | none crashed; 4.2 m from a wall at the least; without the guard 47 of 54 |
+| flown at the Range's mountains, 40 flights, and a child at the keys among them, 40 | none crashed; 6.0 m at the least; without the guard 41 of 44 |
+| flown at the great wave, over it, along it and before it, 120 flights, and a child at the keys, 80 | none lost; 5.3 m from the water at the least; without the guard 77 of 100 |
+| crews called and taken back at random while the craft is thrown about: 1,299 calls in 300 flights | none crashed; without the guard, 58 of 100 flights did |
+| 2,100 upsets, any attitude, tumbling, 40 to 900 m up | 1,648 saved; of the rest, 451 that nothing else tried saves either, 1 that another way would have |
+| the promise itself, over 258,381 steps of the pilot's in both laws | a recovery from there always kept 3.20 m or more |
 
 **What it costs.** Nothing it can help far from the ground: it works out how long hands could take to use up the height that is
 left, and looks again then. Level at 200 m it looks 1.7 times a second. Near the ground in thrust vectoring, where a hair can
