@@ -220,10 +220,12 @@ What `folk.js` promises whoever calls it (README, "People, anywhere"). In `web/t
 | Y7 | **The same moment has the same people.** | A pose is a function of what it is given; the clothes, of a number. | "nothing jumps…", "every kind has its clothes…". Able to fail: a pose that counts how often it was asked; hair by chance. |
 | Y8 | **Put, they are there in that frame; not put, they are gone**, with their shadows and the open hatch, and the shader compiler has nothing to say. | The list is taken afresh each frame. | `folk-page.test.mjs`, at low and at medium. Able to fail: the last list kept; shadows of three parts in a hundred, which the test at first did not see. |
 | Y9 | **A dozen far off are under 8,000 triangles**, and as many for their shadows. | Three finenesses; the last has nothing small. | "a skin's shares are shares…". Able to fail: one fineness for all. |
+| Y10 | **Where two shadows cross it is as dark as in one.** | Who stand on one floor, to 4 mm, have one plane, the very same numbers, and a pixel of it takes the first shadow only. | `folk-page.test.mjs`, at medium: two people of two kinds, two centimetres apart. Able to fail: each a plane of their own, and 185 pixels of 1,456 came out darker. |
+| Y11 | **What is worn under something stays under it**, a belt is out past what it holds all the way round, and the waistcoat before and behind. | No wind moves trousers in a boot or a gaiter, a shirt under a coat, or cloth with tape sewn round it; the trousers end just inside the boot; the belts stand off. | "what is worn under something…", at three finenesses. Able to fail: the shapes and shares of before, with trousers that flew inside the boots, a belt 1.4 mm out and the waistcoat's back 0.2 mm inside the jacket. A hair of trouser seen through the boot, edge on, it does not see: that was by eye. |
 
 Known gaps:
 
-- **GY1.** Their shadows fall on a plane, each their own or one for all; a step, a slope and other people do not take them.
+- **GY1.** Their shadows fall on a plane; a step, a slope and other people do not take them.
 - **GY2.** A foot does not feel the ground it is put on: on a slope it is level, unless `up` leans the whole of them.
 - **GY3.** Not enforced: that they are believed at five metres. That is by eye.
 

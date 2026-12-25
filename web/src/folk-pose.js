@@ -248,15 +248,17 @@ function between(A, B, k) {
  */
 export function skin({ kit, bones: made, dyes }) {
   const n = kit.nv, on = new Uint8Array(n * 3), share = new Float32Array(n * 2), flies = new Float32Array(n);
+  // what is worn under something no wind gets at, or it would come out through it: trousers in a boot or a gaiter, a shirt under a coat, and cloth with tape sewn round it
+  const any = (bones_, ...dyes_) => made.some((m, i) => bones_.includes(Math.floor(m + 0.005)) && dyes_.includes(dyes[i])), coat = any([BONE.body], DYE.coat), held = any([BONE.legL, BONE.legR], DYE.shoes, DYE.cuff, DYE.band), taped = any([BONE.armL, BONE.armR], DYE.band);
   for (let i = 0; i < n; i++) {
     const b = Math.floor(made[i] + 0.005), k = clamp((made[i] + 0.005 - b) * 1.03), y = kit.pos[i * 3 + 1], z = kit.pos[i * 3 + 2], dye = dyes[i], left = b === BONE.legL || b === BONE.armL || b === BONE.footL || b === BONE.wandL;
     let a = J.hips, c = J.chest, d = 0, s = 0, r = 0, fly = 0;
-    if (b === BONE.body) { s = smooth(0.94, 1.24, y); if (dye === DYE.top) fly = 0.22 * smooth(1.05, 0.86, y); if (dye === DYE.coat) fly = smooth(0.97, 0.5, y); }   // a coat above the waist as below it, or it would part there
+    if (b === BONE.body) { s = smooth(0.94, 1.24, y); if (dye === DYE.top && !coat) fly = 0.22 * smooth(0.98, 0.86, y); if (dye === DYE.coat) fly = smooth(0.97, 0.5, y); }   // a coat above the waist as below it, or it would part there
     else if (b === BONE.pack) { a = J.chest; }
     else if (b === BONE.head || b === BONE.bun) { a = J.chest; c = J.head; s = dye === DYE.skin && b === BONE.head ? smooth(1.42, 1.51, y) : 1; if (dye === DYE.hair) fly = 0.4 * smooth(1.62, 1.46, y); }
-    else if (b === BONE.legL || b === BONE.legR) { a = left ? J.thighL : J.thighR; c = left ? J.shinL : J.shinR; s = k; if (dye === DYE.legs) fly = 0.16 * smooth(0.62, 0.2, y); }
+    else if (b === BONE.legL || b === BONE.legR) { a = left ? J.thighL : J.thighR; c = left ? J.shinL : J.shinR; s = k; if (dye === DYE.legs && !held) fly = 0.16 * smooth(0.62, 0.2, y); }
     else if (b === BONE.footL || b === BONE.footR) { a = left ? J.shinL : J.shinR; c = left ? J.footL : J.footR; s = smooth(0.13, 0.075, y); }
-    else if (b === BONE.armL || b === BONE.armR) { a = left ? J.armL : J.armR; c = left ? J.foreL : J.foreR; s = k; if (dye === DYE.top || dye === DYE.coat) fly = 0.1; }
+    else if (b === BONE.armL || b === BONE.armR) { a = left ? J.armL : J.armR; c = left ? J.foreL : J.foreR; s = k; if ((dye === DYE.top || dye === DYE.coat) && !taped) fly = 0.1; }
     else if (b === BONE.wandL || b === BONE.wandR) { a = left ? J.foreL : J.foreR; }
     else if (b === BONE.skirt) { const w = (dye === DYE.coat ? 0.46 : 0.78) * smooth(0.92, 0.56, y), l_ = smooth(0.07, -0.07, z); c = J.thighL; d = J.thighR; s = w * l_; r = w * (1 - l_); fly = smooth(0.97, 0.5, y); }
     on.set([a, c, d], i * 3); share.set([s, r], i * 2); flies[i] = fly;

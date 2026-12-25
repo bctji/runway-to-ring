@@ -16,7 +16,7 @@ import { DYE, FACE, KINDS, person } from './folk-shape.js';
 import { RE, add, cross, dot, scale, sub, three, unit } from './frames.js';
 import { LADDER, hatchway } from './walk-hatch.js';
 
-const COLOURS = BONES * 3, WIND = COLOURS + DYES, AT = WIND + 1, UP = WIND + 2, WAY = WIND + 3, WIDE = WIND + 4;   // a person's texels: their bones, their colours, and what else is theirs
+const COLOURS = BONES * 3, WIND = COLOURS + DYES, AT = WIND + 1, UP = WIND + 2, WAY = WIND + 3, FLOOR = WIND + 4, WIDE = WIND + 5;   // a person's texels: their bones, their colours, and what else is theirs
 const f = (x) => { const t = Number(x).toFixed(5).replace(/0+$/, ''); return t.endsWith('.') ? `${t}0` : t; };
 
 const ROW = /* glsl */ `
@@ -110,23 +110,23 @@ const FRAGMENT = /* glsl */ `
   }`;
 
 // The Sun's shadow of them on the ground, a plane: the same corners, slid down along the light onto it. Every triangle that covers a pixel has the depth of the plane
-// there, to the bit, so that the first is drawn and no other, and a shadow is as dark where an arm crosses the body as where it does not.
+// there, to the bit, so that the first is drawn and no other, and a shadow is as dark where an arm crosses the body, or somebody else's crosses it, as where it does not.
 const SHADE_VERTEX = /* glsl */ `
   ${CARRIED}
   uniform vec3 uSun;
-  uniform vec4 uPlane;         // the ground's, for all of them: its way up, and how far up that way it is; nought: each has the one they stand on
   flat varying vec3 vOn;       // a place on it, and its way up, from the eye's side
   flat varying vec3 vUp;
   flat varying float vDark;
   varying float vHigh;
   void main() {
-    vec3 p, n, up = dot(uPlane.xyz, uPlane.xyz) > 0.5 ? uPlane.xyz : cell(${UP}).xyz, foot = cell(${AT}).xyz;
+    vec4 ground = cell(${FLOOR});   // the plane they stand on: its way up, and how far up that way it is; nought on a ladder, where nobody has said where the ground is
+    vec3 p, n, up = ground.xyz;
     carried(p, n);
-    float level = dot(uPlane.xyz, uPlane.xyz) > 0.5 ? uPlane.w : dot(up, foot), high = max(dot(p, up) - level, 0.0), slope = dot(uSun, up);
+    float level = ground.w, high = max(dot(p, up) - level, 0.0), slope = dot(uSun, up);
     vec3 flat_ = p - up * (dot(p, up) - level) - (uSun - up * slope) * min(high / max(slope, 0.02), 40.0);
     vHigh = high;
-    vDark = cell(${UP}).w * smoothstep(0.02, 0.09, slope) * (dot(uPlane.xyz, uPlane.xyz) > 0.5 ? 1.0 : cell(${WAY}).w);   // on a ladder nobody has said where the ground is
-    vOn = (modelViewMatrix * vec4(foot - up * (dot(foot, up) - level - 0.012), 1.0)).xyz;
+    vDark = cell(${UP}).w * smoothstep(0.02, 0.09, slope);
+    vOn = (modelViewMatrix * vec4(up * (level + 0.012), 1.0)).xyz;
     vUp = (modelViewMatrix * vec4(up, 0.0)).xyz;
     gl_Position = projectionMatrix * modelViewMatrix * vec4(flat_ + up * 0.012, 1.0);
   }`;
@@ -180,7 +180,7 @@ const WHITE_DAY = { sun: [0.3, 0.8, 0.5], sunLight: [1, 0.96, 0.9], sky: [0.2, 0
 /**
  * People in the axes of whatever they are hung on: at, way (a vector), up and wind are its own. For the site's own axes, and to be asked by any part of the page, there is
  * ctx.folk, below. light: { sun: toward it; sunLight, sky, ground, lamp: rgb, over pi; air: rgb and its share a metre; plane: [up, how far up that
- * way], where they all stand on one floor; over: by how many of its slopes that floor's paint is drawn nearer than it is, for the shadows to lie on it }.
+ * way], the ground their shadows fall on, where it is not what each stands on: who is on a ladder has no shadow without it; over: by how many of its slopes that floor's paint is drawn nearer than it is, for the shadows to lie on it }.
  */
 export class Folk {
   // most: how many at once; near: within how many m they are whole, and past how many a few pieces do; fine: of how many pieces each is, 1 being all; shadows: whether each lays one
@@ -189,10 +189,10 @@ export class Folk {
     this.data = new Float32Array(WIDE * most * 4);
     this.texture = new THREE.DataTexture(this.data, WIDE, most, THREE.RGBAFormat, THREE.FloatType);
     this.view = new THREE.Vector4();
-    const U = this.uniforms = { uFolk: { value: this.texture }, uWhen: { value: 0 }, uEye: { value: new THREE.Vector3() }, uSun: { value: new THREE.Vector3(0, 1, 0) }, uSunLight: { value: new THREE.Vector3() }, uSky: { value: new THREE.Vector3() }, uGround: { value: new THREE.Vector3() }, uLamp: { value: new THREE.Vector3() }, uAir: { value: new THREE.Vector4() }, uPlane: { value: new THREE.Vector4() }, uView: { value: this.view }, uDark: { value: 0.6 }, uOver: { value: 0 } };
+    const U = this.uniforms = { uFolk: { value: this.texture }, uWhen: { value: 0 }, uEye: { value: new THREE.Vector3() }, uSun: { value: new THREE.Vector3(0, 1, 0) }, uSunLight: { value: new THREE.Vector3() }, uSky: { value: new THREE.Vector3() }, uGround: { value: new THREE.Vector3() }, uLamp: { value: new THREE.Vector3() }, uAir: { value: new THREE.Vector4() }, uView: { value: this.view }, uDark: { value: 0.6 }, uOver: { value: 0 } };
     const pick = (...k) => Object.fromEntries(k.map((x) => [x, U[x]]));
     this.material = new THREE.ShaderMaterial({ vertexShader: VERTEX, fragmentShader: FRAGMENT, side: THREE.DoubleSide, uniforms: pick('uFolk', 'uWhen', 'uEye', 'uSun', 'uSunLight', 'uSky', 'uGround', 'uLamp', 'uAir') });
-    this.shade = new THREE.ShaderMaterial({ vertexShader: SHADE_VERTEX, fragmentShader: SHADE_FRAGMENT, side: THREE.DoubleSide, transparent: true, depthFunc: THREE.LessDepth, uniforms: pick('uFolk', 'uWhen', 'uSun', 'uPlane', 'uView', 'uDark', 'uOver') });
+    this.shade = new THREE.ShaderMaterial({ vertexShader: SHADE_VERTEX, fragmentShader: SHADE_FRAGMENT, side: THREE.DoubleSide, transparent: true, depthFunc: THREE.LessDepth, uniforms: pick('uFolk', 'uWhen', 'uSun', 'uView', 'uDark', 'uOver') });
     this.feetMaterial = new THREE.ShaderMaterial({ vertexShader: FEET_VERTEX, fragmentShader: FEET_FRAGMENT, transparent: true, depthWrite: false, polygonOffset: true, uniforms: pick('uFolk') });
     this.cast = casters && new THREE.ShaderMaterial({ vertexShader: `${CARRIED}\n void main() { vec3 p, n; carried(p, n); gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0); }`, fragmentShader: 'void main() { gl_FragColor = vec4(1.0); }', side: THREE.DoubleSide, colorWrite: false, uniforms: pick('uFolk', 'uWhen') });
     const quad = new THREE.BufferGeometry();
@@ -232,13 +232,21 @@ export class Folk {
     const L = { ...WHITE_DAY, ...light }, U = this.uniforms, lum = (c) => 0.3 * c[0] + 0.55 * c[1] + 0.15 * c[2];
     if (list.length > this.most) list = [...list].sort((a, b) => Math.hypot(...sub(a.at, eye)) - Math.hypot(...sub(b.at, eye))).slice(0, this.most);
     for (const s of this.sets.values()) s.rows.length = 0;
-    list.forEach((q, i) => this.set(KINDS[q.kind] ?? unknown(q.kind), this.near.filter((m) => Math.hypot(...sub(q.at, eye)) > m).length).rows.push(this.row(q, i)));
+    // who stand on one floor, to 4 mm, have one plane for their shadows, and the very same numbers for it
+    const floors = L.plane ? [[...L.plane[0], L.plane[1]]] : [], floorOf = (q) => {
+      if (L.plane) return floors[0];
+      if (q.does === 'climb') return [0, 0, 0, 0];
+      const up = unit(q.up || [0, 1, 0]);
+      let one = floors.find((p) => dot(p, up) > 0.999999 && Math.abs(dot(p, q.at) - p[3]) < 0.004);
+      if (!one) floors.push(one = [...up, dot(up, q.at)]);
+      return one;
+    };
+    list.forEach((q, i) => this.set(KINDS[q.kind] ?? unknown(q.kind), this.near.filter((m) => Math.hypot(...sub(q.at, eye)) > m).length).rows.push(this.row(q, i, floorOf(q))));
     for (const { meshes, rows } of this.sets.values()) for (const m of meshes) this.rows(m, rows);
     this.rows(this.feet, list.map((_, i) => i));
     this.n = list.length;
     U.uWhen.value = when % 3600;
     U.uEye.value.set(...eye); U.uSun.value.set(...unit(L.sun)); U.uSunLight.value.set(...L.sunLight); U.uSky.value.set(...L.sky); U.uGround.value.set(...L.ground); U.uLamp.value.set(...L.lamp); U.uAir.value.set(...L.air);
-    U.uPlane.value.set(...(L.plane ? [...L.plane[0], L.plane[1]] : [0, 0, 0, 0]));
     U.uOver.value = L.over ?? 0;
     Object.assign(this.feetMaterial, { polygonOffsetFactor: -1 - (L.over ?? 0), polygonOffsetUnits: -4 });
     // what a shadow takes away is the Sun's share of what the ground gets
@@ -250,7 +258,7 @@ export class Folk {
   rows(m, rows) { const g = m.geometry, a = g.attributes.aRow; a.array.set(rows); a.needsUpdate = true; g.instanceCount = rows.length; m.visible = rows.length > 0; }
 
   // Somebody's bones and the rest, into their row of the texture
-  row(q, i) {
+  row(q, i, floor) {
     const D = this.data, o = i * WIDE * 4, up = unit(q.up || [0, 1, 0]), k = (q.scale ?? 1), own = q.own ?? ((i * 0.618) % 1), x = unit(sub(q.way, scale(up, dot(q.way, up)))), z = cross(x, up), mine = (v) => [dot(v, x), dot(v, up), dot(v, z)];
     const wind = q.wind ? mine(q.wind) : null, M = bones(poseOf({ ...q, own, wind, look: q.look ? scale(mine(sub(q.look, q.at)), 1 / k) : null }));
     for (let j = 0; j < BONES; j++) for (let r = 0; r < 3; r++) for (let c = 0; c < 4; c++) D[o + (j * 3 + r) * 4 + c] = k * (x[r] * M[j * 12 + c] + up[r] * M[j * 12 + 4 + c] + z[r] * M[j * 12 + 8 + c]) + (c === 3 ? q.at[r] : 0);
@@ -260,6 +268,7 @@ export class Folk {
     D.set([...q.at, own], o + AT * 4);
     D.set([...up, q.shade ?? 1], o + UP * 4);
     D.set([...x, q.does === 'climb' ? 0 : 1], o + WAY * 4);
+    D.set(floor, o + FLOOR * 4);
     return i;
   }
 
