@@ -2230,7 +2230,7 @@ be about 28 m long; the core's hard points put its nose at 15.5 m and its ducts 
 | `craft-mesh.js` | a small modelling kit in plain numbers: surfaces over a flat domain, cut along straight lines into panels, doors and windows that are real openings; turned shapes; bones |
 | `craft-shape.js` | the design's numbers: the plan, the profiles, the fins, lights, ports, and where every moving part is for a state of the craft |
 | `craft-parts.js` | the parts built from them, at three finenesses |
-| `craft-skin.js`, `craft-marks.js` | one material for all of it, and the lettering and emblem, drawn by code |
+| `craft-skin.js`, `craft-marks.js` | one material for all of it, and the lettering and emblem, drawn by code. The name on the flanks is the craft's own unless a host says another: the page's address (`?name=SWIFT 7`), or `--name` to the craft's maker for other engines. Capitals, digits, spaces and a hyphen, and three marks that each begin and end a run: `/slanted/`, `*heavy*`, `_underlined_` |
 | `craft-motion.js` | the actuators, by the flight's clock |
 | `craft-panel.js` | the cockpit's displays |
 | `fx-math.js`, `fx-now.js` | the effects' sums, without a browser |

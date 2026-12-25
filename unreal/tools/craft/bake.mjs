@@ -39,8 +39,8 @@ function dataOf(L, S) {
 }
 
 /** Writes a level's pictures into <out>/<level.paint>; says what each came to. */
-export async function bake(L, S, { detail, paint, sizes }, out, { ways = 128, say = () => {} } = {}) {
-  const folder = join(out, paint), browser = await open('baker.js', { data: dataOf(L, S) }), sheets = [];
+export async function bake(L, S, { detail, paint, sizes }, out, { ways = 128, say = () => {}, name = null } = {}) {
+  const folder = join(out, paint), browser = await open('baker.js', { data: dataOf(L, S), set: name ? { CRAFT_NAME: name } : null }), sheets = [];
   mkdirSync(folder, { recursive: true });
   try {
     for (const sheet of ['skin', 'works']) {

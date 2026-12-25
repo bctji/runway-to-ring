@@ -3,11 +3,12 @@
 // shape with its paint and its pictures, the core with what proves it, the plugin for Unreal 5.8 put together from its parts, the ideas in words, recorded
 // flights, and a first page for whoever unpacks it.
 //
-//     node flight/orbit/unreal/tools/package-craft.mjs [--out <folder>] [--worktree] [--fast] [--open <folder>] [--boom <folder>] [--film <folder>]
+//     node flight/orbit/unreal/tools/package-craft.mjs [--out <folder>] [--worktree] [--fast] [--open <folder>] [--boom <folder>] [--film <folder>] [--name <text>]
 //
 // --out: where the zip goes (default flight/orbit/build/craft-package). --worktree: take the tree as it is though it differs from HEAD; the package then says
 // so. --open: leave the folder there as well. --boom: what boom-export.mjs has written, for a tree that has no such tool of its own; with neither, the
 // boom's place is kept and says so. --film: a folder of the boom's films. --fast: the lowest level of the craft, with small paint and no pictures, for the test.
+// --name: what is painted on the craft's flanks in place of its own name, for whoever flies it under another (web/src/craft-marks.js says what a name may hold).
 //
 // It wants a C++17 compiler (CXX, or c++), three.js where the page has it (npm ci in flight/web) and Playwright with its browser, for the paint. The
 // first time it takes some minutes, the paint; after that it is kept (craft/make.mjs). Everything it says of the core it asks the core: the hashes, the
@@ -138,9 +139,9 @@ async function plumeTable(into) {
 }
 
 /** All of it, as a folder. */
-export async function lay(into, { fast = false, say = () => {}, commit = 'none', changed = [], boom = null, film = null } = {}) {
+export async function lay(into, { fast = false, say = () => {}, commit = 'none', changed = [], boom = null, film = null, name = null } = {}) {
   const { makeCraft } = await import('./craft/make.mjs');
-  const craft = await makeCraft(join(into, 'Craft'), { fast, say });
+  const craft = await makeCraft(join(into, 'Craft'), { fast, say, name });
 
   const exe = recorder(say), ask = (what, dir) => { mkdirSync(dir, { recursive: true }); return execFileSync(exe, [what, dir], { encoding: 'utf8' }); };
   const proof = JSON.parse(ask('proof', into)), other = ELSEWHERE.of === proof.HASH ? ELSEWHERE.is : [];
@@ -216,12 +217,12 @@ export function pack(dir, top) {
 
 async function main() {
   let a;
-  try { ({ values: a } = parseArgs({ options: { out: { type: 'string' }, open: { type: 'string' }, worktree: { type: 'boolean', default: false }, fast: { type: 'boolean', default: false }, boom: { type: 'string' }, film: { type: 'string' } } })); } catch (e) { console.error(e.message); process.exit(2); }
+  try { ({ values: a } = parseArgs({ options: { out: { type: 'string' }, open: { type: 'string' }, worktree: { type: 'boolean', default: false }, fast: { type: 'boolean', default: false }, name: { type: 'string' }, boom: { type: 'string' }, film: { type: 'string' } } })); } catch (e) { console.error(e.message); process.exit(2); }
   const changed = git('status', '--porcelain=v1', '--untracked-files=all', '--', '.').split('\n').filter(Boolean).map((l) => l.slice(3)), commit = git('rev-parse', 'HEAD').trim();
   if (changed.length && !a.worktree) throw new Refusal(`these differ from HEAD: commit them, or pass --worktree\n  ${changed.join('\n  ')}`);
   const top = `spaceplane-${commit.slice(0, 7)}${changed.length ? '-worktree' : ''}`, made = mkdtempSync(join(tmpdir(), 'spaceplane-')), dir = join(made, top), out = resolve(a.out ?? join(orbit, 'build', 'craft-package'));
   try {
-    const { craft, show } = await lay(dir, { fast: a.fast, say: (s) => console.log(`  ${s}`), commit, changed, boom: a.boom && resolve(a.boom), film: a.film && resolve(a.film) });
+    const { craft, show } = await lay(dir, { fast: a.fast, name: a.name || null, say: (s) => console.log(`  ${s}`), commit, changed, boom: a.boom && resolve(a.boom), film: a.film && resolve(a.film) });
     const { bytes, files } = pack(dir, top), at = join(out, `${top}.zip`);
     put(at, bytes);
     if (a.open) { rmSync(join(resolve(a.open), top), { recursive: true, force: true }); copy(dir, join(resolve(a.open), top)); }

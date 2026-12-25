@@ -3,9 +3,11 @@
 // the flight's clock. The core's numbers are read from its own source, so a change on either side fails here. MIT.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { NAME, lettering, marksSheet, nameOf } from '../src/craft-marks.js';
 import { cross3, dot3, len3, moved, sub3, turned } from '../src/craft-mesh.js';
 import { CRAFT_OUT, Motion, THROW, TIMES, pressed } from '../src/craft-motion.js';
 import { DETAIL, ZONE, buildCraft } from '../src/craft-parts.js';
@@ -260,4 +262,50 @@ test('a wheel on the runway takes up what the leg gives, turns as fast as it rol
   let v = 80;
   for (let t = 1.02; v > 0; t += 0.02) { m.step({ ...still, ...roll, t, speed: v, brake: 1 }); v -= 5 * 0.02; }
   assert.ok(m.heat[0] > 0.6 && m.heat[0] <= 1, `after a stop from 80 m/s, ${m.heat[0].toFixed(2)}`);
+});
+
+test('the name on the flanks is the craft\'s own unless a host says another: its sheet is as it was to the byte, any name in capitals and digits is drawn, and one that is not is refused', () => {
+  const sum = (sheet) => createHash('sha256').update(sheet.bytes).digest('hex').slice(0, 16);
+  // the craft's own, at both sizes the page makes: what every picture of it so far was painted with
+  assert.equal(NAME, 'RUNWAY TO RING');
+  assert.equal(nameOf(), NAME);
+  assert.deepEqual([sum(marksSheet(512)), sum(marksSheet(1024))], ['c06a26cf02c72338', '1d51be095dd7f12d']);
+  // another name by the global a host sets (the page's address, the maker's --name): lower case is raised, and the sheet is another
+  globalThis.CRAFT_NAME = ' swift 7 ';
+  try {
+    assert.equal(nameOf(), 'SWIFT 7');
+    assert.notEqual(sum(marksSheet(512)), 'c06a26cf02c72338');
+    assert.equal(sum(marksSheet(512)), sum(marksSheet(512, 'SWIFT 7')));
+    globalThis.CRAFT_NAME = 'A & B';
+    assert.throws(() => marksSheet(512), /no letter & is drawn/);
+    globalThis.CRAFT_NAME = '   ';
+    assert.equal(nameOf(), NAME, 'a name of spaces is none');
+  } finally { delete globalThis.CRAFT_NAME; }
+  // every capital, every digit and the hyphen, each within its box
+  for (const ch of 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-') {
+    const { strokes, width, low } = lettering(ch);
+    assert.ok(strokes.length > 0 && low === 0 && width > 1.2 - 1e-9 && width < 4.8 + 1e-9, `${ch}: ${strokes.length} strokes, ${width} wide`);
+    for (const [p, q] of strokes) for (const [x, y] of [p, q]) assert.ok(x >= -1e-9 && x <= width + 0.31 && y >= -0.51 && y <= 6 + 1e-9, `${ch}: a stroke at ${x}, ${y}`);   // (Q's tail goes a little under and past it)
+  }
+  assert.throws(() => lettering('/_*'), /no letter in it/);
+});
+
+test('a run of a name may be slanted, heavy or underlined: the slant leans it to the right by how high a point is, heavy is a wider stroke, and a bar goes under its run and no further', () => {
+  const plain = lettering('TJ'), slanted = lettering('/TJ/'), heavy = lettering('*TJ*'), barred = lettering('AB _CD_ EF');
+  assert.equal(plain.strokes.length, slanted.strokes.length);
+  plain.strokes.forEach(([p, q], i) => {
+    const [P, Q] = slanted.strokes[i], first = i < 2 ? 0 : 0.5;   // the second letter stands half a unit further on, for the lean of the first
+    for (const [a, A] of [[p, P], [q, Q]]) assert.ok(Math.abs(A[1] - a[1]) < 1e-9 && Math.abs(A[0] - a[0] - first - 0.3 * a[1]) < 1e-9, `${a} to ${A}`);
+  });
+  assert.ok(plain.strokes.every((k) => k[2] === 1) && heavy.strokes.every((k) => k[2] > 1.4 && k[2] < 1.7));
+  assert.ok(slanted.width > plain.width + 1.5 && heavy.width > plain.width);
+  // the bar: one stroke, under the line, from the C's left to the D's right, thinner than a letter's stroke
+  const bars = barred.strokes.filter(([p, q]) => p[1] < 0 && q[1] < 0);
+  assert.equal(bars.length, 1);
+  const [[x0, y0], [x1], w] = bars[0], c = 2 * (4 + 1.35) + 2.6;
+  assert.ok(Math.abs(x0 - c) < 1e-9 && Math.abs(x1 - (c + 4 + 1.35 + 4)) < 1e-9 && y0 < -1 && w < 1, `${x0} to ${x1} at ${y0}, ${w}`);
+  assert.ok(barred.low > 1.2 && lettering('AB CD EF').low === 0);
+  // and on the sheet the bar is drawn: one unbroken run of ink as long as the name, where letters alone have none longer than a letter is wide
+  const run = (name) => { const s = marksSheet(512, name), cell = s.height / 2; let most = 0; for (let j = cell; j < 2 * cell; j++) { let n = 0; for (let i = 0; i < s.width; i++) { n = s.bytes[j * s.width + i] > 128 ? n + 1 : 0; most = Math.max(most, n); } } return most; };
+  assert.ok(run('_AB CD_') > 3 * run('AB CD') && run('AB CD') > 8, `${run('AB CD')} and ${run('_AB CD_')} texels in a row`);
 });
