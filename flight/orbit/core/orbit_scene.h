@@ -24,6 +24,7 @@ enum {
     OC_SCENE_GULF = 12,       /* low over the Gulf in late light, the platform ahead */
     OC_SCENE_STREETS = 13,    /* low over the edge of Dallas, in line with a street between its towers */
     OC_SCENE_FLOOR = 14,      /* in the open Ring, on the wings low over its floor, against the spin */
+    OC_SCENE_STORM = 15,      /* in the bands of the Gulf's storm (orbit_storm.h), 60 km from its middle and flying in */
     OC_SCENE_COUNT
 };
 int oc_scene(int scene);   /* 1 when the craft is there; 0, and nothing changed, for a scene there is not (yet) */

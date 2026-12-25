@@ -58,7 +58,7 @@ double dock(int i) { return oc_dock_out()[i]; }
 double deck(int i) { return oc_deck_out()[i]; }
 double ret(int i) { return oc_return_out()[i]; }
 
-const char* NAMES[OC_SCENE_COUNT] = {"the runway", "over Dallas", "long final", "the edge of space", "in orbit", "the port", "the approach", "the hover", "the deck", "the entry", "the glide", "the mountains", "over the Gulf", "the street", "the floor"};
+const char* NAMES[OC_SCENE_COUNT] = {"the runway", "over Dallas", "long final", "the edge of space", "in orbit", "the port", "the approach", "the hover", "the deck", "the entry", "the glide", "the mountains", "over the Gulf", "the street", "the floor", "the storm"};
 
 // Every scene there is; 11, the mountains', is not built yet.
 std::vector<int> scenes() {

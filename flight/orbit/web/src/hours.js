@@ -24,6 +24,7 @@ export const HOURS = {
   final: '2026-11-12T20:12Z',
   glide: '2026-11-12T20:12Z',
   streets: '2026-11-12T19:45Z',      // 16:30 there: the Sun ten degrees up at the far end of the street, a little to the left of it, and its light still down between the walls
+  storm: '2026-11-12T17:20Z',        // an hour before the storm's own noon (its start point is ten minutes on): the Sun 44 degrees up over the wall ahead, and down into the eye
   range: '2026-11-12T21:40Z',        // the Range's own afternoon: the Sun low in the south-west, its light raking the walls of the gorge and the shadows of the peaks on their way over the valleys
 };
 export const hourOf = (name) => parseDate(HOURS[name] ?? CORE);

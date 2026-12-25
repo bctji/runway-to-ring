@@ -50,6 +50,8 @@ const double STREET_T = 9900, STREET_FROM = 1000, STREET_ROW = -142.5, STREET_AL
 const double RANGE_T = 900, RANGE_UP = 200, RANGE_SPEED = 200, RANGE_PROP = 15000;
 // Low over the Gulf, the platform ahead and the last of the afternoon's Sun behind it and to the right: the swell goes by from the left.
 const double GULF_T = 12600, GULF_COURSE = 226 * D2R, GULF_RANGE = 8000, GULF_ALT = 50, GULF_SPEED = 200, GULF_PROP = 15000;
+// In the storm's bands on the platform's side of it, the wall ahead and the Sun over it: an hour before the storm's noon (hours.js).
+const double STORM_T = 600, STORM_FROM = 320 * D2R, STORM_RANGE = 60000, STORM_ALT = 3000, STORM_SPEED = 250, STORM_PROP = 15000;
 
 const double EDGE_ALT = 100000;   // m: the crew's climb, stopped here, where space is commonly said to begin
 const double ORBIT_SETTLE = 40;   // s after the engine stops: its thrust run down and the nose come round to the Ring
@@ -251,6 +253,15 @@ void overTheGulf() {
     homeward();
     oc_fd(0);   // there is nowhere it should show the way to
 }
+void intoTheStorm() {
+    startAt(STORM_T, OC_AUTO_OFF, OC_SAS_HOLD, OC_PH_ORBIT, STORM_PROP);
+    const V3 r = fromEarth(stormPlace(g.storm, STORM_T, STORM_FROM, STORM_RANGE), STORM_T) * (RE + STORM_ALT);
+    flyLevel(r, alongCourse(r, STORM_FROM + PI), STORM_SPEED);
+    g.v = g.v + airAt(g, r, STORM_T);   // carried by the air it is in, as a craft that has flown there would be
+    handsAt(g.thr, 0, 0);
+    homeward();
+    oc_fd(0);   // there is nowhere it should show the way to
+}
 
 // The crew's own climb, as far as done says: from the runway, where startFlight leaves the craft. False if it did not
 // get there.
@@ -414,6 +425,7 @@ extern "C" int oc_scene(int scene) {
     case OC_SCENE_GULF: overTheGulf(); break;
     case OC_SCENE_STREETS: there = inTheStreet(); break;
     case OC_SCENE_FLOOR: overTheFloor(); break;
+    case OC_SCENE_STORM: intoTheStorm(); break;
     default: break;   // the runway: as every flight starts
     }
     if (!there) { g = was; hands = handsWere; }   // the crew did not make the climb from this start point: nothing changed

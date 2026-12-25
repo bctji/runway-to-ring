@@ -6,7 +6,7 @@
 import { AUTO } from './core.js';
 
 // orbit_scene.h's, held equal to it by a test
-export const SCENE = { runway: 0, aerobatics: 1, final: 2, edge: 3, orbit: 4, port: 5, approach: 6, hover: 7, deck: 8, entry: 9, glide: 10, range: 11, gulf: 12, streets: 13, floor: 14 };
+export const SCENE = { runway: 0, aerobatics: 1, final: 2, edge: 3, orbit: 4, port: 5, approach: 6, hover: 7, deck: 8, entry: 9, glide: 10, range: 11, gulf: 12, streets: 13, floor: 14, storm: 15 };
 
 // What to press first. key: as a keyboard has it; touch: the same on a screen, null where a screen has no such thing; does:
 // what it does (doesTouch where a screen's words differ). For a test to press it: cmd, the page's command where it is one, and auto, who then flies; or hands, what
@@ -148,6 +148,17 @@ export const CARDS = [
 
 // The start points with no card of their own, reached by ?scene=: over a pad, where the deck's own card is as good; and a challenge's (challenges.js).
 export const OFF_MENU = [
+  // the storm's: whole, with its picture (scenes-art.js), and off the menu only because the menu's twelve keys are taken: it is reached by ?scene=storm and by the job Eye
+  {
+    scene: SCENE.storm, name: 'The storm', where: '3,000 m up, 250 m/s',
+    text: 'A hurricane over the Gulf, 60 km to its middle. Through its bands and its wall of cloud is the eye: calm, and the Sun in it.',
+    press: [
+      { key: 'W S', touch: 'the stick', does: 'nose left: the wind carries you', hands: { pitch: 0, roll: -0.3 } },
+      { key: '`', touch: 'TV', does: 'turned on its own thrust', cmd: 'tv' },
+    ],
+    view: 'chase', look: { az: 0, el: 0.16, dist: 62 }, homeward: true,
+    say: 'Sixty kilometres to the eye, and the wall is ahead. Your controls',
+  },
   {
     scene: SCENE.hover, name: 'Over the deck', where: 'hovering, 20 m up',
     view: 'chase', look: { az: 0, el: 0.2, dist: 62 },   // behind the nose, by the Ring's up (ring-fly.js)

@@ -645,6 +645,42 @@ export const ART = {
     shot.paint();
   },
 
+  storm(g, w, h) {   // in the bands of a hurricane: the wall ahead, dark and standing up into its own canopy, the Sun over its rim, rain across everything
+    const shot = new Shot(g, w, h, { eye: [0, 30, 78], at: [3, 27, 0], fov: 34, sun: [0.2, 0.7, -0.68], light: [226, 230, 236], dark: [30, 36, 48] }), horizon = h * 0.7, any = chance(15);
+    sky(g, w, h, [[0, '#6f7f93'], [0.5, '#55606e'], [1, '#2c333d']], horizon);
+    sunAt(g, w * 0.6, h * 0.1, h, 0.5, '236,240,246');
+    ground(g, w, h, horizon, [58, 66, 74], [14, 20, 28]);
+    for (let tier = 0; tier < 7; tier++) {   // the wall, tier over tier, each a little further back and paler, leaning away
+      const k = tier / 6, top = horizon - h * (0.1 + 0.5 * k), shade = mix([24, 28, 36], [150, 158, 170], k ** 1.5);
+      g.beginPath();
+      g.moveTo(0, horizon + 2);
+      for (let x = 0; x <= w; x += w / 60) g.lineTo(x, top + h * 0.03 * Math.sin(x / w * (7 + 3 * tier) + 5 * any()) + h * 0.012 * Math.sin(x / w * 41 + tier) - h * 0.1 * k * Math.cos((x / w - 0.5) * 2.2));
+      g.lineTo(w, horizon + 2);
+      g.closePath();
+      g.globalCompositeOperation = 'destination-over';   // behind the tiers already there
+      g.fillStyle = css(shade, 1);
+      g.fill();
+      g.globalCompositeOperation = 'source-over';
+    }
+    for (let i = 0; i < 5; i++) {   // the sea's white streaks along the wind
+      const y = horizon + (h - horizon) * (0.12 + 0.2 * i);
+      g.fillStyle = `rgba(196,206,214,${0.1 + 0.05 * i})`;
+      g.fillRect(0, y, w, Math.max(1, h * 0.004 * (1 + i)));
+    }
+    const put = craft(shot, [-5, 27, 8], pose(-20, 3, -14));
+    plume(shot, put, 22, { strength: 0.8 });
+    shot.paint();
+    g.strokeStyle = 'rgba(214,224,236,0.22)';   // the rain, flat out
+    g.lineWidth = Math.max(1, h * 0.003);
+    g.beginPath();
+    for (let i = 0; i < 90; i++) {
+      const x = any() * w * 1.1, y = any() * h, long = h * (0.05 + 0.08 * any());
+      g.moveTo(x, y);
+      g.lineTo(x - long * 1.9, y + long * 0.5);
+    }
+    g.stroke();
+  },
+
   // the mouth of a valley in the afternoon (hours.js), flown into north-westward: one wall behind another, paler and paler, the Sun low on the left on what
   // faces it, and a river to follow in
   range(g, w, h) {
@@ -785,7 +821,7 @@ export function drawHands(g, w, h, hands) {
 }
 
 // Where across each picture the thing it is of stands, 0 to 1: a card narrower than WIDE shows the part round it.
-const FOCUS = { runway: 0.34, streets: 0.5, aerobatics: 0.58, edge: 0.58, orbit: 0.45, port: 0.5, approach: 0.5, hover: 0.5, deck: 0.5, entry: 0.58, final: 0.55, touch: 0.55, band: 0.46, over: 0.52, glide: 0.52, rings: 0.55, gulf: 0.55, range: 0.5, floor: 0.5 };
+const FOCUS = { runway: 0.34, streets: 0.5, aerobatics: 0.58, edge: 0.58, orbit: 0.45, port: 0.5, approach: 0.5, hover: 0.5, deck: 0.5, entry: 0.58, final: 0.55, touch: 0.55, band: 0.46, over: 0.52, glide: 0.52, rings: 0.55, gulf: 0.55, storm: 0.5, range: 0.5, floor: 0.5 };
 const WIDE = 15 / 7, WIDER = 2.4;
 
 // Draws a card's picture to fill its canvas, w by h pixels. Tells whether there was one of that name.
