@@ -17,8 +17,11 @@ export function fmtClock(t) {
   return `${String(m).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
 }
 
-// The mission's clock: from the crew's letting the brakes go, 20 s after the start (orbit_core.cpp, T_GO), and to it before.
-export const mission = (t) => (t < 20 ? `T−${fmtClock(Math.ceil(20 - t))}` : `T+${fmtClock(t - 20)}`);
+// The mission's clock: from the crew's letting the brakes go, 20 s after the start (orbit_core.cpp, T_GO), and to it before. from: counted from another
+// moment of the flight instead, s: a job's beginning (game-log.js), so that the one clock on the screen is the one the job's line and its card tell the time
+// by. A stranger saw T−00:17 on a craft doing 34 m/s down the runway, and "in 1:43" beside T+01:23.
+export const T_GO = 20;
+export const mission = (t, from = T_GO) => (t < from ? `T−${fmtClock(Math.ceil(from - t))}` : `T+${fmtClock(t - from)}`);
 
 // A number to so many places, never "-0": a readout that rounds to nought reads as nought.
 export function fixed(v, digits = 0) {
@@ -199,7 +202,7 @@ export function few(s, view, extra = []) {
   const warp = typeof view.warp !== 'number' ? view.warp : view.warp === 0 ? '0× paused' : `${view.warp}×`;
   const brakes = view.hands && view.hands.brake > 0 && s.onGround > 0.5 && Math.round(s.auto) === AUTO.off;
   const vs = Math.round(s.vs), way = vs === 0 ? 'level' : `${vs > 0 ? 'climbing' : 'sinking'} ${Math.abs(vs)} m/s`;
-  const lines = [`${mission(s.t)}   TIME ${warp}   VIEW ${view.view}`];
+  const lines = [`${mission(s.t, view.from)}   TIME ${warp}   VIEW ${view.view}`];
   // among mountains the height is over what is solid under the craft there, as it is everywhere else (view.ground: that ground over the sphere, m)
   const over = s.alt - (view.ground > 0 ? view.ground : 0);
   if (s.ringRange < 2e5) {
@@ -226,7 +229,7 @@ export function readouts(s, view, narrow = false, extra = []) {
   const vrel = Math.hypot(s.vrelE, s.vrelN, s.vrelU);
   if (narrow) {
     return [
-      `${mission(s.t)}  ${warp}  ${view.view}`,
+      `${mission(s.t, view.from)}  ${warp}  ${view.view}`,
       `ALT ${fmtDistance(s.alt)}  VS ${vs}`,
       `SPD ${s.tas.toFixed(0)} m/s  M ${s.mach.toFixed(1)}`,
       `APO ${apo}  PER ${peri}`,
@@ -236,7 +239,7 @@ export function readouts(s, view, narrow = false, extra = []) {
     ].join('\n');
   }
   return [
-    `${mission(s.t)}   WARP ${warp}   VIEW ${view.view}`,
+    `${mission(s.t, view.from)}   WARP ${warp}   VIEW ${view.view}`,
     `ALT  ${fmtDistance(s.alt).padStart(9)}   VS ${vs} m/s`,
     `SPD  ${s.tas.toFixed(0).padStart(5)} m/s air   M ${s.mach.toFixed(2)}   q ${(s.qbar / 1000).toFixed(1)} kPa`,
     `ATT  pitch ${fixed(s.pitch, 1)}°  bank ${fixed(s.roll, 1)}°  hdg ${s.hdg.toFixed(0).padStart(3, '0')}°`,

@@ -675,7 +675,7 @@ async function main() {
     }
     ctx.going = vel;   // for a feature that draws about that mark, a frame on
     const moving = length(vel) > 0.5 && (s.tas > 5 || s.ringRange < 2e5);
-    hud.draw(s, { warp: state.skipping ? 'MAX' : Math.round(state.running ?? state.warp), view: VIEWS[state.view], hands: input.hands, ground: ctx.groundUnder ? ctx.groundUnder(P) : 0 }, {
+    hud.draw(s, { warp: state.skipping ? 'MAX' : Math.round(state.running ?? state.warp), view: VIEWS[state.view], hands: input.hands, from: ctx.game && ctx.game.from, ground: ctx.groundUnder ? ctx.groundUnder(P) : 0 }, {
       velocity: moving ? screenOf(scale(three(unit(vel)), 1e4)) : null,
       ring: screenOf(ringRel),
     }, now, {
