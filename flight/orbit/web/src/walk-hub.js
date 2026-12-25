@@ -8,8 +8,7 @@
 import { RING } from './core.js';
 import { Folk } from './folk.js';
 import { REACHES } from './ring-land.js';
-import { HALL, HALL_MOST, WELLS, WELL_HALF, hallPeople, hallSun } from './walk-hub-plan.js';
-import { WALK } from './walk-core.js';
+import { GLASS_WAY, HALL, HALL_MOST, WELLS, WELL_HALF, hallPeople, hallSun } from './walk-hub-plan.js';
 
 const TAU = 2 * Math.PI, SECTOR = TAU / RING.spokes, RL = HALL.r, ROUND = TAU * RL, C0 = HALL.c0, C1 = HALL.c1;
 const STEEL = [0.2, 0.21, 0.23], RIB = [0.26, 0.255, 0.25], BRASS = [0.46, 0.37, 0.22], WOOD = [0.3, 0.2, 0.12], WARM = [1, 0.74, 0.42], PORT = [0.62, 0.9, 1.0];
@@ -71,8 +70,8 @@ export function furnishHall(m, fine, B, { bentBox, KIND, sign, add }) {
     for (let i = 1; i < 28; i++) { const s = s0 + ((s1 - s0) * i) / 28; bentBox(fine, B, s - 0.03, s + 0.03, c1 - 0.03, c1 + 0.03, 0, 1.05, BRASS, K); }
   }
   // from the hatch toward the lift: a rail beside the way
-  for (const h of [0.55, 1.05]) bentBox(fine, B, 2.18, 2.22, C0 + 6, WALK.liftC - 8, h - 0.02, h + 0.02, BRASS, K);
-  for (let c = C0 + 6; c <= WALK.liftC - 8; c += 2.5) bentBox(fine, B, 2.18, 2.22, c - 0.02, c + 0.02, 0, 1.05, BRASS, K);
+  for (const h of [0.55, 1.05]) bentBox(fine, B, 2.18, 2.22, C0 + 6, GLASS_WAY.c - 2, h - 0.02, h + 0.02, BRASS, K);
+  for (let c = C0 + 6; c <= GLASS_WAY.c - 2; c += 2) bentBox(fine, B, 2.18, 2.22, c - 0.02, c + 0.02, 0, 1.05, BRASS, K);
   // the port's arch round the hatch, and its light
   arch(m, B, 0, C0, 1, 1.25, 2.35, 0.5, 0.4, -0.35, Math.PI + 0.35, STEEL, K);
   arch(m, B, 0, C0, 1, 1.25, 2.02, 0.07, 0.42, -0.35, Math.PI + 0.35, PORT, L);

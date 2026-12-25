@@ -241,12 +241,14 @@ What the hall behind the hatch promises (README, "The hub's hall"). In `web/test
 | HH5 | **The hall's people are worked out from the walk's clock and nothing else**, stand where a person can (not on the glass, which is the walker's, nor in a lift's housing), and whatever the tier has room for is some who walk and some who do not. | `hallPeople(t, most)`. | "the hall's people…", at six moments. |
 | HH6 | **Nobody waits for a shader on the way into the hall.** | The hall is in the walk's scene, which the warmer looks after from before the first step. | The page's second test, with a compiler as slow as Windows' acted out. Able to fail: the walk's scenes not named to the warmer (the hall's, its signs' and its people's shaders waited for, 0.1 to 0.8 s each). |
 | HH7 | **The hall has one exposure, the page's own**, and at the lowest tier leaves out its rails and no more. | `walk-view.js`, `HALL_EXPOSURE`; `setQuality`. | The page's first test. |
+| HH8 | **The ride down is a picture**: through the car's shut door and down through its floor one sees out; and the column beside the door stands as tall as one weighs there. | The leaves and the floor's pane are glass; the column is ω²r of one g at the car's place. | The page's third test, 2.5 km down: the middle of the picture spread 38 in 15 brightnesses through the door, 60 in 21 through the floor; the column at 0.501 of its mark. Able to fail: the leaves solid, as they were (0.7 in 2); the pane deck (0.0); the column still. |
 
 **Gaps.**
 
 - **GHH1.** The shader's `hallSun`, `wellAt` and the paint are written beside the plain ones in one file and are not run by a test: by eye.
 - **GHH2.** Nothing added to the hall is solid: a walker goes through the desk, the rails and the people. The core has the drum and the lifts' housings.
 - **GHH3.** Seen from outside, the hub's barrel has no wells in it (`ring.js`, another lane's tonight).
+- **GHH5.** The column shows the weight of standing at that height, ω²r; what the rider feels has the car's own easing and braking in it besides (0.524 g felt where the column says 0.501).
 - **GHH4.** From beside a well at a low angle one sees mostly its lining: the shell is 10 m thick.
 
 ### Nerve and the log

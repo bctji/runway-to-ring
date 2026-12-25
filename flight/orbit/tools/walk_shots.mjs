@@ -69,6 +69,7 @@ export const SHOTS = {
     'hub-night': { hub: true, s: 12, c: 56, to: 48, up: -28, hour: 'night' },
     'hub-dark': { hub: true, s: 0, c: 75, to: 6, up: 10, hour: 'dark', dark: true },
     'hub-lift': { hub: true, s: -6, c: 62, to: -110, up: 4, hour: 'day' },
+    'hub-door': { hub: true, s: 2.5, c: 60, to: -106, up: 5, hour: 'day' },
   },
 };
 
