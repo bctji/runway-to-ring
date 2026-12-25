@@ -3870,6 +3870,69 @@ flight, where the step alone takes 4 µs.
 arrival there is, and says that it cannot save everything. What stands in the way it goes over, never round, so at a tower it takes
 the craft a little sooner than a turn away would need (`INVARIANTS.md`, GK1 to GK11).
 
+**Left alone, and given back to fly on** (2026-12-25; `.lane/integration/falsetakes.cpp` is the measure). A take is false if the same hand, flown
+on from the same state with the guard off, misses everything by the three metres the guard itself keeps. Made-up pilots, steady and bold, were flown along
+what a player is asked to fly along: six streets each way in Dallas, the whole of the Range's Way at 26 to 176 m over the river and the ice, the Gulf's
+platform, ship, sea and wave, 17C by hand. In the Range the guard took the craft 810 times, 793 of them falsely, 540 within five seconds of the last time;
+with four mends it is 32 times, 11 falsely, 10 within five seconds of the last. What was wrong, in `guard.cpp`'s own terms:
+
+- `past`: what a look does not count on (a fiftieth of the way gone, among mountains) came off the most clearance it asks after, sixty metres, and not off
+  the room there was. A recovery that eased a steep climb for five kilometres came out fifty metres under ground it was three kilometres over.
+- `lookAhead`: a craft climbing faster than a recovery need is followed for twenty seconds while that falls off, six kilometres, and a fiftieth of that
+  way was more than the room that can be reckoned over steep ground. While it climbs so, the way it goes adds no more to what is not counted on
+  (`Ask.spare`). The look itself still goes on to where the wing holds the craft: ended sooner, it called good what was not.
+- `guardPilot`, `handsStand`: a recovery's own end and the judgement of a pilot's step are two questions. Where the first said yes and the second no, the
+  craft was given back and taken with the same step, and a save counted, step after step. It is given back only with a step that may stand.
+- `rises`: on the way under a bridge the recovery climbed as it does anywhere, to thirteen metres under the arch, which left eight over the fins, less than
+  it keeps: so whoever went under the Range's bridge 176 m over the river was lifted over its deck, and at 73 m was not. Under a thing it now climbs only
+  for the ground. With thirteen metres of air over the fins (184 m over the river) the craft is let under; with nine it is still taken.
+
+And what is given back flies on. Free hands let go of hold the nose where it is, whatever the lever says: a craft saved from a stall with the lever at an
+eighth was given back climbing, slowed, stalled, fell and was saved again, two to seven times a minute for as long as nobody touched it. Now, if no hand
+is on the stick when a recovery is over (`handsOff`: nearer its middle than a fiftieth of its way), the guard goes on (`GuardState.holds`): it climbs as
+after any save to 60 m over the ground, levels the craft on what the lever gives, no slower than the speed at which the wing could give four g, and gives
+it back there if the lever as it stands makes good the drag at that speed (`keptLevel`). If not, it keeps the craft so, at what power that takes, until a
+hand is on the stick; that hand has it with the next step, and may stall it again. The tank's last fifteen seconds of thrust are not spent on this; nothing is kept while the hover flies
+(its stick is nobody's because the hover has the craft); and within 200 m of a tower of a downtown nothing is kept: there the craft is given back as after any save, for to keep it would be to fly it on between walls.
+Measured over the sea and over the Range (`falsetakes stranger`), saved by a push, by a stall and by a wall, lever at 0, 12, 25, 39 and 70 %, both laws,
+three minutes of nobody each: over the sea no second save in any; over the Range one more in 7 of 30, each in the first minute and each a mountain met in
+level flight, and none after. With the lever shut or at 12 % the guard has the craft at the end, level at 103 to 114 m/s; from 25 % up it is the pilot's
+again, 6 to 12 s after it was taken where nothing stands in the way. Before, the same count was two to seven saves in every minute at 0 and 12 %.
+
+**Three questions the owner asked**, each flown (`falsetakes stall`) and in the code's terms.
+
+*A deep stall with the hands off: what happens, and where is the craft taken?* Nothing stops the stall. From level flight 1,500 m over the Gulf at 200 m/s
+the stick was held back for fourteen seconds and let go. *Lever shut:* the craft zooms to 2,217 m, the attack goes through 36 degrees at 65 m/s to 93
+degrees at 14 m/s, it goes over onto its back and falls nose first; let go, free hands hold the nose where it is, 28 degrees under the horizon, and it
+gains speed down that line, 52 m/s of sink at 1,800 m, 81 m/s at 184 m. There, 49.3 s after the stick first moved, the guard takes it: the recovery
+reckoned from there leaves 8.8 m, and it keeps 8.0. It rolls the lift upright, pulls with the drive open, is through the bottom 20 m over the water at 139 m/s,
+and climbs away. Nobody takes the craft, and the shut lever cannot hold it: it is levelled at 103 m/s, the drive at 15 %, and kept. *Lever at 30 %, or wide open:* with
+the drive lit the bells carry on where the wing stops, so the same pull is a loop, and let go on its way down the craft holds its nose 82 degrees under
+the horizon. It is taken 782 m up at 247 m/s (wide open: 1,049 m at 286 m/s), the recovery leaving 25 m where it keeps 25, is through the bottom some 50 m up, and is given back
+level 71 m up at 174 m/s, 7.8 s after it was taken (wide open: 88 m up at 247 m/s, after 8.2 s); and flies on, climbing gently on what the lever gives.
+
+*What exactly is the last moment?* The last step of 0.02 s from which the recovery, as a model flies it, still keeps its margin. Each step the pilot's
+own step is flown on a copy by the core itself, one step (with free hands past the stall or in thrust vectoring seven more with the hands held, `EDGE`).
+From where that leads, `lookAhead` flies the recovery on a fast model: six degrees of freedom, the force model's own expressions, the air from a table,
+in steps of 0.05 to 0.3 s, until the craft climbs with nothing left to turn and passes over what is in its way, at the most five hundred steps. The margin
+is `keepOf`: 3 m, and 3 % of the height the recovery takes (8 % for a slow one), more in a wind (0.15 m and 0.4 % of that height for each m/s) and over
+900 m/s; from towers 0.006 m for each metre on the way there are not counted on, from the Range's rock 0.02. If the step keeps that, the pilot has it,
+whatever it is; if not, the recovery's step is taken instead, from the state before. Far from everything it does not look at every step: `usedUp` is a
+measured bound on how fast hands can use up clearance, and it sleeps for as long as that allows, 0.6 s at the most; near anything that stands it looks
+at every step.
+
+*When several ways out exist, which is taken, and what does it count on?* `judgeAs` tries them in an order and stops at the first that keeps the margin:
+the wing's (the lift rolled upright the way round that has less to do, the pull up to nine g and 33 degrees of attack, the swivel carrying what the wing
+does not; too slow for the wing, standing on the drive); from near upside down the other way round; for a slow craft two more with the wing given the
+craft sooner or later; near towers wings level first and then the pull; under a bridge or a deck on legs, on under it; in a valley of the Range, on along
+it; from space, broadside. Where none of the first keeps it the others are tried and the one that leaves the most clearance is taken; for a slow or
+tumbling craft all are tried, each with a twentieth more and less speed, and the best taken. It goes over what stands, never round it, but for the valley
+and the bridge. While it flies, the choice is looked at again ten times a second (`thinkAgain`) and changed only for a way that leaves three metres more, or
+when the one it is on no longer holds. All of them count on the drive: full thrust within 0.4 s, the swivel to sixty degrees, the bells to turn on, for as
+long as there is propellant, the last fifteen seconds of full thrust excepted (`RESERVE`: from there a state is safe only if the craft could be landed from
+it with the drive dead). An engine that fails with propellant in the tank is not modelled: the guard does not know of one, and a recovery that needed the
+drive would not get it.
+
 **Near the Ring** (`core/ring_guard.cpp`; the same switch, the same signs). Within 8 km of its centre, and from as far out as the craft
 comes in from in forty seconds, it is the Ring it keeps the craft off, open or roofed: the floor, the rim walls and their terraces, the
 yokes, the spokes that come round every 23.6 s, the hub, its radiators and its mast. The argument is the one above: a step of the

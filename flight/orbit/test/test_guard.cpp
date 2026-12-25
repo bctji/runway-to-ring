@@ -32,6 +32,11 @@
 // TEST: hash_covers_the_guard
 // TEST: the_same_twice_and_resumed
 // TEST: a_long_climb_is_not_doubted_away
+// TEST: a_climb_that_falls_off_is_not_doubted_away
+// TEST: given_back_it_is_not_taken_with_the_same_step
+// TEST: under_the_bridge_with_air_over_the_fins
+// TEST: saved_and_let_go_it_flies_on
+// TEST: kept_until_a_hand_takes_it_and_then_theirs
 // TEST: the_stick_held_back_off_the_runway
 
 #include "../core/orbit_core.h"
@@ -39,6 +44,7 @@
 #include "../core/orbit_range.h"
 #include "../core/orbit_scene.h"
 #include "../core/range.h"
+#include "../core/skyline.h"
 #include "../core/orbit_tv.h"
 #include "../core/orbit_wind.h"
 #include "../core/internal.h"
@@ -1001,7 +1007,7 @@ void hashCoversTheGuard() {
     const unsigned was = oc_hash();
     const auto differs = [&](const char* name) { CHECK(oc_hash() != was, "%s is not in the hash", name); };
     struct I { const char* n; int* p; };
-    for (const I& f : {I{"flying", &k.flying}, I{"doing", &k.doing}, I{"plan", &k.plan}, I{"way", &k.way}, I{"round", &k.round}, I{"silent", &k.silent}, I{"hopeless", &k.hopeless}, I{"saves", &k.saves}, I{"vectored", &k.vectored}, I{"minds", &k.minds}}) { ++*f.p; differs(f.n); --*f.p; }
+    for (const I& f : {I{"flying", &k.flying}, I{"doing", &k.doing}, I{"plan", &k.plan}, I{"way", &k.way}, I{"round", &k.round}, I{"silent", &k.silent}, I{"hopeless", &k.hopeless}, I{"saves", &k.saves}, I{"holds", &k.holds}, I{"vectored", &k.vectored}, I{"minds", &k.minds}}) { ++*f.p; differs(f.n); --*f.p; }
     struct N { const char* n; long long* p; };
     for (const N& f : {N{"next", &k.next}, N{"since", &k.since}}) { ++*f.p; differs(f.n); --*f.p; }
     struct D { const char* n; double* p; };
@@ -1096,6 +1102,173 @@ void aLongClimbIsNotDoubtedAway() {
     CHECK(look > 40, "%.1f m", look);
 }
 
+// Nor one that climbs faster than a recovery would. There the recovery lets the climb fall off by itself, for twenty seconds and six kilometres from a
+// climb as steep as this; and a fiftieth of that way, which a look among mountains does not count on, is more than the room it can reckon over steep
+// ground: way out after way out came to nothing, and a craft 280 m over the gorge at 38 degrees up was taken 49 times in four seconds. While the craft climbs
+// faster than it need the way it goes adds no more to that: the recovery is looked at again ten times a second as it is flown. (The look is still followed
+// to where the wing holds the craft again: ended sooner, it called good what was not, and a bold hand on the Milk Run was saved ten times and thrown over
+// the ridges where two saves had done.) The state is the first of those takes, its hand rolling the wings level: 2026-12-25.
+void aClimbThatFallsOffIsNotDoubtedAway() {
+    inTheRange({2056.0, 10291.4, 999.9, {-173.13, -1.26, 133.36}, {-0.7863, -0.0092, 0.6178}, {-0.6032, 0.2275, -0.7644}, {0.300, -0.001, 0.004}, 14632, 0.13});
+    const double look = oc::guardLook(oc::g);
+    double least = 1e9;
+    for (int i = 0; i < 50 * 4 && !oc::g.crashed; ++i) {
+        oc_controls(0, i < 30 ? -1 : 0, 0, 1, 0, 0, 0, 0, 0);
+        oc_step(1);
+        least = std::fmin(least, oc::norm(oc::g.r) - oc::RE - oc::hillAt(oc::g.r, oc::timeOf(oc::g)));
+    }
+    std::printf("  climbing at 38 degrees and 218 m/s, 280 m over the gorge: a recovery was reckoned to leave %.0f m; in four seconds taken %d times, never nearer the ground than %.0f m\n", look, oc::g.guard.saves, least);
+    CHECK(!oc::g.crashed && least > 200, "%.0f m", least);
+    CHECK(oc::g.guard.saves == 0, "taken %d times", oc::g.guard.saves);
+    CHECK(look > 15, "%.1f m", look);
+}
+
+// The guard has the craft or it has not: it is not given back and taken again in one step. (A recovery's own end and the judgement of a pilot's step
+// are two questions; where the first said yes and the second no, the craft was given back and taken with the same step, a save was counted, and so on,
+// step after step: landings by hand in a wind were taken 91 times in 40, the entry's attack counted 1,241 saves in one flight, and whoever keeps a score
+// by the saves lost it.) Now it is given back only with a step of the pilot's that may stand.
+void givenBackItIsNotTakenWithTheSameStep() {
+    int takes = 0, atOnce = 0, landed = 0, flights = 0;
+    Dice d(73);
+    for (int i = 0; i < 24; ++i, ++flights) {
+        const double sink = d(2.5, 5.5), speed = d(76, 105), flareAt = d(9, 18), slope = d(0.35, 0.6), aim = d(0.5, 1.4), tank = d(1500, 12000);
+        oc_reset(LAT, LON, HDG);
+        oc_scene(OC_SCENE_FINAL);
+        oc_auto(OC_AUTO_OFF);
+        oc_wind((unsigned)(1000 + i), d(0.5, 2));
+        oc::g.prop = tank;
+        oc_guard(1);
+        oc_hands(OC_HANDS_FREE);
+        Hands hand;
+        for (int k = 0; k < 50 * 400 && !oc::g.crashed && !(oc::g.onGround && oc_out()[OC_TAS] < 20); ++k) {
+            const int saves = oc::g.guard.saves, was = oc::g.guard.flying;
+            ordinary(hand, sink, speed, flareAt, slope, aim);
+            oc_step(1);
+            takes += oc::g.guard.saves - saves;
+            atOnce += was && oc::g.guard.saves > saves;
+        }
+        landed += oc::g.onGround && !oc::g.crashed;
+    }
+    std::printf("  %d landings by hand in a wind: %d landed; taken %d times, %d of them in the step they were given back in\n", flights, landed, takes, atOnce);
+    CHECK(landed == flights, "%d of %d", landed, flights);
+    CHECK(atOnce == 0, "%d", atOnce);
+}
+
+// The craft on the Range's Way so many places (of 25 m) before its bridge, m over the water under the bridge, level, along the Way, the hands off.
+// Tells the height of the water there, m over the sphere.
+double beforeTheBridge(int places, double over, double speed) {
+    const double* way = oc_range_way_out();
+    const double* built = oc_range_built_out();   // its deck is the first of what is built
+    const int n = oc_range_way_out_len() / OC_WAY_FIELDS;
+    int bridge = 0;
+    const auto off = [&](int i) { return std::hypot(way[i * OC_WAY_FIELDS + OC_WAY_X] - built[OC_BUILT_X], way[i * OC_WAY_FIELDS + OC_WAY_Y] - built[OC_BUILT_Y]); };
+    for (int i = 1; i < n; ++i) if (off(i) < off(bridge)) bridge = i;
+    const double* p = way + (bridge - places) * OC_WAY_FIELDS;
+    const double water = way[bridge * OC_WAY_FIELDS + OC_WAY_Z], hx = built[OC_BUILT_X] - p[OC_WAY_X], hy = built[OC_BUILT_Y] - p[OC_WAY_Y], far = std::hypot(hx, hy);   // straight at the middle of it
+    inTheRange({p[OC_WAY_X], p[OC_WAY_Y], water + over, {speed * hx / far, speed * hy / far, 0}, {hx / far, hy / far, 0.05}, {hy / far, -hx / far, 0}, {0, 0, 0}, 14000, 0.3});
+    return water;
+}
+
+// A way under is a way. The Range's bridge has 202 m of air under the crown of its arch, and a craft that goes under it with twenty metres of that over
+// its fins is nobody's to take, nor with thirteen (184 m over the river; at 188, with nine, it still is). (The recovery that goes on under a thing climbed as it climbs anywhere, up to thirteen metres under the arch, which left
+// eight over the fins and less than it keeps: so a craft 176 m over the river was taken before the bridge and lifted over the deck, forty metres higher,
+// and one at 73 m was not.) And one that is flown at the deck itself is taken, and misses it.
+void underTheBridgeWithAirOverTheFins() {
+    const double* built = oc_range_built_out();
+    for (double speed : {150.0, 191.0})
+        for (double over : {75.0, 130.0, 176.0, 180.0, 184.0, 204.0}) {
+            const bool under = over < 200;
+            const double water = beforeTheBridge(24, over, speed);
+            double atBridge = 0, nearest = 1e9;
+            for (int i = 0; i < 50 * 8 && !oc::g.crashed; ++i) {
+                oc_controls(0, 0, 0, 0.3, 0, 0, 0, 0, 0);
+                oc_step(1);
+                const oc::RangeMap at = oc::rangeMap(oc::earthFixed(oc::g.r, oc::timeOf(oc::g)));
+                const double far = std::hypot(at.x - built[OC_BUILT_X], at.y - built[OC_BUILT_Y]);
+                if (far < nearest) { nearest = far; atBridge = oc_out()[OC_ALT] - water; }
+                else if (far > nearest + 120) break;   // through, and well clear of it: the gorge's next wall is another matter
+            }
+            std::printf("  %.0f m over the river at %.0f m/s: taken %d times; %.0f m over it %.0f m from the middle of the bridge%s\n", over, speed, oc::g.guard.saves, atBridge, nearest, oc::g.crashed ? "; WRECKED" : "");
+            CHECK(!oc::g.crashed, "wrecked from %.0f m at %.0f m/s", over, speed);
+            if (under) {
+                CHECK(oc::g.guard.saves == 0, "taken %d times from %.0f m at %.0f m/s", oc::g.guard.saves, over, speed);
+                CHECK(nearest < 40 && atBridge < 190, "%.0f m over the river, %.0f m from the bridge", atBridge, nearest);
+            } else CHECK(oc::g.guard.saves > 0, "not taken, flown at the deck");
+        }
+}
+
+// ---- what is given back flies on ----------------------------------------------------------------------------------------------------
+
+// Low over the Gulf, the stick held back with the lever at so much until the wing has let go, the craft has fallen and the guard has taken it; from then on
+// the stick let go. Tells whether it came to that.
+bool stalledAndSaved(double lever, int law) {
+    oc_reset(LAT, LON, HDG);
+    oc_scene(OC_SCENE_GULF);
+    oc_auto(OC_AUTO_OFF);
+    oc::g.r = oc::unit(oc::g.r) * (oc::norm(oc::g.r) + 400);
+    oc_guard(1);
+    oc_hands(law);
+    for (int i = 0; i < 50 * 120 && !oc::g.guard.saves && !oc::g.crashed; ++i) { oc_controls(1, 0, 0, lever, 0, 0, 0, 0, 0); oc_step(1); }
+    return oc::g.guard.saves > 0 && !oc::g.crashed;
+}
+
+// A save that leads to the next save is not a save. A craft stalled low over the sea with the lever at an eighth or a quarter is saved; let go then, it was
+// given back climbing, slowed, stalled, fell and was saved again, two to seven times a minute for as long as nobody touched it (a stranger found it over the
+// Gulf, 2026-12-25). Now nobody's craft is levelled first, and given back where the lever as it stands holds it (a quarter does, an eighth does not quite,
+// and there the guard keeps it): one save, and three minutes on it flies.
+void savedAndLetGoItFliesOn() {
+    for (int law : {OC_HANDS_FREE, OC_HANDS_CALM})
+        for (double lever : {0.12, 0.25, 0.39}) {
+            if (law == OC_HANDS_CALM && lever > 0.3) continue;   // the calm law does not stall with so much
+            const bool saved = stalledAndSaved(lever, law);
+            CHECK(saved, "not saved at %.2f", lever);
+            const int first = oc::g.guard.saves;
+            double slowest = 1e9, lowest = 1e9, held = 0;
+            for (int i = 0; i < 50 * 180 && !oc::g.crashed; ++i) {
+                oc_controls(0, 0, 0, lever, 0, 0, 0, 0, 0);
+                oc_step(1);
+                held += oc::g.guard.flying ? OC_DT : 0;
+                if (i > 50 * 20) { slowest = std::fmin(slowest, oc_out()[OC_TAS]); lowest = std::fmin(lowest, oc_out()[OC_ALT]); }
+            }
+            std::printf("  %s hands, the lever at %.0f %%: saved %d times more in three minutes of nobody; the guard had it %.1f s; after the first twenty never slower than %.0f m/s nor lower than %.0f m; at the end %.0f m/s, %.0f m up, %s\n",
+                        law == OC_HANDS_FREE ? "free" : "calm", 100 * lever, oc::g.guard.saves - first, held, slowest, lowest, oc_out()[OC_TAS], oc_out()[OC_ALT], oc::g.guard.flying ? "the guard's" : "its own");
+            CHECK(!oc::g.crashed, "wrecked");
+            CHECK(oc::g.guard.saves == first, "saved %d times more", oc::g.guard.saves - first);
+            CHECK(slowest > 90 && lowest > 50, "%.0f m/s, %.0f m", slowest, lowest);
+            if (lever > 0.2) CHECK(!oc::g.guard.flying && held < 30, "the guard had it %.1f s, and has it %d", held, oc::g.guard.flying);
+        }
+}
+
+// With the lever shut nothing holds the craft up, and the guard keeps it, level, for as long as nobody takes it. A hand on the stick has it at once; and
+// the same hand, holding the stick back, stalls it again: this is no floor under the attack, and whoever flies gets what they fly.
+void keptUntilAHandTakesItAndThenTheirs() {
+    CHECK(stalledAndSaved(0, OC_HANDS_FREE), "not saved");
+    const int first = oc::g.guard.saves;
+    double lowest = 1e9;
+    for (int i = 0; i < 50 * 120 && !oc::g.crashed; ++i) {
+        oc_controls(0, 0, 0, 0, 0, 0, 0, 0, 0);
+        oc_step(1);
+        if (i > 50 * 30) lowest = std::fmin(lowest, oc_out()[OC_ALT]);
+    }
+    std::printf("  the lever shut, two minutes of nobody: saved %d times more; the guard has it %d, level at %.0f m/s, %.0f m up (never under %.0f after the first half minute), climbing %.1f m/s\n", oc::g.guard.saves - first, oc::g.guard.flying, oc_out()[OC_TAS], oc_out()[OC_ALT], lowest, oc_out()[OC_VS]);
+    CHECK(!oc::g.crashed && oc::g.guard.saves == first && oc::g.guard.flying == 1, "saves %d, flying %d", oc::g.guard.saves - first, oc::g.guard.flying);
+    CHECK(lowest > 50 && std::fabs(oc_out()[OC_VS]) < 3 && oc_out()[OC_TAS] > 80, "%.0f m, %.1f m/s up, %.0f m/s", lowest, oc_out()[OC_VS], oc_out()[OC_TAS]);
+    int after = -1;   // steps from the hand on the stick to the craft in it
+    double most = 0, slowest = 1e9;
+    bool own = true;
+    for (int i = 0; i < 50 * 25 && !oc::g.crashed; ++i) {
+        oc_controls(1, 0, 0, 0, 0, 0, 0, 0, 0);
+        oc_step(1);
+        if (after < 0 && !oc::g.guard.flying) after = i + 1;
+        if (oc_out()[OC_ALPHA_DEG] > most) { most = oc_out()[OC_ALPHA_DEG]; own = !oc::g.guard.flying; }
+        slowest = std::fmin(slowest, oc_out()[OC_TAS]);
+    }
+    std::printf("  the stick pulled back and held: the pilot's after %d steps; in 25 s the attack came to %.0f degrees (in the pilot's hands: %d) and the speed down to %.0f m/s\n", after, most, own, slowest);
+    CHECK(after >= 0 && after <= 3, "%d steps", after);
+    CHECK(most > 40 && own && slowest < 60, "attack %.0f, in the pilot's hands %d, %.0f m/s", most, own, slowest);
+    CHECK(!oc::g.crashed, "wrecked");
+}
+
 // The first thing a newcomer does: off 17C with free hands, wheels up, the stick held at its stop in pitch, the power left full and
 // nothing else touched. The craft goes over and over on its drive at fifty to a hundred metres and the guard takes it again and
 // again. Once the upright way out no longer cleared, and a look took another way across on one reckoning that promised fifty to
@@ -1154,6 +1327,11 @@ const Test tests[] = {
     {"hash_covers_the_guard", hashCoversTheGuard},
     {"the_same_twice_and_resumed", theSameTwiceAndResumed},
     {"a_long_climb_is_not_doubted_away", aLongClimbIsNotDoubtedAway},
+    {"a_climb_that_falls_off_is_not_doubted_away", aClimbThatFallsOffIsNotDoubtedAway},
+    {"given_back_it_is_not_taken_with_the_same_step", givenBackItIsNotTakenWithTheSameStep},
+    {"under_the_bridge_with_air_over_the_fins", underTheBridgeWithAirOverTheFins},
+    {"saved_and_let_go_it_flies_on", savedAndLetGoItFliesOn},
+    {"kept_until_a_hand_takes_it_and_then_theirs", keptUntilAHandTakesItAndThenTheirs},
     {"the_stick_held_back_off_the_runway", theStickHeldBackOffTheRunway},
 };
 

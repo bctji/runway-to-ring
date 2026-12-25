@@ -172,6 +172,26 @@ than the hover's hold: it keeps 3 m and more where the hover works at 2.4.
 off a wall, which lets a wing reach one where the rock stands steeper than a slope, and they were there before; the hover's own test flies 14 flights and
 meets none. That is `pushedOff`, `stopsClear` and `nearOf` in hover.cpp, and wants its owner or a lane of its own.
 
+## 8 · A step's cost: where it goes, and a first cut
+
+Asked for: under 4 ms a step at the worst and a quarter of a millisecond on the mean, anywhere, natively. Measured before, places' flights in the Range with
+nothing else running: 1.18 ms on the mean, 34.7 at the most.
+
+A profile (gprof, 21 minutes of flight in the Range, 435 thousand looks of 43 model steps each on the mean): 23 % of all time in `rangeHighest` itself, 420
+million calls, and about half with what it calls (`makeSome`, `piece`, `rangeMap`, `seaThere`), every one of them from `needOf` in `looksAbout`, which each
+look asked at each of its model steps; 9 % in `beside` (`valleyAlong`); the model itself (`feel`, `recovery`, `turned`) under 5 %.
+
+First cut (`lookAhead`, `ASK_PART`, `ASK_SINKS`, `ASK_S`): a look asks again what is in its way only once it has gone half the distance between two of the
+places it asks about, or 4 m of height, or half a second; under something and along a valley it asks at every step as before. The Range: **0.84 ms on the
+mean, 31.4 at the most** (144 steps over 16 ms in 150 s of the clock, where it was 207). Flown again: the Range 283 flights and Dallas 443, none wrecked with
+propellant (Dallas 1 in the reserve, the same #280); 159 of 159 tests of the guard, the skyline, the Range, the hover, the sea, the jobs.
+
+That is three tenths off the mean and nothing off the worst. What the target wants, and is not done: the worst step is a step in which several ways out
+are each flown to their 500 steps, and among hills every step of the hands is looked at (`stands` in `guardPilot`: nothing there is left alone), twice (from
+here, and from where the step leads). A bound has to come from there: looks rationed among hills as they are over open ground, by a measured bound on how
+fast hands use up the room to a wall; or a look's work spread over steps. Neither is a small change, and each wants every table flown again.
+Not measured as WebAssembly.
+
 ## 9 · The stick held back off the runway (lane/held-stick, on fac051e1)
 
 **The wreck.** `FREE=1 ./attack held 340 341 1 all`: off 17C, wheels up, the stick at its stop in pitch, full power, nothing else. Met the ground 110.8 s
