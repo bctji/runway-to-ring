@@ -50,7 +50,46 @@ the stick forward with 300 kg in the tank is taken because the tank will not lan
 - **The wing's way is the way a craft on its wing is judged by**, at any speed, whatever way the guard had kept: a hover is the end of a flight.
 - **It pushes down too**, where the craft weighs nothing (221 m/s against the spin) and is going up: without that it floated to the yokes.
 
-## Where it stands, what is next
+## Where it stands (stopped on 2026-12-25 at the integrating session's word, the allowance spent)
 
-See the lane's reports for the tables. Next, in order: 2 and 3 above (in a second worktree, not yet whole); the cost of the worst step, natively
-and as WebAssembly, and a bound on it; 4 and 5; GK13 (the hover held out of the band, the hurried way down that arrives sliding); the stones.
+Commits on 33fbd1bb, in order: the program; mend 1; these notes; mend 2; mend 3; and a last one marked WIP.
+
+- **Mend 1** (the wing's way at any speed, the air's moment, the pull, the push down, no broadside way out in thick air). Whole: native ctest of the
+  lane's regex 169 of 169, WebAssembly 168 of 168, `game.test.mjs` 41 of 41, `ring-jobs-page.test.mjs` 2 of 2. **Never to be taken alone**: with the
+  craft kept in the wheel at speed, two of 274 fast flights went onto the terraces (`fast 31`, `fast 185`), which mend 2 puts right.
+- **Mend 2** (the wing's way with the spin; a craft on its wing with little in the tank kept on it; going at a wall judged by what the wing's way
+  turns with). With mend 1: native 169 of 169, WebAssembly 168 of 168. The page's two files were not run on it.
+- **Mend 3** (a most of 7,000 pieces of steps to what one step's looks fly ahead; a way down on its wheels brakes; a look steps in tenths only once
+  a foot is within a metre of the floor; a look broken off says nothing against a way). Native 169 of 169, hash 7b2cae00, fingerprint unchanged.
+  **Not run on it: WebAssembly ctest, the page's two files, `attack ring`, and the table's `child`, `aim` and `held`.** Not whole until they are.
+
+The table (flown, wrecked with propellant, dry, takes, over 9 g, thrown out and of those needlessly, FALSE):
+
+| kind | before, on 33fbd1bb | after, all three mends |
+|---|---|---|
+| fast | 261: 8, 17, 319, 203, 61 (42), 111 | 280: 0, 25, 763, 20, 44 (27), 68 |
+| once | 420: 0, 0, 386, 178, 95 (66), 191 | 420: 0, 0, 248, 0, 39 (17), 110 |
+| night | 90: 0, 0, 6, 0, 1 (1), 6 | not flown to its end on mend 3; on mend 1: 90, as before (its six takes are of pilots that had overshot the pad in a wind of 2 or 3 and flown off at 160 m/s) |
+| child | 280: 1, 5, 1010, 5, 42 (10), 102 | not flown on mend 3; on mends 1 and 2: 280: 1, 1, 1031, 5, 50 (18), 99 |
+| aim | 277: 1, 4, 661, 14, 33 (9), 222 | not flown |
+| held | 374: 2, 12, 768, 23, 20 (12), 59 | not flown |
+
+The cost, as far as it was measured (this machine, natively, other work running beside it, so not to be quoted as a step's time): a step's cost goes by
+the pieces of steps its looks fly ahead, some 8 microseconds each; the median step that looks flies 128, one in ten 601, one in a hundred 6,010 (a
+look of 600 steps on the floor in tenths), and 12,724 was the most seen. Now 7,000 at the most. The longest step seen in the fast kind fell from
+330 ms to 160 (four and two at once). **As WebAssembly nothing was timed**: the program builds for it (its head says how) and was not run.
+
+## What is next
+
+1. Mend 3's gates, as listed above; then the README's line on Once Round (254) and INVARIANTS GJ5 and GK13, which still say the old thing, and rows for what
+   the three mends promise (`round_the_floor_at_speed`, `with_the_spin_on_the_wing`, `little_left_on_the_wing`, `at_a_wall_at_speed`,
+   `the_work_of_a_step_has_a_most`, `down_and_braked`).
+2. The step's time as WebAssembly, and whether 7,000 pieces is few enough for a phone: the guard's own landing still looks five times a second.
+3. Takes over 9 g that are left: 20 of 280 fast flights, a child's hands at 300 to 650 m/s; high (150 to 250 m, thin air) and going across at 70 m/s
+   the wing's way has too little to turn with (`fast 39`).
+4. Wrecks with propellant not looked into: `aim 12` (9 t aboard, falling in between the yokes: the way out gathers speed with the spin until the craft
+   weighs more than its drive holds), `held 53` (over a wall), `child 43` (on its wheels at 70 m/s, braked without steering into a terrace).
+5. With under some 320 kg the guard lets nobody off a pad (a landing takes that by its sum); on the wing such a craft is kept there until it is dry.
+6. Stones: it is this guard that has the watch at the hub (within 8 km of the Ring's centre). The test's pilot is not taken (saved 0); the take seen
+   on the page at the third stone was not flown again here.
+7. GK13's hover held out of the band: `thrown 100060` now ends otherwise (taken at 10 s, given back at 65 s, no wreck), and was not looked at further.

@@ -2,6 +2,8 @@
 // Every flight is to be had again from its kind and its number. Built against a lane's core library; not part of the tree's build:
 //
 //   g++ -O2 -std=c++17 -I<orbit>/core ringattack.cpp <orbit>/build/liborbit_core.a -o ringattack
+//   em++ -O2 -std=c++17 -I<orbit>/core ringattack.cpp <orbit>/build-wasm/liborbit_core.a -sALLOW_MEMORY_GROWTH -sEXIT_RUNTIME -o ringattack.js   (as WebAssembly, for
+//       what a step costs there: node ringattack.js <kind> <from> <to>, one flight at a time)
 //   ringattack <kind> <from> <to> [all|show|trace] [trace every n steps]
 //
 // kinds, by whose hands:
@@ -300,13 +302,17 @@ int main(int argc, char** argv) {
     if (argc < 4) { puts("ringattack <held|child|aim|fast|once|night> <from> <to> [all|show|trace] [trace every n steps]"); return 1; }
     const std::string kind = argv[1]; const unsigned long long from = strtoull(argv[2], 0, 10), to = strtoull(argv[3], 0, 10);
     SHOW = argc > 4 && (std::string(argv[4]) == "all" || std::string(argv[4]) == "show"); TRACE = argc > 4 && std::string(argv[4]) == "trace"; if (TRACE && argc > 5) traceBy = atoi(argv[5]);
+#ifdef __EMSCRIPTEN__
+    const int jobs = 1;
+#else
     const int jobs = TRACE ? 1 : std::max(1, std::min((int)(to - from), getenv("JOBS") ? atoi(getenv("JOBS")) : 4));
+#endif
     const double budget = getenv("BUDGET") ? atof(getenv("BUDGET")) : 1e9; const auto began = std::chrono::steady_clock::now();
     setvbuf(stdout, nullptr, _IOLBF, 0);
     std::vector<int> pipes;
     Count by[WAYS];
     for (int j = 0; j < jobs; ++j) {
-        int fd[2]; if (pipe(fd)) return 2;
+        int fd[2] = {-1, -1}; if (jobs > 1 && pipe(fd)) return 2;   // (one at once asks for no pipe and no second process: so it also runs as WebAssembly)
         if (jobs == 1 || fork() == 0) {
             Count mine[WAYS];
             for (unsigned long long n = from + j; n < to; n += jobs) {
@@ -315,14 +321,14 @@ int main(int argc, char** argv) {
                 const int way = kind == "once" || kind == "night" ? JOB : kind == "fast" ? FLOOR : (int)(n % 7);
                 add(mine[way], one);
             }
-            if (jobs == 1) { for (int w = 0; w < WAYS; ++w) by[w] = mine[w]; close(fd[0]); close(fd[1]); break; }
+            if (jobs == 1) { for (int w = 0; w < WAYS; ++w) by[w] = mine[w]; break; }
             if (write(fd[1], mine, sizeof mine) != (ssize_t)sizeof mine) _exit(3);
             _exit(0);
         }
         close(fd[1]); pipes.push_back(fd[0]);
     }
     for (const int p : pipes) { Count theirs[WAYS]; size_t got = 0; while (got < sizeof theirs) { const ssize_t r = read(p, (char*)theirs + got, sizeof theirs - got); if (r <= 0) break; got += r; } if (got == sizeof theirs) for (int w = 0; w < WAYS; ++w) add(by[w], theirs[w]); else puts("a part of the flights was lost: its process ended early"); close(p); }
-    while (wait(nullptr) > 0) {}
+    if (jobs > 1) while (wait(nullptr) > 0) {}
     printf("%s%s, numbers %llu to %llu, %s hands\n  %-6s %6s %6s %6s %6s %6s %7s %7s %9s %6s %5s %5s %7s %7s %9s %6s\n", kind.c_str(), GUARD ? "" : " (the guard OFF)", from, to, CALM ? "calm" : "free", "way in", "flown", "WRECK", "dry", "crew's", "takes", "over 9g", "thrown", "needless", "FALSE", "near", "true", "held %", "most g", "worst ms", "ahead");
     Count all;
     for (int w = 0; w <= WAYS; ++w) {
