@@ -343,7 +343,7 @@ const FRAGMENT = /* glsl */ `
         shade = mix(1.0, reach, in_);
         emit += uGlow * night * in_ * (0.25 + 0.75 * hash12(vec2(floor(x / BAY), 17.0))) * exp(-abs(q.y - 3.0) * 0.16);
       } else if (h < ${f(WALL_FOOT + 2)}) {
-        // the cornice at the top of the air, and the light along under it
+        // the cornice, where the air is down to half the floor's, and the light along under it
         albedo = vec3(0.62, 0.595, 0.54);
         nn = normalize(n + up * 0.5);
         emit += vec3(1.0, 0.86, 0.66) * night * edge(abs(h - ${f(WALL_FOOT - 2.4)}) - 0.45, py) * 5.0;
@@ -381,7 +381,7 @@ const FRAGMENT = /* glsl */ `
           }
           emit += lampTint(0.35) * (1.0 - in_) * step(SILL, h) * night * 0.42 * exp(-(h - SILL) / 70.0) * (0.3 + 0.7 * edge(pier - 4.0, 3.0));   // lit from their feet
           // On the wall that faces the Sun three piers in four are glazed up the middle, and climbers go up inside, some to the arches'
-          // heads: this far over the floor there is no air for them outside.
+          // heads: this far over the floor the air is too thin for them outside (a tenth of the floor's at 150 m, none at 300).
           float bed = hash12(vec2(floor(x / DEGREE + 0.5), 5.0));
           if (wide > 0.0 && in_ < 1.0 && bed > 0.25) {
             float slot = edge(max(arch(vec2(pier, h), 4.6, 292.0), 88.0 - h), p1);
