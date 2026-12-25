@@ -609,7 +609,7 @@ export async function flyJob(c, job, hand, most = job.minutes > 6 ? 2400 : 600) 
   news.look(c.nerve, c.calls);
   // the line as the page has it (game-log.js, line), and the page's foot on the pedals on the way to a stand over a place (steer)
   const foot = {}, standing = () => { const q = job.asks[Math.round(c.job.next) - 1]; return q && q.at && q.hover ? standOf(q.at, c.hover, [c.s.siteE, c.s.siteN, c.s.siteU]) : null; };
-  const lineNow = () => { const q = job.asks[Math.round(c.job.next) - 1]; return lineOf(job, c.job, c.rows, { above: q && q.enough && !(c.rig.gone > 0.5) ? c.rig.above : 0, coming: c.rig.coming, hover: c.hover.on > 0.5 && (Math.round(c.hover.phase) === HOVER.hold || Math.round(c.hover.phase) === HOVER.down), stand: standing(), own: Boolean(foot.own), ...(q && q.close ? placeFrom(q.at, c.s) : {}) }); };
+  const lineNow = () => { const q = job.asks[Math.round(c.job.next) - 1]; return lineOf(job, c.job, c.rows, { above: q && q.enough ? (c.rig.gone > 0.5 ? Infinity : c.rig.above) : 0, coming: c.rig.coming, hover: c.hover.on > 0.5 && (Math.round(c.hover.phase) === HOVER.hold || Math.round(c.hover.phase) === HOVER.down), stand: standing(), own: Boolean(foot.own), ...(q && q.close ? placeFrom(q.at, c.s) : {}) }); };
   while (Math.round(c.job.now) === JOB.on && c.s.t - t0 < most) {
     hand({ c, s: c.s, h, m, dock: c.dock, deck: c.deck, job: c.job, stands: job.asks.map((_, i) => c.rows[`stands${i}`]), line: lineNow() });
     c.controls({ ...h, yaw: noseHand(standing(), h.yaw || 0, foot) });
@@ -729,6 +729,7 @@ const byTheLine = ({ at = 1000, lag = 0.4, looks = 0.5 } = {}) => ({ c, s, h, m,
   if (!m.down && c.rig.onDeck > 0.5) m.down = c.job.t;
   if (!m.in && c.rows.stands0 > 0) { m.in = c.job.t; m.inEta = c.sea.waveEta; }
   m.words = (m.words || new Set()).add(line.split(' · ')[0]);
+  if ((m.seq ??= []).at(-1) !== line.split(' · ')[0]) m.seq.push(line.split(' · ')[0]);
 };
 
 test('Twenty Seconds by one who knows nothing but the line, late and coarse, from the job\'s own start: all nine aboard well before the crest in every try, and never told that the deck is behind', { skip: noCore }, async (t) => {
@@ -741,6 +742,7 @@ test('Twenty Seconds by one who knows nothing but the line, late and coarse, fro
     assert.ok(r.got[1] > 40 && r.got[1] < 140, `and the crest goes by where it is seen, ${r.got[1].toFixed(0)} m under one who stops going up when the line says it is enough`);
     assert.ok(r.mark >= 2 && r.saved === 0, `mark ${r.mark}, saved ${r.saved}`);
     assert.ok(![...m.words].some((w) => /behind you|to your (left|right)|Too near/.test(w)), [...m.words].join(' | '));
+    assert.ok(!m.seq.slice(m.seq.indexOf('High enough: here it comes')).some((w) => /^= up/.test(w)), `high enough once, it is not asked to go up again as the deck goes: ${m.seq.slice(-4).join(' | ')}`);
     for (const w of ['6 to hover, a kilometre before the platform', 'Hands off: it stops by itself, and turns to the deck', 'W to the deck: let go when the ring is on it', '− down onto the deck', 'Stand still', '= up, and over the wave: 120 m over the deck is enough', 'High enough: here it comes']) assert.ok(m.words.has(w), `${w}: ${[...m.words].join(' | ')}`);
   }
 });
