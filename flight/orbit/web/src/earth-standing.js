@@ -236,7 +236,11 @@ const BOX_FRAGMENT = /* glsl */ `
     // door and a garage's in the front, the course it stands on; shingles in rows on the roof. A pixel that holds a whole window has
     // the wall's and the window's tones by their shares, so from a kilometre the same wall is only a little darker for its glass.
     float kind = fract(vTone.r * 977.0 + vTone.g * 311.0), own = fract(kind * 37.0 + vFace.y * 0.37 + abs(vFace.x) * 1.3), w = max(fwidth(vWall.x), fwidth(vWall.y));
-    vec3 tone;
+    // From far, where a pixel is wider than a window, a wall is its own tone a little darkened and a roof its own: nothing else is
+    // worked out. (A loop and not an if: drawn in software both sides of an if are worked out at every pixel, earth-ground.js.)
+    vec3 tone = vFace.z < 0.0 ? vTone * 1.14 : vFace.x < 0.0 ? vec3(0.30, 0.29, 0.275) : (kind < 0.45 ? vec3(0.235, 0.152, 0.115) : kind < 0.75 ? vec3(0.34, 0.335, 0.31) : vec3(0.285, 0.252, 0.21)) * 0.88;
+    for (int once = 0; once < 1 && w < 1.2; once++) {
+    vec3 far_ = tone;
     if (vFace.z < 0.0) {
       // the roof: courses of shingles down the slope, close to; a darker cap along the ridge; flat roofs as they were
       float courses = vFace.x > 0.0 ? 0.10 * (within(fract(vWall.y / 0.42), 0.5, 0.42, w / 0.42) - 0.84) * (1.0 - smoothstep(0.1, 0.3, w)) : 0.0;
@@ -265,6 +269,8 @@ const BOX_FRAGMENT = /* glsl */ `
       c = mix(c, vec3(0.30, 0.29, 0.27), within(vWall.y, 0.0, 0.22, w));                        // the course it stands on
       c *= 1.0 - 0.35 * within(vWall.y, vFace.y, 0.3, w) * step(vWall.y, vFace.y + 0.02);       // and the eaves' shade under them
       tone = c;
+    }
+    tone = mix(tone, far_, smoothstep(0.7, 1.2, w));
     }
     gl_FragColor = vec4(seenIn(tone * lightOn(normalize(vNormal), 0.0) / 3.14159265, vWorld), 1.0);
     #include <tonemapping_fragment>

@@ -1995,7 +1995,21 @@ place where one Earth gives way to another.
 - **What stands up** (`earth-standing.js`): sheds along the highways, houses along the suburbs' streets, trees, and copses
   by the airfield's fence clear of every runway's line. Each is set on the very roof or canopy the map paints, for both
   work its place out from the same whole numbers (over 90 % of the houses and 95 % of the sheds, on the graphics card); as
-  the eye climbs past 900 m the houses sink into the painting. Medium and high; low has the sheds and some trees.
+  the eye climbs past 900 m the houses sink into the painting. Medium and high; low has the sheds and some trees. The
+  sheds and a belt of trees within 9 km of the field are always there; the houses, the trees and past the belt the sheds
+  stand round a low eye wherever the towns' outlines have it, to 70 km from the start, so that on the way to Dallas
+  (25.9 km) what stands at 5 km stands at 3 and past the town, and none of it on a downtown's own streets. A house is a
+  person's size: eaves one floor up (3.1 m) on seven in ten and two on the rest, windows in frames, a door and a garage's
+  in the front, a roof that overhangs; narrower than a pixel all of it is the wall's tone a little darkened.
+- **The downtowns** (`earth-town.js`): from far a tower's windows are narrower than a pixel, and each then has the share
+  of its floor's that are lit, not a lamp by chance: at 4 km a tower's pixel differs from its neighbour by 0.05 of their
+  mean (it was 0.14, salt and pepper; `web/test/town-far.test.mjs`).
+  The country's painter has each downtown's own plan (`downtown()`: the same blocks, streets and pavements as the streets
+  drawn close to, each the share of a texel it covers), so at the low tier, which draws no streets, and from any distance
+  the towers stand on a town; no highway runs under them (`offCores`).
+- **The rivers** are Natural Earth's points, kilometres apart, with their corners cut twice (`eased`), a width that
+  changes from reach to reach, and mud banks; the damp on the runway at dawn (`airfield-view.js`) lies in broad shallow
+  patches along the concrete.
 - **The night** (`earth-lights.js`, `earth-night.js`): each of 7,332 towns a cluster of lamps strewn along the roads that
   leave it, and strings of them along the roads between; round the start, street lamps along the very arterials drawn
   by day, porches, car parks and moving traffic; three downtowns of made-up towers with lit windows. The aurora hangs in
