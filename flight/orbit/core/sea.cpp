@@ -305,6 +305,13 @@ bool seaRises(V3 place, double within, double t) {
     return std::fabs(aside) < OC_GREAT_GONE_M + within && along > from - 4.5 * std::fmax(k.back, then.back) - within && along < to + long_ + within;
 }
 
+double seaLevelBy(double along, double aside, double t) { return level(along * GULF.toShoreX + aside * GULF.toShoreY, along * GULF.toShoreY - aside * GULF.toShoreX, t); }
+double seaCarried(double along, double aside, double t) {
+    double carried = 0;
+    greatAt(greatNow(t), along, aside, &carried);
+    return carried;
+}
+
 bool seaTakes(const State& s) {
     const double t = timeOf(s), high = norm(s.r) - RE;
     if (high > seaMost() + HULL_OUT) return false;

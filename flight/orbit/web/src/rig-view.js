@@ -10,6 +10,7 @@ import { Lamps } from './lamps.js';
 import { DYE, KINDS, POSE, person } from './folk-shape.js';
 import { NINE } from './rig-crew.js';
 import { KIND, STUFF, boarding, boatsAt, flareAt, lifeboat, platform, rigLamps, skySeen } from './rig-shape.js';
+import { boxNow, shipLamps, supplyShip } from './ship-shape.js';
 import { BOXES, BOXES_GLSL, CRAFT_GLSL, CRAFT_SHADOW, GREAT_GLSL } from './sea-water.js';
 
 const VERTEX = /* glsl */ `
@@ -20,12 +21,13 @@ const VERTEX = /* glsl */ `
     uniform mat4 uPiece;         // what goes about on it or away from it as one piece, a boat: where it is in the platform's ways
   #endif
   varying vec3 vP;
+  varying vec3 vO;               // the same in its own ways, for what is painted on it to go with it
   varying vec3 vN;
   varying vec4 vTint;
   varying float vStuff;
   varying vec3 vRel;
   void main() {
-    vP = position;
+    vP = vO = position;
     vN = way;
     #if PIECE
       vP = (uPiece * vec4(position, 1.0)).xyz;
@@ -51,6 +53,7 @@ const FOLK_VERTEX = /* glsl */ `
   uniform float uTime;
   uniform vec3 uRigSun;
   varying vec3 vP;
+  varying vec3 vO;
   varying vec3 vN;
   varying vec4 vTint;
   varying float vStuff;
@@ -58,6 +61,7 @@ const FOLK_VERTEX = /* glsl */ `
   ${POSE}
   void main() {
     vec3 p = position, n = way;
+    vO = position;
     pose(p, n, aBone, aGait.y, aGait.x, aGait.z, uTime, 0.0);
     p *= aGait.w;
     float s = sin(aPlace.w), c = cos(aPlace.w);
@@ -119,6 +123,7 @@ const FRAGMENT = /* glsl */ `
   ${BOXES_GLSL}
   ${CRAFT_GLSL}
   varying vec3 vP;
+  varying vec3 vO;
   varying vec3 vN;
   varying vec4 vTint;
   varying float vStuff;
@@ -144,17 +149,23 @@ const FRAGMENT = /* glsl */ `
     vec3 d = vRel / t, N = normalize(vN), V = normalize(uRigEye - vP), c = vTint.rgb;
     if (dot(N, V) < 0.0) N = -N;
     int stuff = int(vStuff + 0.5);
-    float gloss = 0.05, wet = smoothstep(7.5, 4.0, vP.y), glow = 0.0;
-    vec4 g = grain(vP * vec3(1.0, 0.16, 1.0) + 3.0, 26.0, foot), h = grain(vP.zxy, 3.1, foot);
+    #if PIECE
+      float gloss = 0.12, wet = 1.0 - smoothstep(-0.2, 1.2, vO.y), glow = 0.0;
+    #else
+      float gloss = 0.05, wet = 1.0 - smoothstep(4.0, 7.5, vP.y), glow = 0.0;
+    #endif
+    vec4 g = grain(vO * vec3(1.0, 0.16, 1.0) + 3.0, 26.0, foot), h = grain(vO.zxy, 3.1, foot);
     vec3 lampLit = vec3(0.0);
     if (stuff == 4) c = mix(vec3(0.030, 0.034, 0.022), vec3(0.085, 0.075, 0.05), smoothstep(0.45, 0.8, h.b)) * (0.5 + g.r);   // weed and mussels
     else if (stuff != ${STUFF.cloth}) {
       // rust runs down from the seams; a coat of paint is never quite one colour
-      float rust = smoothstep(0.70, 0.94, 0.62 * g.r + 0.38 * h.g) * (stuff == 2 ? 0.22 : 0.7);
+      float rust = smoothstep(0.70, 0.94, 0.62 * g.r + 0.38 * h.g) * (stuff == 2 ? 0.22 : PIECE == 1 ? 0.16 : 0.7);
       c = mix(c * (0.92 + 0.10 * h.r + 0.08 * g.g), vec3(0.17, 0.075, 0.035) * (0.6 + 0.8 * h.g), rust);
       if (stuff == 2) c *= 1.0 - 0.16 * band(fract((vP.y - 33.0) / 4.1), 0.965, 1.0, foot / 4.1) - 0.05 * band(fract(vP.x / 3.1 + vP.z / 3.1 + 0.02), 0.985, 1.0, foot / 3.1);   // the plates' seams
     }
-    if (stuff == 1) c *= 0.8 + 0.4 * band(fract(vP.x * 0.5), 0.06, 0.94, foot * 0.5);
+    if (stuff == 1) c *= 0.8 + 0.4 * band(fract(vO.x * 0.5), 0.06, 0.94, foot * 0.5);
+    if (stuff == 7) c *= 0.72 + 0.4 * band(fract(vO.z * 2.6), 0.05, 0.95, foot * 2.6) * (0.75 + 0.5 * h.r);   // planks, along
+    if (stuff == 8) { gloss = 0.6; glow = uDark * step(0.35, fract(sin(dot(floor(vO / 2.15), vec3(12.9, 37.7, 78.2))) * 4375.5)); }
     if (stuff == 2 && abs(N.y) < 0.5) {   // a wall with windows, a floor every 4.1 m
       vec2 u = vec2(abs(N.x) > 0.5 ? vP.z : vP.x, vP.y - 33.0), cell = vec2(3.1, 4.1), at = floor(u / cell), in_ = u - at * cell;
       float pane = band(in_.x, 0.75, 2.35, foot) * band(in_.y, 1.55, 2.75, foot) * step(0.0, u.y) * (1.0 - smoothstep(0.5, 1.6, foot));
@@ -199,8 +210,8 @@ const FRAGMENT = /* glsl */ `
     vec3 toFire = uFlame.xyz - vP;
     float fire = uFlame.w * max(dot(N, normalize(toFire)), 0.0) / max(dot(toFire, toFire), 60.0);
     float flood = 0.0;
-    if (vP.x < -16.9) for (int i = 0; i < 4; i++) { vec3 l = vec3(-16.1, 48.0, -20.0 + 13.4 * float(i)) - vP; flood += max(dot(N, normalize(l)), 0.0) / max(dot(l, l), 12.0); }
-    float inner = (vP.x > -18.0 && vP.y > 21.0 && vP.y < 33.2) ? 0.012 : 0.0;
+    if (PIECE == 0 && vP.x < -16.9) for (int i = 0; i < 4; i++) { vec3 l = vec3(-16.1, 48.0, -20.0 + 13.4 * float(i)) - vP; flood += max(dot(N, normalize(l)), 0.0) / max(dot(l, l), 12.0); }
+    float inner = (PIECE == 0 && vP.x > -18.0 && vP.y > 21.0 && vP.y < 33.2) ? 0.012 : 0.0;
     vec3 lamps = c * uDark * (vec3(1.0, 0.82, 0.6) * (26.0 * flood + inner * 5.0 + 0.012) + vec3(1.0, 0.45, 0.14) * fire * 40.0) + vec3(1.0, 0.72, 0.42) * glow * 0.9;
     gl_FragColor = vec4(print(natural) + lamps * Tc, 1.0);
     #include <tonemapping_fragment>
@@ -252,14 +263,16 @@ export function occluders(boxes, gone) {
     else if (b.kind === KIND.derrick || b.kind === KIND.flare || (b.kind === KIND.crane && b.x1 - b.x0 > 12)) put(b.x0 + 0.6, b.x1 - 0.6, b.y0, b.y1, b.z0 + 0.6, b.z1 - 0.6, 0.32);
     else put(b.x0, b.x1, b.y0, b.y1 - 0.02, b.z0, b.z1);
   }
-  if (out.length > BOXES) throw new Error(`the platform casts ${out.length} shadows, and the shader has room for ${BOXES}`);
+  if (out.length > BOXES - 2) throw new Error(`the platform casts ${out.length} shadows, and the shader has room for ${BOXES}`);
   return out;
 }
 
 export class Rig {
   // air: the globe's uniforms; water: the sea's (the great wave, the boxes); boxes: rig-shape.js's boxesOf the core's block; fine: 0 to 2
-  constructor(air, water, boxes, fine = 1) {
+  // ship: the supply ship's boxes, likewise
+  constructor(air, water, boxes, fine = 1, ship = []) {
     this.boxes = boxes;
+    this.hulls = ship;
     const take = ['uAirT', 'uAirM', 'uAirE', 'uSkyView', 'uSkyR', 'uSkyS', 'uSkyT', 'uUp', 'uSunFlat', 'uSun', 'uSunE', 'uGain', 'uLook', 'uGrain', 'uGrainN'];
     this.uniforms = {
       ...Object.fromEntries(take.map((n) => [n, air[n]])), ...Object.fromEntries(['uGreat', 'uGreatLong', 'uDrawLong', 'uEyeUp', 'uEyeHigh', 'uBoxLow', 'uBoxHigh', 'uBoxes', 'uRigSun', ...CRAFT_SHADOW].map((n) => [n, water[n]])),
@@ -281,13 +294,19 @@ export class Rig {
       new THREE.ShaderMaterial({ vertexShader: FIRE_VERTEX, fragmentShader: FIRE_FRAGMENT, uniforms: this.fireUniforms, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
     Object.assign(this.flame, { frustumCulled: false, renderOrder: 4, matrixAutoUpdate: false });
     this.group.add(this.whole, this.lamps.points, ...this.people(fine));
-    this.boats = boatsAt(boxes).map((at, i) => {
-      const m = this.made(lifeboat(), []);
+    const piece = (shape, stands, name, at) => {
+      const m = this.made(shape, stands);
       m.material = new THREE.ShaderMaterial({ vertexShader: VERTEX, fragmentShader: FRAGMENT, defines: { PIECE: 1 }, uniforms: { ...this.uniforms, uPiece: { value: new THREE.Matrix4().setPosition(...at) } }, side: THREE.DoubleSide });
-      m.name = `rig.boat.${i}`;
-      return Object.assign(m, { hangs: at });
-    });
+      return Object.assign(m, { name, hangs: at });
+    };
+    this.boats = boatsAt(boxes).map((at, i) => piece(lifeboat(), [], `rig.boat.${i}`, at));
     this.group.add(...this.boats);
+    if (ship.length) {
+      this.ship = piece(supplyShip(fine), ship, 'rig.ship', [0, 0, 0]);
+      this.shipLamps = new Lamps(shipLamps(), 0.5);
+      this.shipLamps.points.matrixAutoUpdate = false;
+      this.group.add(this.ship, this.shipLamps.points);
+    }
     this.gone = null;
   }
 
@@ -324,7 +343,7 @@ export class Rig {
     this.folk = Object.fromEntries([['aPlace', 4], ['aGait', 4], ['aHat', 3]].map(([name, k]) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(NINE * k), k).setUsage(THREE.DynamicDrawUsage); g.setAttribute(name, a); return [name, a]; }));
     g.instanceCount = 0;
     this.uniforms.uTime = { value: 0 };
-    const made = (fragmentShader, SHADE, over) => { const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ vertexShader: FOLK_VERTEX, fragmentShader, defines: { SHADE }, uniforms: this.uniforms, side: THREE.DoubleSide, ...over })); return Object.assign(m, { frustumCulled: false, name: SHADE ? 'rig.shades' : 'rig.people' }); };
+    const made = (fragmentShader, SHADE, over) => { const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ vertexShader: FOLK_VERTEX, fragmentShader, defines: { SHADE, PIECE: 0 }, uniforms: this.uniforms, side: THREE.DoubleSide, ...over })); return Object.assign(m, { frustumCulled: false, name: SHADE ? 'rig.shades' : 'rig.people' }); };
     this.crew = made(FRAGMENT, 0, {});
     this.shades = made(SHADE_FRAGMENT, 1, { transparent: true, depthFunc: THREE.LessDepth, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });   // each place on the deck is darkened once
     this.shades.renderOrder = 2;
@@ -356,6 +375,17 @@ export class Rig {
     m.makeRotationY(-b.turn).multiply(new THREE.Matrix4().makeRotationZ(b.up)).multiply(new THREE.Matrix4().makeRotationX(-(b.roll || 0) * Math.sign(b.turn))).setPosition(...b.p);
   }
 
+  // The ship where the core has it: { along, aside, up, m; pitch, roll, rad }, its bow to the sea; and what of the light it keeps from the water and the platform.
+  sail(at) {
+    if (!this.ship) return 0;
+    const m = this.ship.material.uniforms.uPiece.value.makeRotationY(Math.PI).multiply(new THREE.Matrix4().makeRotationZ(at.pitch)).multiply(new THREE.Matrix4().makeRotationX(at.roll)).setPosition(at.along, at.up, at.aside), u = this.uniforms;
+    this.shipLamps.points.matrix.copy(m);
+    this.shipLamps.points.matrixWorldNeedsUpdate = true;
+    const [low, , , house] = this.hulls;
+    [low, house].forEach((b, i) => { const q = boxNow(b, at); u.uBoxLow.value[this.casts + i].set(q.x0 + 0.8, q.y0 + 0.5, q.z0 + 0.6, 1); u.uBoxHigh.value[this.casts + i].set(q.x1 - 0.8, q.y1 - 0.9, q.z1 - 0.6, 0); });
+    return 2;
+  }
+
   // Whole, or as the great wave has left it.
   stand(gone) {
     if (gone === this.gone) return;
@@ -372,6 +402,6 @@ export class Rig {
   dispose() {
     this.group.removeFromParent();
     this.flame.removeFromParent();
-    for (const m of [this.whole, this.broken, this.flame, this.lamps.points, this.crew, this.shades, this.steps, ...this.boats]) if (m) { m.geometry.dispose(); m.material.dispose(); }
+    for (const m of [this.whole, this.broken, this.flame, this.lamps.points, this.crew, this.shades, this.steps, ...this.boats, this.ship, this.shipLamps?.points]) if (m) { m.geometry.dispose(); m.material.dispose(); }
   }
 }

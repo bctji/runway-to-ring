@@ -28,9 +28,9 @@ const double BLOCK = 95;                 // m from street to street
 
 struct Tower { double x, y, halfW, halfD, top, c, s, out, low = -1e9; };   // out: m from its middle to its corner; low: its underside, for one that stands on legs
 enum { ALWAYS, WHOLE, BROKEN };                 // when a town stands: the platform's boxes, until the great wave has been over it and after
-struct Town { double x, y, out, top; int from, to; V3 e, n, u; int when = ALWAYS; };   // e, n, u: the ways its towers are measured along, Earth-fixed
+struct Town { double x, y, out, top; int from, to; V3 e, n, u; int when = ALWAYS, afloat = 0; double still = 0, high = 0; };   // e, n, u: the ways its towers are measured along, Earth-fixed; afloat: how many of its last ones are the ship's, which moves; still, high: out and top without it
 
-const int SOLID_MOST = TOWERS_MOST + 64;
+const int SOLID_MOST = TOWERS_MOST + 80;
 Tower towers[SOLID_MOST];
 Town towns[TOWNS + 2];
 int townCount = 0, towerCount = 0;
@@ -125,6 +125,12 @@ void skylineReset(const Site& at) {
             rig.top = std::fmax(rig.top, b.top);
             rig.out = std::fmax(rig.out, std::hypot(b.along, b.aside) + std::hypot(b.long_, b.wide) / 2);
         }
+        // and the supply ship, which lies beside it: put where it is whenever somebody asks who is near (townAbout)
+        const RigBox* ship;
+        rig.still = rig.out;
+        rig.high = rig.top;
+        rig.afloat = shipBoxes(&ship);
+        to = rig.to += rig.afloat;
     }
 }
 
@@ -143,12 +149,27 @@ V3 alongTown(int town, V3 way) {
 }
 bool townHome(int town) { return town < 0 || towns[town].when == ALWAYS; }
 
+// The ship's boxes put where it is at a time.
+static void floats(Town& town, double t) {
+    const RigBox* ship;
+    shipBoxes(&ship);
+    const ShipAt at = shipAt(t);
+    town.out = std::fmax(town.still, std::hypot(at.along, at.aside) + 48);
+    town.top = town.high;
+    for (int i = 0; i < town.afloat; ++i) {
+        const RigBox b = shipBoxNow(ship[i], at);
+        towers[town.to - town.afloat + i] = {b.along, -b.aside, b.long_ / 2, b.wide / 2, b.top, 1, 0, std::hypot(b.long_, b.wide) / 2, b.low};
+        town.top = std::fmax(town.top, b.top);
+    }
+}
+
 int townAbout(V3 place, double within, double t) {
     int found = -1;
     double best = within;
     for (int i = 0; i < townCount; ++i) {
         if (dot(place, towns[i].u) <= 0 || (towns[i].when != ALWAYS && rigGone(t) != (towns[i].when == BROKEN))) continue;
         const V3 at = inTown(i, place);
+        if (towns[i].afloat && std::hypot(at.x, at.y) < 60000) floats(towns[i], t);
         const double off = std::hypot(at.x - towns[i].x, at.y - towns[i].y) - towns[i].out;
         if (off < best) { best = off; found = i; }
     }

@@ -12,6 +12,9 @@
 // TEST: nowhere_else
 // TEST: nine_come_aboard
 // TEST: nobody_is_left_when_the_wave_comes
+// TEST: the_ship_rides_the_sea
+// TEST: it_goes_out_to_meet_the_wave
+// TEST: nor_into_the_ship
 
 #include "../core/orbit_core.h"
 #include "../core/orbit_guard.h"
@@ -22,6 +25,7 @@
 #include "../core/orbit_tv.h"
 #include "../core/internal.h"
 #include "../core/sea.h"
+#include "../core/skyline.h"
 
 #include <algorithm>
 #include <cmath>
@@ -530,6 +534,116 @@ void nobodyIsLeft() {
     }
 }
 
+// ---- the ship ------------------------------------------------------------------------------------------------------
+
+double ship(int i) { return oc_ship_out()[i]; }
+// The readouts at a time, the craft high over the platform and far from everything.
+void look(double t, oc::SeaState sea = {}) {
+    double x, y;
+    level(0, 0, &x, &y);
+    put(x, y, 5000, 150, SHORE, 0, 0, 9000, t);
+    oc::g.sea = sea;
+    oc::writeOut();
+}
+double water(double along, double aside, double t) { double x, y; level(along, aside, &x, &y); return oc_sea_level_at(x, y, t); }
+
+// It heaves, pitches and rolls with the water under it, about where it lies, and is a function of the time and nothing else.
+void theShipRidesTheSea() {
+    double high = 0, low = 0, rolled = 0, pitched = 0, off = 0, rolls = 0, crossed = 0, last = 0;
+    const int n = 6000;
+    for (int i = 0; i < n; ++i) {
+        const double t = 20000 + 0.5 * i;
+        look(t);
+        double mean = 0;
+        for (int k = -6; k <= 6; ++k) mean += water(ship(OC_SHIP_ALONG) + 5.5 * k, ship(OC_SHIP_ASIDE), oc::timeOf(oc::g)) / 13;
+        off = std::fmax(off, std::fabs(ship(OC_SHIP_UP) - mean));
+        high = std::fmax(high, ship(OC_SHIP_UP));
+        low = std::fmin(low, ship(OC_SHIP_UP));
+        pitched = std::fmax(pitched, std::fabs(ship(OC_SHIP_PITCH_DEG)));
+        rolled = std::fmax(rolled, std::fabs(ship(OC_SHIP_ROLL_DEG)));
+        rolls += ship(OC_SHIP_ROLL_DEG) * ship(OC_SHIP_ROLL_DEG) / n;
+        if (i && last * ship(OC_SHIP_ROLL_DEG) < 0) ++crossed;
+        last = ship(OC_SHIP_ROLL_DEG);
+        CHECK(std::fabs(ship(OC_SHIP_ALONG) - 6) < 1e-9 && ship(OC_SHIP_SPEED) == 0, "it is at %.1f", ship(OC_SHIP_ALONG));
+    }
+    std::printf("  fifty minutes beside the platform: it heaves from %.1f to %.1f m, pitches %.1f degrees at the most, rolls %.1f, %.1f on the mean, over and back in %.0f s; %.2f m off the water's mean under it\n", low, high, pitched, rolled, std::sqrt(rolls), n * 0.5 / (crossed / 2), off);
+    CHECK(high > 0.8 && high < 3.5 && low < -0.8 && low > -3.5 && off < 0.6, "%.1f to %.1f m, %.2f m off", low, high, off);
+    CHECK(rolled > 3 && rolled < 16 && pitched > 1 && pitched < 7, "%.1f and %.1f degrees", rolled, pitched);
+    look(20123.5);
+    double was[OC_SHIP_COUNT];
+    std::memcpy(was, oc_ship_out(), sizeof was);
+    look(31000);
+    CHECK(std::memcmp(was, oc_ship_out(), sizeof was) != 0, "it lies still");
+    look(20123.5);
+    CHECK(std::memcmp(was, oc_ship_out(), sizeof was) == 0, "asked again, it lies otherwise");
+}
+
+// Let go in time, it is well out when the wave comes, goes up it and over, touches nothing of the platform, and lies behind it on the water.
+void itGoesOutToMeetTheWave() {
+    const oc::SeaState sea = {1, 20000, 20180};
+    double met = 0, where = 0, top = 0, steep = 0, nearest = 1e9, last = 0, fastest = 0, at0 = 0, sailed = 0;
+    for (int i = 0; i < 50 * 400; i += 5) {
+        const double t = 20000 + i * OC_DT;
+        look(t, sea);
+        const double along = ship(OC_SHIP_ALONG), up = ship(OC_SHIP_UP);
+        if (i == 0) at0 = along;
+        if (up > top) { top = up; met = 20180 - t; where = along; }
+        steep = std::fmax(steep, std::fabs(ship(OC_SHIP_PITCH_DEG)));
+        nearest = std::fmin(nearest, std::hypot(std::fmax(0.0, std::fabs(along + 14) - 60 - 37), std::fmax(0.0, std::fabs(ship(OC_SHIP_ASIDE)) - 34 - 8)));
+        if (i) fastest = std::fmax(fastest, std::fabs(along - last) / (5 * OC_DT));
+        last = along;
+        sailed += ship(OC_SHIP_SPEED) * 5 * OC_DT;
+        CHECK(std::fabs(up - water(along, ship(OC_SHIP_ASIDE), oc::timeOf(oc::g))) < 6, "%.1f m up on water %.1f m up", up, water(along, ship(OC_SHIP_ASIDE), oc::timeOf(oc::g)));
+    }
+    std::printf("  let go three minutes before: it is on the crest, %.0f m up, %.0f m to seaward, %.1f s before the platform would be; its bow %.0f degrees up at the most; carried on at up to %.0f m/s; at the end %.0f m from the platform's middle along, and never within %.0f m of it\n", top, -where, met, steep, fastest, last, nearest);
+    CHECK(at0 == 6 && top > 100 && where < -500 && met > 5 && steep > 15 && steep < 30, "%.0f m up, %.0f m, %.1f s, %.0f degrees", top, where, met, steep);
+    std::printf("  it sailed %.0f m, and the wave has carried it back %.0f\n", sailed, last - at0 + sailed);
+    CHECK(std::fabs(last - at0 + sailed - 345) < 12, "carried %.0f m", last - at0 + sailed);   // the wave's volume over the depth, as the rest of the water
+    CHECK(nearest > 10 && fastest < 40, "%.0f m from the platform, %.0f m/s", nearest, fastest);
+    look(20600, sea);
+    CHECK(ship(OC_SHIP_SPEED) < 0.01 && std::fabs(ship(OC_SHIP_UP)) < 4, "it still goes %.2f m/s, %.1f m up", ship(OC_SHIP_SPEED), ship(OC_SHIP_UP));
+}
+
+// It is solid where it is at that moment and nowhere else, and the guard keeps a craft off it.
+void norIntoTheShip() {
+    const int n = oc_ship_boxes_out_len() / OC_BOX_FIELDS;
+    int wrecks = 0, free = 0, asked = 0;
+    for (int k = 0; k < 40; ++k) for (int i = 0; i < n; ++i) {
+        const double* b = oc_ship_boxes_out() + i * OC_BOX_FIELDS;
+        const double t = 20000 + 37.3 * k;
+        look(t);
+        const double p = ship(OC_SHIP_PITCH_DEG) * D2R, r = ship(OC_SHIP_ROLL_DEG) * D2R, along = ship(OC_SHIP_ALONG), aside = ship(OC_SHIP_ASIDE), up = ship(OC_SHIP_UP);
+        const auto wreck = [&](double a, double s, double h) {   // a craft set there, by the ship's own ways: ahead, to starboard, up
+            const double z = up + h * std::cos(r) - s * std::sin(r) + a * std::sin(p), right = s * std::cos(r) + h * std::sin(r), ahead = a * std::cos(p) - h * std::sin(p);
+            double x, y;
+            level(along - ahead, aside - right, &x, &y);
+            put(x, y, z, 300, SHORE, 0, 0, 9000, t);   // fast, for then it lies level
+            return oc::hitsTower(oc::g);
+        };
+        ++asked;
+        const double nose = b[OC_BOX_LONG] < 5 ? 18 : 0;   // the mast is thinner than the craft: its nose is put to that
+        wrecks += wreck(b[OC_BOX_ALONG] + nose, b[OC_BOX_ASIDE], (b[OC_BOX_LOW] + b[OC_BOX_TOP]) / 2);
+        free += !wreck(-60, 0, 12) && !wreck(0, -32, 12) && !wreck(20, 0, 45);
+    }
+    CHECK(wrecks == asked && free == asked, "%d of %d boxes, and %d of %d clear of it", wrecks, asked, free, asked);
+    for (int on = 1; on >= 0; --on) {
+        Tally f;
+        for (int i = 0; f.flights < (on ? 40 : 20); ++i) {
+            Dice d(31000 + i);
+            const double from = d(1200, 3000), way = d(0, 2 * oc::PI), speed = d(60, 320), h = d(9, 24), side = d(-12, 12);   // at it, low, from anywhere, the platform's side too
+            putBy(6 - from * std::cos(way) - side * std::sin(way), -66 - from * std::sin(way) + side * std::cos(way), h, speed, way, d(3000, 25000), 20000 + d(0, 9000));
+            State s = oc::g;
+            s.guard.on = 1;
+            if (dry(oc::g) < 6 || oc::guardLook(s) < 4) continue;
+            oc_guard(on);
+            fly(f, 40, [&](double) { level(h, speed); });
+        }
+        say(on ? "flown at it, with the guard" : "flown at it, without", f);
+        if (on) CHECK(f.crashed == 0 && f.wet == 0, "%d wrecked, %d wet", f.crashed, f.wet);
+        else CHECK(f.crashed >= 6, "only %d of %d: the test asks nothing", f.crashed, f.flights);
+    }
+}
+
 struct Test { const char* name; void (*fn)(); };
 const Test tests[] = {
     {"what_it_is_made_of", whatItIsMadeOf},
@@ -542,6 +656,9 @@ const Test tests[] = {
     {"nowhere_else", nowhereElse},
     {"nine_come_aboard", nineComeAboard},
     {"nobody_is_left_when_the_wave_comes", nobodyIsLeft},
+    {"the_ship_rides_the_sea", theShipRidesTheSea},
+    {"it_goes_out_to_meet_the_wave", itGoesOutToMeetTheWave},
+    {"nor_into_the_ship", norIntoTheShip},
 };
 
 }   // namespace
