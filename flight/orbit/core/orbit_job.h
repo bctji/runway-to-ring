@@ -62,6 +62,7 @@ enum {
     OC_ASK_CREST,    /* over the great wave (orbit_sea.h) as its crest goes by under, no higher than A m over the water (0: however). m over it */
     OC_ASK_ABOARD,   /* A of the platform's nine (orbit_rig.h) in the craft; broken once so many have gone by the lifeboat that there are not A left. how many are in */
     OC_ASK_STONES,   /* all the stones there are (orbit_stones.h) on a way past the hub by A m or more; broken once one has struck it. how many are */
+    OC_ASK_INSIDE,   /* never out of the open Ring's band, which is between its rim walls and under their tops, for more than A s on end. s out of it, the most so far */
     OC_ASK_COUNT
 };
 

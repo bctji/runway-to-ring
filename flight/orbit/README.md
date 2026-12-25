@@ -208,7 +208,7 @@ at everything for a hundred seconds each: 26 acts, 9 saves, and never a score th
 
 **The log** is a book of jobs, any of them in any order: `\`, or `?job=<id>` in the address. Each is a page with what the dispatcher says, what has to be done and two things
 one may do, for one, two or three marks: done, done well, done beautifully. The best marks, time and nerve of each are kept in the browser. A job is **data**
-(`web/data/jobs.json`): its words, its keys, and rows of numbers that the page hands the core. The core knows only what can be asked (`core/job.cpp`, `orbit_job.h`: twenty-one askings,
+(`web/data/jobs.json`): its words, its keys, and rows of numbers that the page hands the core. The core knows only what can be asked (`core/job.cpp`, `orbit_job.h`: twenty-two askings,
 from passing a place or going through an upright frame to nerve banked, Mach, a docking, a landing, held beside a place, once round the wheel, over the great wave, never high, a time not to go over, or flown by hand all the way), watches each at every step, and says when it is
 over, how well, and what lost it. Row and words are checked as the page starts, and one that asks for what there is not stops it with the row's name.
 
@@ -223,7 +223,7 @@ over, how well, and what lost it. Row and words are checked as the page starts, 
 | `stones` | 300 m off the hub, three lumps of snow drifting in at its port: fly at each, turn the bells to it, and brake in its face | all three within three minutes; 3.4 t left in the tank | done beautifully, 2:14, 3.5 t left; one who does only what the line under it says: done, 3:05 |
 | `the-quiet-one` | the tank dry 12 km from 17C at 2,700 m: land it, by hand | at 1.5 m/s or less; 300 to 600 m down it and on the line | done well, 2:32: 348 m, 0.4 m/s, 7 m off the line |
 | `night-shift` | the Ring in the Earth's shadow, the pads' floods out: from the autoland's fix, 200 m up and 3.4 km out at 94 m/s, down to a pad in the deck's hold, by hand, with 400 kg left at the least | on pad 2's cross within three metres; down in a minute and a half | done well, 1:32, on the cross at 0.31 m/s, 2,990 kg left; braking later, done beautifully, 1:27 |
-| `once-round` | once round the Ring's floor, 31.4 km, against the spin, from under a yoke and back under it, never counted over 250 m | round in 1:40; all of it under 60 m | done well, 2:31 at 200 m/s; a practised hand at 400 m/s, done beautifully, 1:26, Mach 1.15 at the line |
+| `once-round` | once round the Ring's floor, 31.4 km, against the spin, from under a yoke and back under it, never counted over 250 m, within three and a half minutes and never out of the wheel for three seconds | round in 1:40; all of it under 60 m | done well, 2:31 at 200 m/s; a practised hand at 400 m/s, done beautifully, 1:26, Mach 1.15 at the line |
 
 A job begins with its name over the place it begins at, and the keys it is flown by, for four seconds, and the hands are the pilot's from the first. One line says what to do next, and a mark
 stands in the sky on it. With the last of it done its clock stops, and it is not over in the middle of something: it waits for the chain in the air to end, and in a town for the craft to be out of it, a minute at the most. **Again** is one key at any moment (Backspace), at the start of the job with no words between. At its end the core stands still while one
@@ -253,6 +253,23 @@ flown higher). Under the line stand the height over the floor and the speed, whi
 and how fast it is leaving it): 85 m up at 200 m/s, done, 2:29; 35 m up, done well, 2:31; a practised hand, who knows how the weight goes with the speed, at 400 m/s, done beautifully,
 1:26, between 25 and 46 m all the way. With the guard on that hand goes round at 440 m/s in 81.0 s; with the drive wide open the guard takes the craft some 900 m before a yoke, at 459 m/s,
 and throws it up out of the air (INVARIANTS, GJ5); with the guard off it is 72.8 s and Mach 1.5.
+
+**It cannot be done by doing nothing, and it ends when the wheel is left.** A stranger had it "Done, in 4:09" with nothing touched: the start point is in balance, and goes round by itself at
+the 120 m/s it begins with. And with the power open and nothing else the craft, lighter and lighter, climbed out of its air and over the walls, the job still running, the line under it
+reading minus seventy kilometres over the floor. So it has two rules now. **Round in three and a half minutes**: nothing touched it is lost at 3:30, 26.1 km round; the line counts the
+time down. **Never out of the Ring's band for three seconds** (`OC_ASK_INSIDE`, new in the judge: between the rim walls and under their tops): the power alone is out of the wheel and lost
+32 s in, with a sentence for it. Before that the line under the job's says what is wrong: over 250 m, that it does not count; over the air, that there is none from 300 m; out of the
+wheel, that it is.
+
+**What a stranger found in Night Shift, and what was done.** "Hold W never says when to stop": and holding it was wrong besides, for in the hold the stick held at its stop winds the
+speed up (94 m/s to 123 in fourteen seconds), and from there the craft takes 5.5 km to stop, with 3.4 to the pad. Left alone from the fix it stops a kilometre short. So the line under
+the job's now says which of three things is so, all the way down (`game-jobs.js`, `padWay`): hold the stick, for as it goes it would stop so far short; let go now, it stops over the pad
+by itself; or let go, it will stop so far past. How far it takes to stop is measured from the core (2,462 m from 94 m/s, a ninth more than v²/4; 4,374 m from 116). A hand that does
+what that line says and nothing else is down on the pad (`ring-jobs-page.test.mjs`, "by the words alone"). "Down off the pad, headline unchanged, job silent": down anywhere else the
+line is "Down, but 70 m from pad 2: = lifts off again", the pad stays marked in the sky, and the dispatcher says that it is not the pad. "Not dark": the lamps along the Ring's ways are
+out with the floods in this job, and what they lay on the land is three tenths of what it was (`ring-view.js`, chosen); the windows burn on. And in Once Round: the name card has a
+shade behind its words; a first lap is told, eighteen seconds in, that it is being kept to fly beside the next, and its ending says so; the flight director's instrument is not shown by
+hand in the Ring's air, where it has no way to show. The floor's start point has no card on the free-flight menu yet: the menu has twelve keys and twelve cards (`scenes.test.mjs`).
 
 **Nerve about the Ring** (`core/nerve.cpp`, `lookRing`; `OC_NERVE_RING`, which a job asks for with `"nerve": "ring"`, and Once Round does). In the open Ring's band what is near is its
 floor, its rim walls with the terraces at their feet, and the yokes; up is the way to the axis; and the craft's way is its way over the floor. So it runs there as over the Earth,
@@ -309,7 +326,7 @@ should at any hour. Nothing is loaded. At medium, in software, the street costs 
 
 What is where: `game-view.js` nerve beside the craft (its voice is the sound's: "Nerve, by ear" below), `game-log.js` a job flown, `game-log-page.js` the book, `game-jobs.js` and
 `game-nerve.js` what of it needs no browser. `game.test.mjs` flies them all with made-up pilots; `game-page.test.mjs` goes from the title into the first by real keys on
-the built page, and `ring-jobs-page.test.mjs` flies the Ring's two there. `node web/tools/game-shots.mjs --only chain,saved,banked,ending` takes stills of it as it is played.
+the built page, and `ring-jobs-page.test.mjs` flies the Ring's two there, at a desk and in a phone's shape both ways. `node web/tools/game-shots.mjs --only chain,saved,banked,ending` takes stills of it as it is played.
 
 ### Challenges
 

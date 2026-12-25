@@ -6,6 +6,10 @@ import { airTable } from './ring-air.js';
 import { RE } from './frames.js';
 
 // The Ring's axes in the site frame, from the readouts: x its ref, y its axis, z their cross, as ring.js draws it.
+// In a job flown by the craft's own lights (jobs.json, dark) the lamps along the Ring's ways are out with the pads' floods, and what they and the walls' lit
+// fronts lay on the land is so much of what it was: the windows themselves burn on. Chosen.
+const DARK = 0.3;
+
 export function ringAxes(s) {
   const x = [s.ringRefE, s.ringRefN, s.ringRefU], y = [s.ringAxE, s.ringAxN, s.ringAxU];
   return { x, y, z: [x[1] * y[2] - x[2] * y[1], x[2] * y[0] - x[0] * y[2], x[0] * y[1] - x[1] * y[0]] };
@@ -36,6 +40,6 @@ export const ringView = {
     into(A, ctx.axes.fwd, c.nose);
     into(A, ctx.axes.right, c.wing);
     c.flood = ctx.flood || null;   // its floods' colour times power, while they are turned to the floor (fx.js)
-    ctx.ring.setScene({ earth: this.earth, t: s.t, craft: c.at.length() < 12000 ? c : null, booms: ctx.boomRings || null });   // and the rings its shells run over the floor (boom-ring.js)
+    ctx.ring.setScene({ earth: this.earth, t: s.t, craft: c.at.length() < 12000 ? c : null, booms: ctx.boomRings || null, dim: ctx.game && ctx.game.job && ctx.game.job.dark ? DARK : 1 });   // and the rings its shells run over the floor (boom-ring.js)
   },
 };
