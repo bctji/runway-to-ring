@@ -4,7 +4,10 @@ FIVE = T + 'a_reviewers_five'
 # All but two of these are caught. Two survive, 'the swing still to come' and 'the port's own rules': rules no flight here has needed, kept all the same.
 MUTATIONS = [
  ('every step of the hands let stand', G, 'if (!waits && findWay(then, true, bareOf(was), false, TRIES, &r.looked, &w, &l) && !dry(then, o)) {', 'if (!waits && (findWay(then, true, bareOf(was), false, TRIES, &r.looked, &w, &l), true)) {', T + 'off_the_floor_and_back'),
- ('the tank not looked at over the floor', G, ('bool dry(const State& s, const Over& o) { return overBand(s, o) &&', 'return s.prop > 0.8 * toLand(s, o);\n}'), ('bool dry(const State& s, const Over& o) { return false && overBand(s, o) &&', 'return true;\n}'), T + 'it_lands_before_the_tank_is_dry'),
+ ('the tank not looked at over the floor', G, ('bool dry(const State& s, const Over& o) { return !s.deck.onDeck &&', 'return s.prop > 0.8 * toLand(s, o);\n}'), ('bool dry(const State& s, const Over& o) { return false && !s.deck.onDeck &&', 'return true;\n}'), T + 'it_lands_before_the_tank_is_dry'),
+ ('the tank not counted over the walls\' tops', G, 'if (!ringOpen(s) || std::fabs(o.c) >= W2 || o.h < R - OC_RING_RIM_M) return false;', 'if (true) return false;', T + 'it_lands_before_the_tank_is_dry'),
+ ('a way out given up for a landing that is only clear for twelve seconds', G, 'const bool out = s.prop < 0.8 * toLand(s, o) &&', 'const bool out = false && s.prop < 0.8 * toLand(s, o) &&', T + 'falling_in_short_of_a_landing'),
+ ('a look all the way down taken for a landing when nothing was struck', G, ('if (w.kind == SETTLE) { l.safe = !landed; return l; }', 'LAND_STEPS = 2500;'), ('if (w.kind == SETTLE) { l.safe = true; return l; }', 'LAND_STEPS = 600;'), T + 'falling_in_short_of_a_landing'),
  ('no brakes', G, ('if (s.deck.onDeck && s.gear && norm(o.u) < 15) w[n++] = brakes;', 'if (s.deck.onDeck && s.gear && norm(o.u) >= 15) w[n++] = brakes;'), ('(void)brakes;', ''), FIVE),
  ('the hands let ever nearer to a wall', G, '(fresh ? 0.3 : 0.01)', '0.01', FIVE),
  ('a coast clear for 25 s enough with a dry tank', G, '> 1.2 * speed + 60 ? COAST_S : FAR_S;', '> -1 ? COAST_S : FAR_S;', FIVE),

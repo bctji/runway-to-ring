@@ -483,7 +483,7 @@ bool cruises(const State& s, const Local& L, const Over& o) {
 // its contacts are still to be judged. bare: how near the floor the craft was already: lower than FLOOR_M it is only kept from
 // going lower. landed: a way down followed for this many steps, and safe only once it stands on its wheels as flyOn hands it back, with LEFT in the tank: not,
 // as else, for having struck nothing in the twelve seconds a look lasts.
-const double LEFT = 30;   // kg
+const double LEFT = 30;   // kg: as much as toLand keeps over its sum
 Look ahead(State s, const Way& w, bool fresh, double bare, bool chosen, int landed = 0) {
     Look l{false, false, 1e9, WIDE, OC_DOCK_HIT_NONE, 0};
     const double ease = chosen ? 0.5 : 1, ball = ROOM - (chosen ? EASE : 0), keepFloor = clampd(bare, 0.05, FLOOR_M * ease);
@@ -765,7 +765,7 @@ bool flyOn(State& s, const Local& L, double* throttle) {
         const Way down{SETTLE, {0, 0, 0}, 0.35};
         // A way down is clear when nothing is struck in the twelve seconds it is followed for, and the tank's sum answers for the rest of it. With too little left
         // for that, a way that was found to take the craft clear of everything is given up only for a landing that is seen made, all the way to the floor: looked
-        // for once a second. (Called down 378 m up with 392 kg of the 819 that takes, off a way out that would have left it 99, a craft was 187 m up when the look
+        // for once a second. (Called down 378 m up with 392 kg of the 819 that takes, off a way out that would have left it 99, a craft was 188 m up when the look
         // first reached the floor, and found it sliding there: it hovered until dry, and fell.)
         const bool out = s.prop < 0.8 * toLand(s, o) && (w.kind == AWAY || w.kind == HALT || w.kind == DRIFT) && ahead(s, w, false, bareOf(s), true).safe;
         if (out ? (s.n - k.since) % LAND_EVERY == 0 && ahead(s, down, false, bareOf(s), false, LAND_STEPS).safe : ahead(s, down, false, bareOf(s), false).clear) { w = down; keep(r, w); }
