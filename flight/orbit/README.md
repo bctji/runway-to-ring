@@ -254,8 +254,10 @@ and how fast it is leaving it): 85 m up at 200 m/s, done, 2:29; 35 m up, done we
 1:26, between 25 and 46 m all the way. With the guard on that hand goes round at 440 m/s in 81.0 s; with the drive wide open the guard takes the craft some 900 m before a yoke, at 459 m/s,
 and throws it up out of the air (INVARIANTS, GJ5); with the guard off it is 72.8 s and Mach 1.5. Nerve does not count about the Ring (GJ4): here the marks stand for it.
 
-**The ghost** (`game-ghost.js`, `game-ghost-view.js`). The best lap is kept in the browser and flown again beside the next one: a pale outline of a craft, where the best lap was so long
-after its start, and under the line how many seconds ahead of it one is, or behind. The tape (`replay.js`) keeps fifty seconds and a lap is longer, so the lap keeps its own: twice a second,
+**The ghost** (`game-ghost.js`, `game-ghost-view.js`). The best lap is kept in the browser and flown again beside the next one: a craft's outline in amber, which is this page's colour for
+whatever is to be made for and is nothing like the craft's white, where the best lap was so long after its start; a dashed thread from the craft to it; a mark on it in the sky as a place has,
+with how far off it is, and an arrow at the picture's edge while it is behind; and over the middle of the picture, large, how many seconds ahead of it one is, in green, or behind, in amber.
+Within 130 m of the eye its skin thins and by 45 m only its edges are left: a ghost a little behind stands between the eye and the craft, and was a pane of glass over it. The tape (`replay.js`) keeps fifty seconds and a lap is longer, so the lap keeps its own: twice a second,
 how far round, how far from the middle, how high, and how the craft lay, as whole tenths and each mark's change from the last: a lap of 86 s is some 170 marks, and under nine thousand characters.
 It is where it was over the floor, not among the stars, so it is found from the floor under the craft itself. What is seen again behind the ending stands on the floor too: the
 standing camera is kept by the floor's own measures, for a place fixed in the site's axes is left behind by the wheel at seven kilometres a second (it was: the first ending showed the

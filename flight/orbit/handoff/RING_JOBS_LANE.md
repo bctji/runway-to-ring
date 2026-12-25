@@ -29,7 +29,10 @@ three marks (`web/test/game.test.mjs`), a person's hand for each in `web/test/pl
 - **The ghost is the lap, not the tape.** The tape keeps 50 s. A lap keeps its own, twice a second, by the floor's measures, as whole tenths and
   differences: under 9,000 characters for a lap of 86 s. It is kept when the time is the best there has been, or there is none yet.
 - **The ghost is an outline, not a second craft.** The craft's own model is drawn by the eye's lamps, with plumes; a copy would be taken for somebody.
-- **The time is told to the tenth** at the end, and how far ahead of the ghost one is, in seconds, under the line all the way.
+- **It is amber, threaded to the craft, marked, and thin near the eye** (second round, asked by the integrating session: it was pale blue, and close ahead
+  could not be told from the craft; a little behind it was a pane over it). Amber is the page's colour for what is to be made for; the gap in seconds is large,
+  over the middle of the picture, green ahead and amber behind, and no longer under the line.
+- **The time is told to the tenth** at the end.
 - **What is seen again stands on the floor.** The standing camera was a place in the site's axes, which the wheel leaves at 7 km/s.
 
 **Night Shift**

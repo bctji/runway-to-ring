@@ -1,11 +1,14 @@
-// game-ghost-view.js — the ghost of one's best lap in the picture (game-ghost.js has where it is): a craft's outline in pale light, a body, a delta wing and
-// a fin, which nothing can be flown into and which throws no shadow. It is not the craft's own model: that one is drawn once, by the eye's own lamps and
-// with its plumes, and a second would be taken for somebody. MIT.
+// game-ghost-view.js — the ghost of one's best lap in the picture (game-ghost.js has where it is): a craft's outline in amber, the colour of everything on
+// this page that is to be made for, a body, a delta wing and a fin, which nothing can be flown into and which throws no shadow; and a dashed thread from the
+// craft to it, so that which of the two is oneself is never a question. It is not the craft's own model: that one is white, drawn once, by the eye's own
+// lamps and with its plumes, and a second would be taken for somebody. Near the eye it thins to its edges: one that is a little behind stands between the eye
+// and the craft, and was a pane of glass over it. MIT.
 
 import * as THREE from 'three';
 import { cross, three, unit } from './frames.js';
 
-const COLOUR = 0xa8dcff, SEEN_M = 9000;   // further off than this it is a pixel, and left out
+const COLOUR = 0xffb35c, SEEN_M = 9000;   // the page's --target; further off than this it is a pixel, and left out
+const THIN_M = [45, 130], SKIN = 0.34, DASH_M = 7;   // m from the eye between which its skin comes in; how much of it there is; a dash of the thread, and a gap
 
 // Its shape, in its own axes: x to the right, y up, z back, m.
 function outline() {
@@ -24,8 +27,16 @@ export class GhostView {
   constructor(ctx) {
     this.shape = outline();
     this.edges = new THREE.EdgesGeometry(this.shape, 12);
-    this.skin = new THREE.MeshBasicMaterial({ color: COLOUR, transparent: true, opacity: 0.2, depthWrite: false, side: THREE.DoubleSide, fog: false, blending: THREE.AdditiveBlending });
-    this.line = new THREE.LineBasicMaterial({ color: COLOUR, transparent: true, opacity: 0.85, depthWrite: false, fog: false });
+    this.skin = new THREE.MeshBasicMaterial({ color: COLOUR, transparent: true, opacity: SKIN, depthWrite: false, side: THREE.DoubleSide, fog: false });
+    this.line = new THREE.LineBasicMaterial({ color: 0xffe2b8, transparent: true, opacity: 0.95, depthWrite: false, fog: false });
+    this.dashes = new THREE.LineDashedMaterial({ color: COLOUR, transparent: true, opacity: 0.7, depthWrite: false, fog: false, dashSize: DASH_M, gapSize: DASH_M });
+    this.span = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(6, 3));
+    this.thread = new THREE.Line(this.span, this.dashes);
+    this.thread.name = 'ghost-thread';
+    this.thread.frustumCulled = false;
+    this.thread.renderOrder = 5;
+    this.thread.visible = false;
+    ctx.near.add(this.thread);
     this.group = new THREE.Group();
     this.group.name = 'ghost';
     this.group.add(new THREE.Mesh(this.shape, this.skin), new THREE.LineSegments(this.edges, this.line));
@@ -35,18 +46,28 @@ export class GhostView {
     this.basis = new THREE.Matrix4();
   }
 
-  // Each frame: pose: { at, fwd, up }, the site's axes (game-ghost.js, poseOf), or null for none to show.
-  update(ctx, pose) {
-    const at = pose && ctx.rel(pose.at);
-    this.group.visible = Boolean(at) && Math.hypot(...at) < SEEN_M;
+  // Each frame: pose: { at, fwd, up }, the site's axes (game-ghost.js, poseOf), or null for none to show; from: the craft's own place, for the thread.
+  update(ctx, pose, from = null) {
+    const at = pose && ctx.rel(pose.at), far = at ? Math.hypot(...at) : 0;
+    this.group.visible = Boolean(at) && far < SEEN_M;
+    this.thread.visible = this.group.visible && Boolean(from);
     if (!this.group.visible) return;
+    const u = Math.min(1, Math.max(0, (far - THIN_M[0]) / (THIN_M[1] - THIN_M[0])));
+    this.skin.opacity = SKIN * u * u * (3 - 2 * u);
+    this.line.opacity = 0.35 + 0.6 * u;
+    if (from) {
+      const p = this.span.attributes.position, a = ctx.rel(from);
+      p.setXYZ(0, ...a); p.setXYZ(1, ...at);
+      p.needsUpdate = true;
+      this.thread.computeLineDistances();
+    }
     const fwd = unit(pose.fwd), right = unit(cross(fwd, pose.up)), up = cross(right, fwd);
     this.group.position.set(...at);
     this.group.quaternion.setFromRotationMatrix(this.basis.makeBasis(new THREE.Vector3(...three(right)), new THREE.Vector3(...three(up)), new THREE.Vector3(...three(fwd)).negate()));
   }
 
   dispose(ctx) {
-    ctx.near.remove(this.group);
-    for (const x of [this.shape, this.edges, this.skin, this.line]) x.dispose();
+    ctx.near.remove(this.group, this.thread);
+    for (const x of [this.shape, this.edges, this.skin, this.line, this.dashes, this.span]) x.dispose();
   }
 }
