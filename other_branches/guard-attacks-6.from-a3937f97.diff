@@ -1,0 +1,126 @@
+diff --git a/flight/orbit/core/guard.cpp b/flight/orbit/core/guard.cpp
+index b6fdf0cc..b64a6f23 100644
+--- a/flight/orbit/core/guard.cpp
++++ b/flight/orbit/core/guard.cpp
+@@ -1354,7 +1354,14 @@ void guardPilot(State& s, const Local& L, double* throttle) {
+     on();
+     Local M = localOf(then);
+     const bool room = tailHasRoom(then, M);
+-    bool safe = judge(then, M, floor).good && room;
++    // Slow or tumbling, a way out may rest on a hair: the step stands only if its way out still does with a twentieth more speed and a twentieth less, as the
++    // way that is taken is chosen. (Judged by the one look, a craft looped slowly on its drive with the stick held at its stop was promised fifty metres at one
++    // step, and at the next, taken, had none by thirty: an attack's list of held keys, 2026-12-25, and the only one of its 2,160 that was lost.)
++    const auto holds = [&](const State& from, const Local& at) {
++        const Verdict v = judge(from, at, floor);
++        return v.good && (v.look.kind != SLOW || from.hover.on || judge(from, at, floor, true).good);   // not of a hover, which is slow by its nature and has its own keeping off things
++    };
++    bool safe = holds(then, M) && room;
+     if (!safe && room && then.gear && pilotLands(then, HARD, SCRAPE) && landsOn(rideOf(then, M), skyOf(then, M))) return;
+     // Tumbling, a hair decides which way round a recovery goes, and one that starts right at such an edge may go the other way
+     // than it was judged by. There the hands are followed a little further, and the craft is taken before the edge.
+@@ -1368,7 +1375,7 @@ void guardPilot(State& s, const Local& L, double* throttle) {
+             on();
+             M = localOf(then);
+         }
+-        safe = judge(then, M, floor).good;
++        safe = holds(then, M);
+     }
+     if (safe) return;
+     s = was;
+diff --git a/flight/orbit/handoff/GUARD_ATTACKS.md b/flight/orbit/handoff/GUARD_ATTACKS.md
+index 370cd17b..0051e4aa 100644
+--- a/flight/orbit/handoff/GUARD_ATTACKS.md
++++ b/flight/orbit/handoff/GUARD_ATTACKS.md
+@@ -191,3 +191,34 @@ are each flown to their 500 steps, and among hills every step of the hands is lo
+ here, and from where the step leads). A bound has to come from there: looks rationed among hills as they are over open ground, by a measured bound on how
+ fast hands use up the room to a wall; or a look's work spread over steps. Neither is a small change, and each wants every table flown again.
+ Not measured as WebAssembly.
++
++## 9 · The stick held back from the take-off (`attack held 340`): mended
++
++The integrating session flew the whole of `attack held` (its 2,160 combinations, not a slice) and one was lost: off the runway, wheels up, the stick held
++at its stop, the power full, free hands. In release 1 too.
++
++Traced at a step: the craft loops slowly on its drive about a hundred metres up, on its back at 38 to 65 m/s, turning at 0.97 rad/s. The readout of what a
++recovery would leave goes, a tenth of a second apart: 88.8, 85.3, 77.2, 66.3, 50.5, 32.4, 14.9, 63.0, 56.5 m; and at the next step the guard takes the craft
++with -29.7 m promised and 13.4 kept, stands it on its drive, and it meets the ground five seconds later with 25 t aboard. The step that was let stand was
++judged by one look (the first way out that will do); the way that is then flown is chosen as the best of all ways at a twentieth more speed and a twentieth
++less (`firm`), and by that reckoning the same state had no way out. Slow and tumbling, one look rests on a hair, and the hair was the difference of 86 m.
++
++Mend (`guardPilot`, the lambda `holds`): for a slow craft (`kind == SLOW`) the pilot's step stands only if its way out holds by the firm reckoning too; so it
++is taken a few steps earlier, from where the way that will be flown is good. Three looks for one, for slow craft near the ground only.
++
++- `FREE=1 ./attack held 340 341 1 all`: lost at 110.8 s before; now flown out to its 150 s, 13 saves, 22.6 m at the lowest.
++- Test `guard.the_stick_held_back_for_good` (the stick at 1.0, 0.9 and 0.8, the lever at 1.0 and 0.85, two and a half minutes each): 0 of 6 lost, 5.3 m at
++  the lowest; without the mend 1 of 6 lost.
++- `attack held 0 2160`, whole, after: 1 lost, #372 (from final, pitch +1, roll -1, yaw +1, full power: it burns its 4,150 kg and comes down with 321 kg,
++  inside the tank's last fifteen seconds, the guard gliding). Before the mend that one was not lost and #340 was: a wreck with 25 t aboard is exchanged for
++  one in the reserve, which is not nothing, and is said here as it is.
++- The other kinds after, a budget of 110 s each, four at once: player 112, nocrew 100, dives 72, fast 172, takeoff 117, land 130, ring 23, worst 1, worstgear
++  3: none lost; entry 20: 3, all dry. city headon 223, street 220 (3 taken), child 72, slow 30, hills 12, roll 132 (41 taken, as before): none lost.
++- Cost: the firm reckoning costs where a craft is slow near things. `city hills`, four programs at once: 3.6 ms a step on the mean and 145 at the most in its
++  12 flights (it was 2.6 and 24 by the integrating session's count). That makes the step's cost worse, and is the first thing for whoever bounds it.
++
++Not of a hover: asked of one too, the firmer reckoning had the guard take a hover on its way to a cliff, and it met the cliff (`hover.beside_a_cliff`, wing
++first, 60 t, wind 1). A craft the hover has is left out of it. With that, 237 of 237 tests of the guard's set.
++
++Next, in this order (the integrating session's): the hover's keeping off a wall (hover.cpp `pushedOff`, `stopsClear`, `nearOf`; section 7's flights), then
++the cost (section 8, and the line above), then the take-off and the run-in under the phone's calm hands.
+diff --git a/flight/orbit/test/test_guard.cpp b/flight/orbit/test/test_guard.cpp
+index ec4db348..087c6648 100644
+--- a/flight/orbit/test/test_guard.cpp
++++ b/flight/orbit/test/test_guard.cpp
+@@ -14,6 +14,7 @@
+ // TEST: from_the_edge_of_space
+ // TEST: held_forward_at_mach_five
+ // TEST: hauled_up_off_the_runway
++// TEST: the_stick_held_back_for_good
+ // TEST: nor_in_thrust_vectoring
+ // TEST: a_crew_called_in_trouble
+ // TEST: from_any_upset
+@@ -512,6 +513,37 @@ void heldForwardAtMachFive() {
+ // Off 17C by somebody who has never done it: hauled up at some speed, let go, pushed, hauled up again, thrust vectoring switched on and
+ // off in it. A hard pull just off the ground swings the bells down at ten metres a second, faster than a nose already on its way
+ // stops, and that they have room for it is not the wheels' to say.
++// What a newcomer does first: off the runway, the wheels up, and the stick held at its stop with the power full, for as long as they like. With free hands the
++// craft loops slowly on its drive, a hundred metres up, and is saved again and again; and each of its states there is one in which a hair decides the way out.
++// (The only one of the 2,160 flights of an attack's list of held keys that was lost: at 110 s, 25 t aboard, promised fifty metres a step before: 2026-12-25.)
++void theStickHeldBackForGood() {
++    int flown = 0, crashed = 0;
++    double lowest = 1e9;
++    for (const double stick : {1.0, 0.9, 0.8})
++        for (const double lever : {1.0, 0.85}) {
++            oc_reset(32.8968, -97.0380, 180.0);
++            oc_guard(1);
++            oc_hands(OC_HANDS_FREE);
++            oc_auto(OC_AUTO_OFF);
++            const double thr = oc::hands.throttle;
++            (void)thr;
++            oc_controls(0.6, 0, 0, 1, 0, 0, 0, 1, 0);   // off the runway first, as anybody would
++            oc_step(50 * 28);
++            oc_controls(stick, 0, 0, lever, 0, 0, 0, 0, 0);
++            double low = 1e9;
++            for (int k = 0; k < 50 * 150 && !oc::g.crashed; ++k) {
++                oc_step(1);
++                if (!oc::g.onGround) low = std::fmin(low, clearance(oc::g));
++            }
++            ++flown;
++            crashed += oc::g.crashed != 0;
++            lowest = std::fmin(lowest, low);
++            if (oc::g.crashed) std::printf("  the stick at %.1f, the lever at %.2f: lost at %.1f s with %.0f kg aboard\n", stick, lever, oc::timeOf(oc::g), oc::g.prop);
++        }
++    std::printf("  the stick held back for two and a half minutes from the take-off, %d ways: %d lost, %.1f m at the lowest\n", flown, crashed, lowest);
++    CHECK(crashed == 0 && lowest > 0, "%d of %d lost, %.1f m", crashed, flown, lowest);
++}
++
+ void hauledUpOffTheRunway() {
+     Dice d(20005);
+     int crashed = 0, flights = 0;
+@@ -1103,6 +1135,7 @@ const Test tests[] = {
+     {"low_and_supersonic", lowAndSupersonic},
+     {"an_ordinary_landing_is_the_pilots", anOrdinaryLanding},
+     {"from_the_edge_of_space", fromTheEdgeOfSpace}, {"held_forward_at_mach_five", heldForwardAtMachFive},
++    {"the_stick_held_back_for_good", theStickHeldBackForGood},
+     {"hauled_up_off_the_runway", hauledUpOffTheRunway},
+     {"nor_in_thrust_vectoring", norInThrustVectoring},
+     {"a_crew_called_in_trouble", aCrewCalledInTrouble},

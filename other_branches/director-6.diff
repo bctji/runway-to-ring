@@ -1,0 +1,722 @@
+diff --git a/flight/orbit/INVARIANTS.md b/flight/orbit/INVARIANTS.md
+index 4e2bf913..8fb9a29d 100644
+--- a/flight/orbit/INVARIANTS.md
++++ b/flight/orbit/INVARIANTS.md
+@@ -30,10 +30,11 @@ second figure is given.
+ | O13 | **The air pushes off the windward face.** The force normal to the wing (lift and the drag that comes with it, less the drag at zero lift) has the sign of sin α at every angle of attack, flying forward or backward, and lift is odd and drag even in α, at every Mach number. | Polhamus's normal force, K_p sin α \|cos α\| + K_v sin α \|sin α\|, and Newton's 2 sin α \|sin α\|, both have the sign of sin α; lift and drag are its cos α and sin α parts. | `lift_from_the_windward_face`: 0 of 2,148 angles wrong at six Mach numbers. Found by the audit of `c56d77b`: the potential term pointed into the windward face past 155°, in a tail slide or flying backward. |
+ | O14 | **The insertion's plan is one plan.** The steering the crew keeps, the sine of the thrust's elevation f₀ + f₁t, meets its own cutoff conditions, the vertical speed and the height, over the burn time kept with it. | The 2×2 solve is exact for the burn time it is given; that time is the one kept. | `peg_plan_is_its_own`: 554 plans, each within 4e-12 m/s and 7e-10 m of its own cutoff. Found by the audit of `c56d77b`: the burn time was updated after the solve, and the kept plan missed by up to 15 m/s and 750 m. |
+ | O15 | **The flight director is the crew's guidance, and changes nothing.** With the director on or off, the same controls give the same flight: the state less the director's own memory, and the place and velocity, bit for bit. Beside the crew to orbit its command is the crew's own, bit for bit; taken over from either crew, its first command is the one that crew would have flown next. | It runs the crews' own functions (`crew()`, `returnCrew()`) on a copy of the state that carries its memory, and writes only `s.fd`. Its `aim` (`internal.h`) is a scratch cleared before and read straight after the law it asks, as `return.cpp`'s model is set from the state at each entry into its guidance: neither carries anything from one step to the next. Its memory is in the state and folded into `oc_hash` after the flight's (`oc_flight_hash` is the hash before it). | `test_fd` `leaves_the_flight_alone`: a pilot's climb (240 marks), the crew's flight to orbit (753), the flight home with a pilot in the entry for a minute (501); equal at every mark. `shadow_is_the_crew`: 37,629 steps to orbit. `takes_up_where_the_crew_left_off` (seven moments of the climb), `takes_up_the_flight_home` (the fall to the air, the entry, the terminal area, final). Shown able to fail: a throttle of 0.999 for a second parts the flights at the next mark; a pitch target spoiled by 0.01° as the climb begins is told apart for 374 steps. |
+-| FD1 | **The director's goal is the pilot's, and the way to it is asked from where the craft is.** A goal said (`oc_fd_goal`: none, orbit, the dock, a pad, home) picks, at every step a person flies, the leg that leads there from the craft's own state, and the cues are that leg's law's. Nothing of a way is remembered: a goal said again in mid-flight gives the very cue a director told nothing else gives from that state. The leg does not flicker, and the climb's lasts until its burn is done. Where there is no cue, the reason is read out (`OC_FDO_NO`). Whatever the goal, the flight is the same (O15), and with none said the state's hash is what it was before there were goals. | `legFor` and `whereItStands` (`core/fd.cpp`) read the state with margins; the goal's fields are folded into `oc_hash` only once a goal is said; held by the port or wrecked, where no law steps the craft, the leg is read out from the state. | `test_fd` `goal_reads_out`, `goal_leaves_the_flight_alone` (9,000 steps of a person's controls under each goal and with the director off; 400 s by the cues to orbit and with no goal said, one flight), `goal_picks_the_leg` (the runway, the climb, in orbit 25 km and 662 km from the Ring, docked), `goal_changed_in_flight`, `goal_does_not_flicker`. Shown able to fail: a throttle a thousandth off for a second; the goal's fields left out of the hash; the cue's source kept across a change of goal (no cue home at 301 s); and `goal_does_not_flicker` itself, which as the leg was first written ended the climb at 742.5 s on 507 × 176 km. `test_invariants` `hash_covers_the_fd` lists the six fields. |
++| FD1 | **The director's goal is the pilot's, and the way to it is asked from where the craft is.** A goal said (`oc_fd_goal`: none, orbit, the dock, a pad, home) picks, at every step a person flies, the leg that leads there from the craft's own state, and the cues are that leg's law's. Nothing of a way is remembered: a goal said again in mid-flight gives the very cue a director told nothing else gives from that state. The leg does not flicker, and the climb's lasts until its burn is done. Where there is no cue, the reason is read out (`OC_FDO_NO`). Whatever the goal, the flight is the same (O15), and with none said the state's hash is what it was before there were goals. | `legFor` and `whereItStands` (`core/fd.cpp`) read the state with margins; the goal's fields are folded into `oc_hash` only once a goal is said; held by the port or wrecked, where no law steps the craft, the leg is read out from the state. | `test_fd` `goal_reads_out`, `goal_leaves_the_flight_alone` (9,000 steps of a person's controls under each goal and with the director off; over 400 s of a person's flight what the law asks toward orbit is the cue from before goals, to the bit), `goal_picks_the_leg` (the runway, the climb, in orbit 25 km and 662 km from the Ring, docked), `goal_changed_in_flight`, `goal_does_not_flicker`. Shown able to fail: a throttle a thousandth off for a second; the goal's fields left out of the hash; the cue's source kept across a change of goal (no cue home at 301 s); and `goal_does_not_flicker` itself, which as the leg was first written ended the climb at 742.5 s on 507 × 176 km. `test_invariants` `hash_covers_the_fd` lists the six fields. |
+ | FD2 | **Near the Ring the cue is the small thrusters' too, and a person who follows it alone docks.** To the dock, and on the flight home's way out from the Ring, the director reads out the hold that flies its attitude, which way its law pushes, the velocity wanting along the craft's axes, and the closing speed wanted and had (`OC_FDO_HOLD` to `OC_FDO_ATT_YAW_DEG`). They are the docking crew's and the flight home's own laws, run on a copy; no flight changes (the hash and the fingerprint are what they were). | `shadowDock`, `thrusters` (`core/fd.cpp`); the laws say what they wanted through `drift` (`internal.h`), a scratch like `aim`, set in `approach`, `dockCrew` and `return.cpp`'s `depart`. | `test_fd` `docked_by_the_cues`: from 25 km out with no hold set, 0.3, 0.6 and 1.0 s late, on the keys and on a stick, six of six caught inside every tolerance of the catch, in 1,059 to 1,066 s (the crew: 1,054); twice having left the cues at full thrust (1,037 m and 52 m off the axis), docked. `leaves_the_ring_by_the_cues`: five of five clear at 12 km. Shown able to fail: the cue's sign crossed along the craft, 275 km off after 2,000 s. `hash_covers_the_fd` lists the fifteen fields. |
+ | FD3 | **To a pad there is a cue or a plain word at every step, and never a cue nobody could follow.** To the hold point the approach's law, on the small thrusters; from the fix to the pad the autoland's path by the craft's place, in the deck's hold. Between them, and up from a pad, and on the roofed Ring's deck, the stretch is a crew's alone (the drive swivelled, pushed along a plan): the director reads out the act, call that crew (`OC_FDO_ACT`), and while the crew flies, whether a hand could fly on from here (`OC_FDO_HAND`). At the hold point it asks the autoland on a copy whether it would take the craft, and says so if the propellant would not do (`OC_FD_NO_PROPELLANT`). Within the deck's reach of the Ring the craft is at the Ring, whatever its orbit reads. | `wayIn`, `shadowApproach`, `whereItStands` (`core/fd.cpp`). | `test_fd` `landed_in_the_ring_by_the_cues`: four made-up hands, 0.3 to 1.0 s late, from 25 km out: at the hold point within 9 m, the autoland called, taken 2 s and their lateness after the fix, landed by the deck's verdict at 0.28 to 0.29 m/s, 0.49 to 0.56 m from the pad's centre, no step from the fix down without a cue. `goal_picks_the_leg`: at the hold point and on a pad of the roofed Ring, the acts. Shown able to fail: before the craft counted as at the Ring inside the wheel, all four were silent from the fix and wrecked. |
+ | FD4 | **Out of reach is said, with what is wanting.** With a goal said, the director reckons at every step what the craft will have in orbit and what the goal takes, and reads out whether it can be reached, the margin, and a goal that can be had instead. A cue is never the only word where following it runs the tank dry short of the goal. | `withinReach`, `propInOrbit`, `climbLoss` (`core/fd.cpp`): the rocket equation with the crew's climb's losses by height; `OC_FD_PAD_KG`, `OC_FD_HOME_KG`. | `test_fd` `says_when_out_of_reach`: within 190 kg of the truth all the way up beside the crew and within 6 kg from 300 s; a person's climb within 175 and 7; 12,000 kg at 300 s said 1,391 short, and the crew then runs dry at a periapsis of -2,893 km; 17,500 kg said 2,356 to spare, 2,341 left; in orbit a pad with 2,000 kg, home instead; home with 300 kg, no. Shown able to fail: by the insertion's plan 12,000 kg read as enough by nought. `fd-goal.test.mjs`: the line's words. |
++| FD5 | **With a goal said, a cue does not step.** The pitch, heading and bank asked for move no faster than `OC_FD_HAND_PITCH_DPS`, `_HDG_DPS` and `_BANK_DPS` from one step to the next, outside the flare and the runway; what the law asks is read out beside them (`OC_FDO_TO_*`). The flare is asked for `OC_FD_HAND_LEAD_S` sooner. With no goal said the cues are the crew's as ever, to the bit (O15). | `shapeForAHand`, `shadowHome`'s lead, `rudderFor` (`core/fd.cpp`). | `test_fd` `made_for_a_hand`: through a climb and a flight home the cue's fastest is 5.00, 6.00 and 20.00 deg/s while the law's own pitch steps 15.2 degrees at once; six hands to orbit, all arrive, on the cues as they were and as they are; the landing on a stick 0.3 and 0.6 s late at 1.11 and 1.59 m/s, where it was 4.28 and 4.69. `flown_home`'s third case is taken at 7,500 s: at 7,700 the crew had already stopped, and the case flew nothing. |
+ | O16 | **No wind changes nothing.** With no wind set (the default, and what `oc_reset` leaves), or a strength of 0, the core computes exactly what it computed before the wind existed: every state, hash and readout bit for bit. With a wind, the air pushes by the craft's velocity through the moving air and by nothing else, and the hash covers the wind. | `orbit_core.cpp` takes the wind off the air's velocity behind a branch that is not taken without one, so the arithmetic is the old arithmetic; `windHash` folds the wind in only when there is one. The field is a function of the seed and the strength alone, so a run replays. | `test_wind` `off_changes_nothing`: 4,002 marks of hash and readouts the same with `oc_wind(seed, 0)` said every second and never said, and the field evaluated 0 times. Against the core before the wind (`599e051`): `tools/orbit_fingerprint.cpp`'s 3,756 marks of the hash and every readout block's digest, along twelve flights, identical; and every test program's whole output identical, natively and as WebAssembly. `the_air_pushes_by_the_air_speed` (still air at v − w pushes as the wind at v, to 2 × 10⁻¹⁴), `hash_covers_the_wind`, `replays_in_the_wind`; `windy_ledger` (O3 in a severe wind: the ascent's ledger closes to 4.4 × 10⁻⁵ J/kg, and blind to the wind misses by 7 × 10⁵); `wind_finite` (O7 in a severe wind); `hash_covers_the_state`'s fourth case. |
+ | O17 | **The crew flying home flies by its instruments.** The guidance reads a copy of the state as its instruments say it is (navigation with no wind in it, the mass and thrust as known, air data below Mach 4 through the moving air) and gives back only its commands. It never reads the wind: it works it out from air data against navigation. For a state and the air data its probes give there, its commands are the same whatever wind lies behind them. | `returnCrew` and `returnEngage` hand the guidance `sense`'s copy and take back `commands`; the copy's wind is cleared, so `localOf` on it reckons still air. | `test_return` `blind_to_the_wind`: from the entry to the stop in a moderate wind, 1,400 steps, the commands the same to the bit with another day's wind behind the same air data; that wind's own air data change them at 483. The hash folds the return's added fields (the refusal, the instruments' settings, the wind worked out, the pass's margin, the lowering) only when one is not as reset: outside the flights home every hash of `orbit_fingerprint`'s marks is as it was at `599e051`. |
+ | O18 | **The deck crew's plans are what they say, and the plan is the motion.** The solver (`socp.cpp`) returns an answer optimal to its stated tolerances, its residuals and duality gap printed, or a certificate that there is none. The convexification is exact: wherever the drive burns, the thrust per kilogram is σ, the slack, also where the drive's least thrust holds it (Açıkmeşe and Ploen), whose expansion about the plan's reference for its mass falls short of the true floor by under a millionth of it. Each interval of a plan carries its node onto the next as the equations of motion do, and a plan flown open loop in the Earth's gravity keeps to its nodes. A plan's force changes no faster than its rate, from the force the craft has at its start. The oracle's least is the best plan of its discretization (the exact grid of `deck_plan.h`: every window's edge a node, the cost continuous in the length) over the lengths it is searched among, not a bound on every guidance; the crew, under more rules and on its own grid, uses more. The crew keeps no landing's plan that takes the craft under its gate. The plan, the search for its length and what the crew learns of its drive are the deck's state, hashed, and no step makes more than one plan. | The homogeneous self-dual embedding keeps the linear equations satisfied to rounding and Nesterov and Todd's scaling keeps the iterates in their cones; the solve stops on the residuals and the gap, or on a ray. The relaxation is exact at the optimum by the theorem; the least thrust's expansion lies above e^−z where the craft is at least as heavy as the reference and short by about \|d\|³/6 where it is lighter (`deck_plan.h`). The transition is the same linear motion integrated to the interval's end, the tide to first order in the craft's offset. The exact grid gives each piece between edges measured from one end a fixed number of intervals, so its nodes move continuously with the length; the oracle's search scans its bracket before golden section, since the cost need not have one minimum. The oracle bounds nothing: holding the thrust over each interval and taking the drive's bound by its tangent restrict it, holding the cone and the side only at the nodes relaxes it; and its cost falls with the length across its bracket, so the bracket sets its least. The crew's grid rounds its windows to whole intervals, and its cost steps with the length (G15). The crew's rules (15 % of the drive kept back, a price on time, a lit final, a gate) only take freedom away from the oracle's problem. The elastic cone lets a plan be found from anywhere, and near the pad outside the cone is under the deck (G19). | `test_socp`: a projection to 1e-13; certificates of infeasibility and of unboundedness to the solver's feastol; a least-energy transfer to its closed form; a bang-off-bang transfer's delta-v 4.0 to 1e-7 at 20, 40 and 80 steps; the analytic minimum-and-maximum-thrust vertical landing approached as the steps grow; a landing with a least thrust lossless on every interval, 24 at the floor; 40 constructed optima to 1.5e-8; the banded order's answer the dense's to 8.5e-14. `test_deck`: `the_plan_is_the_motion` (7.5e-6 m, 3.8e-7 m/s); `the_coast_is_free` (the crew's first plan flown open loop in the Earth's gravity onto its nodes to 0.039 m over 112 s, 12.4 m off with the tide left out of the plan; the coast flown to 1.6 cm); `every_edge_a_node` (the oracle's windows at every quarter second from 4 to 400 s); `oracle_length_search` (the oracle's cost at every half second from 40 to 400 s: no step, each change within 0.001 m/s of lying between its neighbours', falling all the way; the search on a 1 s scan's least; 295.9 m/s at 1,000 s); `oracle_converges_and_is_lossless` (301.71, 301.51, 301.48 m/s at 40, 80, 160 intervals; ‖u‖ to 2e-9 of σ, 27 lit intervals at the floor and none under it); `least_thrust_expansion` (the crew's floor short by 3e-7 at most); `force_changes_at_its_rate`; `keeps_to_its_side` (59.68 m off the Ring's plane against its 60); `learns_its_drive` (0.0598 learnt of 0.0608); `keeps_over_the_deck` (a placed case: the plan under the deck refused, and the craft lands); `oracle_against_the_crew` (the crew 705 kg to the touch against the oracle's 525 over 40 to 400 s, and its 575 at the crew's own length). `invariants` `hash_covers_the_deck` (each of the deck's 596 fields changed alone moves the hash). Mutations each failing a test, each alone: the plan's Coriolis dropped; its tide dropped from the transitions, or from the plan and `flownAt` both (`the_coast_is_free`, 12.4 m); the least thrust's cone not posed (`oracle_converges_and_is_lossless`, 19 lit intervals under the floor); the spokes' side not kept (`keeps_to_its_side`, 24.2 m); the crew's learning cut (`learns_its_drive`); the plan's first change of force unlimited (`force_changes_at_its_rate`, 20.5 m/s² against a reach of 1.9); the oracle's windows' edges not nodes (`every_edge_a_node`; `oracle_length_search`, a step of 7.2 m/s at 311 s); the throttle's lead cut (`oracle_against_the_crew`, `takeoff_to_the_hold_point`); the refusal of a plan under the gate cut (`keeps_over_the_deck`). Found wanting by the audit of `60e2582`: G15, G16. |
+@@ -1129,6 +1130,10 @@ From the Range (K13 to K16, J26, J27), 2026-12-24 and 25:
+ - **GFD4.** Open. The roll into phase with the key is left to the port's hold: no made-up hand rolls the craft into phase by the stick.
+ - **GFD5.** Open. Nobody has flown the page's goal with a hand: the made-up hands fly the core's numbers. No page test presses 8 and
+   watches the line through a flight; the pictures were looked at, at the lowest quality only so far.
++- **GFD6.** Open. Made for a hand cures the flare on a stick up to 0.6 s late and nothing else: a hand a second late lands at 5.5 m/s;
++  on whole keys the landing is hard and wide (4 to 7.5 m/s, 3 to 93 m off the line) and the climb rolls the craft over where the
++  insertion begins; the climb is no easier than it was. The lead is one number and fits one lateness. The entry's reversals are slowed
++  to 20 degrees a second and not otherwise helped; no hand has been measured through them on the shaped cue apart from the stick 0.3 s late.
+ - **GFD2.** Open. From an orbit out of the approach's reach of the Ring no law flies to it (`OC_FD_NO_WAY_YET`); the
+   rendezvous lane builds one, and the director shadows it when it stands.
+ - **GFD3.** Open. Home from the air is not reckoned (`OC_FDO_REACH` -1): home said 150 s into the climb gives the terminal
+diff --git a/flight/orbit/README.md b/flight/orbit/README.md
+index 2262f4d1..5e9d29c6 100644
+--- a/flight/orbit/README.md
++++ b/flight/orbit/README.md
+@@ -3409,11 +3409,12 @@ Each is the deck's own verdict of a landing, with a cue at every step from the f
+ while docked: let go, then out along the axis
+ by the cue to 12 km, where the flight home's wait begins, in 658 to 662 s at up to 20 m/s, 30 to 32 m/s of the
+ thrusters, at each delay on the keys and a stick. From the tests (`goal_*` in `test/test_fd.cpp`): a person flying by the
+-cues to the dock is on the climb's leg from the brakes to 749.5 s, when the orbit is 500.9 × 499.5 km, and then on
+-the dock's, 503.0 × 500.0 km and 36.1 km from the Ring (as first written the leg changed as the periapsis passed
++cues to the dock is on the climb's leg from the brakes to 749.9 s, when the orbit is 500.9 × 499.5 km, and then on
++the dock's, 503.0 × 500.0 km and 43.9 km from the Ring (as first written the leg changed as the periapsis passed
+ 150 km: the cue went, and they were left on 507 × 176 km); under every goal, and with the director off, the same
+-9,000 steps of controls give the same flight at every step; and 400 s flown by the cues to orbit are the same
+-flight, to the bit, as with no goal said.
++9,000 steps of controls give the same flight at every step; and what the law asks toward orbit (`OC_FDO_TO_*`) is,
++at each of 20,000 steps of a person's flight, the cue there was before there were goals, to the bit (the cue shown
++is another at 151 of them: it is not let step).
+ 
+ **Within reach, or not** (`OC_FDO_REACH`, `OC_FDO_MARGIN_KG`, `OC_FDO_ORBIT_KG`, `OC_FDO_INSTEAD`), at every step
+ with a goal said. The small thrusters use no propellant, so it is the drive's that decides. What the craft will have
+@@ -3431,6 +3432,38 @@ spare and the crew arrives with 2,341. (As first written it used the insertion's
+ whose burn is all the propellant there is when there is too little: 12,000 kg read as just enough.) In orbit with
+ 2,000 kg a pad is 200 kg short and home is offered; with 400 kg nothing is.
+ 
++**Made for a hand** (`shapeForAHand`; `OC_FD_HAND_*`), with a goal said. The cue does not step: from one step to
++the next the pitch, heading and bank asked for move no faster than 5, 6 and 20 degrees a second, under half of what
++the hand-flying law gives a stick at its stop, and what the law itself asks is read out beside them
++(`OC_FDO_TO_*`) and drawn as a thin dashed bar where the pitch bar is going; not in the flare and on the runway,
++where the law's quickness is the point. The throttle's caret glides at 0.5 a second and shuts at once. On final
++the guidance is shown the craft as low as it will be 0.8 s on, so that its flare is asked for that much sooner.
++On the ground a rudder cue (`OC_FDO_YAW`, and in the goal's line) is a quarter of what the law steers the nose
++wheel by: all of it, through a hand 0.3 s late, swung the craft 3 m off the centre line on the take-off roll, and
++28 m through one a second late. From `made_for_a_hand`, made-up hands on a stick (in proportion to the error) and
++on whole keys (tapped: as long as closes what was seen wanting, then hands off until that has been seen), on the
++cues as they were, with no goal said, and as they are:
++
++| | how late | as the cues were | as they are |
++|---|---|---|---|
++| to orbit, stick | 0.3 s | 504.0 × 500.0 km, 2.17 g | 504.0 × 500.0 km, 2.17 g |
++| | 0.6 s | 515.3 × 499.8 km, 3.09 g | 515.3 × 499.8 km, 3.08 g |
++| | 1.0 s | 575.7 × 470.8 km, 4.96 g, banked 78° | 596.8 × 450.5 km, 5.04 g, banked 74° |
++| to orbit, keys | 0.3 s | 504.5 × 499.9 km, 2.45 g, rolled right over | 504.4 × 500.0 km, 2.45 g, rolled right over |
++| | 0.6 s | 516.4 × 499.8 km, 2.68 g, rolled right over | 516.2 × 499.9 km, 2.68 g, rolled right over |
++| | 1.0 s | 540.9 × 499.1 km, 2.80 g | 540.9 × 499.2 km, 2.79 g |
++| the landing, taken at 7,500 s, 1,994 m up; stick | 0.3 s | 282 m past the threshold, sinking 4.28 m/s | 432 m, 1.11 m/s |
++| | 0.6 s | 269 m, 4.69 m/s | 408 m, 1.59 m/s |
++| | 1.0 s | 265 m, 5.78 m/s | 326 m, 5.54 m/s |
++| the landing, keys | 0.3 s | 282 m, 4.9 m off, 5.48 m/s | 284 m, 4.0 m off, 7.47 m/s; stopped 17 m off the centre line |
++| | 0.6 s | 233 m, 6.9 m off, 5.51 m/s | 362 m, 2.8 m off, 4.07 m/s; stopped 8 m off |
++| | 1.0 s | 276 m, 12.4 m off, 7.35 m/s | 361 m, 93 m off, 3.98 m/s; off the runway |
++
++What it cured is the flare on a stick up to 0.6 s late. What it did not: the climb is as it was (the cue's step
++was not what hurt a late hand there; where the insertion begins the hand-flying law has little roll in the thin
++air, and a hand that chases the bank rolls the craft over, on keys every time); a hand a full second late; and
++whole keys on final and in the flare, which a fixed lead does not fit and taps are too slow for.
++
+ **On the page** (`web/src/fd-view.js`; the numbers in `fd-hud.js`).
+ 
+ - **The primary flight display**, at the foot of the screen: the attitude ball, a magenta pitch bar and
+diff --git a/flight/orbit/core/fd.cpp b/flight/orbit/core/fd.cpp
+index 604c1247..faab13fc 100644
+--- a/flight/orbit/core/fd.cpp
++++ b/flight/orbit/core/fd.cpp
+@@ -97,6 +97,10 @@ bool goneBack(const State& s, const Local& L, int phase) {
+     return true;
+ }
+ 
++// The rudder toward the nose wheel the law steers with, as pilot() turns the hands' yaw into it: a quarter of it. (All of it, through a
++// hand 0.3 s late, swung the craft 3 m off the centre line on the take-off roll, and 28 m through one a second late.)
++double rudderFor(const State& c, const Local& L) { return clampd(0.25 * c.steer * (1 + L.tas / 15) / (30 * D2R), -1, 1); }
++
+ void shadowCrew(State& s, const Local& L) {
+     FdState& F = s.fd;
+     State c = s;   // the craft as it is, the crew's memory the shadow's
+@@ -119,6 +123,7 @@ void shadowCrew(State& s, const Local& L) {
+     F.pegValid = c.pegValid;
+     F.gear = c.gear;
+     command(F, L, throttle, OC_FD_PH_HOLD + c.phase);
++    F.yaw = s.onGround ? rudderFor(c, L) : 0;
+ }
+ 
+ // ---- the flight home ----------------------------------------------------------------------------------
+@@ -149,9 +154,16 @@ void startHome(FdState& F, const State& s) {
+     takeHome(F, c);
+ }
+ 
+-void shadowHome(State& s, const Local& L) {
++void shadowHome(State& s, const Local& Lnow) {
+     FdState& F = s.fd;
+     State c = s;
++    Local L = Lnow;
++    // With a goal said, in the last of the approach: the guidance is shown the craft as low as it will be a moment on, so
++    // that what it asks for the flare comes that much sooner (orbit_fd.h).
++    if (F.goal != OC_FD_GOAL_CREW && (F.ret.phase == OC_RET_PH_APPROACH || F.ret.phase == OC_RET_PH_FLARE) && !s.onGround && Lnow.alt < 60 && Lnow.vs < 0) {
++        c.r = s.r + Lnow.up * (Lnow.vs * OC_FD_HAND_LEAD_S);
++        L = localOf(c);
++    }
+     c.autoMode = OC_AUTO_RETURN;
+     c.ret = F.ret;
+     c.thetaT = F.thetaT;
+@@ -171,6 +183,7 @@ void shadowHome(State& s, const Local& L) {
+     homeCommand(F, c, L, throttle);
+     // with a goal said, its way out from the Ring too, which is the small thrusters': the nose on the Ring, watching it go
+     if (F.goal != OC_FD_GOAL_CREW) { if (drift.set) thrusters(F, s, c, OC_SAS_TARGET); else noThrusters(F); }
++    F.yaw = s.onGround ? rudderFor(c, Lnow) : 0;
+     drift.set = 0;
+ }
+ 
+@@ -457,10 +470,33 @@ int legFor(const FdState& F, const State& s, bool climbing) {
+ 
+ void cuesToward(State& s, const Local& L, bool handover, int from);
+ 
++// Made for a hand: the cue does not step. From the cue of the step before it moves toward what the law now asks, no
++// faster than a hand can follow (orbit_fd.h, OC_FD_HAND_*); what the law asks is kept beside it, for the page to show
++// where the cue is going. Not where the law changes hands (a new source or none before: it starts where it is asked),
++// nor in the flare and on the runway, where the law's own quickness is the point, nor on a leg flown by the small
++// thrusters. The throttle shuts at once.
++struct Cue { int valid, source, phase; double pitch, heading, bank, throttle; };
++void shapeForAHand(FdState& F, const Cue& was) {
++    F.toPitch = F.pitch; F.toHeading = F.heading; F.toBank = F.bank; F.toThrottle = F.throttle;
++    if (!F.valid || F.hold || !was.valid || was.source != F.source) return;
++    const bool quick = F.fdPhase == OC_FD_PH_FLARE || F.fdPhase == OC_FD_PH_ROLLOUT || F.fdPhase == OC_FD_PH_STOPPED || F.fdPhase == OC_FD_PH_HOLD || F.fdPhase == OC_FD_PH_ROLL ||
++                       F.fdPhase >= OC_FD_PH_AL_CAPTURE;
++    if (!quick) {
++        const auto toward = [](double had, double want, double rate) { return had + clampd(wrap(want - had), -rate * D2R * OC_DT, rate * D2R * OC_DT); };
++        F.pitch = toward(was.pitch, F.pitch, OC_FD_HAND_PITCH_DPS);
++        F.heading = wrap(toward(was.heading, F.heading, OC_FD_HAND_HDG_DPS));
++        F.bank = wrap(toward(was.bank, F.bank, OC_FD_HAND_BANK_DPS));
++    }
++    if (F.throttle > 0) F.throttle = was.throttle + clampd(F.throttle - was.throttle, -OC_FD_HAND_THROTTLE_PS * OC_DT, OC_FD_HAND_THROTTLE_PS * OC_DT);
++}
++
+ // A person flying, and a goal said: the cues of the law that leads there from here, and whether there is within reach.
+ void towardTheGoal(State& s, const Local& L, bool handover, int from) {
+     FdState& F = s.fd;
++    const Cue was{F.valid, F.source, F.fdPhase, F.pitch, F.heading, F.bank, F.throttle};
++    F.yaw = 0;
+     cuesToward(s, L, handover, from);
++    shapeForAHand(F, was);
+     if (!F.on || F.goal == OC_FD_GOAL_NONE || s.crashed) { F.can = -1; F.margin = F.atOrbit = 0; F.instead = 0; return; }
+     withinReach(F, s, L);
+ }
+@@ -662,7 +698,7 @@ void fdHash(const State& s, unsigned& h) {
+     if (F.land.flown) { carrier.autoland = F.land; autolandHash(carrier, h); }
+     if (F.goal != OC_FD_GOAL_CREW) {   // nothing while no goal has been said
+         const double w[] = {(double)F.goal, (double)F.leg, (double)F.no, (double)F.arrived, (double)F.act, (double)F.hand, (double)F.orbit, (double)F.reach,
+-                            (double)F.can, (double)F.instead, F.margin, F.atOrbit, (double)F.dPhase, F.dGHold, F.tryAt, (double)F.hold, F.push[0], F.push[1], F.push[2], F.dv[0], F.dv[1], F.dv[2],
++                            (double)F.can, (double)F.instead, F.margin, F.atOrbit, F.toPitch, F.toHeading, F.toBank, F.toThrottle, F.yaw, (double)F.dPhase, F.dGHold, F.tryAt, (double)F.hold, F.push[0], F.push[1], F.push[2], F.dv[0], F.dv[1], F.dv[2],
+                             F.closeWant, F.closing, F.toGo, F.att[0], F.att[1], F.att[2]};
+         hashDoubles(h, w, sizeof w / sizeof w[0]);
+     }
+@@ -680,6 +716,12 @@ void fdGoalWriteOut(const State& s) {
+     fdOut[OC_FDO_MARGIN_KG] = F.margin;
+     fdOut[OC_FDO_ORBIT_KG] = F.atOrbit;
+     fdOut[OC_FDO_INSTEAD] = F.instead;
++    const bool cue = F.on && F.valid && !s.crashed && !s.dock.held && F.goal > OC_FD_GOAL_NONE;
++    fdOut[OC_FDO_TO_PITCH_DEG] = cue ? F.toPitch * R2D : 0;
++    fdOut[OC_FDO_TO_HDG_DEG] = cue ? std::fmod(F.toHeading * R2D + 360, 360) : 0;
++    fdOut[OC_FDO_TO_BANK_DEG] = cue ? F.toBank * R2D : 0;
++    fdOut[OC_FDO_TO_THROTTLE] = cue ? F.toThrottle : 0;
++    fdOut[OC_FDO_YAW] = cue ? F.yaw : 0;
+     for (int i = OC_FDO_HOLD; i < OC_FDO_COUNT; ++i) fdOut[i] = 0;
+     if (F.on && F.valid && !s.crashed && !s.dock.held) {
+         fdOut[OC_FDO_HOLD] = F.hold;
+@@ -717,7 +759,7 @@ int oc_fd_goal(int goal) {
+     F.goal = goal;
+     F.can = -1;
+     F.instead = 0;
+-    F.margin = F.atOrbit = 0;
++    F.margin = F.atOrbit = F.toPitch = F.toHeading = F.toBank = F.toThrottle = F.yaw = 0;
+     F.leg = F.no = F.arrived = F.act = F.hand = F.orbit = F.reach = F.dPhase = 0;
+     F.dGHold = F.tryAt = 0;
+     oc::noThrusters(F);
+diff --git a/flight/orbit/core/fd_state.h b/flight/orbit/core/fd_state.h
+index 8113bbef..b604510e 100644
+--- a/flight/orbit/core/fd_state.h
++++ b/flight/orbit/core/fd_state.h
+@@ -22,6 +22,8 @@ struct FdState {
+ 
+     int can, instead;         // whether the goal can be reached with the propellant aboard (1, 0, -1 not reckoned), and a goal that can be instead
+     double margin, atOrbit;   // kg beyond what the goal takes, and kg reckoned to be left in orbit
++    double toPitch, toHeading, toBank, toThrottle;   // rad and 0..1: what the law asks, where the cue is going while it is not let step
++    double yaw;               // -1..1: the rudder on the ground
+     int dPhase;               // the docking crew's memory, in the shadow: OC_DOCK_PH_*
+     double dGHold;            // and the gap it keeps while lining up, m
+     double tryAt;             // s: when the autoland is next asked for a plan from the hold point (it is dear to ask)
+diff --git a/flight/orbit/core/orbit_fd.h b/flight/orbit/core/orbit_fd.h
+index 76ac1130..a1de54dd 100644
+--- a/flight/orbit/core/orbit_fd.h
++++ b/flight/orbit/core/orbit_fd.h
+@@ -83,6 +83,17 @@ int oc_fd_goal(int goal);
+ #define OC_FD_PAD_KG (OC_AL_RESERVE_KG + 700.0)
+ #define OC_FD_HOME_KG OC_AL_HOME_KG
+ 
++/* How fast a cue moves, with a goal said (chosen): under half of what the hand-flying law gives a stick at its stop (12
++   degrees a second of pitch and 45 of bank in the air, 14 of pitch and heading above it), so that a hand that is late
++   can still close on it. The throttle's glides at under the keys' own rate, 0.6 a second, but shuts at once. And on
++   final the guidance is shown the craft as low as it will be OC_FD_HAND_LEAD_S on, so that its flare is asked for that
++   much sooner: it is 2 s long, and a hand's lateness is a good part of that. */
++#define OC_FD_HAND_PITCH_DPS 5.0
++#define OC_FD_HAND_BANK_DPS 20.0
++#define OC_FD_HAND_HDG_DPS 6.0
++#define OC_FD_HAND_THROTTLE_PS 0.5
++#define OC_FD_HAND_LEAD_S 0.8
++
+ /* the leg: which stretch of the way to the goal the craft is on, and so whose law the cues are */
+ enum {
+     OC_FD_LEG_NONE = 0,   /* no goal said (OC_FD_GOAL_CREW: OC_FD_PHASE says what is followed), or only playing */
+@@ -135,6 +146,14 @@ enum {
+     OC_FDO_MARGIN_KG,     /* kg: what would be left beyond what the goal takes; negative, what is wanting */
+     OC_FDO_ORBIT_KG,      /* kg: what it reckons the craft will have in orbit, or has */
+     OC_FDO_INSTEAD,       /* OC_FD_GOAL_*: while it cannot, a goal that it can reach from here; 0 none it can promise */
++    /* Made for a hand. With a goal said the cues above (OC_FD_PITCH_DEG and the rest) do not step: they move toward what
++       the law asks no faster than a hand at the keys can follow (OC_FD_HAND_*), and these say where they are going, so
++       that a step is seen before the cue has made it: the insertion's first pitch, the entry's reversals. */
++    OC_FDO_TO_PITCH_DEG,  /* what the law asks now, where the cue is going */
++    OC_FDO_TO_HDG_DEG,
++    OC_FDO_TO_BANK_DEG,
++    OC_FDO_TO_THROTTLE,
++    OC_FDO_YAW,           /* -1..1: on the ground, the rudder that keeps the centre line, as oc_controls' yaw; 0 in the air, where the laws turn in balance */
+     /* On a leg flown by the small thrusters, while OC_FD_VALID is 1 (all nought on any other). The nose is no longer the
+        whole of the cue there: it is which way to push, and how fast to be closing. */
+     OC_FDO_HOLD,          /* OC_SAS_*: the hold that flies the cue's attitude with the hands off (3: the nose on the Ring; 4: on the port, turning with it); 0 none */
+diff --git a/flight/orbit/handoff/DIRECTOR_LANE.md b/flight/orbit/handoff/DIRECTOR_LANE.md
+index 6f590b38..8d650e12 100644
+--- a/flight/orbit/handoff/DIRECTOR_LANE.md
++++ b/flight/orbit/handoff/DIRECTOR_LANE.md
+@@ -45,6 +45,13 @@ the propellant aboard; (d) cues made for a hand; (e) on the page; (f) a page for
+   of the whole climb is 37,000 steps, too dear at every step, and one kept between steps would be state outside the
+   state. The insertion's own plan was tried for the last stretch and misled (its burn is capped at the tank).
+ 
++- **A fixed lead into the flare, 0.8 s.** 1.2 and 1.6 s were tried: the hand 0.3 s late then floats to 730 m past the
++  threshold and comes down at 2.8 and 3.8 m/s. No one number fits every lateness; a lead that follows the hand would
++  need the director to know the hand, which it does not.
++- **The made-up hand on keys taps here too.** Held keys with a dead band ring and never arrive (the first table had
++  them all lost); nobody flies so. The tapping hand reaches orbit on the old cues as well, so that is no gain of the
++  shaping's and the README does not claim it.
++
+ ## Where it stands
+ 
+ (a) is done: `oc_fd_goal`, `legFor`, five `goal_*` tests, the Unreal bridge's `director-goal` and `Snapshot::fd`.
+@@ -62,6 +69,10 @@ thrusters' cue (`OC_FDO_HOLD` on), `docked_by_the_cues` and `leaves_the_ring_by_
+ 
+ ## Next
+ 
+-(d) the cues shaped for a hand (the 38 km step, the flare,
+-the reversals), (f) the page for Unreal. Stills at high quality. A page test that presses 8 and flies. The rendezvous
++(d) is done as far as the README's table says, and (f): `unreal/package/Ideas/9-the-flight-director.md`.
++
++Left, in the order I would take them: the roll where the insertion begins (the hand-flying law's, in `pilot()`: the
++director cannot cure it); the flare on keys and for a hand a second late (a flare of the director's own, by sink rate
++against height, in place of the lead); the glide home's reach; a law a hand can fly from the hub to the fix (the
++autoland's lane); a page test that presses 8 and flies. The rendezvous
+ lane's law, when it stands, is the leg `OC_FD_LEG_RENDEZVOUS`.
+diff --git a/flight/orbit/test/test_fd.cpp b/flight/orbit/test/test_fd.cpp
+index 4edb009a..b84be5d3 100644
+--- a/flight/orbit/test/test_fd.cpp
++++ b/flight/orbit/test/test_fd.cpp
+@@ -22,6 +22,7 @@
+ // TEST: leaves_the_ring_by_the_cues
+ // TEST: landed_in_the_ring_by_the_cues
+ // TEST: says_when_out_of_reach
++// TEST: made_for_a_hand
+ 
+ #include "../core/orbit_core.h"
+ #include "../core/orbit_dock.h"
+@@ -590,7 +591,7 @@ void flownHome() {
+                     h.tdSink, h.tdSpeed, h.stopAlong, h.stopOff, h.heat / 1000, h.load, h.qbar / 1000);
+     };
+     struct Leg { double from; const char* where; };
+-    const Leg legs[] = {{2600, "taken waiting for the pass"}, {4000, "taken falling to the air"}, {7700, "taken on final"}};
++    const Leg legs[] = {{2600, "taken waiting for the pass"}, {4000, "taken falling to the air"}, {7500, "taken on final"}};
+     for (const Leg& l : legs) {
+         const Home h = fly(l.from, 0.4);
+         char who[96];
+@@ -678,16 +679,36 @@ void goalLeavesTheFlightAlone() {
+         if (spoiled) { std::printf("  the throttle a thousandth off for a second: %ld steps apart\n", apart); CHECK(apart > 1000, "not told apart"); }
+         else CHECK(apart == 0, "goal %d: %ld steps apart", goal, apart);
+     }
+-    unsigned ends[2];
+-    for (int k = 0; k < 2; ++k) {
+-        oc_reset(LAT, LON, HDG);
+-        oc_auto(OC_AUTO_OFF);
+-        if (k) oc_fd_goal(OC_FD_GOAL_ORBIT);
+-        Pilot q;
+-        for (int i = 0; i < 20000; ++i) { q.fly(); oc_step(1); }
+-        ends[k] = oc_flight_hash();
++    // What the law asks toward orbit (OC_FDO_TO_*) is the cue there was before there were goals: a person's 400 s by the old
++    // cues, their controls kept, flown again with orbit said, and at every step the two the same to the bit. (The cue itself
++    // is another now: with a goal said it is not let step. made_for_a_hand.)
++    struct Asked { double valid, pitch, hdg, bank, thr; };
++    std::vector<Asked> asked;
++    flownBy.clear();
++    oc_reset(LAT, LON, HDG);
++    oc_auto(OC_AUTO_OFF);
++    Pilot q;
++    for (int i = 0; i < 20000; ++i) {
++        q.fly();
++        flownBy.push_back({oc::hands.pitch, oc::hands.roll, oc::hands.yaw, oc::hands.throttle, oc::hands.gearDown, oc::hands.brake});
++        oc_step(1);
++        asked.push_back({get(OC_FD_VALID), get(OC_FD_PITCH_DEG), get(OC_FD_HDG_DEG), get(OC_FD_BANK_DEG), get(OC_FD_THROTTLE)});
+     }
+-    CHECK(ends[0] == ends[1], "400 s by the cues with no goal said and to orbit: %08x, %08x", ends[0], ends[1]);
++    oc_reset(LAT, LON, HDG);
++    oc_auto(OC_AUTO_OFF);
++    oc_fd_goal(OC_FD_GOAL_ORBIT);
++    long other = 0, moved = 0;
++    for (size_t i = 0; i < flownBy.size(); ++i) {
++        const C& c = flownBy[i];
++        oc_controls(c.p, c.r, c.y, c.thr, 0, 0, 0, c.gear, c.brake);
++        oc_step(1);
++        const Asked& a = asked[i];
++        other += get(OC_FD_VALID) != a.valid || fdo(OC_FDO_TO_PITCH_DEG) != a.pitch || fdo(OC_FDO_TO_HDG_DEG) != a.hdg || fdo(OC_FDO_TO_BANK_DEG) != a.bank || fdo(OC_FDO_TO_THROTTLE) != a.thr;
++        moved += get(OC_FD_PITCH_DEG) != a.pitch;
++    }
++    std::printf("  400 s by the old cues, flown again with orbit said: what the law asks is another at %ld steps of 20000; the cue shown at %ld\n", other, moved);
++    CHECK(other == 0, "the law toward orbit is not the one before goals: %ld steps", other);
++    CHECK(moved > 100, "the cue shown never differed from the law's: %ld", moved);
+ }
+ 
+ // From wherever the craft is, the leg that leads to the goal: on the runway, in the climb, in orbit within the approach's
+@@ -1165,6 +1186,180 @@ void saysWhenOutOfReach() {
+     CHECK(fdo(OC_FDO_REACH) == -1, "only flying: %.0f", fdo(OC_FDO_REACH));
+ }
+ 
++
++// ---- made for a hand ----------------------------------------------------------------------------------------
++
++// A made-up hand of any lateness, on a stick or on whole keys, by the cues alone. On a stick as Pilot above: in proportion
++// to each cue's error. On keys a key is full or nothing, and they tap: as long as closes what they saw wanting at the
++// rate the law turns the craft at (12 degrees a second of pitch and 45 of bank in the air; 14.3 and 28.6 above it), then
++// hands off until they have seen what the tap did. On the ground they give the rudder its cue. The throttle, the gear
++// and the brakes as Pilot.
++struct Hand {
++    double late = 0.3;
++    bool keys = false;
++    struct Seen { double valid, phase, pitch, hdg, bank, thr, gear, aPitch, aHdg, aRoll, airLaw, yaw; };
++    static const int MIND = 64;   // steps kept in mind: more than the latest hand's second
++    Seen seen[MIND];
++    long n = 0;
++    double throttle = 0, brake = 1, tap[3] = {0, 0, 0}, dir[3] = {0, 0, 0}, wait[3] = {0, 0, 0};
++    int gear = 1;
++    double key(int i, double e, double rate, double dead) {
++        if (tap[i] > 0) { tap[i] -= OC_DT; if (tap[i] <= 0) wait[i] = late + OC_DT; return dir[i]; }
++        if (wait[i] > 0) { wait[i] -= OC_DT; return 0; }
++        if (std::fabs(e) <= dead) return 0;
++        dir[i] = e > 0 ? 1 : -1;
++        tap[i] = std::fmax(OC_DT, std::fmin(1.5, std::fabs(e) / rate)) - OC_DT;
++        if (tap[i] <= 0) wait[i] = late + OC_DT;
++        return dir[i];
++    }
++    void fly() {
++        seen[n % MIND] = {get(OC_FD_VALID), get(OC_FD_PHASE), get(OC_FD_PITCH_DEG), get(OC_FD_HDG_DEG), get(OC_FD_BANK_DEG), get(OC_FD_THROTTLE), get(OC_FD_GEAR),
++                          get(OC_PITCH_DEG), get(OC_HDG_DEG), get(OC_ROLL_DEG), get(OC_AIR_LAW), fdo(OC_FDO_YAW)};
++        const long d = (long)std::lround(late / OC_DT);
++        const Seen& s = seen[(n > d ? n - d : 0) % MIND];
++        ++n;
++        double pitch = 0, roll = 0, yaw = 0;
++        if (s.valid > 0.5) {
++            const double ePitch = s.pitch - s.aPitch, eBank = wrap180(s.bank - s.aRoll), eHdg = wrap180(s.hdg - s.aHdg);
++            const bool air = s.airLaw > 0.5;
++            const auto stick = [](double e, double full) { return std::fmax(-1.0, std::fmin(1.0, e / full)); };
++            if (keys) {
++                pitch = key(0, ePitch, air ? 12 : 14.3, 0.5);
++                roll = key(1, eBank, air ? 45 : 28.6, 1.5);
++                if (!air) yaw = key(2, eHdg, 14.3, 0.5);
++            } else {
++                pitch = stick(ePitch, 10);
++                roll = stick(eBank, air ? 60 : 20);
++                if (!air) yaw = stick(eHdg, 10);
++            }
++            if (s.yaw != 0) yaw = keys ? (s.yaw > 0.3 ? 1 : s.yaw < -0.3 ? -1 : 0) : s.yaw;
++            if (s.thr <= 0.0 && throttle > 0) throttle = 0;
++            else if (s.thr >= 1.0 && throttle < 0.9) throttle = 1;
++            else throttle += std::fmax(-0.6, std::fmin(0.6, 3 * (s.thr - throttle))) * OC_DT;
++            throttle = std::fmax(0.0, std::fmin(1.0, throttle));
++            gear = s.gear > 0.5;
++            const bool down = s.phase == OC_FD_PH_ROLLOUT || s.phase == OC_FD_PH_STOPPED;
++            brake = s.phase == OC_FD_PH_HOLD || s.phase == OC_FD_PH_STOPPED ? 1 : down && s.aPitch < 1 ? 0.8 : 0;
++        }
++        oc_controls(pitch, roll, yaw, throttle, 0, 0, 0, gear, brake);
++    }
++};
++
++// With a goal said the cues are a hand's. (1) They do not step: from one step to the next the pitch, heading and bank
++// asked for move no faster than OC_FD_HAND_*, through the whole climb and the flight home down to the flare, while what
++// the law itself asks (OC_FDO_TO_*) steps as it always did: 15 degrees of pitch at the insertion's start. (2) Flown by
++// made-up hands 0.3, 0.6 and 1.0 s late, on a stick and on keys, from the runway to orbit, beside the same hands on the
++// cues as they were (no goal said): what each arrives at is printed, and held where it holds. (3) The landing, taken on
++// final 7,500 s into the flight home: the flare is asked for 0.8 s sooner, and a stick 0.3 or 0.6 s late sets the craft
++// down at under 2 m/s where it was over 4. Not cured, and printed: a hand a full second late, and whole keys in the flare.
++void madeForAHand() {
++    // (1) no step
++    double most[3] = {0, 0, 0}, raw = 0;
++    for (int leg = 0; leg < 2; ++leg) {
++        oc_reset(LAT, LON, HDG);
++        if (leg) { while (get(OC_T) < 800) oc_step(50); oc_auto(OC_AUTO_RETURN); while (get(OC_T) < 4000) oc_step(10); }
++        // flown by the crew's own hands (its commands given as the pilot's would be is not possible: so a person on a stick, 0.3 s late)
++        oc_auto(OC_AUTO_OFF);
++        oc_fd_goal(leg ? OC_FD_GOAL_HOME : OC_FD_GOAL_ORBIT);
++        Hand h;
++        h.gear = get(OC_GEAR) > 0.5;
++        if (leg) h.brake = 0;
++        Cmd was = readCmd();
++        double toWas = 0;
++        int source = oc::g.fd.source;
++        const double t0 = get(OC_T);
++        while (get(OC_T) - t0 < 5000 && get(OC_CRASHED) == 0 && fdo(OC_FDO_ARRIVED) < 0.5) {
++            h.fly();
++            oc_step(1);
++            const Cmd c = readCmd();
++            const bool quick = c.phase == OC_FD_PH_FLARE || c.phase >= OC_FD_PH_ROLLOUT || c.phase <= OC_FD_PH_ROLL;
++            if (c.valid > 0.5 && was.valid > 0.5 && oc::g.fd.source == source && !quick) {
++                most[0] = std::fmax(most[0], std::fabs(c.pitch - was.pitch) / OC_DT);
++                most[1] = std::fmax(most[1], std::fabs(wrap180(c.hdg - was.hdg)) / OC_DT);
++                most[2] = std::fmax(most[2], std::fabs(wrap180(c.bank - was.bank)) / OC_DT);
++                raw = std::fmax(raw, std::fabs(fdo(OC_FDO_TO_PITCH_DEG) - toWas));
++            }
++            was = c;
++            toWas = fdo(OC_FDO_TO_PITCH_DEG);
++            source = oc::g.fd.source;
++        }
++    }
++    std::printf("  the cue's fastest, to orbit and home from the fall to the air: pitch %.2f deg/s, heading %.2f, bank %.2f; what the law asks stepped %.1f deg of pitch at once\n",
++                most[0], most[1], most[2], raw);
++    CHECK(most[0] <= OC_FD_HAND_PITCH_DPS + 1e-6 && most[1] <= OC_FD_HAND_HDG_DPS + 1e-6 && most[2] <= OC_FD_HAND_BANK_DPS + 1e-6, "a cue stepped: %.2f, %.2f, %.2f deg/s",
++          most[0], most[1], most[2]);
++    CHECK(raw > 10, "the law's own pitch never stepped: %.1f deg", raw);
++
++    // (2) to orbit, each hand on the cues as they were and as they are
++    struct Orbit { double apo, peri, prop, g, bank; bool crashed, cut; };
++    auto toOrbit = [](double late, bool keys, bool goal) {
++        oc_reset(LAT, LON, HDG);
++        oc_auto(OC_AUTO_OFF);
++        if (goal) oc_fd_goal(OC_FD_GOAL_ORBIT);
++        Hand h;
++        h.late = late;
++        h.keys = keys;
++        Orbit o{};
++        while (get(OC_T) < 1500 && get(OC_CRASHED) == 0) {
++            h.fly();
++            oc_step(1);
++            if (get(OC_T) > 1) o.g = std::fmax(o.g, get(OC_G));
++            o.bank = std::fmax(o.bank, std::fabs(get(OC_ROLL_DEG)));
++            if (get(OC_FD_PHASE) == OC_FD_PH_ORBIT && h.throttle == 0) { o.cut = true; break; }
++        }
++        oc_step(500);
++        o.apo = get(OC_APO); o.peri = get(OC_PERI); o.prop = get(OC_PROP); o.crashed = get(OC_CRASHED) > 0;
++        return o;
++    };
++    for (const bool keys : {false, true}) {
++        for (const double late : {0.3, 0.6, 1.0}) {
++            const Orbit was = toOrbit(late, keys, false), is = toOrbit(late, keys, true);
++            std::printf("  to orbit, %s, %.1f s late: as the cues were %.1f x %.1f km, %.0f kg, %.2f g, banked %.0f deg at most; as they are %.1f x %.1f km, %.0f kg, %.2f g, %.0f deg\n",
++                        keys ? "keys " : "stick", late, was.apo / 1000, was.peri / 1000, was.prop, was.g, was.bank, is.apo / 1000, is.peri / 1000, is.prop, is.g, is.bank);
++            CHECK(!is.crashed && is.cut && is.peri > 440000 && is.apo < 600000, "%s %.1f s: %.1f x %.1f km", keys ? "keys" : "stick", late, is.apo / 1000, is.peri / 1000);
++            if (late < 0.9) CHECK(std::fabs(is.apo - 500000) < 20000 && std::fabs(is.peri - 500000) < 20000 && is.g < 3.5, "%s %.1f s: %.1f x %.1f km, %.2f g", keys ? "keys" : "stick", late,
++                                  is.apo / 1000, is.peri / 1000, is.g);
++        }
++    }
++
++    // (3) the landing, taken on final
++    struct Land { double along, off, sink, stopOff; bool crashed, stopped; };
++    auto land = [](double late, bool keys, bool goal) {
++        oc_reset(LAT, LON, HDG);
++        while (get(OC_T) < 800) oc_step(50);
++        oc_auto(OC_AUTO_RETURN);
++        while (get(OC_T) < 7500) oc_step(10);
++        oc_auto(OC_AUTO_OFF);
++        if (goal) oc_fd_goal(OC_FD_GOAL_HOME);
++        Hand h;
++        h.late = late;
++        h.keys = keys;
++        h.gear = get(OC_GEAR) > 0.5;
++        h.brake = 0;
++        const double t0 = get(OC_T);
++        while (get(OC_T) < t0 + 600 && get(OC_CRASHED) == 0 && ret(OC_RET_STOPPED) == 0) { h.fly(); oc_step(1); }
++        return Land{ret(OC_RET_TD_ALONG), ret(OC_RET_TD_OFF), ret(OC_RET_TD_SINK), ret(OC_RET_STOP_OFF), get(OC_CRASHED) > 0, ret(OC_RET_STOPPED) > 0};
++    };
++    {
++        oc_reset(LAT, LON, HDG);
++        while (get(OC_T) < 800) oc_step(50);
++        oc_auto(OC_AUTO_RETURN);
++        while (get(OC_T) < 7500) oc_step(10);
++        CHECK(ret(OC_RET_PHASE) == OC_RET_PH_TERMINAL || ret(OC_RET_PHASE) == OC_RET_PH_APPROACH, "7,500 s is not on the way down to 17C: phase %.0f", ret(OC_RET_PHASE));
++        std::printf("  taken at 7,500 s: the flight home's phase %.0f, %.0f m up\n", ret(OC_RET_PHASE), get(OC_ALT));
++    }
++    for (const bool keys : {false, true}) {
++        for (const double late : {0.3, 0.6, 1.0}) {
++            const Land was = land(late, keys, false), is = land(late, keys, true);
++            std::printf("  the landing, %s, %.1f s late: as the cues were %s %.0f m past the threshold, %.2f m off, sinking %.2f m/s; as they are %s %.0f m past, %.2f m off, sinking %.2f m/s, "
++                        "stopped %.1f m off the centre line\n", keys ? "keys " : "stick", late, was.crashed ? "CRASHED" : "down", was.along, was.off, was.sink,
++                        is.crashed ? "CRASHED" : "down", is.along, is.off, is.sink, is.stopOff);
++            if (!keys && late < 0.9) CHECK(!is.crashed && is.stopped && is.sink < 2.0 && was.sink > 4.0 && std::fabs(is.off) < 3 && is.along > 0 && is.along < OC_RET_ZONE_M,
++                                           "stick %.1f s: sinking %.2f m/s (it was %.2f), %.0f m past", late, is.sink, was.sink, is.along);
++        }
++    }
++}
++
+ struct Test { const char* name; void (*fn)(); };
+ const Test tests[] = {
+     {"readouts_block", readoutsBlock},
+@@ -1186,6 +1381,7 @@ const Test tests[] = {
+     {"leaves_the_ring_by_the_cues", leavesTheRingByTheCues},
+     {"landed_in_the_ring_by_the_cues", landedInTheRingByTheCues},
+     {"says_when_out_of_reach", saysWhenOutOfReach},
++    {"made_for_a_hand", madeForAHand},
+ };
+ 
+ }   // namespace
+diff --git a/flight/orbit/test/test_invariants.cpp b/flight/orbit/test/test_invariants.cpp
+index 86c22ea6..f212842c 100644
+--- a/flight/orbit/test/test_invariants.cpp
++++ b/flight/orbit/test/test_invariants.cpp
+@@ -1642,7 +1642,7 @@ void hashCoversTheReturn() {
+ // flight's hash, oc_flight_hash, leaves it out, and the flight director changes nothing it holds.
+ void hashCoversTheFd() {
+     // (its shadow's autoland, `land`, is held by the hash the autoland itself is: test_autoland's hash_covers_the_autoland)
+-    static_assert(sizeof(oc::FdState) - sizeof(oc::AutolandState) == 912, "fd_state.h has changed: list its fields below");
++    static_assert(sizeof(oc::FdState) - sizeof(oc::AutolandState) == 952, "fd_state.h has changed: list its fields below");
+     if (!homeInTheEntry()) { CHECK(false, "not in the entry"); return; }
+     oc::FdState& F = oc::g.fd;
+     CHECK(F.on == 1 && F.source == 2 && F.valid == 1, "the flight director is not shadowing the flight home: on %d, source %d, valid %d", F.on, F.source, F.valid);
+@@ -1654,7 +1654,7 @@ void hashCoversTheFd() {
+         {"pitch", &F.pitch, nullptr}, {"heading", &F.heading, nullptr}, {"bank", &F.bank, nullptr}, {"throttle", &F.throttle, nullptr},
+         {"alpha", &F.alpha, nullptr}, {"liftBank", &F.liftBank, nullptr},
+         // the goal's, which are in the hash once a goal has been said (oc_fd_goal): home, here
+-        {"goal", nullptr, &F.goal}, {"leg", nullptr, &F.leg}, {"no", nullptr, &F.no}, {"arrived", nullptr, &F.arrived}, {"act", nullptr, &F.act}, {"hand", nullptr, &F.hand}, {"can", nullptr, &F.can}, {"instead", nullptr, &F.instead}, {"margin", &F.margin, nullptr}, {"atOrbit", &F.atOrbit, nullptr}, {"orbit", nullptr, &F.orbit},
++        {"goal", nullptr, &F.goal}, {"leg", nullptr, &F.leg}, {"no", nullptr, &F.no}, {"arrived", nullptr, &F.arrived}, {"act", nullptr, &F.act}, {"hand", nullptr, &F.hand}, {"can", nullptr, &F.can}, {"instead", nullptr, &F.instead}, {"margin", &F.margin, nullptr}, {"atOrbit", &F.atOrbit, nullptr}, {"toPitch", &F.toPitch, nullptr}, {"toHeading", &F.toHeading, nullptr}, {"toBank", &F.toBank, nullptr}, {"toThrottle", &F.toThrottle, nullptr}, {"yaw", &F.yaw, nullptr}, {"orbit", nullptr, &F.orbit},
+         {"reach", nullptr, &F.reach}, {"dPhase", nullptr, &F.dPhase}, {"dGHold", &F.dGHold, nullptr}, {"tryAt", &F.tryAt, nullptr}, {"hold", nullptr, &F.hold},
+         {"push0", &F.push[0], nullptr}, {"push1", &F.push[1], nullptr}, {"push2", &F.push[2], nullptr}, {"dv0", &F.dv[0], nullptr}, {"dv1", &F.dv[1], nullptr},
+         {"dv2", &F.dv[2], nullptr}, {"closeWant", &F.closeWant, nullptr}, {"closing", &F.closing, nullptr}, {"toGo", &F.toGo, nullptr},
+diff --git a/flight/orbit/unreal/package/Ideas/9-the-flight-director.md b/flight/orbit/unreal/package/Ideas/9-the-flight-director.md
+new file mode 100644
+index 00000000..25ef3f6f
+--- /dev/null
++++ b/flight/orbit/unreal/package/Ideas/9-the-flight-director.md
+@@ -0,0 +1,46 @@
++# 9 · The flight director
++
++Something to chase. Not an autopilot that flies for you, and not a flight that takes great skill: the pilot says where they are going, and from then on, from wherever the craft is and however it got there, the director shows what to do with the hands
++to get there. It is never a path laid down earlier that must be rejoined. As a car's navigation does when an exit is missed, it plans from where you now are.
++
++**One law, asked again at every step.** There is a crew that can fly every stretch (to orbit, to the hub's port, down onto a pad inside the wheel, home). The director runs the crew's own law for the stretch the craft is on, on a *copy* of the craft, and
++shows what that law would do with the controls now: where the nose should point, the throttle, the gear, the rudder on the ground, and near the wheel which way to push the small thrusters. The copy is thrown away. Nothing of the flight is written, so with the
++director on or off the same hands give the same flight, to the last bit; and what it shows is exactly what the crew would do, because it *is* the crew's law. The only thing it keeps from step to step is that law's own memory (its phase, its targets), and a law that plans makes its
++plan again from where the craft is.
++
++**The goal, and the leg.** The goal is one of: nothing (only flying: nothing is asked and nothing is shown), orbit, the dock, a pad, home. The leg is worked out from the craft's state alone, each step:
++
++| the craft | orbit | the dock | a pad | home |
++|---|---|---|---|---|
++| on a runway or in the air | the climb | the climb | the climb | the flight home, from there |
++| in orbit, near the wheel | there | to the hold point, onto the axis, in | to the hold point; the crew's stretch; down from the fix | out from the wheel, the wait, the burn, the entry |
++| in orbit, far from it | there | no way yet | no way yet | the flight home |
++| held by the port | let go | there | let go | let go |
++| down on a pad | call the crew | call the crew | there | call the crew |
++
++A change of goal in mid-flight is the same thing: from here, to there. Where the craft stands is read with a margin between going in and coming out, or a craft flown along a boundary flickers between two legs: in orbit above 150 km of periapsis and out again under 120; near the
++wheel inside 50 km and 50 m/s, out again a tenth further or a fifth faster. Two things that this taught: the climb's leg must last until the climb's own burn is done (the periapsis passes 150 km eight seconds before the orbit is round, and a leg that changed there left
++the pilot on 507 by 176 km with no cue); and inside the wheel the craft is *at the wheel* whatever its orbit reads (riding the rim at 94 m/s its periapsis is under the ground).
++
++**Never a cue nobody could follow, and never silence.** Out from the hub into the wheel the crew pushes along a plan with the drive swivelled through the seats, which no stick does. Shown that stretch as an attitude and a throttle, a made-up pilot wandered for 85 minutes and struck
++the wheel. So there the director shows nothing to chase and says one thing instead: *call the crew*; and while the crew flies, it says when a hand could fly on, which is at the fix. Where no law flies a stretch at all it says *no way from here yet*. Every state has a cue, one
++thing to do, or a reason.
++
++**Near the wheel the cue is the thrusters'.** Which hold to set (the nose on the wheel, then lined up on the port and turning with it), and along each of the craft's three axes the velocity the law wants less the one the craft has: push that way until it is nought. With it, how fast
++it should be closing and how fast it is. A pilot who sees only those numbers, a second late, on keys that are full or nothing, docks inside every tolerance of the catch, if they *tap*: as long as makes up what they saw, then hands off until they have seen what it did. A key held
++until the number crosses nought rings at the thrusters' push times the lateness.
++
++**Within reach, or not.** The small thrusters use no propellant here, so it is the drive's that decides. What the craft will have in orbit is what the rocket equation leaves after the speed the orbit still asks for, plus the climb's losses from this height, read off the crew's own
++climb. A pad takes the landing's reserve, 1,500 kg, and 700 more; home from orbit 500. When the goal is out of reach the director says so first, with about how much is wanting, and offers home while home can still be had. (Do not take the insertion's own plan for this: its burn
++is capped at what is in the tank, so a tank 4,000 kg short reads as just enough.)
++
++**Made for a hand.** A crew's law steps: 15° of pitch at once where the insertion begins. A hand cannot. So with a goal said the cue moves toward what the law asks at no more than 5°/s of pitch, 20 of bank and 6 of heading, under half of what the stick gives at its stop, and
++what the law asks is shown beside it, faintly: where the cue is going. The throttle's cue glides at 0.5 a second and shuts at once. And on final the law is shown the craft as low as it will be 0.8 s on, so that its flare, which is 2 s long, is asked for that much sooner: a
++pilot on a stick 0.3 s late then sets down at 1.1 m/s where it was 4.3, and 0.6 s late at 1.6 where it was 4.7. On the ground the rudder's cue is a quarter of what the law steers the nose wheel by: all of it, through a late hand, swings the craft off the centre line.
++
++**What is weak.** A fixed lead fits one lateness: a pilot a full second late still lands at 5.5 m/s, and whole keys in the flare are no better than before. The climb is no easier than it was for a late hand: where the insertion begins the hand-flying law has little roll in the
++thin air, and a pilot who chases the bank there rolls the craft over. The losses the reach counts are one path's. And the stretch from the hub to the fix has no law a hand can fly.
++
++**In the source.** `core/orbit_fd.h`: `OC_FD_HAND_PITCH_DPS 5.0`, `OC_FD_HAND_BANK_DPS 20.0`, `OC_FD_HAND_HDG_DPS 6.0`, `OC_FD_HAND_THROTTLE_PS 0.5`, `OC_FD_HAND_LEAD_S 0.8`, `OC_FD_PAD_KG (OC_AL_RESERVE_KG + 700.0)`, `OC_FD_HOME_KG OC_AL_HOME_KG`.
++`core/fd.cpp`: `if (peri > 150000) F.orbit = 1;`, `else if (peri < 120000) F.orbit = 0;`, `far > 1.1 * OC_DOCK_ENGAGE_M || past > 1.2 * OC_DOCK_ENGAGE_SPEED`, `0.25 * c.steer`, `F.tryAt = t + 1;`, `Lnow.vs * OC_FD_HAND_LEAD_S`.
++`core/orbit_dock.h`: `OC_DOCK_ENGAGE_M 50000.0`, `OC_DOCK_ENGAGE_SPEED 50.0`. `core/orbit_autoland.h`: `OC_AL_RESERVE_KG 1500.0`, `OC_AL_HOME_KG 500.0`, `OC_AL_FIX_FAST 94.2`.
+diff --git a/flight/orbit/unreal/package/Ideas/README.md b/flight/orbit/unreal/package/Ideas/README.md
+index 0100e1e0..206a6b4f 100644
+--- a/flight/orbit/unreal/package/Ideas/README.md
++++ b/flight/orbit/unreal/package/Ideas/README.md
+@@ -14,6 +14,7 @@ Each on a page or two, in plain words, with its formulas and its numbers, so tha
+ | [6 · The speed of sound, and the boom](6-sound-and-the-boom.md) | when it goes off, how hard, and who hears it when |
+ | [7 · The plume and the mist](7-the-plume.md) | what the exhaust looks like at each height; when the wings go white |
+ | [8 · Steps, frames, and drawing between them](8-steps-and-frames.md) | why nothing shakes |
++| [9 · The flight director](9-the-flight-director.md) | something to chase: a goal the pilot says, and from anywhere what to do with the hands to get there |
+ 
+ At the foot of each page stands where the numbers live in the source. A test of this package looks for every one of them there, so a page cannot say one
+ thing while the craft does another.
+diff --git a/flight/orbit/unreal/test/package.test.mjs b/flight/orbit/unreal/test/package.test.mjs
+index d107ce4b..c653f6ad 100644
+--- a/flight/orbit/unreal/test/package.test.mjs
++++ b/flight/orbit/unreal/test/package.test.mjs
+@@ -40,7 +40,7 @@ test('all of it is in it, whole, with nothing of this machine\'s', { skip }, (t)
+   for (const [n, sum] of sums) assert.equal(sha256(readFileSync(join(box, n))), sum, n);
+   for (const n of ['START_HERE.md', 'LICENSE', 'SOURCES.md', 'Craft/spaceplane.glb', 'Craft/spaceplane-clay.glb', 'Craft/spaceplane-clay.obj', 'Craft/spaceplane-hull.obj', 'Craft/rig.json', 'Craft/measures.json', 'Flight/core/orbit_core.cpp', 'Flight/prove.cpp', 'Flight/first-flight.cpp',
+     'Unreal/Plugins/Spaceplane/Spaceplane.uplugin', 'Unreal/Plugins/Spaceplane/Shapes/craft.glb', 'Unreal/Plugins/Spaceplane/Content/Python/make_craft.py', 'Proof/fly.cpp', 'Boom/README.md', 'Airport/README.md', 'Airport/kdfw.glb', 'Airport/kdfw-lights.csv', 'Ideas/1-a-fighters-hands.md']) assert.ok(has.includes(n), `${n} is missing`);
+-  assert.equal(has.filter((n) => /^Ideas\/\d/.test(n)).length, 9);
++  assert.equal(has.filter((n) => /^Ideas\/\d/.test(n)).length, 10);
+   assert.equal(has.filter((n) => /^Proof\/flights\/.*csv$/.test(n)).length, 7);
+   tidy(box);
+   const words = has.filter((n) => /\.(md|h|cpp|cs|csv|json|uplugin|py|inc)$/.test(n)).map((n) => [n, read(n)]);
+diff --git a/flight/orbit/web/src/fd-goal.js b/flight/orbit/web/src/fd-goal.js
+index b3d97019..21086c15 100644
+--- a/flight/orbit/web/src/fd-goal.js
++++ b/flight/orbit/web/src/fd-goal.js
+@@ -7,7 +7,7 @@ import { AUTO, SAS } from './core.js';
+ import { FD_PH, fdLabel } from './fd-hud.js';
+ 
+ // orbit_fd.h's OC_FDO_*, in its order
+-export const FDO = ['goal', 'leg', 'no', 'arrived', 'act', 'hand', 'reach', 'marginKg', 'orbitKg', 'instead', 'hold', 'pushX', 'pushY', 'pushZ', 'dvX', 'dvY', 'dvZ', 'closeWant', 'closing', 'toGo',
++export const FDO = ['goal', 'leg', 'no', 'arrived', 'act', 'hand', 'reach', 'marginKg', 'orbitKg', 'instead', 'toPitch', 'toHdg', 'toBank', 'toThrottle', 'yaw', 'hold', 'pushX', 'pushY', 'pushZ', 'dvX', 'dvY', 'dvZ', 'closeWant', 'closing', 'toGo',
+   'attRoll', 'attPitch', 'attYaw'];
+ 
+ // OC_FD_GOAL_*, OC_FD_LEG_*, OC_FD_NO_*, OC_FD_ACT_*
+@@ -95,9 +95,10 @@ export function goalLine(s, f, touch = false) {
+     return { name, next: `${label}: ${push.length ? `push ${push.join(', ')}` : 'hands off'}${closing ? ` · ${closing}` : ''}`, tone: 'cue' };
+   }
+   const gear = s.fdGear > 0.5 !== s.gear > 0.5 ? ` · gear ${s.fdGear > 0.5 ? 'down' : 'up'}${touch ? '' : ' (G)'}` : '';
++  const rudder = Math.abs(f.yaw) > 0.15 ? ` · rudder ${f.yaw > 0 ? 'right' : 'left'}${touch ? '' : ` (${f.yaw > 0 ? 'E' : 'Q'})`}` : '';
+   if (phase === FD_PH.hold) return { name, next: `HOLD: brakes off in ${Math.max(0, s.window).toFixed(0)} s, then chase the bars and the throttle's caret`, tone: 'cue' };
+   if (phase === FD_PH.orbit) return { name, next: 'ORBIT: the engine off', tone: 'cue' };
+-  return { name, next: `${label}: the nose to the bars, the throttle to its caret (${(s.fdThrottle * 100).toFixed(0)} %)${gear}`, tone: 'cue' };
++  return { name, next: `${label}: the nose to the bars, the throttle to its caret (${(s.fdThrottle * 100).toFixed(0)} %)${gear}${rudder}`, tone: 'cue' };
+ }
+ 
+ // The thrusters' cue as the docking reticle draws it, in pixels from its middle for a reticle R to its edge: an arrow
+diff --git a/flight/orbit/web/src/fd-view.js b/flight/orbit/web/src/fd-view.js
+index 5cf9b556..e06f4c23 100644
+--- a/flight/orbit/web/src/fd-view.js
++++ b/flight/orbit/web/src/fd-view.js
+@@ -20,7 +20,7 @@ import { validateAirport } from '../../../web/src/airport-layout.js';
+ import KDFW from '../../../web/data/kdfw.json' with { type: 'json' };
+ import { AUTO } from './core.js';
+ import {
+-  FD_MODES, FD_MODE_WORDS, FD_PH, directionAt, fdCues, fdLabel, fdLines, fdShown, fdWanted, fmtBank, fmtHdg, glidePathGates, ilsDeviation, ilsGeometry, ilsShown, stunt, CALM_S } from './fd-hud.js';
++  FD_MODES, FD_MODE_WORDS, FD_PH, SOFT, directionAt, fdCues, fdLabel, fdLines, fdShown, fdWanted, fmtBank, fmtHdg, glidePathGates, ilsDeviation, ilsGeometry, ilsShown, stunt, CALM_S } from './fd-hud.js';
+ import { FDO, GOAL, GOAL_SAID, goalLine, nextGoal, phaseLabel, thrusterCue } from './fd-goal.js';
+ import { add, cross, scale, three } from './frames.js';
+ import { fixed } from './hud.js';
+@@ -103,6 +103,12 @@ function drawPfd(g, cx, cy, R, s, cue, ils, opts) {
+     g.strokeStyle = 'rgba(0, 0, 0, 0.55)'; g.lineWidth = 6;
+     line(g, cx - R * 0.62, cy + cue.pitch, cx + R * 0.62, cy + cue.pitch);
+     line(g, cx + cue.lateral, cy - R * 0.62, cx + cue.lateral, cy + R * 0.62);
++    // where the pitch bar is going, while it is not let step: a thin dashed bar, short of the ball's edge
++    if (cue.toPitch !== undefined && Math.abs(cue.toPitch - cue.pitch) > 3) {
++      g.strokeStyle = MAGENTA; g.lineWidth = 1.2; g.setLineDash([3, 4]);
++      line(g, cx - R * 0.4, cy + cue.toPitch, cx + R * 0.4, cy + cue.toPitch);
++      g.setLineDash([]);
++    }
+     g.strokeStyle = MAGENTA; g.lineWidth = 3;
+     line(g, cx - R * 0.62, cy + cue.pitch, cx + R * 0.62, cy + cue.pitch);
+     if (cue.lateralIs === 'heading') g.setLineDash([7, 4]);   // above the air: turn, do not bank
+@@ -375,7 +381,9 @@ export const fd = {
+       const R = Math.max(62, Math.min(92, Math.min(w, h) * 0.1)), readouts = document.getElementById('readouts')?.getBoundingClientRect();
+       const cy = h - R - (ilsSeen ? 70 : 46), clear = !(readouts && readouts.width > 0 && readouts.right + R + 40 > w / 2 - R - 22);
+       const cx = clear ? w / 2 : Math.min(w - R - 150, readouts.right + R + 46), phase = Math.round(s.fdPhase);
+-      drawPfd(g, cx, cy, R, s, shown ? fdCues(s, R) : null, ilsSeen, { hand: ctx.input.hands.throttle, ilsId: this.geometry.id, air: phase >= FD_PH.coast && phase <= FD_PH.flare });
++      const cues = shown ? fdCues(s, R) : null;
++      if (cues && said) cues.toPitch = -(R * (o.toPitch - s.pitch)) / (Math.abs(o.toPitch - s.pitch) + SOFT.pitch);   // as fdCues scales the bar itself
++      drawPfd(g, cx, cy, R, s, cues, ilsSeen, { hand: ctx.input.hands.throttle, ilsId: this.geometry.id, air: phase >= FD_PH.coast && phase <= FD_PH.flare });
+     }
+     // in the view: where the director wants the nose, and the nose (near the Ring a hold flies the nose: no mark for it)
+     if (shown && !push && ctx.VIEWS[ctx.state.view] !== 'from the Ring') {
+diff --git a/flight/orbit/web/test/fd-goal.test.mjs b/flight/orbit/web/test/fd-goal.test.mjs
+index 59ad38e5..58e5197d 100644
+--- a/flight/orbit/web/test/fd-goal.test.mjs
++++ b/flight/orbit/web/test/fd-goal.test.mjs
+@@ -40,7 +40,7 @@ test('the key goes round every goal, and each has a name and words', () => {
+ });
+ 
+ const flight = (over = {}) => ({ auto: 0, sas: 0, crashed: 0, fdValid: 1, fdPhase: FD_PH.ascent, fdThrottle: 1, fdGear: 0, gear: 0, window: 0, ringRange: 662000, ...over });
+-const said = (over = {}) => ({ goal: GOAL.dock, leg: LEG.climb, no: 0, arrived: 0, act: 0, hand: 0, reach: 1, marginKg: 4000, orbitKg: 4388, instead: 0, hold: 0, pushX: 0, pushY: 0, pushZ: 0, dvX: 0, dvY: 0, dvZ: 0, closeWant: 0, closing: 0, toGo: 0, ...over });
++const said = (over = {}) => ({ goal: GOAL.dock, leg: LEG.climb, no: 0, arrived: 0, act: 0, hand: 0, reach: 1, marginKg: 4000, orbitKg: 4388, instead: 0, toPitch: 0, toHdg: 0, toBank: 0, toThrottle: 0, yaw: 0, hold: 0, pushX: 0, pushY: 0, pushZ: 0, dvX: 0, dvY: 0, dvZ: 0, closeWant: 0, closing: 0, toGo: 0, ...over });
+ 
+ test('no goal said, or only flying: no line', () => {
+   assert.equal(goalLine(flight(), said({ goal: GOAL.crew })), null);
+@@ -53,6 +53,8 @@ test('with a goal said there is always a line: a cue, an act, a wait, or why not
+   assert.match(climb.next, /ASCENT.*bars.*caret \(100 %\)/);
+   assert.equal(climb.tone, 'cue');
+   assert.match(goalLine(flight({ fdGear: 1 }), said()).next, /gear down \(G\)/);
++  assert.match(goalLine(flight({ fdPhase: FD_PH.roll }), said({ yaw: -0.4 })).next, /rudder left \(Q\)/);
++  assert.doesNotMatch(goalLine(flight({ fdPhase: FD_PH.roll }), said({ yaw: 0.1 })).next, /rudder/);
+   assert.match(goalLine(flight({ fdValid: 0 }), said({ leg: LEG.rendezvous, no: NO.wayYet })).next, /no way from here yet: the Ring is 662 km off/);
+   assert.equal(goalLine(flight({ fdValid: 0 }), said({ leg: LEG.rendezvous, no: NO.wayYet })).tone, 'no');
+   assert.match(goalLine(flight({ fdValid: 0 }), said({ goal: GOAL.home, leg: LEG.letGo, no: NO.act, act: ACT.letGo })).next, /let go of the port: P/);

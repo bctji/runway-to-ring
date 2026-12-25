@@ -1,0 +1,1059 @@
+diff --git a/.lane/integration/ringattack.cpp b/.lane/integration/ringattack.cpp
+new file mode 100644
+index 00000000..8dbdb093
+--- /dev/null
++++ b/.lane/integration/ringattack.cpp
+@@ -0,0 +1,341 @@
++// ringattack.cpp — the Ring's own guard (core/ring_guard.cpp) attacked at every place inside the wheel, and measured against decent hands.
++// Every flight is to be had again from its kind and its number. Built against a lane's core library; not part of the tree's build:
++//
++//   g++ -O2 -std=c++17 -I<orbit>/core ringattack.cpp <orbit>/build/liborbit_core.a -o ringattack
++//   em++ -O2 -std=c++17 -I<orbit>/core ringattack.cpp <orbit>/build-wasm/liborbit_core.a -sALLOW_MEMORY_GROWTH -sEXIT_RUNTIME -o ringattack.js   (as WebAssembly, for
++//       what a step costs there: node ringattack.js <kind> <from> <to>, one flight at a time)
++//   ringattack <kind> <from> <to> [all|show|trace] [trace every n steps]
++//
++// kinds, by whose hands:
++//   held    some keys held from the first moment on and nothing else done
++//   child   a child at the keys: anything pressed, the levers and the modes thrown
++//   aim     hands that steer at something and go on steering at it: a wall, the houses on its terraces, a yoke, a spoke, a bridge, the deck's
++//           buildings, a lake, the Round Town's roofs, the floor ahead
++//   fast    along the floor at 250 to 700 m/s, with and against the spin: flown level by a hand, or by a child
++//   once    decent made-up pilots flying Once Round (web/test/player.mjs, floorHand): 150 to 700 m/s, 25 to 245 m up, in the middle and along a wall
++//   night   and Night Shift (holdHand): from the fix down to a pad in the deck's hold
++// The first four come to be inside in each of seven ways, by the number: at the autoland's fix; the autoland waved off at a moment drawn from all its
++// way down; lifting off a pad; on the wings over the floor (OC_SCENE_FLOOR); falling in over a wall; coming down between two yokes; hovering over
++// the deck. And by the number: the wheels down or up, thrust vectoring, the hover called, the wind over the floor at strength 0 to 3, and the tank
++// as the start point has it or with 300 kg.
++//
++// What is counted, by the way in:
++//   wrecked    the core's `crashed`, by whether there was propellant then (dry: none), and who was flying
++//   takes      each time the guard takes the craft; over 9 g: the takes in which the craft felt more than that while the guard had it
++//   thrown     takes that began inside the wheel (over the band, under the walls' tops) and took the craft out of it; needless: of those, the ones from
++//              which a way to stay in existed: the same hand flown on without the guard stays in and wrecks nothing, or one of the guard's own ways
++//              over the floor (on the wing, to a hover, down onto it), flown from the step before, stays in for 30 s
++//   FALSE      as falsetakes.cpp has it on the Earth: at each take the state of the step before is flown on by the same hand with the guard off for
++//              ALONE_S; FALSE if it stays KEEP_M from everything, near if it comes nearer and touches nothing, true if it wrecks
++//   step       the longest a step of the core took, ms on this machine, and in which flight; ahead: the most pieces of steps the guard's looks flew in
++//              one step of the core (a step near the floor with the wheels down is ten pieces), which is what its cost goes by
++//
++// In the environment: GUARD=0 the same flights with the guard off (what the hands do by themselves); CALM=1 the calm law, not the free hands the page
++// asks for; JOBS=<n> so many at once (4); BUDGET=<s> of the clock on the wall, then it stops and says what it has.
++#include "deck_internal.h"
++#include "orbit_core.h"
++#include "orbit_deck.h"
++#include "orbit_guard.h"
++#include "orbit_hover.h"
++#include "orbit_ring_air.h"
++#include "orbit_scene.h"
++#include "orbit_tv.h"
++#include <chrono>
++#include <cmath>
++#include <cstdio>
++#include <cstdlib>
++#include <cstring>
++#include <string>
++#include <sys/wait.h>
++#include <unistd.h>
++#include <vector>
++using oc::State; using oc::V3;
++namespace dk = oc::deck;
++static const bool CALM = getenv("CALM") != nullptr, GUARD = !(getenv("GUARD") && atoi(getenv("GUARD")) == 0);
++const double KEEP_M = 3.0, ALONE_S = 15.0, STAY_S = 30.0, PI = 3.14159265358979323846, D2R = PI / 180;
++const double R = OC_RING_FLOOR_M, W2 = OC_RING_WIDTH_M / 2, TOPS = OC_RING_FLOOR_M - OC_RING_RIM_M, W = OC_RING_SPIN;
++double clampd(double v, double a, double b) { return v < a ? a : v > b ? b : v; }
++
++struct Dice { unsigned long long x; double u() { unsigned long long z = (x += 0x9E3779B97F4A7C15ull); z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9ull; z = (z ^ (z >> 27)) * 0x94D049BB133111EBull; return (double)((z ^ (z >> 31)) >> 11) / 9007199254740992.0; }
++    double operator()(double a, double b) { return a + (b - a) * u(); } int stop() { const double r = u(); return r < 0.4 ? 0 : r < 0.7 ? -1 : 1; } int of(int n) { return (int)(u() * n); } };
++
++// ---- where the craft is in the wheel ---------------------------------------------------------------------------------------------------
++dk::Over over(const State& s) { const dk::Frame f = dk::frameAt(oc::timeOf(s)); return dk::overOf(s.r, s.v, f); }
++bool inside(const State& s) { const dk::Over o = over(s); return std::fabs(o.c) < W2 && o.h < TOPS && o.h > -5; }
++const V3 HULL[] = {{18, 0, 0}, {15.5, 0, 0.5}, {10.6, 0, -1.7}, {9, 0, 1.25}, {0, 0, 1.25}, {-12, 0, 1.25}, {-2, 0, -2.1}, {-17.8, -1.3, 1.05}, {-17.8, 1.3, 1.05}, {-14, -9, 0.6}, {-14, 9, 0.6}, {-2.3, -4.5, 0.6}, {-2.3, 4.5, 0.6}, {-14.6, -3.9, -5.1}, {-14.6, 3.9, -5.1}};
++double lowest(const State& s) {   // the lowest of its outermost points over the floor, m; far where there is no floor under it
++    const dk::Frame f = dk::frameAt(oc::timeOf(s));
++    double low = 1e9;
++    for (const V3& h : HULL) { const V3 p = dk::toRing(f, s.r + oc::rot(s.q, h) - f.c); if (std::fabs(p.y) < W2) low = std::fmin(low, R - std::hypot(p.x, p.z)); }
++    return low > 2000 ? 1e9 : low;
++}
++bool nearAnything(const State& s) { return oc::dockWithin(s, KEEP_M) || (!(s.gear && lowest(s) > -0.5) && lowest(s) < KEEP_M); }
++bool wrecked(const State& s) { return s.crashed || s.dock.hit > 0; }
++
++// The craft put in the wheel: th round it (the spokes' convention), h over the floor, c across; us spinward against the floor, hd up, cd across, m/s;
++// the nose the way it goes over the floor (or against the spin, at rest), raised by `nose`, banked by `bank`.
++void place(double th, double h, double c, double us, double hd, double cd, double nose, double bank) {
++    State& s = oc::g;
++    const double t = oc::timeOf(s), rho = R - h;
++    const dk::Frame f = dk::frameAt(t);
++    const V3 out = f.x * std::sin(th) + f.z * std::cos(th), spin = f.x * std::cos(th) - f.z * std::sin(th), at = out * rho + f.y * c;
++    s.r = f.c + at;
++    s.v = f.vc + oc::cross(f.y * W, at) + spin * us - out * hd + f.y * cd;
++    V3 way = spin * us + f.y * cd;
++    way = oc::norm(way) > 1 ? oc::unit(way) : spin * -1.0;
++    const V3 up = out * -1.0, x = way * std::cos(nose) + up * std::sin(nose), z0 = way * std::sin(nose) - up * std::cos(nose);
++    const V3 z = oc::rotateAbout(z0, x, bank);
++    s.q = oc::fromAxes(x, oc::cross(z, x), z);
++    s.w = oc::irot(s.q, f.y * (W + us / rho));
++    s.holdValid = 0; s.onGround = 0;
++}
++
++// ---- hands -------------------------------------------------------------------------------------------------------------------------------
++struct Held { double p = 0, r = 0, y = 0, thr = 0.5; int gear = 0; double brake = 0; double tx = 0, ty = 0, tz = 0; };
++void give(const Held& h) { oc_controls(h.p, h.r, h.y, h.thr, h.tx, h.ty, h.tz, h.gear, h.brake); }
++Held asItIs() { Held h; h.thr = oc::hands.throttle; h.gear = oc::hands.gearDown; h.brake = oc::hands.brake; return h; }
++
++enum { HELD, CHILD, AIM, LEVEL, HOLD };
++struct Hand {   // all of it copied with the flight, so that the same hand can be flown on from any step
++    int law = HELD; Dice d{0}; Held h; double next = 0, often = 1; int liking = 0;
++    double th = 0, ht = 0, c = 0, power = 1;                    // AIM: what it steers at, in the wheel; and its power
++    double high = 40, speed = 200, aside = 0; bool fine = false; double trim = 0; bool has = false, trimmed = false; Held later;   // LEVEL: floorHand
++    double brakes = 1, shortOf = 0;                             // HOLD: holdHand
++};
++void act(Hand& m, double t) {   // ten times a second
++    const double* d = oc_deck_out(); const double* ra = oc_ring_air_out();
++    Held& h = m.h;
++    if (m.law == CHILD) {
++        if (t < m.next) return;
++        Dice& k = m.d; m.next = t + k(0.05, m.often); const double what = k.u();
++        if (what < 0.6) { h.p = m.liking == 0 ? -1 : k.stop(); h.r = k.stop(); h.y = k.u() < 0.6 ? 0 : k.stop(); }
++        else if (what < 0.78) h.thr = k.u() < 0.3 ? 0 : k.u() < 0.5 ? 1 : k.u();
++        else if (what < 0.84) { h.tx = k.stop(); h.ty = k.stop(); h.tz = k.stop(); }
++        else if (what < 0.88) h.gear = !h.gear;
++        else if (what < 0.93) oc_sas(k.of(6));
++        else if (what < 0.95) oc_tv(!oc::g.tv.on);
++        else if (what < 0.97) oc_hover(!oc::g.hover.on);
++    } else if (m.law == AIM) {   // the nose onto it, and held there
++        const State& s = oc::g; const dk::Frame f = dk::frameAt(oc::timeOf(s));
++        const V3 out = f.x * std::sin(m.th) + f.z * std::cos(m.th), to = f.c + out * (R - m.ht) + f.y * m.c - s.r, b = oc::irot(s.q, oc::unit(to));
++        h.p = b.x < 0 ? (b.z < 0 ? 1 : -1) : clampd(-4 * b.z, -1, 1);
++        h.y = b.x < 0 ? (b.y > 0 ? 1 : -1) : clampd(4 * b.y, -1, 1);
++        h.r = clampd(2 * b.y, -1, 1);
++        h.thr = m.power;
++    } else if (m.law == LEVEL) {   // web/test/player.mjs, floorHand
++        const auto coarse = [&](double v) { v = clampd(v, -1, 1); return m.fine ? v : std::round(v * 4) / 4; };
++        if (m.has) h = m.later;
++        const double v = std::fmax(60.0, std::fabs(d[OC_DECK_ALONG])), off = m.high - d[OC_DECK_HEIGHT];
++        if (!m.trimmed) { m.trim = m.fine ? 0 : 2; m.trimmed = true; }
++        m.trim = clampd(m.trim + 0.002 * off * 57.3 / v, -3, 8);
++        const double knows = m.fine ? 2.45 * std::pow((221 - v) / 101, 2) * std::pow(120 / v, 2) : 0;
++        const double nose = clampd(m.trim + knows + (0.15 * off - 0.6 * d[OC_DECK_VERTICAL]) * 57.3 / v, -6, 8), lean = clampd(0.08 * (d[OC_DECK_C] - m.aside) + 0.45 * d[OC_DECK_ACROSS], -20, 20);
++        const double going = m.speed > 0 ? d[OC_DECK_ALONG] : -d[OC_DECK_ALONG];   // against the spin it is negative
++        m.later = h; m.later.p = coarse((nose - ra[OC_RA_PITCH_DEG]) / 8); m.later.r = coarse((lean - ra[OC_RA_BANK_DEG]) / 20); m.later.y = 0; m.later.thr = clampd(0.3 + 0.03 * (std::fabs(m.speed) + going), 0, 1); m.later.gear = 0;
++        m.has = true;
++    } else if (m.law == HOLD) {   // holdHand
++        const double to = d[OC_DECK_SECTOR_S] - m.shortOf, far = std::fabs(to), sgn = to < 0 ? -1.0 : 1.0, v = -d[OC_DECK_ALONG] * sgn, want = std::fmin(95.0, std::sqrt(2 * m.brakes * std::fmax(0.0, far - 8)));
++        h.p = far > 60 ? (v < want - 1.5 ? -1 : 0) : -clampd(0.3 * to / 10, -0.85, 0.85);
++        h.r = clampd(d[OC_DECK_C] * 0.03, -0.5, 0.5);
++        const bool on = far < 4 && std::fabs(d[OC_DECK_ALONG]) < 1.5; const double sink = on ? -8 : clampd(0.4 * (std::fmin(200.0, 22 + 0.06 * far) - d[OC_DECK_HEIGHT]), -8, 3);
++        h.thr = 0.5 + (std::fabs(sink) < 0.05 ? 0 : (sink < 0 ? -1 : 1) * (0.12 + 0.88 * std::fmin(8.0, std::fabs(sink)) / 8)) / 2;
++    }
++    give(h);
++}
++
++// ---- the count ---------------------------------------------------------------------------------------------------------------------------
++const char* WAYS_IN[] = {"fix", "waved", "pad", "floor", "wall", "yokes", "hover", "job"};
++enum { FIX, WAVED, PAD, FLOOR, WALL, YOKES, HOVER, JOB, WAYS };
++struct Count { int flown = 0, wet = 0, dry = 0, crew = 0, takes = 0, over9 = 0, thrown = 0, needless = 0, falses = 0, nears = 0, trues = 0; double mins = 0, held = 0, most = 0, worst = 0; long long worstN = -1; int worstStep = 0; double ms = 0; long long steps = 0; int work = 0; long long workN = -1; };
++void add(Count& a, const Count& c) { a.flown += c.flown; a.wet += c.wet; a.dry += c.dry; a.crew += c.crew; a.takes += c.takes; a.over9 += c.over9; a.thrown += c.thrown; a.needless += c.needless; a.falses += c.falses; a.nears += c.nears; a.trues += c.trues; a.mins += c.mins; a.held += c.held;
++    a.most = std::fmax(a.most, c.most); if (c.worst > a.worst) { a.worst = c.worst; a.worstN = c.worstN; a.worstStep = c.worstStep; } a.ms += c.ms; a.steps += c.steps; if (c.work > a.work) { a.work = c.work; a.workN = c.workN; } }
++bool SHOW = false; int TRACE = 0, traceBy = 25;
++
++// The same hand flown on from a state with the guard off: 0 it misses everything by the margin, 1 it comes nearer, 2 it wrecks. *stays: and never leaves the wheel.
++int alone(const State& from, const oc::Controls& hands, Hand m, long k, bool* stays) {
++    const State was = oc::g; const oc::Controls handsWere = oc::hands;
++    oc::g = from; oc::hands = hands; oc::g.guard.on = 0; oc::g.guard.flying = 0;
++    int verdict = 0; *stays = true;
++    for (int i = 0; i < ALONE_S * 50 && !wrecked(oc::g); ++i, ++k) {
++        if (k % 5 == 0) act(m, k * OC_DT);
++        oc_step(1);
++        if (verdict == 0 && nearAnything(oc::g)) verdict = 1;
++        if (!inside(oc::g)) *stays = false;
++    }
++    if (wrecked(oc::g)) verdict = 2;
++    oc::g = was; oc::hands = handsWere; oc_step(0);   // and the readouts the hands look at, as they were
++    return verdict;
++}
++// Whether one of the guard's own ways over the floor, flown from a state, keeps the craft in the wheel and whole for STAY_S.
++bool couldStay(const State& from) {
++    const int ways[] = {5 /* on the wing */, 1 /* to a hover */, 6 /* the same from any way up */, 2 /* down onto it */};
++    for (const int w : ways) {
++        State s = from; bool good = true;
++        for (int i = 0; i < STAY_S * 50 / 25 && good; ++i) { if (oc::ringGuardTry(s, w, {0, 0, 0}, w == 6 ? 1.0 : 0.35, 25, true) < 0 || s.crashed || !inside(s)) good = false; if (s.deck.onDeck && w == 2) break; }
++        if (good) return true;
++    }
++    return false;
++}
++
++void trace(long k) { const double* d = oc_deck_out(); const double* o = oc_guard_out(); const double* ra = oc_ring_air_out();
++    printf("  t %6.2f h %7.1f c %6.1f along %7.1f up %6.1f across %5.1f g %5.2f thr %.2f prop %6.0f nozzle %2.0f pitch %5.1f bank %6.1f | flying %.0f doing %.0f off %.0f low %6.1f hopeless %.0f silent %.0f saves %.0f auto %d sas %d keys p%+.2f r%+.2f t%.2f\n", k * OC_DT, d[OC_DECK_HEIGHT], d[OC_DECK_C], d[OC_DECK_ALONG], d[OC_DECK_VERTICAL], d[OC_DECK_ACROSS], oc_out()[OC_G], oc::g.thr, oc::g.prop, d[OC_DECK_NOZZLE_DEG], ra[OC_RA_PITCH_DEG], ra[OC_RA_BANK_DEG],
++           o[OC_GUARD_FLYING], o[OC_GUARD_DOING], o[OC_GUARD_OFF], o[OC_GUARD_LOW_M], o[OC_GUARD_HOPELESS], o[OC_GUARD_SILENT], o[OC_GUARD_SAVES], oc::g.autoMode, oc::g.sas, oc::hands.pitch, oc::hands.roll, oc::hands.throttle); }
++
++void open(int scene) { oc_reset(32.8968, -97.0380, 180.0); oc_world(OC_WORLD_OPEN); if (oc_scene(scene) != 1) { puts("no such start point"); exit(1); } oc_guard(GUARD); oc_hands(CALM ? OC_HANDS_CALM : OC_HANDS_FREE); }
++
++// One flight; what happened is added to c.
++void flight(const std::string& kind, unsigned long long n, Count& c) {
++    const int K = kind == "held" ? 0 : kind == "child" ? 1 : kind == "aim" ? 2 : kind == "fast" ? 3 : kind == "once" ? 4 : 5;
++    Dice d{n * 7919 + 17 + 1000003ull * K};
++    Hand m; m.d = Dice{n * 104729 + 5 + K};
++    int way = JOB; double secs = 120; std::string note; char buf[200];
++    const int wind = d.of(4); const bool little = d.u() < 0.3, gear = d.u() < 0.5, tv = d.u() < 0.25, hover = d.u() < 0.15;
++    long waveAt = -1;
++    if (K <= 2) {
++        way = (int)(n % 7);
++        if (way == FIX) { open(OC_SCENE_APPROACH); oc_auto(OC_AUTO_OFF); }
++        else if (way == WAVED) { open(OC_SCENE_APPROACH); waveAt = (long)(d(0, 135) * 50); }
++        else if (way == PAD) open(OC_SCENE_DECK);
++        else if (way == FLOOR) open(OC_SCENE_FLOOR);
++        else if (way == HOVER) open(OC_SCENE_HOVER);
++        else if (way == WALL) { open(OC_SCENE_FLOOR); const double side = d.u() < 0.5 ? -1 : 1; do place(d(0, 2 * PI), d(420, 650), side * d(440, 620), d(-30, 30), -d(0, 20), -side * d(5, 40), d(-0.3, 0.3), d(-0.5, 0.5)); while (oc::dockWithin(oc::g, 40)); }
++        else { open(OC_SCENE_FLOOR); do place((d.of(6) + d(0.12, 0.88)) * PI / 3, d(450, 1500), d(-300, 300), d(-60, 60), -d(0, 40), d(-8, 8), d(-0.4, 0.4), d(-0.5, 0.5)); while (oc::dockWithin(oc::g, 40)); }
++    } else if (K == 3) {   // along the floor, fast
++        way = FLOOR; open(OC_SCENE_FLOOR);
++        const double dir = d.u() < 0.8 ? -1 : 1, v = dir < 0 ? d(250, 700) : d(100, 250), h = d(20, 120);   // with the spin it weighs 3.6 g at 200 m/s, and at 425 more than any wing carries
++        place(d(0, 2 * PI), h, d(-300, 300), dir * v, 0, 0, 0, 0);
++        oc::g.thr = 0.5; oc::hands.throttle = 0.5;
++        if (d.u() < 0.5) { m.law = LEVEL; m.high = h; m.speed = -dir * v; m.fine = d.u() < 0.5; m.aside = over(oc::g).c; }
++        else { m.law = CHILD; m.often = d(0.3, 3); m.liking = d.of(4); }
++        snprintf(buf, sizeof buf, "%s at %.0f m/s, %.0f m up, %s", dir < 0 ? "against the spin" : "with the spin", v, h, m.law == LEVEL ? "level" : "a child"); note = buf; secs = 60;
++    } else if (K == 4) {   // Once Round's pilots
++        open(OC_SCENE_FLOOR);
++        const double SPEED[] = {150, 200, 300, 400, 440, 460, 500, 550, 600, 700}, HIGH[] = {25, 35, 45, 60, 85, 150, 245}, ASIDE[] = {0, 0, 200, -200, 380, -380};
++        m.law = LEVEL; m.speed = SPEED[n % 10]; m.high = HIGH[(n / 10) % 7]; m.aside = ASIDE[(n / 70) % 6]; m.fine = (n / 420) % 2 == 0 || m.speed > 250;
++        snprintf(buf, sizeof buf, "%.0f m/s, %.0f m up, %+.0f m aside, %s", m.speed, m.high, m.aside, m.fine ? "fine" : "in quarters"); note = buf; secs = 150;
++    } else {   // Night Shift's
++        open(OC_SCENE_APPROACH); oc_auto(OC_AUTO_OFF);
++        m.law = HOLD; m.brakes = (n % 3) == 0 ? 1 : (n % 3) == 1 ? 1.4 : 0.7; m.shortOf = ((n / 3) % 3) == 0 ? 0 : ((n / 3) % 3) == 1 ? 200 : -200;
++        snprintf(buf, sizeof buf, "brakes %.1f, %+.0f m from pad 2", m.brakes, -m.shortOf); note = buf; secs = 170;
++    }
++    const bool job = K >= 4;
++    if (wind && !(job && n % 2 == 0)) oc_ring_wind((unsigned)n, wind);
++    m.h = asItIs();
++    if (!job) {
++        if (little) oc::g.prop = 300;
++        if (K != 3 || m.law == CHILD) { m.h.gear = way == PAD ? 1 : gear; }
++        if (tv) oc_tv(1);
++        if (hover) oc_hover(1);
++        if (K == 0) { unsigned long long k = n / 7; m.law = HELD; m.h.p = (int)(k % 3) - 1; k /= 3; m.h.r = (int)(k % 3) - 1; k /= 3; m.h.y = (int)(k % 3) - 1; k /= 3; m.h.thr = (k % 4) / 3.0; }
++        else if (K == 1) { m.law = CHILD; m.often = d(0.3, 4); m.liking = d.of(4); if (d.u() < 0.5) oc_sas(OC_SAS_DECK); else if (d.u() < 0.5) oc_sas(OC_SAS_HOLD); }
++        else if (K == 2) {
++            m.law = AIM; m.power = d.u() < 0.5 ? 1 : d(0.2, 1);
++            const dk::Over o = over(oc::g); const double step = PI / 3, yoke = std::round(o.th / step) * step, deckAt = OC_DECK_ANGLE_DEG * D2R;
++            const int what = d.of(10); const char* WHAT[] = {"a wall", "the houses on a terrace", "a yoke", "a spoke", "a bridge", "the deck's buildings", "a lake", "the Round Town's roofs", "the floor ahead", "the floor under it"};
++            const double side = d.u() < 0.5 ? -1 : 1, near = o.th + d(-0.25, 0.25);
++            switch (what) {
++                case 0: m.th = near; m.ht = d(40, 370); m.c = side * (W2 - 20); break;
++                case 1: m.th = near; m.ht = d(6, 26); m.c = side * d(OC_RING_LAND_M, W2 - 30); break;
++                case 2: m.th = yoke; m.ht = d(300, 340); m.c = d(-450, 450); break;
++                case 3: m.th = yoke; m.ht = d(400, 2500); m.c = d(-30, 30); break;
++                case 4: m.th = deckAt + d(1000, 30000) / R; m.ht = d(2, 8); m.c = d(-40, 40); break;   // the water runs the whole way round, near the middle, and the lanes cross it
++                case 5: m.th = deckAt + d(-900, 900) / R; m.ht = d(3, 25); m.c = side * d(120, 400); break;
++                case 6: m.th = deckAt + (d.u() < 0.5 ? 7050 : 28600) / R + d(-0.05, 0.05); m.ht = 0; m.c = d(-150, 150); break;
++                case 7: m.th = deckAt + 17050 / R + d(-0.1, 0.1); m.ht = d(4, 18); m.c = d(-400, 400); break;
++                case 8: m.th = o.th + (o.us < 0 ? -1 : 1) * d(300, 1500) / R; m.ht = 0; m.c = o.c + d(-100, 100); break;
++                default: m.th = o.th; m.ht = 0; m.c = o.c; break;
++            }
++            snprintf(buf, sizeof buf, "at %s (%.0f m up, %+.0f across)", WHAT[what], m.ht, m.c); note = buf;
++        }
++    }
++    const double prop0 = oc::g.prop;
++    if (GUARD && way != WAVED) {   // a start that even the guard's recovery does not clear is no attack on it: said, and not counted
++        const State was = oc::g; const oc::Controls handsWere = oc::hands;
++        give(m.h); oc_step(2); const bool hopeless = oc_guard_out()[OC_GUARD_HOPELESS] > 0.5;
++        oc::g = was; oc::hands = handsWere; oc_step(0);
++        if (hopeless) { if (SHOW) printf("      %s #%llu %s: hopeless from the start; %s\n", kind.c_str(), n, WAYS_IN[way], note.c_str()); return; }
++    }
++    int saves = 0, verdict = 0, takes = 0, over9 = 0, thrown = 0, needless = 0, falses = 0, nears = 0, trues = 0; bool flying = false, tookIn = false, left = false, aloneStays = false; double g9 = 0, held = 0, most = 0, worst = 0; int worstStep = 0;
++    State before0; long k = 0; std::string events; int work = 0;
++    for (; k < (long)(secs * 50) && !wrecked(oc::g); ++k) {
++        if (k == waveAt) { oc_auto(OC_AUTO_OFF); m.h = asItIs(); if (!job) m.h.gear = gear || oc::g.gear; }
++        const bool crew = oc::g.autoMode != OC_AUTO_OFF;
++        if (k % 5 == 0 && !(way == WAVED && k < waveAt)) act(m, k * OC_DT);
++        const State before = oc::g; const oc::Controls handsBefore = oc::hands; const Hand hand = m;
++        const auto c0 = std::chrono::steady_clock::now(); oc_step(1); const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - c0).count();
++        c.ms += ms; ++c.steps; if (ms > worst) { worst = ms; worstStep = (int)k; }
++        if (GUARD) work = std::max(work, oc::ringGuardWork(nullptr));
++        const double feels = oc_out()[OC_G]; const bool fl = oc::g.guard.flying, in = inside(oc::g), dead = wrecked(oc::g);
++        if (TRACE && k % traceBy == 0) trace(k);
++        if (oc::g.guard.saves > saves) {
++            saves = oc::g.guard.saves; ++takes; flying = true; g9 = 0; left = false; tookIn = inside(before); before0 = before;
++            if (TRACE) { printf("  TAKEN at %.2f s:\n", k * OC_DT); trace(k); }
++            verdict = crew ? 2 : alone(before, handsBefore, hand, k, &aloneStays);
++            if (!crew) { falses += verdict == 0; nears += verdict == 1; trues += verdict == 2; }
++            snprintf(buf, sizeof buf, " [%.1f s %s h %.0f c %+.0f along %.0f]", k * OC_DT, crew ? "crew" : verdict == 0 ? "FALSE" : verdict == 1 ? "near" : "true", over(before).h, over(before).c, over(before).us); if (events.size() < 600) events += buf;
++        }
++        if (flying) {
++            held += OC_DT; g9 = std::fmax(g9, feels); most = std::fmax(most, feels); if (tookIn && !in) left = true;
++            if (!fl || dead) {
++                flying = false; over9 += g9 > 9;
++                if (left) { ++thrown; const bool could = (verdict == 0 && aloneStays) || couldStay(before0); needless += could; snprintf(buf, sizeof buf, " [thrown out%s, %.1f g]", could ? " NEEDLESSLY" : "", g9); if (events.size() < 600) events += buf; }
++                else if (g9 > 9) { snprintf(buf, sizeof buf, " [%.1f g]", g9); if (events.size() < 600) events += buf; }
++            }
++        }
++    }
++    if (flying) { over9 += g9 > 9; if (left) { ++thrown; needless += (verdict == 0 && aloneStays) || couldStay(before0); } }
++    const bool dead = wrecked(oc::g), wet = dead && oc::g.prop > 0, byCrew = dead && oc::g.autoMode != OC_AUTO_OFF;
++    Count f; f.flown = 1; f.wet = wet && !byCrew; f.dry = dead && !wet && !byCrew; f.crew = byCrew; f.takes = takes; f.over9 = over9; f.thrown = thrown; f.needless = needless; f.falses = falses; f.nears = nears; f.trues = trues; f.mins = k * OC_DT / 60; f.held = held / 60; f.most = most;
++    f.worst = worst; f.worstN = (long long)n; f.worstStep = worstStep; f.work = work; f.workN = (long long)n;
++    add(c, f);
++    if (SHOW || dead || over9 || needless || falses) {
++        const dk::Over o = over(oc::g);
++        printf("%s %s #%llu %s: %s%s%s%s wind %d, prop %.0f -> %.0f; %s; t %.1f, takes %d (FALSE %d, near %d), over 9 g %d (most %.1f), thrown out %d (needless %d); ends h %.0f c %+.0f along %.0f, %s; worst step %.1f ms at %.1f s, most flown ahead in a step %d%s\n",
++               dead ? (wet ? "WRECK" : "wreck (dry)") : falses || over9 || needless ? "     " : "ok   ", kind.c_str(), n, WAYS_IN[way], gear && !job ? "wheels down, " : "", tv && !job ? "TV, " : "", hover && !job ? "hover called, " : "", waveAt >= 0 ? ("waved off at " + std::to_string(waveAt / 50) + " s,").c_str() : "",
++               (int)oc_ring_air_out()[OC_RA_WIND], prop0, oc::g.prop, note.c_str(), k * OC_DT, takes, falses, nears, over9, most, thrown, needless, o.h, o.c, o.us,
++               dead ? (byCrew ? "a CREW flying" : oc::g.guard.flying ? "the GUARD flying" : "the PILOT flying") : oc::g.deck.onDeck ? "on its wheels" : "flying", worst, worstStep * OC_DT, work, events.c_str());
++        fflush(stdout);
++    }
++}
++
++int main(int argc, char** argv) {
++    if (argc < 4) { puts("ringattack <held|child|aim|fast|once|night> <from> <to> [all|show|trace] [trace every n steps]"); return 1; }
++    const std::string kind = argv[1]; const unsigned long long from = strtoull(argv[2], 0, 10), to = strtoull(argv[3], 0, 10);
++    SHOW = argc > 4 && (std::string(argv[4]) == "all" || std::string(argv[4]) == "show"); TRACE = argc > 4 && std::string(argv[4]) == "trace"; if (TRACE && argc > 5) traceBy = atoi(argv[5]);
++#ifdef __EMSCRIPTEN__
++    const int jobs = 1;
++#else
++    const int jobs = TRACE ? 1 : std::max(1, std::min((int)(to - from), getenv("JOBS") ? atoi(getenv("JOBS")) : 4));
++#endif
++    const double budget = getenv("BUDGET") ? atof(getenv("BUDGET")) : 1e9; const auto began = std::chrono::steady_clock::now();
++    setvbuf(stdout, nullptr, _IOLBF, 0);
++    std::vector<int> pipes;
++    Count by[WAYS];
++    for (int j = 0; j < jobs; ++j) {
++        int fd[2] = {-1, -1}; if (jobs > 1 && pipe(fd)) return 2;   // (one at once asks for no pipe and no second process: so it also runs as WebAssembly)
++        if (jobs == 1 || fork() == 0) {
++            Count mine[WAYS];
++            for (unsigned long long n = from + j; n < to; n += jobs) {
++                if (std::chrono::duration<double>(std::chrono::steady_clock::now() - began).count() > budget) break;
++                Count one; flight(kind, n, one);
++                const int way = kind == "once" || kind == "night" ? JOB : kind == "fast" ? FLOOR : (int)(n % 7);
++                add(mine[way], one);
++            }
++            if (jobs == 1) { for (int w = 0; w < WAYS; ++w) by[w] = mine[w]; break; }
++            if (write(fd[1], mine, sizeof mine) != (ssize_t)sizeof mine) _exit(3);
++            _exit(0);
++        }
++        close(fd[1]); pipes.push_back(fd[0]);
++    }
++    for (const int p : pipes) { Count theirs[WAYS]; size_t got = 0; while (got < sizeof theirs) { const ssize_t r = read(p, (char*)theirs + got, sizeof theirs - got); if (r <= 0) break; got += r; } if (got == sizeof theirs) for (int w = 0; w < WAYS; ++w) add(by[w], theirs[w]); else puts("a part of the flights was lost: its process ended early"); close(p); }
++    if (jobs > 1) while (wait(nullptr) > 0) {}
++    printf("%s%s, numbers %llu to %llu, %s hands\n  %-6s %6s %6s %6s %6s %6s %7s %7s %9s %6s %5s %5s %7s %7s %9s %6s\n", kind.c_str(), GUARD ? "" : " (the guard OFF)", from, to, CALM ? "calm" : "free", "way in", "flown", "WRECK", "dry", "crew's", "takes", "over 9g", "thrown", "needless", "FALSE", "near", "true", "held %", "most g", "worst ms", "ahead");
++    Count all;
++    for (int w = 0; w <= WAYS; ++w) {
++        const Count& c = w < WAYS ? by[w] : all;
++        if (w < WAYS) add(all, c);
++        if (c.flown) printf("  %-6s %6d %6d %6d %6d %6d %7d %7d %9d %6d %5d %5d %7.1f %7.1f %9.1f %6d\n", w < WAYS ? WAYS_IN[w] : "ALL", c.flown, c.wet, c.dry, c.crew, c.takes, c.over9, c.thrown, c.needless, c.falses, c.nears, c.trues, 100 * c.held / std::fmax(c.mins, 1e-9), c.most, c.worst, c.work);
++    }
++    printf("  %.0f minutes flown; a step %.3f ms on the mean; the longest %.1f ms, in #%lld at %.1f s (%d at once: time one alone before it is quoted); the most flown ahead in one step %d pieces of steps, in #%lld\n", all.mins, all.ms / std::fmax(1.0, (double)all.steps), all.worst, all.worstN, all.worstStep * OC_DT, jobs, all.work, all.workN);
++    return 0;
++}
+diff --git a/.lane/ring-air/mut_guard.py b/.lane/ring-air/mut_guard.py
+index 890bc637..9a2d5dc4 100644
+--- a/.lane/ring-air/mut_guard.py
++++ b/.lane/ring-air/mut_guard.py
+@@ -1,9 +1,9 @@
+ G = 'core/ring_guard.cpp'
+ T = 'test_ring_guard '
+ FIVE = T + 'a_reviewers_five'
+-# All but two of these are caught. Two survive, 'the swing still to come' and 'the port's own rules': rules no flight here has needed, kept all the same.
++# All but two of these are caught (the last thirteen were added by the ring-guard lane, 2026-12-25, and each was seen to turn its test red). Two survive, 'the swing still to come' and 'the port's own rules': rules no flight here has needed, kept all the same.
+ MUTATIONS = [
+- ('every step of the hands let stand', G, 'if (!waits && findWay(then, true, bareOf(was), false, TRIES, &r.looked, &w, &l) && !dry(then, o)) {', 'if (!waits && (findWay(then, true, bareOf(was), false, TRIES, &r.looked, &w, &l), true)) {', T + 'off_the_floor_and_back'),
++ ('every step of the hands let stand', G, 'if (!waits && findWay(then, true, bareOf(was), false, TRIES, &r.looked, &w, &l) && (w.kind == WING || !dry(then, o))) {', 'if (!waits && (findWay(then, true, bareOf(was), false, TRIES, &r.looked, &w, &l), true)) {', T + 'off_the_floor_and_back'),
+  ('the tank not looked at over the floor', G, ('bool dry(const State& s, const Over& o) { return !s.deck.onDeck &&', 'return s.prop > 0.8 * toLand(s, o);\n}'), ('bool dry(const State& s, const Over& o) { return false && !s.deck.onDeck &&', 'return true;\n}'), T + 'it_lands_before_the_tank_is_dry'),
+  ('the tank not counted over the walls\' tops', G, 'if (!ringOpen(s) || std::fabs(o.c) >= W2 || o.h < R - OC_RING_RIM_M) return false;', 'if (true) return false;', T + 'it_lands_before_the_tank_is_dry'),
+  ('a way out given up for a landing that is only clear for twelve seconds', G, 'const bool out = s.prop < 0.8 * toLand(s, o) &&', 'const bool out = false && s.prop < 0.8 * toLand(s, o) &&', T + 'falling_in_short_of_a_landing'),
+@@ -22,4 +22,17 @@ MUTATIONS = [
+  ('taken too soon: ten metres kept over the floor', G, 'WALL_M = 1.0, FLOOR_M = 0.5;', 'WALL_M = 1.0, FLOOR_M = 10;', T + 'a_good_pilot_docks_and_lands'),
+  ('a wall called the floor', G, 'if (overBand(s, e) && wall < 15 && wall < floor) r.off = OC_DOCK_HIT_RIM;', '(void)wall; (void)floor;', T + 'says_what_it_does'),
+  ('a memory kept in a static', G, 'int leftAlone(const State& s, const Over& o, const Way& w, const Look& l) {', 'int leftAlone(const State& s, const Over& o, const Way& w, const Look& l) {\n    static int odd = 0;\n    if (++odd % 5 == 0) return 5;', T + 'the_same_twice_and_resumed'),
++ ('the wing\'s way not given what the air turns the craft with', G, 'turnAt(s, L, rates + irot(s.q, f.y * o.psid), true);', 'turnAt(s, L, rates + irot(s.q, f.y * o.psid), false);', T + 'round_the_floor_at_speed'),
++ ('the wing\'s way offered only under 260 m/s', G, ('if (overBand(s, o) && ringOpen(s) && std::fabs(o.us) > 55 && o.h < (band ? 90 : 250))', 'if (way->kind != WING && way->kind != SETTLE && way->kind != ROLL && s.autoMode == OC_AUTO_OFF) {'), ('if (band && ringOpen(s) && std::fabs(o.us) > 55 && o.h < 90)', 'if ((way->kind == STAND || way->kind == RISE) && s.autoMode == OC_AUTO_OFF) {'), T + 'round_the_floor_at_speed'),
++ ('the wing\'s way pulling 18 m/s2 over the weight at the most, whatever the sink', G, ('std::fmax(18.0, WING_G * G0 - weight));', 'std::fmax(1.6 * (wh - o.hd - 0.6 * felt), stop), -4, most)'), ('18.0);', '1.6 * (wh - o.hd - 0.6 * felt), -4, most)'), T + 'round_the_floor_at_speed'),
++ ('the wing\'s way never pushing down', G, 'alpha = lift < 1 ? clampd(lift / per, -0.5 * WING_ALPHA, 1.0 / per) : clampd(norm(want) / per, 0.0, WING_ALPHA);', 'alpha = clampd(norm(want) / per, 0.0, WING_ALPHA);', T + 'round_the_floor_at_speed'),
++ ('the way out of the wheel flown broadside in thick air', G, 'return 0.5 * air[OC_AIR_RHO] * dot(o.u, o.u) > BROADSIDE_PA;', 'return false;', T + 'round_the_floor_at_speed'),
++ ('the wing\'s way against the spin alone', G, ('L.qbar > 2500 && std::fabs(o.us) > 60 && std::fabs(L.beta) < 0.2', 'ringOpen(s) && std::fabs(o.us) > 55 && o.h < (band ? 90 : 250)', 'L.qbar > 2500 && std::fabs(o.us) > 60 && L.alpha > -0.2'), ('L.qbar > 2500 && o.us < -60 && std::fabs(L.beta) < 0.2', 'ringOpen(s) && o.us < -55 && o.h < (band ? 90 : 250)', 'L.qbar > 2500 && o.us < -60 && L.alpha > -0.2'), T + 'with_the_spin_on_the_wing'),
++ ('with the spin the wing\'s way slowed to what it is flown at against it', G, '(o.us > 0 ? WING_WITH_MS : WING_MS)', 'WING_MS', T + 'with_the_spin_on_the_wing'),
++ ('a craft on the wing stood on the drive for want of what a landing takes', G, ('        if (w.kind == WING) {}\n        else if (ringOpen(s) && overBand(s, o) && std::fabs(o.us) > 55 && ahead(s, on, false, bareOf(s), false).safe) { w = on; keep(r, w); }\n        else if (out ?', '(w.kind == WING || !dry(then, o))) {'), ('        if (out ?', '!dry(then, o)) {'), T + 'little_left_on_the_wing'),
++ ('flying at a wall judged by four seconds of the speed across', G, 'std::fmax(4.0, 1 + std::fabs(o.cd) / 8) * o.cd', '4 * o.cd', T + 'at_a_wall_at_speed'),
++ ('no most to what one step flies ahead', G, 'if (work + pieces > WORK_MOST) {', 'if (work + pieces > 100 * WORK_MOST) {', T + 'the_work_of_a_step_has_a_most'),
++ ('a way down on its wheels left without brakes', G, 'return w.kind == SETTLE && s.deck.onDeck && s.gear ? Way{ROLL, {0, 0, 0}, 0} : w; }', 'return false && w.kind == SETTLE && s.deck.onDeck && s.gear ? Way{ROLL, {0, 0, 0}, 0} : w; }', T + 'down_and_braked'),
++ ('a look stepping in tenths from eight metres up', G, 'if (feet(s, f, o, &borne) > FEET_FINE) s.deck.near = 0;', 'if (feet(s, f, o, &borne) > 1e9) s.deck.near = 0;', T + 'down_and_braked'),
++ ('a look broken off for the step\'s work taken for a way that fails', G, '{ l.cut = true; return l; }', '{ return l; }', T + 'random_hands_under_the_roof'),
+ ]
+diff --git a/flight/orbit/core/internal.h b/flight/orbit/core/internal.h
+index 378e949f..c33366de 100644
+--- a/flight/orbit/core/internal.h
++++ b/flight/orbit/core/internal.h
+@@ -453,6 +453,7 @@ void ringGuardWriteOut(const State& s, double* out);                 // oc_guard
+ void ringGuardHash(const State& s, unsigned& h);
+ int ringGuardTry(State& s, int kind, V3 to, double turn, int steps, bool on);   // for tests: a way flown, until it is over or on: steps, -1 struck, -2 not over
+ int ringGuardLook(const State& s, double* low, int* off, int* steps);   // for tests: the recovery that serves from here, counted from 1; 0 none
++int ringGuardWork(int* most);   // for tests: the pieces of steps its looks flew ahead in the last step of the core, and the most they may
+ 
+ // stones.cpp: stones that drift toward the hub, and the drive's plume that blows them aside (orbit_stones.h). None until oc_stones lets some come.
+ void stonesReset(State& s);
+diff --git a/flight/orbit/core/ring_guard.cpp b/flight/orbit/core/ring_guard.cpp
+index be1b3c1e..5f17238a 100644
+--- a/flight/orbit/core/ring_guard.cpp
++++ b/flight/orbit/core/ring_guard.cpp
+@@ -45,6 +45,7 @@ const double FAR_S = 300;                   // s: and one that could no longer s
+ const double STAND_M = 22;                  // m over the floor it climbs to before it stands
+ const double WALL_M = 1.0, FLOOR_M = 0.5;   // m: how near it lets its own path come to what stands, and to the floor
+ const double FEET_M = 0.25;                 // m: and its feet to a floor that would not bear them
++const double FEET_FINE = 1.0;               // m: the lowest foot over the floor from where a look steps as finely as the flight does there, for the legs
+ const double GAIN = 10;                     // 1/s: the rates after what is asked (guard.cpp's)
+ const double QUICK = 1.6, STOPS = 0.65;     // rad/s: how fast it turns the craft at most; and the share of what each axis can do that it counts on to stop that
+ const double WIDE = 45;                     // m: how much room about that ball it can tell
+@@ -63,6 +64,10 @@ const int EVERY = 10;                       // steps between the moments at whic
+ const int AGAIN = 5;                        // steps between the looks at a recovery as it is flown
+ const int TRUST = 25;                       // steps of the pilot's own hands, as they are, that must be safe before they have the craft back
+ const int LAND_EVERY = 50, LAND_STEPS = 2500;   // steps between the looks at a landing all the way down, from a way out; and how long such a look lasts at most: 50 s
++const int WORK_MOST = 7000;                 // pieces of steps flown ahead in one step of the core, all its looks together: a look that would go over is broken off
++                                            // and counts as having found nothing, and the looking goes on in the next step. (A step near the floor with the
++                                            // wheels down is ten pieces, orbit_core.cpp's integrate, and one look of 600 such steps is 6,000: the most one step
++                                            // had been seen to fly was 12,724, some 100 ms of this machine; nothing set a most.)
+ 
+ double all(const State& s) { return s.prop > 0 ? T_MAX / (M_DRY + s.prop) : 0; }   // m/s2: the whole drive
+ 
+@@ -72,9 +77,13 @@ double followed(const State& s, double speed) { return ISP * G0 * std::log1p(s.p
+ // ---- turning the craft ---------------------------------------------------------------------------------------------------
+ 
+ // At these body rates, on everything it has: the bells, the fins, the small thrusters and the jets (tv.cpp), that mode on or not.
+-void turnAt(State& s, const Local& L, V3 w) {
++// borne: on the wing, fast, where the air turns the craft harder than anything else does: what it gives already is taken off, as the
++// hands' own laws have it (tv.cpp, vectorLoop). (Without that the wing's way held three fifths of the angle of attack it asked for at 500 m/s
++// over the floor, sank at 8 m/s, and was on the floor in five seconds: so no way served there but the one out of the wheel, at 30 g.)
++void turnAt(State& s, const Local& L, V3 w, bool borne = false) {
+     const V3 off = w - s.w;
+-    tv::turn(s, L, V3{IXX * off.x, IYY * off.y, IZZ * off.z} * GAIN + cross(s.w, V3{IXX * s.w.x, IYY * s.w.y, IZZ * s.w.z}));
++    const V3 air = borne && L.tas > 0.5 && L.qbar > 1e-6 ? airMoment(L.qbar, L.tas, L.alpha, L.beta, L.mach, s.w - L.airTurn) : V3{0, 0, 0};
++    tv::turn(s, L, V3{IXX * off.x, IYY * off.y, IZZ * off.z} * GAIN + cross(s.w, V3{IXX * s.w.x, IYY * s.w.y, IZZ * s.w.z}) - air);
+ }
+ 
+ // What it can turn the craft with about each axis now, rad/s2 (tv.cpp, reachOf). It is little with the drive swung down, when the
+@@ -231,23 +240,29 @@ double rise(State& s, const Local& L, const Frame& f, const Over& o, const Way&
+ 
+ // On its wing over the open floor: the lift turned the way that is wanted of it, up and a little toward the middle, no more of it than
+ // the wing gives short of its stall; the drive aft, for the speed. Low it climbs, high it comes down into the air again.
+-const double WING_ALPHA = 16 * D2R, WING_MS = 95;
++const double WING_ALPHA = 16 * D2R, WING_MS = 95, WING_WITH_MS = 190, WING_G = 8;
+ double wing(State& s, const Local& L, const Frame& f, const Over& o, const Way& w, double* throttle) {
+     const V3 up = fromRing(f, o.out * -1.0), go = rot(s.q, unit(L.vAirBody));   // through the air
+     const double h = o.h - under(s, o), wh = h < 14 ? 5 : clampd(0.25 * (28 - h), -2, 4);
+     const double felt = dot(ringPush(s, timeOf(s), s.r, s.v, s.q, 0), up) - o.rho * o.psid * o.psid;   // m/s2: how fast that is changing already
+-    const double lift = o.rho * o.psid * o.psid + clampd(1.6 * (wh - o.hd - 0.6 * felt), -4, 18);   // eased off before it is there: the nose follows by half a second
++    // Fast, the wing gives many times the craft's weight, and as much of that as a person bears is pulled when it is needed: WING_G in all. (With 18 m/s2
++    // over the weight at any speed, a craft sinking at 31 m/s from 35 m up at 484 m/s, which its pilot's own pull cleared, had no way left on the wing.)
++    const double weight = o.rho * o.psid * o.psid, most = clampd(18 + 0.002 * (L.qbar - 15000), 18.0, std::fmax(18.0, WING_G * G0 - weight));
++    const double stop = o.hd < 0 ? 1.3 * o.hd * o.hd / (2 * std::fmax(h - 12, 3.0)) : -1e9;   // m/s2: and no less than stops the sink it has in the height it has
++    const double lift = weight + clampd(std::fmax(1.6 * (wh - o.hd - 0.6 * felt), stop), -4, most);   // eased off before it is there: the nose follows by half a second
+     const double edge = std::fabs(o.c) - LANES + 80, wc = edge > 0 ? -std::copysign(std::fmin(6.0, 0.15 * edge), o.c) : 0;
+     V3 want = up * std::fmax(lift, 1.0) + f.y * clampd(0.5 * (wc - o.cd), -6, 6);
+     want = want - go * dot(want, go);
+-    const double per = std::fmax(tv::wingsGive(s, L, 0.12) / 0.12, 5.0), alpha = clampd(norm(want) / per, 0.0, WING_ALPHA);
++    // Near 221 m/s against the spin it weighs nothing, and going up it is to be pushed down, the wing's back still to the axis: or it floats up out of its air
++    // to the yokes. (Taken over 260 m/s, where no hover is, a craft climbing at 14 m/s 158 m up had no way on the wing for want of that.)
++    const double per = std::fmax(tv::wingsGive(s, L, 0.12) / 0.12, 5.0), alpha = lift < 1 ? clampd(lift / per, -0.5 * WING_ALPHA, 1.0 / per) : clampd(norm(want) / per, 0.0, WING_ALPHA);
+     const V3 back = unit(want), side = cross(go, back) ;   // its back to the lift; the right wing where that leaves it
+     const V3 nose = go * std::cos(alpha) + back * std::sin(alpha), belly = go * std::sin(alpha) - back * std::cos(alpha);
+     double angle;
+     const V3 rates = toward(s, L, fromAxes(nose, side, belly), &angle);
+-    turnAt(s, L, rates + irot(s.q, f.y * o.psid));
++    turnAt(s, L, rates + irot(s.q, f.y * o.psid), true);
+     s.nozzleCmd = 0;
+-    const double speed = L.tas, thr = 0.04 + 0.03 * (WING_MS - speed) + (norm(want) / per > WING_ALPHA ? 0.4 : 0);
++    const double speed = L.tas, thr = 0.04 + 0.03 * ((o.us > 0 ? WING_WITH_MS : WING_MS) - speed) + (norm(want) / per > WING_ALPHA ? 0.4 : 0);
+     *throttle = clampd(std::fmax(thr, angle > 0.3 ? w.turn : 0.0), 0, 1);
+     s.rcs = {0, 0, 0};
+     return angle;
+@@ -315,6 +330,11 @@ void roll(State& s, const Local& L, const Frame& f, const Over& o, double* throt
+     s.rcs = {a > b ? RCS_ACC : -RCS_ACC, 0, 0};
+ }
+ 
++// A way down that stands on its wheels is over but for stopping, and what stops it there is its brakes: in the looks and in the flight alike. (Flown on as
++// the way down, which has none and keeps the drive lit, it rolled on at what it had arrived with: 17 m in 7.7 s from 8 m/s, where the brakes take 8 m and
++// 1.9 s; and no look at it ended before its 600 steps were up, ten pieces each on the floor. GK13's slide.)
++Way rolls(const State& s, const Way& w) { return w.kind == SETTLE && s.deck.onDeck && s.gear ? Way{ROLL, {0, 0, 0}, 0} : w; }
++
+ // A step of a way: the commands; and how far the craft lies from the attitude it wants, rad.
+ double fly(State& s, const Local& L, const Frame& f, const Over& o, const Way& w, double* throttle) {
+     switch (w.kind) {
+@@ -397,15 +417,18 @@ bool heldUp(const State& s, const Over& o) {
+     return meets(s, f, s.r - f.c, s.v - f.vc, {0, 0, 0}, 0, {0, 0, 0}, ROOM, COAST_S, &room, &when) == OC_DOCK_HIT_DECK;
+ }
+ 
+-bool dry(const State& s, const Over& o) { return !s.deck.onDeck && s.prop < toLand(s, o) && (overBand(s, o) ? !leaves(o) : heldUp(s, o)); }   // what is left is what that takes: down, now
+ 
+-struct Look { bool safe, clear; double low, room; int off; int steps; };   // safe: over, or as good as; clear: at least nothing struck for as long as it was followed; low: the least height of any part of it over the floor; room: how clear the ball about it stays of the rest, WIDE at most
++int work = 0;   // pieces of steps flown ahead since the step of the core began (ringGuardPilot): not kept from one step to the next, and so not in the state
++struct Look { bool safe, clear; double low, room; int off; int steps; bool cut; };   // safe: over, or as good as; clear: at least nothing struck for as long as it was followed; cut: broken off for the step's work (WORK_MOST), which says nothing of the way; low: the least height of any part of it over the floor; room: how clear the ball about it stays of the rest, WIDE at most
+ 
+ // Whether the craft flies over the floor on its wing, against the spin, where it is light, with the swivel no further down than this.
+-bool winging(const State& s, const Local& L, const Over& o, double swivel) {
+-    return L.inRing && L.qbar > 2500 && o.us < -60 && std::fabs(L.beta) < 0.2 && L.alpha > 0 && L.alpha < 0.3 && dot(rot(s.q, {0, 0, 1}), fromRing(frameAt(timeOf(s)), o.out)) > 0.8 && s.nozzle < swivel;
++bool winging(const State& s, const Local& L, const Over& o, double swivel, double least = 0) {
++    return L.inRing && L.qbar > 2500 && std::fabs(o.us) > 60 && std::fabs(L.beta) < 0.2 && L.alpha > least && L.alpha < 0.3 && dot(rot(s.q, {0, 0, 1}), fromRing(frameAt(timeOf(s)), o.out)) > 0.8 && s.nozzle < swivel;
+ }
+ 
++// What is left is what a landing on the drive takes: down, now. (ringGuardPilot and flyOn except a craft whose way is the wing's: see there.)
++bool dry(const State& s, const Over& o) { return !s.deck.onDeck && s.prop < toLand(s, o) && (overBand(s, o) ? !leaves(o) : heldUp(s, o)); }
++
+ // The lowest of the craft's points over what stands under it, m: its wheels apart.
+ double lowest(const State& s, const Frame& f, const Over& o) {
+     const V3 down = irot(s.q, fromRing(f, o.out));
+@@ -474,7 +497,7 @@ bool stands(const State& s, const Frame& f, const Over& o, double askew) {
+ 
+ // Or WING, flying level on the wing, or up a little, with lift to spare and clear to the sides: it can go on round so.
+ bool cruises(const State& s, const Local& L, const Over& o) {
+-    return winging(s, L, o, PI) && L.alpha < 0.21 && o.hd > -1.5 && o.hd < 12 && o.h - under(s, o) > 12 && o.h < 200 && tv::wingsGive(s, L, WING_ALPHA) > 1.3 * o.rho * o.psid * o.psid && norm(s.w) < 0.3 && std::fabs(o.c + 4 * o.cd) < OC_RING_LAND_M - 40;
++    return winging(s, L, o, PI, -0.5 * WING_ALPHA) && L.alpha < 0.21 && o.hd > -1.5 && o.hd < 12 && o.h - under(s, o) > 12 && o.h < 200 && tv::wingsGive(s, L, WING_ALPHA) > 1.3 * o.rho * o.psid * o.psid && norm(s.w) < 0.3 && std::fabs(o.c + std::fmax(4.0, 1 + std::fabs(o.cd) / 8) * o.cd) < OC_RING_LAND_M - 40;   // across: what it takes the wing's way to stop that, which leans in a second and then gives some 4 m/s2 (4 s of the speed across, at any speed, let 47 m/s pass for flying on, 290 m from the terraces: it was on them at 20 m/s)
+ }
+ 
+ // (Strides of three steps for one, while the craft was high, cost a third and were not the same flight: the pilot was let go on where
+@@ -485,7 +508,7 @@ bool cruises(const State& s, const Local& L, const Over& o) {
+ // as else, for having struck nothing in the twelve seconds a look lasts.
+ const double LEFT = 30;   // kg: as much as toLand keeps over its sum
+ Look ahead(State s, const Way& w, bool fresh, double bare, bool chosen, int landed = 0) {
+-    Look l{false, false, 1e9, WIDE, OC_DOCK_HIT_NONE, 0};
++    Look l{false, false, 1e9, WIDE, OC_DOCK_HIT_NONE, 0, false};
+     const double ease = chosen ? 0.5 : 1, ball = ROOM - (chosen ? EASE : 0), keepFloor = clampd(bare, 0.05, FLOOR_M * ease);
+     double keepWall = WALL_M * ease, askew = 1;
+     const int most = landed ? landed : w.kind == ROLL ? ROLLS : MOST;
+@@ -533,7 +556,11 @@ Look ahead(State s, const Way& w, bool fresh, double bare, bool chosen, int land
+         s.rcs = {0, 0, 0};
+         s.nozzleCmd = 0;
+         if (o.h > 8) s.deck.near = 0;   // the legs are far from the floor: no need to step finely for them
+-        askew = fly(s, L, f, o, w, &throttle);
++        else if (s.deck.near && !s.deck.onDeck && band) { bool borne; if (feet(s, f, o, &borne) > FEET_FINE) s.deck.near = 0; }   // nor, lower, until a foot is within a metre of it
++        const int pieces = s.gear && s.deck.near ? 10 : 1;
++        if (work + pieces > WORK_MOST) { l.cut = true; return l; }   // broken off: nothing found, nothing said to be clear, and nothing said against the way either
++        work += pieces;
++        askew = fly(s, L, f, o, rolls(s, w), &throttle);
+         driveFollows(s, throttle);
+         integrate(s);
+         ++s.n;
+@@ -584,20 +611,31 @@ bool refuge(const State& s, const Frame& f, int dir, V3* to) {
+     return false;
+ }
+ 
++// Whether the air is too thick, at the speed the craft has through it, for the way out of the wheel: that one turns the whole drive square to the way the craft
++// goes, and the craft with it, and here the wing would then pull the craft apart before the drive had pushed it anywhere (27 to 40 g, from 386 m/s up, low over
++// the floor). There the wing's way is the one there is, or to stop.
++const double BROADSIDE_PA = 12000;   // Pa: at this much the wing, stalled, gives some 7 g
++bool thick(const State& s, const Over& o) {
++    if (!ringOpen(s) || !overBand(s, o) || o.h > OC_AIR_TOP_M) return false;
++    double air[OC_AIR_FIELDS];
++    oc_ring_air(std::fmax(o.h, 0.0), o.c, air);
++    return 0.5 * air[OC_AIR_RHO] * dot(o.u, o.u) > BROADSIDE_PA;
++}
++
+ const int WAYS = 27;
+ int waysFrom(const State& s, const Frame& f, const Over& o, Way* w) {
+     int n = 0;
+     const bool band = overBand(s, o) && std::fabs(o.us) < 260;
+     const Way brakes{ROLL, {0, 0, 0}, 0};
+     if (s.deck.onDeck && s.gear && norm(o.u) < 15) w[n++] = brakes;
+-    if (band && ringOpen(s) && o.us < -55 && o.h < 90) w[n++] = {WING, {0, 0, 0}, 0.35};
++    if (overBand(s, o) && ringOpen(s) && std::fabs(o.us) > 55 && o.h < (band ? 90 : 250)) w[n++] = {WING, {0, 0, 0}, 0.35};
+     if (band) { w[n++] = {STAND, {0, 0, 0}, 0.35}; w[n++] = {RISE, {0, 0, 0}, 1.0}; w[n++] = {RISE, {0, 0, 0}, 0.35}; w[n++] = {STAND, {0, 0, 0}, 0.0}; }
+     if (s.deck.onDeck && s.gear && norm(o.u) >= 15) w[n++] = brakes;
+     if (V3 to; norm(s.v - f.vc) < SLOW && refuge(s, f, 0, &to)) w[n++] = {HALT, to, SMALL};
+     for (int dir = 0; dir < 5; ++dir) { V3 to; if (refuge(s, f, dir, &to)) { w[n++] = {HALT, to, 0.35}; w[n++] = {HALT, to, 1.0}; } }
+     const V3 u = s.v - f.vc;
+     const bool fast = !band && (norm(u) > 80 || all(s) <= 0);   // (over the floor every craft goes round at 221 m/s among the stars, and is not to dodge for that)
+-    if (norm(u) > (all(s) > 0 ? 30 : 0.5)) {   // of the eight ways round, by a quick guess, the two that look clearest: the first of all where it is too fast to stop
++    if (norm(u) > (all(s) > 0 ? 30 : 0.5) && !thick(s, o)) {   // of the eight ways round, by a quick guess, the two that look clearest: the first of all where it is too fast to stop
+         const V3 on = unit(u);
+         V3 a = cross(on, ring.axis);
+         a = norm(a) > 0.1 ? unit(a) : unit(cross(on, f.x));
+@@ -630,11 +668,11 @@ void keep(RingGuardState& r, const Way& w) { r.kind = w.kind; r.to[0] = w.to.x;
+ // strikes last, if none does.
+ // chosen: the way it has is the guard's own, being flown or about to be, and is judged as that.
+ bool findWay(const State& s, bool fresh, double bare, bool chosen, int tries, int* turn, Way* way, Look* look) {
+-    if ((way->kind == STAND || way->kind == RISE) && s.autoMode == OC_AUTO_OFF) {   // on its wing it is to stay there, if that serves: a hover is the end of a flight
++    if (way->kind != WING && way->kind != SETTLE && way->kind != ROLL && s.autoMode == OC_AUTO_OFF) {   // on its wing it is to stay there, if that serves: a hover is the end of a flight
+         const Frame f = frameAt(timeOf(s));
+         const Over o = overOf(s.r, s.v, f);
+         const Local L = localOf(s);
+-        if (L.inRing && L.qbar > 2500 && o.us < -60 && L.alpha > -0.2 && L.alpha < 0.4 && std::fabs(L.beta) < 0.3) {
++        if (L.inRing && L.qbar > 2500 && std::fabs(o.us) > 60 && L.alpha > -0.2 && L.alpha < 0.4 && std::fabs(L.beta) < 0.3) {
+             const Way on{WING, {0, 0, 0}, 0.35};
+             const Look l = ahead(s, on, fresh, bare, false);
+             if (l.safe) { *way = on; *look = l; *turn = 0; return true; }
+@@ -642,11 +680,16 @@ bool findWay(const State& s, bool fresh, double bare, bool chosen, int tries, in
+     }
+     const Way had = *way;
+     Look best = ahead(s, had, fresh, bare, chosen);
++    if (best.safe && had.kind == AWAY && !chosen) {   // found for where the craft was: not for air as thick as this
++        const Frame f = frameAt(timeOf(s));
++        if (thick(s, overOf(s.r, s.v, f))) best.safe = false;
++    }
+     if (best.safe) { *look = best; *turn = 0; return true; }
+     int spent = best.steps;
+     const auto better = [&](const Way& w) {
+         const Look l = ahead(s, w, fresh, bare, false);
+         spent += l.steps;
++        if (l.cut) return false;   // not looked at to its end: the way it has is not given up for it
+         if (l.safe || (l.clear && !best.clear) || (l.clear == best.clear && l.steps > best.steps)) { best = l; *way = w; }
+         return l.safe;
+     };
+@@ -655,7 +698,7 @@ bool findWay(const State& s, bool fresh, double bare, bool chosen, int tries, in
+         Way list[WAYS];
+         const Frame f = frameAt(timeOf(s));
+         const int n = waysFrom(s, f, overOf(s.r, s.v, f), list);
+-        for (int i = 0; i < tries && i < n && !good && (spent < BUDGET || i < 1); ++i) good = better(list[(*turn)++ % n]);
++        for (int i = 0; i < tries && i < n && !good && (spent < BUDGET || i < 1) && work < WORK_MOST - 10; ++i) good = better(list[(*turn)++ % n]);
+     }
+     *look = best;
+     return good;
+@@ -767,8 +810,14 @@ bool flyOn(State& s, const Local& L, double* throttle) {
+         // for that, a way that was found to take the craft clear of everything is given up only for a landing that is seen made, all the way to the floor: looked
+         // for once a second. (Called down 378 m up with 392 kg of the 819 that takes, off a way out that would have left it 99, a craft was 188 m up when the look
+         // first reached the floor, and found it sliding there: it hovered until dry, and fell.)
++        // And a craft that the wing's way serves stays on it, or goes to it: that costs next to nothing, a hover 16 kg/s. (Begun on the wing over the floor at
++        // 120 m/s with 300 kg, which a landing from there takes more than, a craft was taken in its first step, stood on the drive until that was dry 27 s
++        // later, and fell: 21 of 21, and the hands of half of them flew on untouched by themselves.)
++        const Way on{WING, {0, 0, 0}, 0.35};
+         const bool out = s.prop < 0.8 * toLand(s, o) && (w.kind == AWAY || w.kind == HALT || w.kind == DRIFT) && ahead(s, w, false, bareOf(s), true).safe;
+-        if (out ? (s.n - k.since) % LAND_EVERY == 0 && ahead(s, down, false, bareOf(s), false, LAND_STEPS).safe : ahead(s, down, false, bareOf(s), false).clear) { w = down; keep(r, w); }
++        if (w.kind == WING) {}
++        else if (ringOpen(s) && overBand(s, o) && std::fabs(o.us) > 55 && ahead(s, on, false, bareOf(s), false).safe) { w = on; keep(r, w); }
++        else if (out ? (s.n - k.since) % LAND_EVERY == 0 && ahead(s, down, false, bareOf(s), false, LAND_STEPS).safe : ahead(s, down, false, bareOf(s), false).clear) { w = down; keep(r, w); }
+     }
+     if ((w.kind == AWAY || w.kind == HALT) && s.n % EVERY == 0 && norm(s.v - f.vc) > 0.5 && coasts(s, f) == OC_DOCK_HIT_NONE) { w = {DRIFT, {0, 0, 0}, 0}; keep(r, w); }   // clear from here: as it was looked at, it pushes no further. (Pushing on, it left the way that was clear.)
+     const bool waits = s.autoMode != OC_AUTO_OFF;   // a crew does, for a craft in order: not round on the wing for ever, but to a hover
+@@ -777,7 +826,7 @@ bool flyOn(State& s, const Local& L, double* throttle) {
+         const Way hover{STAND, {0, 0, 0}, 0.35};
+         if (waits && w.kind == WING && ahead(s, hover, false, bareOf(s), false).safe) w = hover;
+         const bool good = findWay(s, false, bareOf(s), true, TRIES, &r.looked, &w, &l);
+-        k.hopeless = !l.clear;
++        k.hopeless = !l.clear && !l.cut;
+         k.low = std::fmin(l.low, 999);
+         keep(r, w);
+         // over, and safe in the pilot's hands as they are for half a second?
+@@ -806,7 +855,7 @@ bool flyOn(State& s, const Local& L, double* throttle) {
+     }
+     k.doing = doingOf(w);
+     s.gear = s.gear || o.h < 8 ? s.gear : s.gear;
+-    r.askew = fly(s, L, f, o, w, throttle);
++    r.askew = fly(s, L, f, o, rolls(s, w), throttle);
+     k.load = std::fmax(k.load, s.thr * all(s) / G0);
+     return false;
+ }
+@@ -826,6 +875,7 @@ bool ringGuardHas(const State& s) {
+ bool ringGuardHolds(const State& s) { return s.guard.on && s.guard.minds == 1 && !s.crashed && !s.dock.held && ringGuardHas(s) && !orderly(s); }
+ 
+ void ringGuardPilot(State& s, const Local& L, double* throttle) {
++    work = 0;
+     GuardState& k = s.guard;
+     RingGuardState& r = s.ringGuard;
+     const bool ends = s.crashed || s.dock.held;
+@@ -874,10 +924,10 @@ void ringGuardPilot(State& s, const Local& L, double* throttle) {
+     integrate(then);
+     ++then.n;
+     Way w = held(s);
+-    Look l{false, false, 1e9, WIDE, OC_DOCK_HIT_NONE, 0};
++    Look l{false, false, 1e9, WIDE, OC_DOCK_HIT_NONE, 0, false};
+     const Frame f = frameAt(timeOf(then));
+     const Over o = overOf(then.r, then.v, f);
+-    if (!waits && findWay(then, true, bareOf(was), false, TRIES, &r.looked, &w, &l) && !dry(then, o)) {
++    if (!waits && findWay(then, true, bareOf(was), false, TRIES, &r.looked, &w, &l) && (w.kind == WING || !dry(then, o))) {
+         k.next = s.n + 1 + leftAlone(then, o, w, l);
+         // how much there is to spare, and how fast it goes, for the page's marks: smoothed over a third of a second
+         const double spare = w.kind == DRIFT ? 999 : std::fmin(l.room < WIDE - 1 ? l.room : 999, l.low < 999 ? l.low - FLOOR_M : 999), time = (then.n - r.at) * OC_DT;
+@@ -902,7 +952,7 @@ void ringGuardPilot(State& s, const Local& L, double* throttle) {
+     if (!r.off) r.off = overBand(s, overOf(s.r, s.v, frameAt(timeOf(s)))) ? OC_DOCK_HIT_DECK : OC_DOCK_HIT_NONE;
+     w = held(s);
+     findWay(s, false, bareOf(s), true, WAYS, &r.looked, &w, &l);
+-    k.hopeless = !l.clear;
++    k.hopeless = !l.clear && !l.cut;
+     keep(r, w);
+     k.low = std::fmin(l.low, 999);
+     k.flying = 1;
+@@ -977,6 +1027,7 @@ int ringGuardTry(State& s, int kind, V3 to, double turn, int steps, bool on) {
+ 
+ // for tests: whether a recovery serves from here, and which
+ int ringGuardLook(const State& s, double* low, int* off, int* steps) {
++    work = -1000000;   // a test's look is not rationed
+     Way w = kept(s.ringGuard);
+     Look l;
+     int turn = 0;
+@@ -987,4 +1038,7 @@ int ringGuardLook(const State& s, double* low, int* off, int* steps) {
+     return good ? w.kind + 1 : 0;
+ }
+ 
++// for tests: the pieces of steps flown ahead in the last step of the core that the Ring's guard had; and the most a step may fly
++int ringGuardWork(int* most) { if (most) *most = WORK_MOST; return work; }
++
+ }   // namespace oc
+diff --git a/flight/orbit/handoff/RING_GUARD_LANE.md b/flight/orbit/handoff/RING_GUARD_LANE.md
+new file mode 100644
+index 00000000..42a04632
+--- /dev/null
++++ b/flight/orbit/handoff/RING_GUARD_LANE.md
+@@ -0,0 +1,95 @@
++# Lane: ring-guard — the working notes
++
++For whoever carries this on. The job: the Ring's own guard (`core/ring_guard.cpp`) tested as hard as the Earth's was, at every place inside the
++wheel; what wrecks a craft that has propellant mended, and what takes or throws a craft that needed no taking; its cost bounded. The owner's words:
++it takes over at the last moment or close to it, as a car's emergency braking does; it must not block a stall; with it on the craft cannot be
++crashed, "by accident or on purpose"; an empty tank is the one thing it may lose to.
++
++## The measure
++
++`.lane/integration/ringattack.cpp` (its head says how it is built and what it counts). Six kinds of hands (`held`, `child`, `aim`, `fast`, `once`,
++`night`), seven ways of coming to be inside for the first three (by the number modulo 7: the fix, the autoland waved off, a pad, the floor's start
++point, over a wall, between two yokes, the hover), and by the number the wheels, thrust vectoring, the hover called, the wind (0 to 3) and the tank
++(as the start point has it, or 300 kg). Every flight is to be had again: `ringattack <kind> <n> <n+1> trace 25`. `GUARD=0` flies the same hands
++with the guard off. The whole of it, as the tables below have it (about forty minutes on four cores with nothing else running):
++
++```
++ringattack fast 0 280; ringattack once 0 420; ringattack night 0 90; ringattack child 0 280; ringattack aim 0 280; ringattack held 0 378
++```
++
++What its columns mean: WRECK is the core's `crashed` with propellant left, dry without; takes over 9 g by the craft's own felt load while the guard
++had it; thrown is a take that began inside the wheel (over the band, under the walls' tops) and took the craft out of it, needless if the same
++hand flown on without the guard stays in and whole for 15 s, or one of the guard's own ways over the floor does for 30 s; FALSE is a take from
++which the same hand, flown on without the guard for 15 s, stays 3 m from everything. A start that the guard itself calls hopeless in its first two
++steps is said and not counted.
++
++What the made-up hands cannot do is theirs: `floorHand` porpoises from some 480 m/s up (30 m/s up and down), and the takes of that are true or
++near as often as false. The `child` and `held` hands' FALSE takes are counted and not to be read as the guard's fault one by one: a hand that holds
++the stick forward with 300 kg in the tank is taken because the tank will not land it, and by itself it does not strike anything within 15 s.
++
++## What was found, the worst first
++
++1. **Fast along the floor the guard had one way, out of the wheel at 27 to 40 g** (GJ5). Not at a yoke only: the wing's way (`WING`) was offered
++   under 260 m/s alone, and by itself sank into the floor from 500 m/s up (its turning law did not take off what the air turns the craft with, so
++   it held three fifths of the angle of attack it asked for). So over 260 m/s the state judged safe was "a way out broadside serves", which a yoke
++   or a spoke ahead ends: the "900 m before a yoke". Mended (see below).
++2. **A craft on the wing with less in the tank than a landing on the drive takes is taken at once, stood on the drive, and falls when that is
++   dry** (the floor's start point with 300 kg: 21 of 21 so begun by `held`, `child` and `aim`; the hands of half of them flew on by themselves).
++   Under trial: not "dry" while the wing can carry it.
++3. **With the spin at 165 to 230 m/s, where the craft weighs 3 to 4 g, the guard's only way is a hover, which the drive cannot hold**: 8 wrecks
++   with a full tank in 55 such starts. Under trial: the wing's way with the spin too (flown by itself it holds from 150 to 250 m/s).
++4. One craft with propellant lost from between the yokes (`aim 12`), one from over a wall (`held 53`), one waved off low (`child 43`): not yet looked at.
++5. Night Shift's pilots in a wind: 6 takes in 90 flights, all false, one thrown out. Not yet looked at.
++
++## Decisions
++
++- **A take is judged by the hand that was flying**, as on the Earth (`GUARD_HANDBACK_LANE.md`).
++- **Thirty g is not a save.** The way out of the wheel (`AWAY`) turns the craft broadside to the way it goes; in air thicker than 12 kPa of dynamic
++  pressure it is no longer offered, nor taken for safe when it was found a step earlier. What is left there is the wing's way, which pulls what
++  stops the sink it has, up to 8 g in all, and so the guard takes a little sooner than a 30 g pull would let it.
++- **The wing's way is the way a craft on its wing is judged by**, at any speed, whatever way the guard had kept: a hover is the end of a flight.
++- **It pushes down too**, where the craft weighs nothing (221 m/s against the spin) and is going up: without that it floated to the yokes.
++
++## Where it stands (stopped on 2026-12-25 at the integrating session's word, the allowance spent)
++
++Commits on 33fbd1bb, in order: the program; mend 1; these notes; mend 2; mend 3; and a last one marked WIP.
++
++- **Mend 1** (the wing's way at any speed, the air's moment, the pull, the push down, no broadside way out in thick air). Whole: native ctest of the
++  lane's regex 169 of 169, WebAssembly 168 of 168, `game.test.mjs` 41 of 41, `ring-jobs-page.test.mjs` 2 of 2. **Never to be taken alone**: with the
++  craft kept in the wheel at speed, two of 274 fast flights went onto the terraces (`fast 31`, `fast 185`), which mend 2 puts right.
++- **Mend 2** (the wing's way with the spin; a craft on its wing with little in the tank kept on it; going at a wall judged by what the wing's way
++  turns with). With mend 1: native 169 of 169, WebAssembly 168 of 168. The page's two files were not run on it.
++- **Mend 3** (a most of 7,000 pieces of steps to what one step's looks fly ahead; a way down on its wheels brakes; a look steps in tenths only once
++  a foot is within a metre of the floor; a look broken off says nothing against a way). Native 169 of 169, hash 7b2cae00, fingerprint unchanged.
++  **Not run on it: WebAssembly ctest, the page's two files, `attack ring`, and the table's `child`, `aim` and `held`.** Not whole until they are.
++
++The table (flown, wrecked with propellant, dry, takes, over 9 g, thrown out and of those needlessly, FALSE):
++
++| kind | before, on 33fbd1bb | after, all three mends |
++|---|---|---|
++| fast | 261: 8, 17, 319, 203, 61 (42), 111 | 280: 0, 25, 763, 20, 44 (27), 68 |
++| once | 420: 0, 0, 386, 178, 95 (66), 191 | 420: 0, 0, 248, 0, 39 (17), 110 |
++| night | 90: 0, 0, 6, 0, 1 (1), 6 | not flown to its end on mend 3; on mend 1: 90, as before (its six takes are of pilots that had overshot the pad in a wind of 2 or 3 and flown off at 160 m/s) |
++| child | 280: 1, 5, 1010, 5, 42 (10), 102 | not flown on mend 3; on mends 1 and 2: 280: 1, 1, 1031, 5, 50 (18), 99 |
++| aim | 277: 1, 4, 661, 14, 33 (9), 222 | not flown |
++| held | 374: 2, 12, 768, 23, 20 (12), 59 | not flown |
++
++The cost, as far as it was measured (this machine, natively, other work running beside it, so not to be quoted as a step's time): a step's cost goes by
++the pieces of steps its looks fly ahead, some 8 microseconds each; the median step that looks flies 128, one in ten 601, one in a hundred 6,010 (a
++look of 600 steps on the floor in tenths), and 12,724 was the most seen. Now 7,000 at the most. The longest step seen in the fast kind fell from
++330 ms to 160 (four and two at once). **As WebAssembly nothing was timed**: the program builds for it (its head says how) and was not run.
++
++## What is next
++
++1. Mend 3's gates, as listed above; then the README's line on Once Round (254) and INVARIANTS GJ5 and GK13, which still say the old thing, and rows for what
++   the three mends promise (`round_the_floor_at_speed`, `with_the_spin_on_the_wing`, `little_left_on_the_wing`, `at_a_wall_at_speed`,
++   `the_work_of_a_step_has_a_most`, `down_and_braked`).
++2. The step's time as WebAssembly, and whether 7,000 pieces is few enough for a phone: the guard's own landing still looks five times a second.
++3. Takes over 9 g that are left: 20 of 280 fast flights, a child's hands at 300 to 650 m/s; high (150 to 250 m, thin air) and going across at 70 m/s
++   the wing's way has too little to turn with (`fast 39`).
++4. Wrecks with propellant not looked into: `aim 12` (9 t aboard, falling in between the yokes: the way out gathers speed with the spin until the craft
++   weighs more than its drive holds), `held 53` (over a wall), `child 43` (on its wheels at 70 m/s, braked without steering into a terrace).
++5. With under some 320 kg the guard lets nobody off a pad (a landing takes that by its sum); on the wing such a craft is kept there until it is dry.
++6. Stones: it is this guard that has the watch at the hub (within 8 km of the Ring's centre). The test's pilot is not taken (saved 0); the take seen
++   on the page at the third stone was not flown again here.
++7. GK13's hover held out of the band: `thrown 100060` now ends otherwise (taken at 10 s, given back at 65 s, no wreck), and was not looked at further.
+diff --git a/flight/orbit/test/test_ring_guard.cpp b/flight/orbit/test/test_ring_guard.cpp
+index ee2c940a..d640f0a2 100644
+--- a/flight/orbit/test/test_ring_guard.cpp
++++ b/flight/orbit/test/test_ring_guard.cpp
+@@ -32,6 +32,9 @@
+ #include "../core/orbit_dock.h"
+ #include "../core/orbit_guard.h"
+ #include "../core/orbit_scene.h"
++#include "../core/orbit_ring_air.h"
++#include "../core/orbit_hover.h"
++#include "../core/orbit_tv.h"
+ 
+ #include <algorithm>
+ #include <chrono>
+@@ -395,6 +398,247 @@ void fliesRound() {
+     CHECK(get(OC_CRASHED) == 0 && gd(OC_GUARD_SAVES) == 0, "crashed %.0f, %.0f saves", get(OC_CRASHED), gd(OC_GUARD_SAVES));
+ }
+ 
++// Round the floor against the spin at the speeds Once Round is flown at and past them: 300 to 700 m/s, where the craft weighs more again
++// the faster it goes and the air is thick. The wing's way must be a way there: flown by itself it holds the craft over the floor, stops a
++// sink that a pilot's pull would stop, and pushes a craft that weighs nothing back down into its air, each under 9 g. And a practised hand
++// (web/test/player.mjs, floorHand) lapping at 440 m/s is left alone, and at 500 and 600 is never pulled harder than 9 g nor thrown out of the
++// wheel. (Before: the wing's way sank into the floor from 500 m/s up, was offered only under 260, and the way out of the wheel at 27 to 40 g
++// was all there was: taken at 386 m/s and from 424 up, a yoke ahead, and thrown over the walls.)
++void roundAtSpeed() {
++    const auto felt = [] { return get(OC_G); };
++    const auto wingFrom = [&](double speed, double h, double up, double seconds, double* low, double* high, double* most) {
++        fresh(OC_WORLD_OPEN, 6000);
++        placeOver(100, 0, h, -speed, up, 0, oc::PI, 0, 0);
++        oc::State& s = oc::g;
++        *low = 1e9; *high = -1e9; *most = 0;
++        int r = 0;
++        for (int i = 0; i < seconds * 50 && r >= 0; i += 5) {
++            r = oc::ringGuardTry(s, 5, {0, 0, 0}, 0.35, 5, true);
++            oc::writeOut();
++            *low = std::fmin(*low, dk(OC_DECK_HEIGHT)); *high = std::fmax(*high, dk(OC_DECK_HEIGHT)); *most = std::fmax(*most, felt());
++        }
++        return r >= 0 && get(OC_CRASHED) == 0;
++    };
++    double low, high, most;
++    for (double v = 300; v <= 700; v += 100) {
++        const bool whole = wingFrom(v, 40, 0, 20, &low, &high, &most);
++        std::printf("  the wing's way from level at %.0f m/s, 40 m up, for 20 s: %s, %.0f to %.0f m, %.1f g at the most\n", v, whole ? "whole" : "STRUCK", low, high, most);
++        CHECK(whole && low > 12 && high < 120 && most < 9, "at %.0f m/s: whole %d, %.1f to %.1f m, %.1f g", v, whole, low, high, most);
++    }
++    bool whole = wingFrom(484, 35, -31, 10, &low, &high, &most);
++    std::printf("  from a sink of 31 m/s 35 m up at 484 m/s: %s, down to %.1f m, %.1f g\n", whole ? "whole" : "STRUCK", low, most);
++    CHECK(whole && low > 2 && most < 9, "whole %d, down to %.1f m, %.1f g", whole, low, most);
++    whole = wingFrom(266, 158, 14, 25, &low, &high, &most);
++    std::printf("  from a climb of 14 m/s 158 m up at 266 m/s, where it weighs next to nothing: %s, up to %.0f m\n", whole ? "whole" : "STRUCK", high);
++    CHECK(whole && high < 250, "whole %d, up to %.1f m", whole, high);
++    // and it is the way that is found there, by a guard that has kept none; nor is the way out of the wheel, which turns the craft broadside to
++    // air this thick, ever the one found, however the craft sinks
++    int found = 0, broadside = 0, none = 0, looks = 0;
++    for (double v = 300; v <= 700; v += 100) {
++        fresh(OC_WORLD_OPEN, 6000);
++        placeOver(100, 0, 40, -v, 0, 0, oc::PI, 0.3, 0);
++        found += oc::ringGuardLook(oc::g, nullptr, nullptr, nullptr) == 6;
++        for (double sink = 20; sink <= 80; sink += 20)
++            for (double h = 30; h <= 60; h += 30) {
++                fresh(OC_WORLD_OPEN, 6000);
++                placeOver(100, 0, h, -v, -sink, 0, oc::PI, 0, 0);
++                const int way = oc::ringGuardLook(oc::g, nullptr, nullptr, nullptr);
++                ++looks; broadside += way == 5; none += way == 0;
++            }
++    }
++    std::printf("  level at 300 to 700 m/s, the way found is the wing's %d times of 5; sinking at 20 to 80 m/s from 30 and 60 m up, the way out broadside %d times of %d, and none at all %d times\n", found, broadside, looks, none);
++    CHECK(found == 5 && broadside == 0 && none > 0, "the wing's %d of 5, broadside %d, none %d of %d", found, broadside, none, looks);
++    // the practised hand, a look ten times a second and acted on a look later
++    for (const double speed : {440.0, 500.0, 600.0}) {
++        fresh(OC_WORLD_OPEN, 9000);
++        oc_scene(OC_SCENE_FLOOR);
++        oc_guard(1);
++        oc_hands(OC_HANDS_FREE);
++        double trim = 0, p = 0, r = 0, thr = oc::hands.throttle, np = 0, nr = 0, nthr = thr, hardest = 0, top = 0;
++        const int secs = 110;
++        for (int i = 0; i < 50 * secs && get(OC_CRASHED) == 0; ++i) {
++            if (i % 5 == 0) {
++                p = np; r = nr; thr = nthr;
++                const double v = std::fmax(60.0, std::fabs(dk(OC_DECK_ALONG))), off = 35 - dk(OC_DECK_HEIGHT);
++                trim = clampd(trim + 0.002 * off * 57.3 / v, -3, 8);
++                const double knows = 2.45 * std::pow((221 - v) / 101, 2) * std::pow(120 / v, 2);
++                const double nose = clampd(trim + knows + (0.15 * off - 0.6 * dk(OC_DECK_VERTICAL)) * 57.3 / v, -6, 8), lean = clampd(0.08 * dk(OC_DECK_C) + 0.45 * dk(OC_DECK_ACROSS), -20, 20);
++                np = clampd((nose - oc_ring_air_out()[OC_RA_PITCH_DEG]) / 8, -1, 1); nr = clampd((lean - oc_ring_air_out()[OC_RA_BANK_DEG]) / 20, -1, 1); nthr = clampd(0.3 + 0.03 * (speed + dk(OC_DECK_ALONG)), 0, 1);
++            }
++            oc_controls(p, r, 0, thr, 0, 0, 0, 0, 0);
++            oc_step(1);
++            if (gd(OC_GUARD_FLYING) > 0.5) hardest = std::fmax(hardest, felt());
++            top = std::fmax(top, dk(OC_DECK_HEIGHT));
++        }
++        std::printf("  a practised hand for %d s, making for %.0f m/s 35 m up, at %.0f m/s in the end: the guard took the craft %.0f times, %.1f g at the most in its hands, and the craft was %.0f m up at the highest\n", secs, speed, -dk(OC_DECK_ALONG), gd(OC_GUARD_SAVES), hardest, top);
++        CHECK(get(OC_CRASHED) == 0 && hardest < 9 && top < 250 && -dk(OC_DECK_ALONG) > 380, "crashed %.0f, %.1f g, %.0f m up, %.0f m/s", get(OC_CRASHED), hardest, top, -dk(OC_DECK_ALONG));
++        if (speed < 450) CHECK(gd(OC_GUARD_SAVES) == 0, "taken %.0f times at %.0f m/s", gd(OC_GUARD_SAVES), speed);
++    }
++}
++
++// With the spin the craft weighs 3 to 4.5 g at 150 to 250 m/s, which its wing carries and its drive, with a full tank, does not: the wing's
++// way is a way there too, and a craft so flying, its hands let go, is not stood on a drive that cannot hold it. (Before: the wing's way was
++// for against the spin alone; with it, a hover was all there was, and of 55 such starts with 9 t aboard 8 fell to the floor in 13 to 18 s.)
++void withTheSpin() {
++    for (double v = 150; v <= 250; v += 50) {
++        fresh(OC_WORLD_OPEN, 9000);
++        placeOver(100, 0, 40, v, 0, 0, 0, 0, 0);
++        oc::State& s = oc::g;
++        double low = 1e9, high = -1e9, most = 0;
++        int r = 0;
++        for (int i = 0; i < 20 * 50 && r >= 0; i += 5) {
++            r = oc::ringGuardTry(s, 5, {0, 0, 0}, 0.35, 5, true);
++            oc::writeOut();
++            low = std::fmin(low, dk(OC_DECK_HEIGHT)); high = std::fmax(high, dk(OC_DECK_HEIGHT)); most = std::fmax(most, get(OC_G));
++        }
++        std::printf("  the wing's way with the spin at %.0f m/s, 40 m up, 9 t in the tank, for 20 s: %s, %.0f to %.0f m, %.1f g at the most\n", v, r >= 0 ? "whole" : "STRUCK", low, high, most);
++        CHECK(r >= 0 && get(OC_CRASHED) == 0 && low > 12 && high < 120 && most < 9, "at %.0f m/s: %d, %.1f to %.1f m, %.1f g", v, r, low, high, most);
++    }
++    for (const double v : {165.0, 180.0, 210.0}) {
++        fresh(OC_WORLD_OPEN, 9000);
++        placeOver(100, -150, 55, v, 0, 0, 0, 0, 0);
++        oc_guard(1);
++        oc_hands(OC_HANDS_FREE);
++        double most = 0;
++        for (int i = 0; i < 50 * 40 && get(OC_CRASHED) == 0; ++i) { oc_controls(0, 0, 0, 0.5, 0, 0, 0, 0, 0); oc_step(1); if (gd(OC_GUARD_FLYING) > 0.5) most = std::fmax(most, get(OC_G)); }
++        std::printf("  with the spin at %.0f m/s, 55 m up, the hands let go for 40 s: crashed %.0f, taken %.0f times, %.1f g at the most in the guard's hands, %.0f m up and %.0f m/s at the end\n", v, get(OC_CRASHED), gd(OC_GUARD_SAVES), most, dk(OC_DECK_HEIGHT), dk(OC_DECK_ALONG));
++        CHECK(get(OC_CRASHED) == 0 && most < 9, "crashed %.0f, %.1f g", get(OC_CRASHED), most);
++    }
++}
++
++// On the wing over the floor with 300 kg, which is less than a landing on the drive takes from there: the wing costs next to nothing, and the
++// craft is left on it, or brought back to it, and not stood on the drive until that is dry. (Before: taken in the first step whatever the hands
++// did, hovering by 5 s, dry at 27 s, on the floor at 45 s: 21 of 21 so begun.)
++void littleLeftOnTheWing() {
++    struct Keys { double pitch, roll, power; const char* what; };
++    for (const Keys& k : {Keys{0, 0, 0.026, "nothing touched"}, Keys{1, 0, 0, "the stick held back for 2 s, the power off"}, Keys{-1, 0, 0.026, "the stick held forward for 2 s"}}) {
++        fresh(OC_WORLD_OPEN, 9000);
++        oc_scene(OC_SCENE_FLOOR);
++        oc::g.prop = 300;
++        oc_guard(1);
++        oc_hands(OC_HANDS_FREE);
++        int first = -1;
++        for (int i = 0; i < 50 * 60 && get(OC_CRASHED) == 0; ++i) {
++            oc_controls(i < 100 ? k.pitch : 0, i < 100 ? k.roll : 0, 0, k.power, 0, 0, 0, 0, 0);
++            oc_step(1);
++            if (first < 0 && gd(OC_GUARD_SAVES) > 0) first = i;
++        }
++        std::printf("  300 kg over the floor on the wing, %s, for a minute: crashed %.0f, first taken at %.1f s, %.0f times in all, %.0f kg left, %.0f m up at %.0f m/s\n", k.what, get(OC_CRASHED), first * OC_DT, gd(OC_GUARD_SAVES), get(OC_PROP), dk(OC_DECK_HEIGHT), -dk(OC_DECK_ALONG));
++        CHECK(get(OC_CRASHED) == 0 && get(OC_PROP) > 100 && dk(OC_DECK_HEIGHT) < 200 && -dk(OC_DECK_ALONG) > 60, "crashed %.0f, %.0f kg, %.0f m up, %.0f m/s", get(OC_CRASHED), get(OC_PROP), dk(OC_DECK_HEIGHT), -dk(OC_DECK_ALONG));
++        if (k.pitch == 0 && k.roll == 0) CHECK(gd(OC_GUARD_SAVES) == 0, "taken %.0f times with nothing touched", gd(OC_GUARD_SAVES));
++    }
++}
++
++// Going at a wall at speed, on the wing: 300 to 550 m/s along the floor and 20 to 60 m/s across it. Where the guard says that the wing's way
++// serves, the wing's way flown from there must not strike anything: it leans in a second and then turns at some 4 m/s2, and "flying on" has to
++// be judged by that. (Judged by four seconds of the speed across, at any speed, a craft at 47 m/s across 290 m from the terraces was let fly
++// on, and was on them at 20 m/s: two of 274 fast flights, which before the wing's way was offered at these speeds had been thrown out of the
++// wheel instead.)
++void atAWallAtSpeed() {
++    int said = 0, struck = 0, states = 0;
++    for (double v = 300; v <= 550; v += 125)
++        for (double across = 20; across <= 60; across += 10)
++            for (double from = 0; from <= 300; from += 75)
++                for (double h = 13; h <= 41; h += 14) {
++                    fresh(OC_WORLD_OPEN, 9000);
++                    placeOver(100, from, h, -v, 0, across, oc::PI, 0.5, 0);
++                    ++states;
++                    if (oc::ringGuardLook(oc::g, nullptr, nullptr, nullptr) != 6) continue;
++                    ++said;
++                    oc::State s = oc::g;
++                    bool whole = true;
++                    for (int i = 0; i < 20 * 50 && whole; i += 25) whole = oc::ringGuardTry(s, 5, {0, 0, 0}, 0.35, 25, true) >= 0 && !s.crashed;
++                    struck += !whole;
++                }
++    std::printf("  of %d ways of going at a wall, 300 to 550 m/s along and 20 to 60 m/s across, the guard says of %d that the wing's way serves; flown, it struck something in %d of those\n", states, said, struck);
++    CHECK(said > 20 && struck == 0, "said of %d, struck in %d", said, struck);
++}
++
++// What a step of the core costs where the Ring's guard looks ahead goes by the pieces of steps its looks fly (near the floor with the wheels
++// down a step is ten pieces): there is a most to that, WORK_MOST, in every step of every flight, and nothing is wrecked for it. Flown where
++// the looks are longest: off a pad with next to nothing in the tank, thrust vectoring on, everything thrown about. (Before there was none: 9,022 pieces were seen in one step, and every look at the
++// guard's own landing ran its whole 600 steps on the floor, 6,010 pieces five times a second.)
++void workHasAMost() {
++    // the child at the keys of .lane/integration/ringattack.cpp, its flights `child 9` and `child 2`: off a pad with 300 kg, thrust vectoring on
++    struct Mix { unsigned long long x; double u() { unsigned long long z = (x += 0x9E3779B97F4A7C15ull); z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9ull; z = (z ^ (z >> 27)) * 0x94D049BB133111EBull; return (double)((z ^ (z >> 31)) >> 11) / 9007199254740992.0; }
++        double r(double a, double b) { return a + (b - a) * u(); } int stop() { const double v = u(); return v < 0.4 ? 0 : v < 0.7 ? -1 : 1; } int of(int n) { return (int)(u() * n); } };
++    int most = 0, mostSeen = 0, wrecks = 0;
++    oc::ringGuardWork(&most);
++    long steps = 0, over2000 = 0;
++    for (const unsigned long long n : {9ull, 2ull}) {
++        Mix d{n * 7919 + 17 + 1000003ull}, k{n * 104729 + 5 + 1};
++        const int wind = d.of(4);
++        d.u(); d.u();
++        const bool tv = d.u() < 0.25, hover = d.u() < 0.15;
++        oc_reset(32.8968, -97.0380, 180.0);
++        oc_world(OC_WORLD_OPEN);
++        oc_scene(OC_SCENE_DECK);
++        oc_guard(1);
++        oc_hands(OC_HANDS_FREE);
++        if (wind) oc_ring_wind((unsigned)n, wind);
++        oc::g.prop = 300;
++        if (tv) oc_tv(1);
++        if (hover) oc_hover(1);
++        const double often = d.r(0.3, 4);
++        const int liking = d.of(4);
++        if (d.u() < 0.5) oc_sas(OC_SAS_DECK); else if (d.u() < 0.5) oc_sas(OC_SAS_HOLD);
++        double p = 0, r = 0, y = 0, thr = oc::hands.throttle, tx = 0, ty = 0, tz = 0, next = 0;
++        int gear = 1;
++        for (int i = 0; i < 50 * 120 && get(OC_CRASHED) == 0; ++i) {
++            if (i % 5 == 0 && i * OC_DT >= next) {
++                next = i * OC_DT + k.r(0.05, often);
++                const double what = k.u();
++                if (what < 0.6) { p = liking == 0 ? -1 : k.stop(); r = k.stop(); y = k.u() < 0.6 ? 0 : k.stop(); }
++                else if (what < 0.78) thr = k.u() < 0.3 ? 0 : k.u() < 0.5 ? 1 : k.u();
++                else if (what < 0.84) { tx = k.stop(); ty = k.stop(); tz = k.stop(); }
++                else if (what < 0.88) gear = !gear;
++                else if (what < 0.93) oc_sas(k.of(6));
++                else if (what < 0.95) oc_tv(!oc::g.tv.on);
++                else if (what < 0.97) oc_hover(!oc::g.hover.on);
++            }
++            if (i % 5 == 0) oc_controls(p, r, y, thr, tx, ty, tz, gear, 1);   // the brakes on, as the pad leaves them
++            oc_step(1);
++            const int w = oc::ringGuardWork(nullptr);
++            mostSeen = std::max(mostSeen, w); ++steps; over2000 += w > 2000;
++        }
++        wrecks += get(OC_CRASHED) != 0;
++    }
++    std::printf("  four minutes where the looks are longest: the most flown ahead in one step %d pieces of steps, of %d allowed; over 2,000 in %ld steps of %ld; %d wrecked\n", mostSeen, most, over2000, steps, wrecks);
++    CHECK(mostSeen <= most && mostSeen > 2000 && wrecks == 0, "%d of %d, %d wrecked", mostSeen, most, wrecks);
++}
++
++// A way down that arrives on its wheels still going along the floor stops there on its brakes. (GK13's slide: flown on as the way down,
++// which has none, it rolled on for as long as it was looked at.)
++const long LOOKED_MOST = 400000;   // pieces of steps: with every step low over the floor flown in tenths, as the flight flies them, it was 457,776
++void downAndBraked() {
++    double furthest = 0, longest = 0;
++    long looked = 0;
++    int down = 0, flights = 0;
++    for (const double along : {-9.0, 8.0, 14.0}) {
++        fresh(OC_WORLD_OPEN, 260);
++        placeOver(100, 0, 9, along, -1, 0, along < 0 ? oc::PI : 0, 0, 90);
++        oc_guard(1);
++        oc_sas(OC_SAS_DECK);
++        double at = 0, since = -1;
++        int i = 0;
++        for (; i < 50 * 60 && get(OC_CRASHED) == 0; ++i) {
++            oc_controls(0, 0, 0, 0.5, 0, 0, 0, 1, 0);
++            oc_step(1);
++            looked += oc::ringGuardWork(nullptr);
++            if (since < 0 && dk(OC_DECK_ON_DECK) == 1) { since = i * OC_DT; at = dk(OC_DECK_SECTOR_S); }
++            if (since >= 0 && dk(OC_DECK_ON_DECK) == 1 && std::fabs(dk(OC_DECK_ALONG)) < 0.3) break;
++        }
++        ++flights;
++        const bool stopped = get(OC_CRASHED) == 0 && since >= 0 && dk(OC_DECK_ON_DECK) == 1 && std::fabs(dk(OC_DECK_ALONG)) < 0.3;
++        down += stopped;
++        if (stopped) { furthest = std::fmax(furthest, std::fabs(dk(OC_DECK_SECTOR_S) - at)); longest = std::fmax(longest, i * OC_DT - since); }
++        std::printf("  9 m up with 260 kg, %.0f m/s along the floor: %s; on its wheels at %.1f s, rolled %.0f m in %.1f s; taken %.0f times\n", along, stopped ? "down and stopped" : get(OC_CRASHED) != 0 ? "WRECKED" : "not down", since, std::fabs(dk(OC_DECK_SECTOR_S) - at), i * OC_DT - since, gd(OC_GUARD_SAVES));
++    }
++    std::printf("  and the looks of the three flights flew %ld pieces of steps ahead in all\n", looked);
++    CHECK(down == flights && furthest < 12 && longest < 4, "%d of %d down, rolled %.0f m at the most, in %.1f s", down, flights, furthest, longest);
++    CHECK(looked < LOOKED_MOST, "%ld pieces", looked);
++}
++
+ // Through the wheel between two spokes, coasting, at 60 to 900 m/s: nothing is in the way, and nobody is told so.
+ void betweenSpokes() {
+     int through = 0;
+@@ -763,7 +1007,7 @@ struct Test { const char* name; void (*fn)(); };
+ const Test tests[] = {
+     {"random_hands_in_the_band", inTheBand}, {"random_hands_about_the_hub", aboutTheHub}, {"random_hands_inside_the_wheel", insideTheWheel}, {"random_hands_from_afar", fromAfar},
+     {"random_hands_off_the_deck", offTheDeck}, {"random_hands_under_the_roof", underTheRoof}, {"aimed_at_the_floor_and_the_walls", aimedLow}, {"aimed_at_the_spokes_and_the_hub", aimedHigh},
+-    {"a_good_pilot_docks_and_lands", docksAndLands}, {"a_good_pilot_flies_round", fliesRound}, {"through_between_the_spokes", betweenSpokes}, {"off_the_floor_and_back", offAndBack},
++    {"a_good_pilot_docks_and_lands", docksAndLands}, {"a_good_pilot_flies_round", fliesRound}, {"round_the_floor_at_speed", roundAtSpeed}, {"with_the_spin_on_the_wing", withTheSpin}, {"little_left_on_the_wing", littleLeftOnTheWing}, {"at_a_wall_at_speed", atAWallAtSpeed}, {"the_work_of_a_step_has_a_most", workHasAMost}, {"down_and_braked", downAndBraked}, {"through_between_the_spokes", betweenSpokes}, {"off_the_floor_and_back", offAndBack},
+     {"it_lands_before_the_tank_is_dry", beforeTheTankIsDry}, {"falling_in_short_of_a_landing", fallingInShort}, {"crews_are_left_alone", crewsAlone}, {"a_reviewers_five", aReviewersFive}, {"a_crew_has_the_craft_at_once", aCrewHasTheCraftAtOnce}, {"says_what_it_does", saysWhatItDoes}, {"every_field_in_the_hash", everyFieldInTheHash}, {"the_same_twice_and_resumed", sameTwice},
+ };
+ 
