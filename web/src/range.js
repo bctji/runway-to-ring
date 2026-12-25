@@ -13,6 +13,7 @@ const OFF_GROUND = 3.5;          // m: the eye is kept so far over it
 const START_AT = 11;             // orbit_scene.h, OC_SCENE_RANGE
 
 const turn = new THREE.Matrix4();
+const ahead = new THREE.Vector3();
 let ctx = null, map = null, land = null, view = null, failed = '', lifted = 0, maker = null;
 
 // The land and its view, made bit by bit; or, at another tier than it was made for, the view afresh.
@@ -67,7 +68,12 @@ function adapt(c, eye) {
     for (let r = 90; r < 3200; r *= 1.55) up = Math.max(up, (land.rough(eye[0] + dx * r, eye[1] + dy * r) - eye[2]) / r);
     shut += up / Math.hypot(1, up) / 16;
   }
-  const want = 1 + 1.15 * Math.min(1, Math.max(0, (shut - 0.24) / 0.44)) + (0.25 + 0.55 * Math.min(1, Math.max(0, (shut - 0.2) / 0.3))) * (1 - inSun(c, eye));
+  // and in an open valley that lies in a mountain's shadow, flown along into the light: the eye opens for the ground it looks at, a quarter of a kilometre to
+  // two and a half ahead, where that has no Sun (the village at the lake's head was all but black against the afternoon)
+  const f = c.camera.getWorldDirection(ahead).toArray(), along = (v) => { const t = c.frames.three(v); return t[0] * f[0] + t[1] * f[1] + t[2] * f[2]; }, fx = along(map.E), fy = along(map.N), flat = Math.hypot(fx, fy) || 1;
+  let shade = 0;
+  for (const r of [250, 600, 1200, 2400]) { const x = eye[0] + (fx / flat) * r, y = eye[1] + (fy / flat) * r; shade += (1 - inSun(c, [x, y, land.rough(x, y) + 20])) / 4; }
+  const want = Math.max(1 + 1.15 * Math.min(1, Math.max(0, (shut - 0.24) / 0.44)) + (0.25 + 0.55 * Math.min(1, Math.max(0, (shut - 0.2) / 0.3))) * (1 - inSun(c, eye)), 1 + 1.2 * shade);
   opened = c.state.cut || c.range.look ? want : opened + (want - opened) * (1 - Math.exp(-c.dt / 1.6));
   c.earth.adapt = opened;
 }
