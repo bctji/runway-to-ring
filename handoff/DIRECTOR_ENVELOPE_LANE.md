@@ -53,8 +53,35 @@ The table is `.lane/integration/director/climb-d9e5ac50.txt`. In short:
 - **A step's cost:** the shadow adds 0.001 to 0.006 ms to a step on the mean and its dearest step was 0.4 ms (`director cost`).
   The dearest step of all the flights, 23.7 ms, was the guard's look near the ground with four flights on four cores.
 
+## Orbit to the hold point, and the hold point to docked (48 flights: none arrives)
+
+`.lane/integration/director/ring-d9e5ac50.txt`. Eight people (0.3 and 1.0 s late, stick and keys, free and calm).
+
+- **In orbit the director gives no way to the Ring.** Its cue from the engine's cut is ORBIT: the nose on the Ring, the throttle
+  shut. Followed from the orbit's start point, 25 km behind the Ring, the craft comes no nearer the hold point than 24.3 km and is
+  29.8 km off after 3,000 s (#0, #12). After a child has burnt for 40 s the cue is the same, and the craft ends 1,467 km off at
+  976 m/s (#36).
+- **Silence begins 5.85 km from the Ring's centre** (`fd.cpp`, NEAR_RING), whoever flies and however the craft got there (#24,
+  #26, #27, #29, #38), and at the hold point, 650 m from the centre, nothing is said from the first step (16 flights).
+
+## Off the runway and round to land again (96 flights: 27 land inside the judge's landing, 51 are down and stopped on the runway)
+
+`.lane/integration/director/round-d9e5ac50.txt`. A landing here is the flight home's judge of one: the first 900 m, 3 m of the
+centreline, under 5 m/s, stopped on the runway. Its heat, load and pressure limits are the flight from orbit's and are left out.
+
+- **After a take-off the cues are the climb's and nothing else.** A person who follows them is 30 km up 172 s after the brakes
+  (#12). There is no way to ask the director for the runway but to call the crew home (R) and take the craft back, which leaves
+  the flight home's guidance in the shadow; from the start points over Dallas and on the long final it is there unasked.
+- **Called home 60 or 120 s into the climb and taken back,** one of eight lands inside the judge's landing; after 200 s three do.
+  The craft is heavy then (26.9 t of propellant left at 60 s) and nothing says so. Two faithful followers overran the far end
+  (#122 at rest 4,596 m past the threshold, #183 4,514 m; the runway is 4,085 m).
+- **The rollout has no cue for the centreline.** Five people who followed faithfully and touched within 2.5 m of it came to rest
+  30 to 43 m off it, off the runway's side (#87: touched 260 m in and 2.25 m off, at rest 30.6 m off; #111, #159, #195, #267).
+- **The flare is late for a hand.** 22 faithful followers were down and stopped on the runway but outside the judge's landing,
+  most by the sink, 5.0 to 6.4 m/s (#36, #72, #132), and the guard took the craft from a following person in 50 of the 96
+  flights, 40 of them under 40 m up: it is flaring what the cue left to fall.
+
 ## Where it stands, and what is next
 
-Flown: the runway to orbit; the flight home is being flown. Next: orbit to the Ring's hold point and the hold point to docked
-(the director is silent there: say exactly where the silence begins), the hub to a pad in the open Ring, off the runway and round
-again; then the same numbers on the two lanes' hand-backs (`director`, `rendezvous`), and "within reason" in plain words.
+Flown: the runway to orbit, orbit to the hold point and to docked, round the field; the flight home is being flown. Next: the
+hub to a pad in the open Ring; then the same numbers on the two lanes' hand-backs (`director`, `rendezvous`), and "within reason" in plain words.
