@@ -53,6 +53,9 @@ using oc::V3;
 
 const double LAT = 32.91569901, LON = -97.02600098, HDG = 180.3;
 
+// Never two draws among one call's arguments, nor either side of one operator: their order there is the compiler's own, and the
+// native build and WebAssembly flew different tries. Where there were, they are drawn one at a time (a9 before a1: last argument
+// first, as the native build drew them, so that its tries are the ones it always flew).
 struct Dice {
     unsigned long long a;
     explicit Dice(unsigned long long n) : a(n * 0x9E3779B97F4A7C15ull + 1) {}
@@ -320,7 +323,7 @@ void flown(const Kind& c, int on, int n, Tally* f, double* near) {
     for (int i = 0; f->flights < n && i < 6 * n; ++i) {
         Dice d(500 + i);
         const double round = d(0, 2 * oc::PI), away = d(c.from, c.to), h = d(c.h0, c.h1), speed = d(c.v0, c.v1);
-        putBy(-std::cos(round) * away, -std::sin(round) * away, h, speed, round + d(-0.12, 0.12) * (c.child ? 6 : 1), d(3000, 25000), 14000 + d(0, 30000));
+        { const auto a7 = 14000 + d(0, 30000); const auto a6 = d(3000, 25000); const auto a5 = round + d(-0.12, 0.12) * (c.child ? 6 : 1); putBy(-std::cos(round) * away, -std::sin(round) * away, h, speed, a5, a6, a7); }
         if (c.tv) oc_tv(1);
         State s = oc::g;
         s.guard.on = 1;
@@ -631,7 +634,7 @@ void norIntoTheShip() {
         for (int i = 0; f.flights < (on ? 40 : 20); ++i) {
             Dice d(31000 + i);
             const double from = d(1200, 3000), way = d(0, 2 * oc::PI), speed = d(60, 320), h = d(9, 24), side = d(-12, 12);   // at it, low, from anywhere, the platform's side too
-            putBy(6 - from * std::cos(way) - side * std::sin(way), -66 - from * std::sin(way) + side * std::cos(way), h, speed, way, d(3000, 25000), 20000 + d(0, 9000));
+            { const auto a7 = 20000 + d(0, 9000); const auto a6 = d(3000, 25000); putBy(6 - from * std::cos(way) - side * std::sin(way), -66 - from * std::sin(way) + side * std::cos(way), h, speed, way, a6, a7); }
             State s = oc::g;
             s.guard.on = 1;
             if (dry(oc::g) < 6 || oc::guardLook(s) < 4) continue;

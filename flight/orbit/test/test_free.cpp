@@ -64,6 +64,9 @@ const double LAT = 32.91569901, LON = -97.02600098, HDG = 180.3;   // KDFW 17C, 
 double get(int i) { return oc_out()[i]; }
 double tv(int i) { return oc_tv_out()[i]; }
 
+// Never two draws among one call's arguments, nor either side of one operator: their order there is the compiler's own, and the
+// native build and WebAssembly flew different tries. Where there were, they are drawn one at a time (a9 before a1: last argument
+// first, as the native build drew them, so that its tries are the ones it always flew).
 // SplitMix64, so that every build throws the same hands about.
 struct Dice {
     std::uint64_t s;
@@ -340,7 +343,7 @@ void theWingBearsNoMore() {
     Dice d(41);
     double most = 0, least = 0, turning = 0;
     for (int i = 0; i < 60; ++i) {
-        at(d(60, 480), d(0, 1), d(1500, 9000));
+        { const auto a3 = d(1500, 9000); const auto a2 = d(0, 1); const auto a1 = d(60, 480); at(a1, a2, a3); }
         Keys k = NONE;
         double thr = 0.5;
         for (int n = 0; n < 50 * 20 && !oc::g.crashed; ++n) {
@@ -614,7 +617,7 @@ struct Thrown { double low; int crashed, under, saves; double minutes, flown; };
 Thrown throwAbout(Dice& d, int flights, double height, bool lever_, double secs, bool forward) {
     Thrown f{1e9, 0, 0, 0, 0, 0};
     for (int i = 0; i < flights; ++i) {
-        at(d(90, 320), d(0, 1), height * d(0.6, 1.5));
+        { const auto a3 = height * d(0.6, 1.5); const auto a2 = d(0, 1); const auto a1 = d(90, 320); at(a1, a2, a3); }
         oc_guard(1);
         Keys k = NONE;
         double thr = 1, low = 1e9;
@@ -683,7 +686,7 @@ void pushedOverOffTheRunway() {
     int down = 0, modeLow = 0;
     Dice d(104);
     for (int i = 0; i < 500; ++i) {
-        at(d(85, 115), 1, d(5, 9));
+        { const auto a3 = d(5, 9); const auto a1 = d(85, 115); at(a1, 1, a3); }
         oc::State& s = oc::g;
         s.prop = d(8000, 30000);
         s.gear = 1;
@@ -710,7 +713,7 @@ void pushedOverOffTheRunway() {
     double promised = 0;
     int kept = 0;
     for (int i = 0; i < 500; ++i) {
-        at(d(85, 115), 1, d(4.8, 7));
+        { const auto a3 = d(4.8, 7); const auto a1 = d(85, 115); at(a1, 1, a3); }
         oc::State& s = oc::g;
         s.prop = d(8000, 30000);
         s.gear = oc::hands.gearDown = 1;

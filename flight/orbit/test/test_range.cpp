@@ -59,6 +59,9 @@ using oc::V3;
 
 const double LAT = 32.91569901, LON = -97.02600098, HDG = 180.3;
 
+// Never two draws among one call's arguments, nor either side of one operator: their order there is the compiler's own, and the
+// native build and WebAssembly flew different tries. Where there were, they are drawn one at a time (a9 before a1: last argument
+// first, as the native build drew them, so that its tries are the ones it always flew).
 struct Dice {
     unsigned long long a;
     explicit Dice(unsigned long long n) : a(n * 0x9E3779B97F4A7C15ull + 1) {}
@@ -580,7 +583,7 @@ void thrownAboutAtTheBridge() {
             Dice d(1700 + i);
             const double* w = way((int)((i % 2 ? d(11200, 11800) : d(12250, 12700)) / 25));
             const double x = w[0] + d(-60, 60), y = w[1] + d(-60, 60), high = w[2] + d(50, 320), speed = d(80, 260), course = std::atan2(8063 - x, 5485 - y) + d(-0.4, 0.4);
-            put(x, y, high, speed, course, 0, d(-1, 1), d(2000, 30000));
+            { const auto a8 = d(2000, 30000); const auto a7 = d(-1, 1); put(x, y, high, speed, course, 0, a7, a8); }
             if (i % 5 == 0) oc_tv(1);
             if (!canBeSaved()) continue;
             oc_guard(on);
