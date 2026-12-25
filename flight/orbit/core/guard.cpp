@@ -1359,7 +1359,7 @@ void guardPilot(State& s, const Local& L, double* throttle) {
     // step, and at the next, taken, had none by thirty: an attack's list of held keys, 2026-12-25, and the only one of its 2,160 that was lost.)
     const auto holds = [&](const State& from, const Local& at) {
         const Verdict v = judge(from, at, floor);
-        return v.good && (v.look.kind != SLOW || judge(from, at, floor, true).good);
+        return v.good && (v.look.kind != SLOW || from.hover.on || judge(from, at, floor, true).good);   // not of a hover, which is slow by its nature and has its own keeping off things
     };
     bool safe = holds(then, M) && room;
     if (!safe && room && then.gear && pilotLands(then, HARD, SCRAPE) && landsOn(rideOf(then, M), skyOf(then, M))) return;

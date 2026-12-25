@@ -217,5 +217,8 @@ is taken a few steps earlier, from where the way that will be flown is good. Thr
 - Cost: the firm reckoning costs where a craft is slow near things. `city hills`, four programs at once: 3.6 ms a step on the mean and 145 at the most in its
   12 flights (it was 2.6 and 24 by the integrating session's count). That makes the step's cost worse, and is the first thing for whoever bounds it.
 
+Not of a hover: asked of one too, the firmer reckoning had the guard take a hover on its way to a cliff, and it met the cliff (`hover.beside_a_cliff`, wing
+first, 60 t, wind 1). A craft the hover has is left out of it. With that, 237 of 237 tests of the guard's set.
+
 Next, in this order (the integrating session's): the hover's keeping off a wall (hover.cpp `pushedOff`, `stopsClear`, `nearOf`; section 7's flights), then
 the cost (section 8, and the line above), then the take-off and the run-in under the phone's calm hands.
