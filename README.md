@@ -3388,8 +3388,9 @@ with four mends it is 34 times, 7 falsely. What was wrong, in `guard.cpp`'s own 
 
 - `past`: what a look does not count on (a fiftieth of the way gone, among mountains) came off the most clearance it asks after, sixty metres, and not off
   the room there was. A recovery that eased a steep climb for five kilometres came out fifty metres under ground it was three kilometres over.
-- `lookAhead`: the look ended only once the wing held the craft in its climb. A craft climbing faster than a recovery need was followed for twenty seconds
-  while that fell off; it ends there now (`Ask.spare`).
+- `lookAhead`: a craft climbing faster than a recovery need is followed for twenty seconds while that falls off, six kilometres, and a fiftieth of that
+  way was more than the room that can be reckoned over steep ground. While it climbs so, the way it goes adds no more to what is not counted on
+  (`Ask.spare`). The look itself still goes on to where the wing holds the craft: ended sooner, it called good what was not.
 - `guardPilot`, `handsStand`: a recovery's own end and the judgement of a pilot's step are two questions. Where the first said yes and the second no, the
   craft was given back and taken with the same step, and a save counted, step after step. It is given back only with a step that may stand.
 - `rises`: on the way under a bridge the recovery climbed as it does anywhere, to thirteen metres under the arch, which left eight over the fins, less than

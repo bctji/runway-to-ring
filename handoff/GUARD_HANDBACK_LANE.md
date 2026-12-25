@@ -27,9 +27,12 @@ What the pilots cannot do is theirs, not the guard's: under 25 m the page's play
   ground it was three kilometres over: so the craft was taken for two steps, given back, and taken again, for as long as it climbed (the "91 takes"
   of the gorge's bend, and "thrown to 2,550 m"). Now the room is asked after as far as the doubt goes, and the doubt comes off that.
 
-- **Mend 2, `lookAhead` (and `Ask.spare`, set in `pullOut`).** A look ended only when the wing held the craft in its climb (`acc.z > 0`). From a climb
-  steeper than a recovery wants, the recovery lets the climb fall off, with no lift, for as long as that takes: twenty seconds and six kilometres, by
-  when the doubt (0.02 of the way) is more than the room `groundOff` can reckon over steep ground (128 m). It ends there now.
+- **Mend 2, `lookAhead` (and `Ask.spare`, set in `pullOut`).** From a climb steeper than a recovery wants, the recovery lets the climb fall off, with no
+  lift, for as long as that takes: twenty seconds and six kilometres, by when the doubt (0.02 of the way) is more than the room `groundOff` can reckon
+  over steep ground (128 m). While `spare > 0` in `EASE` the way gone is no longer added to. **First tried: ending the look there.** That passed every
+  test of the core and the attack, and made the Range's table 34/7; but the page's `game.test.mjs` went red: the bold Milk Run was saved 10 times and
+  thrown 1,094 m up where the base saves it twice (331 m). An ended look calls good what the recovery, easing its climb, then flies into. As it is
+  now the table is 32/11 and the Milk Run flies as on the base. Whoever changes a look: run `web/test/game.test.mjs`.
 - **Mend 3, `guardPilot` and `handsStand`.** `recovered()` and the judgement of the pilot's step are two questions. Where they differed the craft was
   given back and taken in one step, a save counted each time (1,241 in one flight of the entry's attack). Now the hand-back asks what the next step
   will be asked. It does not promise the step after that: hands change.
