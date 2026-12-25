@@ -42,7 +42,7 @@ enum {
     OC_ASK_PASS,     /* within D m of the place A B C (site axes, m), leaning by E degrees or more, at F m/s or more, or with F under nought at no more than that. m from it, the least so far */
     OC_ASK_GATE,     /* through an upright frame, either way: its middle A B C (site axes, m), the way through it by D, degrees from north, half its width E
                         and half its height F, m. m from its middle in its plane when that was last crossed */
-    OC_ASK_ACT,      /* act A of nerve's (orbit_nerve.h), B times, of a size under C (0: any); between two walls on edge is between two walls. how often so far */
+    OC_ASK_ACT,      /* act A of nerve's (orbit_nerve.h), B times, of a size under C (0: any); between two walls on edge is between two walls, and with D not 0 so is right through a town under its roofs, or close past one wall among its towers. how often so far */
     OC_ASK_BANK,     /* A points of nerve banked since it began. points; the chain that is running not among them until it is over */
     OC_ASK_CHAIN,    /* a chain worth A. the best so far */
     OC_ASK_MACH,     /* Mach A or faster, no higher than B m (0: anywhere). the fastest so far */

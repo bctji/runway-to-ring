@@ -57,7 +57,7 @@ const CSS = `
   #ending .marks i { width: 15px; height: 15px; border-radius: 50%; border: 1.5px solid rgba(255, 255, 255, 0.55); }
   #ending .marks i.on { background: var(--target); border-color: var(--target); box-shadow: 0 0 14px rgba(255, 179, 92, 0.6); }
   #ending ul { list-style: none; margin: 0 0 18px; padding: 0; display: grid; gap: 6px; font: 400 14.5px/1.4 var(--sans); color: #e6ecf3; }
-  #ending li { display: grid; grid-template-columns: 20px 1fr auto; gap: 4px; }
+  #ending li { display: grid; grid-template-columns: 20px auto 1fr; gap: 4px; } #ending li em { padding-left: 10px; }
   #ending li b { font: 600 14px/1.4 var(--sans); color: var(--target); } #ending li.not { color: #93a0ae; } #ending li.not b { color: #6d7a88; }
   #ending li em { font: 500 13px/1.5 var(--mono); font-style: normal; color: #b9c6d4; font-variant-numeric: tabular-nums; }
   #ending .nerve { margin: 0 0 24px; display: flex; gap: 26px; font: 400 13px/1.4 var(--sans); color: #a9b6c4; } #ending .nerve b { display: block; font: 300 27px/1.15 var(--sans); color: #fff; font-variant-numeric: tabular-nums; } #ending .nerve u { text-decoration: none; color: var(--target); }

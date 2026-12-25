@@ -195,6 +195,9 @@ void whatOneMayMakesTheMark() {
     const auto mark = [&](const std::vector<Row>& rows) { begin(); CHECK(ask(rows), "refused"); CHECK(until(OC_JOB_DONE, 20), "not done"); return (int)job(OC_JOB_MARK); };
     CHECK(mark({pass, five, {OC_ASK_MACH, OC_JOB_MAY, 0, 1}}) == 1, "neither: %.0f", job(OC_JOB_MARK));
     CHECK(mark({pass, gaps, five}) == 2 && got(1) == 4 && got(2) == 4, "one: %.0f, %.0f and %.0f gaps", job(OC_JOB_MARK), got(1), got(2));
+    // asked loosely, a wall passed closely among the towers is between them too, and the town gone right through: the street has more of those than gaps
+    const Row loosely{OC_ASK_ACT, OC_JOB_MAY, 0, OC_ACT_THREAD, 5, 0, 1};
+    CHECK(mark({pass, five, loosely}) == 2 && got(1) == 4 && got(2) >= 5, "loosely: %.0f, %.0f gaps and %.0f times between", job(OC_JOB_MARK), got(1), got(2));
     CHECK(mark({pass, gaps, alone}) == 3, "both: %.0f", job(OC_JOB_MARK));
     CHECK(mark({pass, narrow, alone}) == 3 && got(1) == 2, "of the four gaps two are under 45 m: %.0f", got(1));
     CHECK(mark({pass, gaps, alone, narrow}) == 3, "and no better than beautifully: %.0f", job(OC_JOB_MARK));
