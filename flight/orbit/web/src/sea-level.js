@@ -6,7 +6,7 @@ import { RE, add, cross, dot, scale, siteAxes, sub, unit } from './frames.js';
 import { calmAt } from './shore-level.js';
 
 // orbit_sea.h's, held equal to it by a test
-export const GULF = { lat: 28.79, lon: -94.53, shoreDeg: 320, shoreM: 20000, depth: 150 };
+export const GULF = { lat: 28.79, lon: -94.53, shoreDeg: 320, shoreM: 6000, depth: 150 };
 export const SEA_OUT = ['near', 'height', 'over', 'x', 'y', 'most', 'wave', 'waveEta', 'waveAway', 'waveHigh', 'wavePace', 'waveCrest', 'waveFront', 'waveBack', 'waveDraw', 'waveDrawAt', 'waveDrawLong', 'waveBreaks'];
 // the great wave's, in the deep and from side to side; and its own length there, m, by the third order (sea.cpp, Run)
 export const GREAT = { tall: 110, full: 4500, gone: 11000, bow: 45000, soon: 30, late: 3600 };
