@@ -6,6 +6,11 @@ import { RE, add, bodyAxes, cross, length, scale, sub, unit } from './frames.js'
 import { Clip, camera as touchCamera, markOf, placeOf, shotsOf } from './replay.js';
 
 const upAt = (p) => unit(add(p, [0, 0, RE]));
+// Which way is up at a place, and how high over the ground it is, m: over the Earth. Inside the Ring a job gives its own (game-log.js): there up is the way
+// to the wheel's axis, and the ground its floor. s: the readouts at that moment.
+// And where an eye that stands still stands: over the Earth, where it was put; in the Ring it has to go round with the floor, which is under way at seven
+// kilometres a second, so there it is kept by the floor's own measures (hold, with the readouts of that moment) and asked for again at each frame (place).
+export const EARTH = { up: (p) => upAt(p), over: (p) => Math.hypot(p[0], p[1], p[2] + RE) - RE, level: true, hold: null, place: null };
 const LEAD = 0.7;     // s before the moment itself, and
 const TAKES = { by: [1.7, 1.2, 0.6], nose: [1.6, 1.6, 0.7], wing: [1.8, 1.4, 0.5] };   // each camera's s before and after it, and how fast it is shown
 const ORDER = ['by', 'nose', 'wing'];
@@ -42,7 +47,7 @@ export function reelOf(clip, acts, over, touch = null) {
 export const scratchFor = (clip) => ({ s: {}, ...Object.fromEntries(clip.parts.filter((p) => p.key).map((p) => [p.key, {}])) });
 
 // What stands still through a shot, worked out as it begins.
-export function setUp(shot, clip, into) {
+export function setUp(shot, clip, into, frame = EARTH) {
   if (shot.touch) {
     clip.at(shot.at - 0.2, into);
     const before = { ...into.s };
@@ -54,17 +59,18 @@ export function setUp(shot, clip, into) {
     const P = at(shot.at), up = upAt(P), out = add(P, add(scale(shot.way, 330), scale(unit(cross(shot.way, up)), 150))), sky = upAt(out);
     return { eye: scale(sky, RE + 58).map((v, i) => (i === 2 ? v - RE : v)), up: sky, high: length(add(P, [0, 0, RE])) - RE };
   }
-  const here = at(shot.at - LEAD), next = at(shot.at - LEAD + 0.1), way = unit(sub(next, here)), up = upAt(here), side = unit([way[1], -way[0], 0]);
-  const low = Math.hypot(here[0], here[1], here[2] + RE) - RE < 16;   // close over the ground there is no room under it
-  return { eye: add(here, add(scale(side, 5), scale(up, low ? 10 : -6.5))), up };
+  const s0 = clip.at(Math.min(clip.to, Math.max(clip.from, shot.at - LEAD)), into).s, here = placeOf(s0), up = frame.up(here, s0), low = frame.over(here, s0) < 16;   // close over the ground there is no room under it
+  const next = at(shot.at - LEAD + 0.1), way = unit(sub(next, here)), side = frame.level ? unit([way[1], -way[0], 0]) : unit(cross(way, up));
+  const eye = add(here, add(scale(side, 5), scale(up, low ? 10 : -6.5)));
+  return frame.hold ? { held: frame.hold(eye, clip.at(Math.min(clip.to, Math.max(clip.from, shot.at - LEAD)), into)), up } : { eye, up };   // by the readouts of that moment, once more
 }
 
 // The eye of a shot, the craft as it is now: { eye, target, up, fov }. t: the tape's time.
-export function reelCamera(shot, set, s, t) {
+export function reelCamera(shot, set, s, t, frame = EARTH) {
   if (shot.touch) return touchCamera(shot.cam, s, set, t - shot.at);
   if (shot.cam === 'wave') { const P = placeOf(s); return { eye: set.eye, target: add(P, scale(set.up, 0.42 * (70 - set.high))), up: set.up, fov: 48 }; }   // the craft and the crest under it, both
-  const P = placeOf(s), a = bodyAxes([s.qw, s.qx, s.qy, s.qz]), up = scale(a.down, -1), sky = upAt(P);
-  if (shot.cam === 'by') return { eye: set.eye, target: length(sub(P, set.eye)) < 1 ? add(P, a.fwd) : P, up: set.up, fov: 58 };
+  const P = placeOf(s), a = bodyAxes([s.qw, s.qx, s.qy, s.qz]), up = scale(a.down, -1), sky = frame.up(P, s);
+  if (shot.cam === 'by') { const eye = set.held ? frame.place(set.held, P, s) : set.eye; return { eye, target: length(sub(P, eye)) < 1 ? add(P, a.fwd) : P, up: set.held ? frame.up(eye, s) : set.up, fov: 58 }; }
   if (shot.cam === 'nose') return { eye: add(P, add(scale(a.fwd, 31), add(scale(up, 3.4), scale(a.right, 6)))), target: add(P, scale(a.fwd, -6)), up: unit(add(scale(sky, 0.6), scale(up, 0.4))), fov: 52 };
   return { eye: add(P, add(scale(a.right, 13.5), add(scale(a.fwd, -9), scale(up, 3.2)))), target: add(P, scale(a.fwd, 10)), up: unit(add(scale(sky, 0.35), scale(up, 0.65))), fov: 56 };
 }

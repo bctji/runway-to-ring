@@ -123,6 +123,19 @@
       "after": [[14, "It wants to fly, with or without a drive. Let it."], [60, "We have turned the radio down, so as not to disturb."]],
       "done": ["Down. Somebody is coming out to you with a rope.", "Down, and not a sound. The fire engine has gone home to bed.", "They have found the pea. It is on the mantelpiece."],
       "gone": "You are down, and that is the main thing. It is a long walk home, though."
+    },
+    {
+      "id": "once-round", "no": 12, "name": "Once Round", "where": "The Ring's floor, under a yoke", "minutes": 3,
+      "scene": "floor", "ghost": true,
+      "keys": [["S W", "the nose up, down"], ["A D", "lean"], ["= −", "power"]], "touch": "The stick is under your left thumb, the power under your right.",
+      "text": ["Once round the floor, Zero-One, against the spin: that way the faster you go the less you weigh.", "The air is only down low, so stay in it; the yoke you are under is the line."],
+      "asks": [
+        { "must": 0, "ask": "lap", "times": 1, "under": 250, "line": "Once round, against the spin: = is power, W keeps it low", "words": "once round the wheel, under the yokes", "said": "That is once round. The lakes are still rocking." },
+        { "kept": true, "ask": "time", "within": 100, "words": "round in 1:40" },
+        { "may": true, "ask": "lap", "times": 1, "under": 60, "words": "all of it under 60 m, down in the thick air" }
+      ],
+      "after": [[9, "The lakes first, then the deck. Try not to part anybody's hair."], [40, "You weigh nothing at 221 metres a second. Past that it comes back."]],
+      "done": ["Once round. The cows have not noticed.", "Round, and the washing is off every line in the Fields.", "They felt that in the hub. Somebody up there has started a clock."]
     }
   ]
 }
