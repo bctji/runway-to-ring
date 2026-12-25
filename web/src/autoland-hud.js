@@ -13,11 +13,13 @@ export const AUTOLAND_OUT = [
   'fdValid', 'fdAlong', 'fdAcross', 'fdVertical',
   'upAir', 'upDrive', 'upRcs', 'backAir', 'backDrive', 'backRcs', 'turnAir',                                        // who holds it up, and slows it, m/s2
   'solveN', 'solveAge', 'solveState', 'solveMoved', 'touchT', 'touchS', 'touchC', 'touchSink', 'touchSpread',      // the way down as last solved (autoland-way.js)
+  'noHow', 'noBy',                                                                                                   // which rule of place or speed would refuse a call now, and by how much
 ];
 export const AUTOLAND = { glide: 3, fix: 200, decide: 60, fixSpeed: 80, decideSpeed: 47.6, reserve: 1500 };
 export const AL_PH = { none: 0, transfer: 1, depart: 2, capture: 3, final: 4, convert: 5, hover: 6, descend: 7, landed: 8, waveoff: 9, lift: 10, climb: 11, away: 12 };
 export const AL_NO = { none: 0, roofed: 12, reserve: 13, built: 14 };   // 1 to 11 are the deck's (deck-hud.js, DECK_NO)
 export const AL_WO = { none: 0, path: 1, line: 2, speed: 3, pad: 4 };
+export const AL_HOW = { none: 0, past: 1, farOut: 2, aside: 3, high: 4, low: 5, fast: 6, slow: 7, fastOver: 8 };
 
 // The path's instrument: a dot is this many metres above or below the path, and to a side of the pad's line, two dots its
 // full scale (RING_AIR_SPEC.md, 5.1). A gate in the sky is a dot each way (autoland-math.js, GATE).
@@ -45,6 +47,25 @@ export const stepOf = (phase) => STEPS.indexOf(phase === AL_PH.hover ? AL_PH.des
 const DOING = ['', 'on its way to the hold point', 'on its way out into the wheel', 'coasting to the path, weightless', 'on the final approach', 'slowing for the pad',
   'hovering over the pad', 'descending', 'down', 'waved off, and going round to the pad from the hover'];
 
+// What to change so that the autoland takes the craft, for one that turns with the Ring and was refused: the rule of place or speed that stands in the
+// way now (OC_AL_HOW_*, live: it is another as the craft is flown), and by how much. One thing at a time; '' where the core names none.
+const upTo = (v, step) => Math.max(step, Math.ceil(v / step) * step);
+export function howText(al) {
+  if (!al) return '';
+  const by = al.noBy || 0;
+  switch (round(al.noHow || 0)) {
+    case AL_HOW.past: return 'It is taken on the way in to a pad, from 40 m to 4.4 km short of it against the spin, or over the deck: fly there';
+    case AL_HOW.farOut: return `The way in begins 4.4 km short of the pad: ${fmtDistance(upTo(by, 100))} nearer, and ask again`;
+    case AL_HOW.aside: return `Too far to a side of the way in: ${upTo(by, 10)} m nearer the pad's line, and ask again`;
+    case AL_HOW.high: return `Too high over the way in: ${upTo(by, 10)} m lower, and ask again`;
+    case AL_HOW.low: return `Too low for the way in: ${upTo(by, 10)} m higher, and ask again`;
+    case AL_HOW.fast: return `Too fast for the way in: ${upTo(by, 5)} m/s slower, and ask again`;
+    case AL_HOW.slow: return `Too slow for the way in: ${upTo(by, 5)} m/s faster toward the pad, and ask again`;
+    case AL_HOW.fastOver: return `Too fast over the deck: ${upTo(by, 5)} m/s slower, and ask again`;
+    default: return '';
+  }
+}
+
 // Why the core refused the autoland (OC_AL_NO_*, and the deck's OC_DECK_NO_* for the same reasons), said to a person. s: the
 // readouts, for the propellant there is; al: the autoland's own, for what it reckoned it would need.
 export function refusedText(refused, { s = null, al = null, touch = false } = {}) {
@@ -58,8 +79,8 @@ export function refusedText(refused, { s = null, al = null, touch = false } = {}
     case DECK_NO.fast: return 'The autoland starts from under 50 m/s past the Ring: the craft is passing it faster';
     case DECK_NO.landed: return `On the deck already. The approach is flown from outside: take off first (${touch ? 'TAKE OFF' : '7'})`;
     case DECK_NO.prop: return 'Too little propellant for a landing on the Ring';
-    case DECK_NO.riding: return 'The craft turns with the Ring but is not over the deck: fly over it first, or out to the hold point';
-    case DECK_NO.stop: return 'The craft is too far over, or going too fast, to be steadied over the deck from here: level it and slow it first';
+    case DECK_NO.riding: return howText(al) || 'The craft turns with the Ring but is not over the deck: fly over it first, or out to the hold point';
+    case DECK_NO.stop: return howText(al) || 'The craft is too far over, or going too fast, to be steadied over the deck from here: level it and slow it first';
     case DECK_NO.notDown: return 'That is for a craft on the deck, or hovering low over it';
     case DECK_NO.plan: return 'No way onto the glide path was found from here: from the hold point there is one';
     case AL_NO.roofed: return 'The autoland needs the open Ring: this one has a roof over the way in';

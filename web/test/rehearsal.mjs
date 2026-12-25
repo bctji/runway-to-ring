@@ -140,7 +140,7 @@ export function rehearse(t, { pad = 1, off = null, hand = false, sigmaAt = (h) =
   const air = flying ? q * S * 2.4 * Math.sin(attack) * Math.cos(attack) : 0, drag = flying ? q * S * (0.03 + 1.4 * Math.sin(attack) ** 2) : 0, jets = flying ? 0.05 * g * (1 - sigma) + 0.01 * g : 0;
   Object.assign(al, {
     upAir: air, upDrive: flying ? Math.max(0, g - air - jets) : 0, upRcs: jets, backAir: drag, backDrive: Math.max(0, slow - drag), backRcs: 0.02 * slow, turnAir: Math.min(1, (q / 700) ** 0.7),
-    solveN: 0, solveAge: 0, solveState: 0, solveMoved: 0, touchT: 0, touchS: 0, touchC: 0, touchSink: 0, touchSpread: 0,
+    solveN: 0, solveAge: 0, solveState: 0, solveMoved: 0, touchT: 0, touchS: 0, touchC: 0, touchSink: 0, touchSpread: 0, noHow: 0, noBy: 0,
   });
   const deck = {
     phase: landed ? DECK_PH.landed : DECK_PH.none, pad, onDeck: landed ? 1 : 0, s, c, height: h, along, across, vertical: up, apparentG: g / G0,
