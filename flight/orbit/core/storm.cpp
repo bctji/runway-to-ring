@@ -52,8 +52,8 @@ const double SINK = 4, SINK_CORE = 6, SINK_OUT = 6000, SINK_TOP = 5500;         
 const double SHEATH = 2, SHEATH_IN = 5000, SHEATH_WIDE = 1000;                  // m/s down; m inside Rm; its half width
 const int BANDS = 3;
 const double BAND_TAN = 0.3057;                           // tan 17 degrees: how a band crosses the circles
-const double BAND_WIDE = 7000, BAND_FROM = 22000, BAND_TO = 200000;   // m: half width; outside Rm from here; to here from the middle
-const double MOAT_IN = 4000, MOAT_OUT = 14000;             // m outside the wall's cloud: between the wall and the first of the bands the air is clear from the sea to the canopy, to here and from here
+const double BAND_WIDE = 7000, BAND_FROM = 30000, BAND_TO = 200000;   // m: half width; outside Rm from here; to here from the middle
+const double MOAT_IN = 10000, MOAT_OUT = 20000;             // m outside the wall's cloud: between the wall and the first of the bands the air is clear from the sea to the canopy, to here and from here
 const double BAND_RATE = 2 * PI / 10800;                  // rad/s: the bands go round in three hours
 const double CANOPY_WHOLE = 70000, CANOPY_ARM = 2.2;       // m: the canopy is whole to here from the middle; beyond, it lies along the bands, so many times as wide as they
 const double BAND_WIND = 0.08, BAND_LIFT = 3;             // more wind in a band; m/s: its cells

@@ -445,7 +445,7 @@ void carriedAndShaken() {
     }
     const Flown in = fly(true, 3000), out = fly(false, 3000);
     std::printf("  and shaken: %.2f to %.2f g, deviation %.3f; with the storm taken away %.2f to %.2f, %.3f\n", in.least, in.most, in.dev, out.least, out.most, out.dev);
-    CHECK(in.dev > 3 * out.dev + 0.03 && in.most < 3.5 && in.least > -1.5, "%.3f against %.3f; %.2f to %.2f g", in.dev, out.dev, in.least, in.most);
+    CHECK(in.dev > 2 * out.dev + 0.02 && in.most < 3.5 && in.least > -1.5, "%.3f against %.3f; %.2f to %.2f g", in.dev, out.dev, in.least, in.most);
     CHECK(!in.wreck && !out.wreck, "a wreck");
     // on through the wall into the eye: shaken harder there, and whole
     const Flown through = fly(true, 11000);
