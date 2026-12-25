@@ -14,7 +14,8 @@ import { EDGE, openSkyWindow, walkLights } from './ground-light.js';
 import { NEAR_TIERS, NearWorld } from './ground-near.js';
 import { LowLand } from './ground-low.js';
 import { OpenSolids } from './ground-solid.js';
-import { HALL, HALL_GLSL, WELLS, WELL_HALF, hallSkyBoxes } from './walk-hub-plan.js';
+import { HALL, HALL_GLSL, HALL_PAINT_GLSL, WELLS, WELL_HALF, hallSkyBoxes } from './walk-hub-plan.js';
+import { HallFolk, furnishHall } from './walk-hub.js';
 import { BULKHEADS, DECK_LEN, DECK_MID, HALF, RF, RIM_R, ROOF_R, SEALED, SECTOR, STREET, WALK_TIERS, fromDeck, outward, spinward } from './walk-math.js';
 
 const SECTORS = WALK.streets;         // the floor in sixty parts, each centred on its cross street
@@ -322,6 +323,7 @@ const BOX_FRAGMENT = /* glsl */ `
   varying vec3 vNormal;
   varying float vKind;
   varying vec3 vColour;
+  ${HALL_PAINT_GLSL}
   void main() {
     vec3 n = normalize(vNormal);
     vec3 p = vWorld;
@@ -387,9 +389,8 @@ const BOX_FRAGMENT = /* glsl */ `
         emit += vec3(10.0, 0.7, 0.35) * beacon;
       }
     } else if (kind == 5) {         // the lobby's grip floor: rubber tiles and guide lines
-      float s = th * RL, fs = fwidth(s), fc = fwidth(p.y);
-      albedo *= 0.85 + 0.15 * hash(floor(vec2(s, p.y)));
-      albedo *= 1.0 - 0.4 * max(lines(s, 1.0, 0.02, fs), lines(p.y, 1.0, 0.02, fc));
+      float s = th * RL, fs = length(vec2(fwidth(p.x), fwidth(p.z))), fc = fwidth(p.y);
+      albedo = hallFloor(p, th);
       float guide = lines(s, ${f(SECTOR * RL)}, 0.25, fs);
       albedo = mix(albedo, vec3(0.6, 0.45, 0.05), guide * step(${f(CC + SHAFT + 0.5)}, p.y));
       albedo = mix(albedo, vec3(0.6, 0.45, 0.05), lines(p.y - 30.0, 1000.0, 0.25, fc));
@@ -401,9 +402,7 @@ const BOX_FRAGMENT = /* glsl */ `
       albedo = mix(albedo, vec3(1.0, 0.7, 0.05), way);
       emit += vec3(0.5, 0.32, 0.02) * way;
     } else if (kind == 6) {         // the lobby's end walls: rings and rays
-      float fr = fwidth(r), ray = 6.2831853 / 12.0;
-      float off = abs(th - ray * floor(th / ray + 0.5)) * r;
-      albedo *= 1.0 - 0.35 * max(lines(r, 15.0, 0.15, fr), lines(off, 1000.0, 0.15, fr) * step(20.0, r));
+      albedo = hallWall(p, th, r, emit);
     }
     vec3 colour = (kind == 4 ? vec3(0.0) : lit(albedo, p, n)) + emit;
     gl_FragColor = vec4(hazed(colour, p), 1.0);
@@ -867,7 +866,7 @@ function buildLobby(boxes, mats) {
     for (const [r, n] of [[40, 12], [85, 24], [128, 36]]) {
       for (let i = 0; i < n; i++) {
         const a = ((i + 0.5) / n) * 2 * Math.PI, w = 2.2 / r, cc = c + facing * 0.05;
-        walls.quad(P(a - w, cc, r - 1.2), P(a + w, cc, r - 1.2), P(a + w, cc, r + 1.2), P(a - w, cc, r + 1.2), [0, facing, 0], [1, 0.93, 0.8], KIND.lamp);
+        walls.quad(P(a - w, cc, r - 1.2), P(a + w, cc, r - 1.2), P(a + w, cc, r + 1.2), P(a - w, cc, r + 1.2), [0, facing, 0], [1, 0.8, 0.55], KIND.lamp);
       }
     }
   }
@@ -875,7 +874,7 @@ function buildLobby(boxes, mats) {
   const rod = 1.2;
   for (let i = 0; i < 24; i++) {
     const a = (i / 24) * 2 * Math.PI, b = ((i + 1) / 24) * 2 * Math.PI;
-    walls.quad(P(a, WALK.lobbyC0, rod), P(b, WALK.lobbyC0, rod), P(b, WALK.lobbyC1, rod), P(a, WALK.lobbyC1, rod), outward((a + b) / 2), [1, 0.97, 0.9], KIND.lamp);
+    walls.quad(P(a, WALK.lobbyC0, rod), P(b, WALK.lobbyC0, rod), P(b, WALK.lobbyC1, rod), P(a, WALK.lobbyC1, rod), outward((a + b) / 2), [1, 0.86, 0.66], KIND.lamp);
   }
   // the hatch to the craft, in the near end wall at spoke 1's angle: its frame lit
   const B = bender(RL);
@@ -895,7 +894,8 @@ function buildLobby(boxes, mats) {
     bentBox(solid, B, s - 0.8, s + 0.8, CC + SHAFT, CC + SHAFT + 0.05, WALK.doorTall + 0.3, WALK.doorTall + 0.5, [1, 0.8, 0.3], KIND.lamp);
   }
   for (const [h0, h1] of [[2.74, 2.8], [1.8, 1.86]]) bentBox(solid, B, -1.7, 1.7, CC - SHAFT - 0.05, CC - SHAFT, h0, h1, [1, 0.8, 0.3], KIND.lamp);   // and over and under its sign there
-  const glass = buildWells(solid, B);
+  const glass = buildWells(solid, B), signs = [], fine = new Mesher();
+  furnishHall(solid, fine, B, { bentBox, KIND, sign, add: (plate) => signs.push(plate) });
   const placed = new THREE.Group();   // the lobby is built about the axis: a bender's frame placed at radius RL, angle 0
   placed.position.set(0, 0, RL);
   placed.add(new THREE.Mesh(solid.geometry(), mats.box));
@@ -905,6 +905,9 @@ function buildLobby(boxes, mats) {
   placed.add(sign('THE CRAFT', B, 0, WALK.lobbyC0 + 0.06, 2.85, 2.4));
   placed.add(sign('LIFT  \u00b7  round here  \u2192', B, 0, CC - SHAFT - 0.06, 2.3, 3.4, -1));   // on the housing's back, all that is seen of it from the hatch
   for (let k = 0; k < RING.spokes; k++) placed.add(sign(`LIFT ${k + 1} · DOWN`, B, k * SECTOR * RL, CC + SHAFT + 0.06, 3.2, 2.4));
+  for (const plate of signs) placed.add(plate);
+  group.userData.fine = new THREE.Mesh(fine.geometry(), mats.box);   // rails and posts: not at the lowest tier
+  placed.add(group.userData.fine);
   group.add(new THREE.Mesh(floor.geometry(), mats.box), new THREE.Mesh(walls.geometry(), mats.box), placed);
   return group;
 }
@@ -1020,6 +1023,7 @@ export class WalkWorld {
       this.outside.add(buildHub(mats));
     }
     this.lobby = buildLobby(boxes, mats);
+    this.hallFolk = null;                   // who is in the hall (walk-hub.js), made for the tier
     this.cars = [];
     this.doors = [];
     for (let k = 0; k < RING.spokes; k++) {
@@ -1137,7 +1141,8 @@ export class WalkWorld {
     this.low = null;
     if (this.near) this.near.dispose();
     if (this.begun) this.begun.dispose();
-    this.near = this.begun = null;
+    if (this.hallFolk) this.hallFolk.dispose();
+    this.near = this.begun = this.hallFolk = null;
     this.scene.traverse((o) => { if (o.geometry && !(this.ctx.ring && within(o, this.ctx.ring.group))) o.geometry.dispose(); });
     for (const m of Object.values(this.mats)) m.dispose();
   }
@@ -1153,6 +1158,9 @@ export class WalkWorld {
     this.scene.userData.shadows(Boolean(settings && settings.shadowMap > 0));
     if (name === this.tier) return;
     this.tier = name;
+    if (this.hallFolk) this.hallFolk.dispose();
+    this.hallFolk = new HallFolk(this.lobby, name);
+    this.lobby.userData.fine.visible = name !== 'low';
     const t = WALK_TIERS[name];
     this.smallFar = t.smallFar;
     for (const m of Object.values(this.mats)) {
@@ -1185,6 +1193,10 @@ export class WalkWorld {
     }
     const where = Math.round(o.where);
     this.lobby.visible = where === WHERE.hub || (where === WHERE.lift && o.liftR < RL + 400);
+    if (this.lobby.visible && this.hallFolk && eye) {
+      const L = this.light;
+      this.hallFolk.update(o.t, eye, { sun: L.uSun.value.toArray(), sunLight: L.uSunLight.value.toArray(), lamp: L.uLobbyLight.value.toArray() });
+    }
     // (the band and the spokes are drawn from the hall too: they are seen through the wells in its floor)
     for (let k = 0; k < RING.spokes; k++) {
       const car = this.cars[k], r = o[`carR${k}`], th = k * SECTOR;

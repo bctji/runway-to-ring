@@ -4,7 +4,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { RING } from '../src/core.js';
 import { WALK } from '../src/walk-core.js';
-import { HALL, WELLS, WELL_HALF, hallSkyBox, hallSkyBoxes, hallSun, wellAt } from '../src/walk-hub-plan.js';
+import { HALL, HALL_MOST, REACH_COLOURS, WELLS, WELL_HALF, hallPeople, hallSkyBox, hallSkyBoxes, hallSun, wellAt } from '../src/walk-hub-plan.js';
+import { REACHES } from '../src/ring-land.js';
+import { CAN } from '../src/folk-pose.js';
+import { KINDS } from '../src/folk-shape.js';
 import { sunReach, viewAxes } from '../src/walk-math.js';
 
 const TAU = 2 * Math.PI, SECTOR = TAU / RING.spokes;
@@ -82,4 +85,30 @@ test('the sky is drawn where the wells are in the picture, and nowhere else', ()
       assert.ok(boxes.some((b) => x >= b.x0 && x <= b.x1 && y >= b.y0 && y <= b.y1), `look ${n}: a well's glass at ${x.toFixed(2)}, ${y.toFixed(2)} of the picture is in no box`);
     }
   }
+});
+
+test('the hall\'s people: a few, each doing something, where a person can be, the same at the same moment', () => {
+  assert.equal(REACH_COLOURS.length, REACHES.length, 'a colour for each country of the wheel');
+  const lift = WALK.car / 2 + WALK.shaftWall + 0.4;
+  for (const t of [0, 5, 20, 71.3, 600, 5000]) {
+    const all = hallPeople(t);
+    assert.deepEqual(hallPeople(t), all, 'worked out from the moment, and nothing else');
+    assert.equal(all.length, HALL_MOST.high);
+    for (const q of all) {
+      assert.ok(q.kind in KINDS && CAN.includes(q.does), `${q.kind} ${q.does}`);
+      assert.ok(q.c > HALL.c0 + 0.3 && q.c < HALL.c1 - 0.3 && Number.isFinite(q.s), 'in the hall');
+      assert.equal(wellAt(q.s / HALL.r, q.c), 0, `somebody stands on the glass at ${q.s.toFixed(1)}, ${q.c.toFixed(1)}: the wells are for the walker`);
+      const fromSpoke = Math.abs(q.s / HALL.r / SECTOR - Math.round(q.s / HALL.r / SECTOR)) * SECTOR * HALL.r;
+      assert.ok(!(fromSpoke < lift && Math.abs(q.c - WALK.liftC) < lift), 'somebody stands in a lift\'s housing');
+    }
+    for (const tier of Object.keys(HALL_MOST)) {
+      const some = hallPeople(t, HALL_MOST[tier]), does = new Set(some.map((q) => q.does));
+      assert.ok(some.length === HALL_MOST[tier] && does.has('walk') && does.size >= 3, `${tier}: ${[...does].join(', ')}`);
+    }
+  }
+  assert.equal(hallPeople(2)[0].does, 'wave', 'whoever comes aboard is waved to');
+  assert.equal(hallPeople(30)[0].does, 'stand');
+  // those who walk go round the belt at a walk, and are where their pace has brought them
+  const walk = (t) => hallPeople(t).filter((q) => q.does === 'walk');
+  walk(100).forEach((q, i) => { const d = Math.abs(walk(101)[i].s - q.s); assert.ok(d > 0.85 && d < 1.3, `${d.toFixed(2)} m in a second`); });
 });
