@@ -130,7 +130,7 @@ from the glide's and the final's start points, calm hands and free: 12 of 12; fl
 
 ## 6 · Left
 
-- On its wheels (INVARIANTS GK13): the brake looks along the way the craft goes; turned sharply beside a wall a wing may meet it. Not attacked by itself.
+- On its wheels (INVARIANTS GK15): the brake looks along the way the craft goes; turned sharply beside a wall a wing may meet it. Not attacked by itself.
 - The reserve and the dry tank among towers and mountains (GK14).
 - A roll down a street is still taken 41 times in 132.
 - Not done: the cost of a step near steep ground. Measured with nothing else running, places' flights, native: the Range 1.18 ms a step on the mean, 34.7 at
