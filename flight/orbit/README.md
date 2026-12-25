@@ -1736,7 +1736,38 @@ What is weak. It does not plan across the two places where a path's plane is ope
 turns, between its ends), so it flies the neighbours of the classical tangent burns: 67 m/s from 450 km behind
 where the tangent pair would be about 53 (INVARIANTS R5). The price on time is a choice. The small thrusters
 cost nothing in this sketch, and the law leans on that for its trims as the approach does for its whole way.
-On the runway it does nothing yet: the crew still leaves on its one second.
+The climb itself is not steered at the Ring's plane: it goes due east whenever it leaves. The runway itself
+stands far nearer the plane than the orbit that climb reaches (ten minutes late 0.18° against 1.36°, an hour
+late 1.3° against 8.1°, two hours 4.2° against 16.2°: `the_runway_knows` prints both), so a climb steered for
+the moment would leave much less to turn, and going now would stay within reach for longer than two hours.
+
+**On the runway.** The crew leaves on its one second, twenty seconds after the start, and the Ring is where that
+flight arrives. A climb begun later is the same climb turned with the Earth, so where it would leave the craft is
+known before it is flown, and the readouts say it while the craft stands on the ground (`OC_RDV_GO_*`): how far
+ahead the Ring would be, how far out of its plane, what the rendezvous would then cost and how long it would
+take, whether that is within reach with what the climb leaves, and what would be left at the Ring. The cost is
+an estimate by the classical burns (a phasing orbit of whole turns, the plane turned in one of its two burns).
+Flown (`test_rendezvous the_runway_knows`):
+
+| late | said: the Ring ahead, planes apart | flown | said: cost, hours | the law spent, took |
+|---|---|---|---|---|
+| 60 s | 456.7 km, 0.136° | 456.6 km, 0.136° | 60 m/s, 1.6 h | 80 m/s, 1.5 h |
+| 300 s | 2,183.8 km, 0.680° | 2,183.7 km, 0.680° | 178 m/s, 3.1 h | 171 m/s, 3.9 h |
+| 900 s | 6,502.5 km, 2.039° | 6,502.4 km, 2.039° | 361 m/s, 7.6 h | 322 m/s, 8.4 h |
+
+The day, as the runway sees it. The Earth turns the runway out of the Ring's plane at 0.136° a minute, and the
+Ring runs ahead at 432 km a minute: half an hour late is 4.1° and 637 m/s, an hour 8.1° and 1,251 m/s, two
+hours 16.2° and 2,235 m/s. Going now is within reach, the flight home's propellant kept, until 123 minutes
+after the crew's moment. From then the Ring is out of reach until the Earth has brought the runway round again:
+`OC_RDV_WAIT_S`, 19.8 hours at that point. The cheapest moment of the next turn of the Earth (`OC_RDV_BEST_S`)
+is when the runway is back in the plane, a sidereal day after the crew's moment; the Ring is then a fifth of
+its orbit off (its period goes 15.2 times into the day), which is 167 m/s and 9.2 hours in orbit.
+
+What the game should offer first: **go now, with what it will cost**, for as long as that is within reach, and
+the wait only when it is not. A person on the runway came to fly; for the first two hours the Ring is theirs
+for propellant they have, and the cost is told before the brakes are let go. The wait is nineteen hours and
+more on the ground, which only a skip makes bearable, and the day's best moment still costs more than leaving
+five minutes late does.
 
 ### The flight home
 
