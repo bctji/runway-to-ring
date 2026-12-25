@@ -321,5 +321,13 @@ station that is off; make the tables again as that test reckons them, then measu
   `update`): the cloud is thin where the craft is behind it, and had a hole of the craft's shape beside the craft in the frames of a blow.
 - 23:18: running in the background, on the head as it is: both suites whole (the core is as in 02500547), then every page file one at a time. 25 breaks of the
   page's code, each caught by the assertion meant for it.
-- **Next**: their results; the costs once more with nothing else running; the newest origin/integration/wip merged and the boom's own tests on it; the film off the
-  branch; the last report; stop.
+- 00:15, 2026-12-25: **the gate.** On the merge with 0dcc1642, both suites whole: native 594 of 598, WebAssembly 514 of 518, every `boom.*` green in both. Red there:
+  `unreal.words`, `unreal.readouts` (the Range's block is not in the plugin's Readouts.cpp), `guard.from_the_edge_of_space` and `sea.nor_into_the_great_wave` (natively green
+  again on 531f0b9c), and in WebAssembly alone `free.not_set_down_spinning` (18 come down on their wheels, more than 20 wanted) and `walk.step_out_and_board` (the last bit of
+  a place). `free` and `guard` fail with the same numbers built from the main line without this lane; the lane's whole difference in the core is the boom's six files.
+  On the merge with 531f0b9c: the boom's own natively and in WebAssembly, `orbit_run 10 760` at 7b2cae00, and all 101 page files: green but `earth-half` and `ring-far`, known
+  red (CONTINUE.md). (`play` ran out of time once with two browsers' queues side by side, and passes by itself.)
+- The film was `.lane/boom/film.mp4` at 5151a1c0: `git show 5151a1c0:.lane/boom/film.mp4`. It is off the branch.
+- **Next**: nothing. The brief is done, and says to stop. What could be better, for whoever comes after: no stranger has seen the last version's opened disc; the
+  low tier's half second after Mach 1 takes up to three and a half times as long a frame in software drawing, and no real graphics card has been asked; a speckle at the
+  edges of the cloud, where a march of 7 to 24 steps is coarse.
