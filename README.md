@@ -15,7 +15,7 @@ a simulation of any real vehicle and is fit for nothing but a look.
 
 Build it (below) and open `flight/orbit/build-web/index.html`. It runs from `file://` and fetches
 nothing. It opens on a title with three ways in: **the log** (Enter: the first job at once, and once that is done the
-book of them all; "The log, and nerve", below), **free flight** (`\`: twelve places to begin: the runway, the Ring, the
+book of them all; "The log, and nerve", below), **free flight** (`\`: thirteen places to begin: the runway, the Ring, the
 mountains and the sea), or **the tour** (0: the whole loop flown by the crew and told). Space takes the controls where the craft stands:
 the line at the top left then says what to do next, a step at a time, until you are flying. Add
 `?scene=hover` to the address to begin at one of the places ("Start points", below), `?job=first-light` at a job, `?at=775` for any number of
@@ -51,7 +51,7 @@ can be run faster (`.` or TIME +), or **TO ORBIT** skips ahead. Take the control
 | 8 | | the flight director: shown while you fly, while the crew flies too, off |
 | 9 | | graphics: auto, low, medium, high, ultra (also GFX) |
 | drag, wheel | | look round the craft, zoom |
-| \\ | | THE LOG: the jobs; C there turns the page, to free flight's twelve places to begin and to the challenges; then its key, a click, or the arrows and Enter |
+| \\ | | THE LOG: the jobs; C there turns the page, to free flight's thirteen places to begin and to the challenges; then its key, a click, or the arrows and Enter |
 | [ | | the last landing or docking again, from outside (REPLAY) |
 | ] | | the view alone: every panel put away, and the gates drawn in the air (CLEAR VIEW); again, Esc or a click on the view brings them back |
 | / | | STICKS: every stick, throttle, pedal and game pad connected, moving as you move it, and what does what |
@@ -268,8 +268,9 @@ by itself; or let go, it will stop so far past. How far it takes to stop is meas
 what that line says and nothing else is down on the pad (`ring-jobs-page.test.mjs`, "by the words alone"). "Down off the pad, headline unchanged, job silent": down anywhere else the
 line is "Down, but 70 m from pad 2: = lifts off again", the pad stays marked in the sky, and the dispatcher says that it is not the pad. "Not dark": the lamps along the Ring's ways are
 out with the floods in this job, and what they lay on the land is three tenths of what it was (`ring-view.js`, chosen); the windows burn on. And in Once Round: the name card has a
-shade behind its words; a first lap is told, eighteen seconds in, that it is being kept to fly beside the next, and its ending says so; the flight director's instrument is not shown by
-hand in the Ring's air, where it has no way to show. The floor's start point has no card on the free-flight menu yet: the menu has twelve keys and twelve cards (`scenes.test.mjs`).
+shade behind its words; a first lap is told, eighteen seconds in, that it is being kept to fly beside the next, and its ending says so; and the floor's start point has its
+card on the free-flight menu, "Over the floor", the thirteenth: its key is the one left of 1, so that the twelve before it keep theirs (`scenes-cards.js`, `cardKeys`), and the
+thirteen stand seven and six, all of them seen at once in a laptop's window, 1280 by 720 and 1366 by 641 (`scenes.js`; `scenes.test.mjs`, "thirteen places on a laptop…").
 
 **Nerve about the Ring** (`core/nerve.cpp`, `lookRing`; `OC_NERVE_RING`, which a job asks for with `"nerve": "ring"`, and Once Round does). In the open Ring's band what is near is its
 floor, its rim walls with the terraces at their feet, and the yokes; up is the way to the axis; and the craft's way is its way over the floor. So it runs there as over the Earth,

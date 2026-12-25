@@ -1,13 +1,13 @@
 // scenes.js — start points on the page (orbit_scene.h): places worth flying from, one press away. START AT, or \, opens
 // the menu: a card for each, its picture drawn by code (scenes-art.js), its two sentences and what to press first
-// (scenes-cards.js). A click, a tap or its number goes there, at once. ?scene=<name> in the address starts there, and
+// (scenes-cards.js). A click, a tap or its key goes there, at once. ?scene=<name> in the address starts there, and
 // starting again (Backspace, RESTART) goes back to the start point last chosen. The menu's first page is the log of jobs
 // (game-log-page.js; game-log.js flies them) and its last the challenges (challenges.js), with the best of each;
 // challenges-view.js flies them. The flight waits while the menu is open. MIT.
 
 import { CHALLENGES, medal } from './challenges.js';
 import { LOG_CSS, LogPage } from './game-log-page.js';
-import { CARDS, SCENE, cardOf, handsFor, reachesOrbit, sceneAsked, sceneNames } from './scenes-cards.js';
+import { CARDS, KEYS, SCENE, cardKeys, cardOf, handsFor, reachesOrbit, sceneAsked, sceneNames } from './scenes-cards.js';
 import { drawArt } from './scenes-art.js';
 import { ret } from './return-view.js';
 import { sky } from './sky.js';
@@ -16,8 +16,8 @@ import { tour } from './tour.js';
 export { SCENE } from './scenes-cards.js';
 
 const nameOf = (scene) => Object.keys(SCENE).find((k) => SCENE[k] === scene);
-const KEYS = '1234567890-=';
-const keyOf = (i) => KEYS[i];   // the cards' keys, in their order: the keyboard's top row
+const keyOf = (i) => KEYS[i];   // the keys of a page's cards, in their order: the keyboard's top row
+const PLACE_KEYS = cardKeys();  // the places': the same, but for a card with a key of its own (scenes-cards.js)
 
 const CSS = `
   #scenes { position: fixed; inset: 0; z-index: 7; display: none; pointer-events: auto; align-items: center; justify-content: center;
@@ -75,6 +75,15 @@ const CSS = `
     #scenes .words > * + * { margin-top: 3px; }
     #scenes .words .press { display: grid; clear: left; margin-top: 7px; padding-top: 7px; gap: 5px 8px; }
   }
+  /* Thirteen places where there were twelve: seven and six, all of them seen at once on a laptop (1280 by 720, 1366 by 641: scenes.test.mjs). In a short window the
+     rows stand closer; in one short and wide the panel takes the width (on all three pages, so that the header stands still as they turn); in one short and no wider
+     than the panel the pictures give up the rest; and where the cards are at their narrowest, what a key does runs on under the key and not in a column beside it. */
+  @media (min-width: 1081px) { #scenes .cards:not(.tasks) { grid-template-columns: repeat(7, minmax(0, 1fr)); } }
+  @media (min-width: 1081px) and (max-height: 860px) { #scenes header { margin-bottom: 6px; } #scenes .cards:not(.tasks) { row-gap: 6px; } #scenes .cards:not(.tasks) .words { padding: 5px 10px 5px; gap: 3px; }
+    #scenes .cards:not(.tasks) .press { padding-top: 4px; row-gap: 2px; } }
+  @media (min-width: 1300px) and (max-height: 700px) { #scenes .panel { max-width: 1420px; } }
+  @media (min-width: 1081px) and (max-width: 1299px) and (max-height: 700px), (min-width: 1081px) and (max-width: 1199px) and (max-height: 760px) { #scenes .cards:not(.tasks) .pic { aspect-ratio: 16 / 3.6; } }
+  @media (min-width: 1081px) and (max-width: 1199px) { #scenes .cards:not(.tasks) .press { display: block; } #scenes .cards:not(.tasks) .press kbd { margin-right: 6px; } #scenes .cards:not(.tasks) .press em::after { content: '\\A'; white-space: pre; } }
 `;
 
 export const scenes = {
@@ -161,7 +170,7 @@ export const scenes = {
       canvas.setAttribute('aria-hidden', 'true');
       const press = card.press.filter((p) => !this.touch || p.touch).flatMap((p) => [el('kbd', { textContent: this.touch ? p.touch : p.key }), el('em', { textContent: (this.touch && p.doesTouch) || p.does })]);
       const b = el('button', { type: 'button', className: 'card' },
-        el('span', { className: 'pic' }, canvas, el('i', { textContent: keyOf(i) })),
+        el('span', { className: 'pic' }, canvas, el('i', { textContent: PLACE_KEYS[i] })),
         el('span', { className: 'words' }, el('b', { textContent: card.name }), el('small', { textContent: card.where }), el('span', { className: 'text', textContent: card.text }),
           el('span', { className: 'press' }, ...press)));
       b.dataset.scene = nameOf(card.scene);
@@ -245,7 +254,8 @@ export const scenes = {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     const cards = this.shown(), at = cards.findIndex((c) => c.button === document.activeElement), across = this.across();
     const move = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -across, ArrowDown: across }[e.key];
-    const pick = e.key.length === 1 ? KEYS.indexOf(e.key) : -1;
+    const k = e.code === 'Backquote' ? '`' : e.key;   // the key left of 1, whatever a keyboard prints on it
+    const pick = k.length === 1 ? (this.page === 'places' ? PLACE_KEYS : [...KEYS]).indexOf(k) : -1;
     e.stopImmediatePropagation();
     if (e.key === 'Escape' || e.key === '\\') { e.preventDefault(); if (!e.repeat) ctx.input.commands.push('scenes'); }
     else if (e.key.toLowerCase() === 'c' && !e.repeat) this.turn({ log: 'places', places: 'challenges', challenges: 'log' }[this.page]);
