@@ -24,6 +24,7 @@ const VERTEX = /* glsl */ `
   varying vec3 vFill;
   varying float vVis;
   flat varying vec4 vPlot;
+  flat varying vec2 vBeyond;   // the land a few metres past the far hedge, round the band and across it: what the plot is set in
   void main() {
     vec3 up = upAt(aFoot.xyz), spin = vec3(-up.z, 0.0, up.x), axis = vec3(0.0, 1.0, 0.0);
     float c = cos(aFoot.w), s = sin(aFoot.w), hedge = 1.0 + 0.7 * fract(aPlot.w * 7.0), hand = fract(aPlot.w * 3.0) < 0.5 ? -1.0 : 1.0;
@@ -43,6 +44,8 @@ const VERTEX = /* glsl */ `
     vSc = vec2(atan(vPos.x, vPos.z) * RF, vPos.y);
     vPos.xz *= (length(aFoot.xz) - q.y - 0.07) / r;                                           // bent to the floor, a hand over it
     vVis = sunReach(vPos + up * 0.4, EDGE);
+    vec3 past = aFoot.xyz + out_ * (0.5 * aPlot.y + 5.0);
+    vBeyond = vec2(atan(past.x, past.z) * RF, past.y);
     vFill = fillLight(vPos, vN);
     gl_Position = projectionMatrix * modelViewMatrix * vec4(vPos, 1.0);
     if (distance(uEye, aFoot.xyz) > uFar || (uNearM.y > 0.0 && distance(aFoot.xyz, uNear) < uNearM.y)) gl_Position = vec4(0.0, 0.0, 2.0, 1.0);
@@ -61,10 +64,13 @@ const FRAGMENT = /* glsl */ `
   varying vec3 vFill;
   varying float vVis;
   flat varying vec4 vPlot;
+  flat varying vec2 vBeyond;   // the land a few metres past the far hedge, round the band and across it: what the plot is set in
   void main() {
     vec3 n = normalize(vN), up = upAt(vPos), albedo;
     float sunUp = dot(up, uSun), vis = vVis, own = vPlot.w, px = max(length(vec2(dFdx(vAt.x), dFdy(vAt.x))), 1e-3), pz = max(length(vec2(dFdx(vAt.z), dFdy(vAt.z))), 1e-3), p1 = max(px, pz);
-    vec3 glow = uGlow * textureLod(uColour, planUv(vSc), 0.0).a * 1.15 * dusk(sunUp);
+    vec4 C = textureLod(uColour, planUv(vSc), 0.0);
+    float night = dusk(sunUp);
+    vec3 glow = uGlow * C.a * 1.15 * night;
     float g = vnoise(vAt.xz * 1.9 + own * 90.0), near = 1.0 - smoothstep(0.4, 1.6, p1);
     if (vPart < 0.5) {
       // in plots back from the house, each its own way: lawn, rows of something green, flowers, bare soil just dug; the path down one side of the middle
@@ -79,6 +85,11 @@ const FRAGMENT = /* glsl */ `
       float path = edge(abs(vAt.x - (fract(own * 11.0) - 0.5) * 2.0) - 0.45, px);
       albedo = mix(albedo, vec3(0.36, 0.31, 0.235) * (0.85 + 0.3 * g), path);
       albedo = mix(albedo, vec3(0.34, 0.315, 0.275) * (0.88 + 0.2 * mix(0.5, hash12(floor(vAt.xz / vec2(0.9, 0.75)) + own * 40.0), near)), edge(vAt.z - 2.2, pz));
+      // By night a lawn is no greener than the meadow beyond its hedge, nor a bed of flowers redder: the plot keeps its pattern, as
+      // lighter and darker, and takes the colour of the land it is set in (the map under the plot itself is painted as a garden).
+      vec3 land = textureLod(uColour, planUv(vBeyond), 2.0).rgb;
+      float mine = dot(albedo, vec3(0.3, 0.55, 0.15)), lands = max(dot(land, vec3(0.3, 0.55, 0.15)), 0.01);
+      albedo = mix(albedo, land * clamp(mine / lands, 0.6, 1.15), 0.85 * night);
     } else if (vPart < 1.5) {
       float l = mix(vnoise(vec2(vAt.x + vAt.z, vAt.y * 1.3) * 2.6 + own * 30.0), 0.5, 1.0 - near);
       albedo = mix(vec3(0.022, 0.048, 0.014), vec3(0.075, 0.13, 0.035), l) * (0.55 + 0.45 * smoothstep(0.0, 1.0, vAt.y));

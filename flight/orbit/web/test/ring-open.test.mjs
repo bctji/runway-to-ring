@@ -9,6 +9,8 @@ import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { DECK_S0, DECK_S1, ROUND, placeAt } from '../src/ring-land.js';
 import { wallCells } from '../src/ring-wall-plan.js';
+import { gardens } from '../src/ring-garden-plan.js';
+import { STRIDE, plant } from '../src/ring-wood.js';
 import { sunOver } from '../src/ring-sun.js';
 
 const require = createRequire(import.meta.url);
@@ -79,9 +81,16 @@ test('from over it the land is green, its lakes blue, its night dark but not bla
     let S = 0;
     while (S < ROUND && !(grass(S, 330) && grass(S, -330))) S += 20;
     assert.ok(S < ROUND, 'grass on both sides somewhere');
+    // the three largest gardens that have open grass beyond their far hedge, and a place 6 m out on it; with no tree over either,
+    // for trees are planted without a thought for the gardens, and a crown is not a lawn
+    const beyond = (g) => [g.s - Math.sin(g.a) * g.back * (g.d / 2 + 6), g.c + Math.cos(g.a) * g.back * (g.d / 2 + 6)];
+    const open_ = (s, c) => [-4, 0, 4].every((x) => [-4, 0, 4].every((y) => ['meadow', 'park'].includes(placeAt(s + x, c + y).kind)));
+    const wood = plant(), bare = (s, c) => { for (let i = 0; i < wood.count; i++) if (Math.hypot(wood.data[i * STRIDE] - s, wood.data[i * STRIDE + 1] - c) < 14) return false; return true; };
+    const plots = gardens().filter((g) => g.d >= 12 && g.l >= 12 && open_(...beyond(g)) && bare(g.s, g.c) && bare(...beyond(g))).sort((a, b) => b.l * b.d - a.l * a.d).slice(0, 3).map((g) => [g, beyond(g)]);
+    assert.equal(plots.length, 3, 'gardens with grass beyond them');
     for (const tier of ['low', 'medium']) {
       const { p, errors } = await open(browser, `q=${tier}&world=open`);
-      const look = (s, c, sunUp) => p.evaluate(async ({ s, c, sunUp }) => {
+      const look = (s, c, sunUp, high = 260) => p.evaluate(async ({ s, c, sunUp, high }) => {
         const o = window.orbitSketch, R = 5000, a = s / R, V3 = o.ctx.camera.position.constructor;
         const sun = () => { const q = o.core.s, S = [q.sunE, q.sunN, q.sunU], x = [q.ringRefE, q.ringRefN, q.ringRefU], y = [q.ringAxE, q.ringAxN, q.ringAxU], z = [x[1] * y[2] - x[2] * y[1], x[2] * y[0] - x[0] * y[2], x[0] * y[1] - x[1] * y[0]], d = (u, v) => u[0] * v[0] + u[1] * v[1] + u[2] * v[2]; return [d(S, x), d(S, y), d(S, z)]; };
         // the core on until the Sun stands where asked over the place (the cosine to straight up)
@@ -98,16 +107,16 @@ test('from over it the land is green, its lakes blue, its night dark but not bla
           };
           o.earth.update = (camera, ...rest) => { camera.up.set(...window.world([0, 1, 0])); camera.lookAt(new V3(...window.world(window.eye.down))); camera.updateMatrixWorld(); o.craft.group.visible = false; earth(camera, ...rest); };
         }
-        const r = R - 260;   // the eye 260 m up, looking straight down
+        const r = R - high;   // the eye 260 m up, or as asked, looking straight down
         window.eye = { at: [r * Math.sin(a), c, r * Math.cos(a)], down: [Math.sin(a), 0, Math.cos(a)] };
         await window.frames_(3);
         const gl = o.renderer.getContext(), w = gl.drawingBufferWidth, h = gl.drawingBufferHeight, px = new Uint8Array(w * h * 4);
         const keep = new Promise((done) => { const render = o.pipeline.render.bind(o.pipeline); o.pipeline.render = (d) => { render(d); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px); o.pipeline.render = render; done(); }; });
         await keep;
-        let m = [0, 0, 0], n = 0;   // the mean of the middle eighth: 37 m across
+        let m = [0, 0, 0], n = 0;   // the mean of the middle eighth: 37 m across from 260 m
         for (let j = Math.floor(h * 0.44); j < h * 0.56; j++) for (let i = Math.floor(w * 0.44); i < w * 0.56; i++) { for (let k = 0; k < 3; k++) m[k] += px[(j * w + i) * 4 + k]; n++; }
         return { rgb: m.map((v) => v / n), sun: sun() };
-      }, { s, c, sunUp });
+      }, { s, c, sunUp, high });
       const water = await look(...lake, 0.85), field = await look(S, 330, 0.85), night = await look(S, 330, -0.8), wnight = await look(...lake, -0.8);
       const [r, g, b] = water.rgb, [R, G, B] = field.rgb;
       assert.ok(b > r + 15 && b >= g, `${tier}: the lake by day ${water.rgb.map((v) => v.toFixed(0))}`);
@@ -120,6 +129,13 @@ test('from over it the land is green, its lakes blue, its night dark but not bla
       assert.ok(at(side * 330) < 0.01 && at(-side * 330) > 0.99, `by the straight line, ${at(side * 330)} and ${at(-side * 330)}`);
       const shade = await look(S, side * 330, 0.42), sunlit = await look(S, -side * 330, 0.42);
       assert.ok(sum(shade) < 0.75 * sum(sunlit), `${tier}: under the Sun's wall ${shade.rgb.map((v) => v.toFixed(0))}, across from it ${sunlit.rgb.map((v) => v.toFixed(0))}`);
+      // By night a garden takes the night as the land about it does: seen from 40 m over its middle (6 m of it) and over the grass
+      // 6 m beyond its far hedge, it is no stronger in colour and not much brighter.
+      const strong = (v) => (Math.max(...v.rgb) - Math.min(...v.rgb)) / Math.max(...v.rgb);
+      for (const [g, out] of plots) {
+        const plot = await look(g.s, g.c, -0.8, 40), land = await look(...out, -0.8, 40);
+        assert.ok(strong(plot) < strong(land) + 0.1 && sum(plot) < 1.35 * sum(land), `${tier}: a garden by night ${plot.rgb.map((v) => v.toFixed(0))}, the grass beyond its hedge ${land.rgb.map((v) => v.toFixed(0))}`);
+      }
       assert.deepEqual(errors, []);
       await p.close();
     }
