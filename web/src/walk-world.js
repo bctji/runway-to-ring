@@ -14,7 +14,7 @@ import { EDGE, openSkyWindow, walkLights } from './ground-light.js';
 import { NEAR_TIERS, NearWorld } from './ground-near.js';
 import { LowLand } from './ground-low.js';
 import { OpenSolids } from './ground-solid.js';
-import { GLASS_WAY, HALL, HALL_GLSL, HALL_PAINT_GLSL, REACH_COLOURS, WELLS, WELL_HALF, hallSkyBoxes } from './walk-hub-plan.js';
+import { DIAL_GLSL, GLASS_WAY, HALL, HALL_GLSL, HALL_PAINT_GLSL, REACH_COLOURS, WELLS, WELL_HALF, hallSkyBoxes } from './walk-hub-plan.js';
 import { HallFolk, furnishHall } from './walk-hub.js';
 import { BULKHEADS, DECK_LEN, DECK_MID, HALF, RF, RIM_R, ROOF_R, SEALED, SECTOR, STREET, WALK_TIERS, fromDeck, outward, spinward } from './walk-math.js';
 
@@ -327,6 +327,7 @@ const BOX_FRAGMENT = /* glsl */ `
   varying float vKind;
   varying vec3 vColour;
   ${HALL_PAINT_GLSL}
+  ${DIAL_GLSL}
   void main() {
     vec3 n = normalize(vNormal);
     vec3 p = vWorld;
@@ -411,6 +412,9 @@ const BOX_FRAGMENT = /* glsl */ `
       emit += vec3(${REACH_COLOURS[0].map((x) => f(x * 0.45)).join(', ')}) * out_;
     } else if (kind == 6) {         // the lobby's end walls: rings and rays
       albedo = hallWall(p, th, r, emit);
+    } else if (kind == 8) {         // the hall's dial: a screen, its own light
+      albedo = vec3(0.01);
+      emit = hallDial(p);
     }
     vec3 colour = (kind == 4 ? vec3(0.0) : lit(albedo, p, n)) + emit;
     gl_FragColor = vec4(hazed(colour, p), 1.0);
@@ -582,7 +586,7 @@ function placeAt(obj, th, r) {
 }
 
 const BLOCK_COLOURS = [[0.50, 0.48, 0.45], [0.58, 0.56, 0.51], [0.46, 0.48, 0.51], [0.62, 0.58, 0.52], [0.54, 0.52, 0.56], [0.42, 0.42, 0.40]];
-const KIND = { plain: 0, block: 1, wall: 2, spoke: 3, lamp: 4, lobbyFloor: 5, lobbyWall: 6, bulkhead: 7 };
+const KIND = { plain: 0, block: 1, wall: 2, spoke: 3, lamp: 4, lobbyFloor: 5, lobbyWall: 6, bulkhead: 7, dial: 8 };
 
 // ---- the band: floor, canal, blocks, walls, roof, sector by sector -------------------------------
 

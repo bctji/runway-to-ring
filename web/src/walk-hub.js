@@ -8,7 +8,7 @@
 import { RING } from './core.js';
 import { Folk } from './folk.js';
 import { REACHES } from './ring-land.js';
-import { GLASS_WAY, HALL, HALL_MOST, WELLS, WELL_HALF, hallPeople, hallSun } from './walk-hub-plan.js';
+import { DIAL, GLASS_WAY, HALL, HALL_MOST, WELLS, WELL_HALF, hallPeople, hallSun } from './walk-hub-plan.js';
 
 const TAU = 2 * Math.PI, SECTOR = TAU / RING.spokes, RL = HALL.r, ROUND = TAU * RL, C0 = HALL.c0, C1 = HALL.c1;
 const STEEL = [0.2, 0.21, 0.23], RIB = [0.26, 0.255, 0.25], BRASS = [0.46, 0.37, 0.22], WOOD = [0.3, 0.2, 0.12], WARM = [1, 0.74, 0.42], PORT = [0.62, 0.9, 1.0];
@@ -87,6 +87,18 @@ export function furnishHall(m, fine, B, { bentBox, KIND, sign, add }) {
   bentBox(m, B, -15, -5, C0, C0 + 0.08, 0.46, 0.95, WOOD, K);
   for (let s = -14.8; s < -5; s += 2.4) bentBox(m, B, s, s + 0.06, C0 + 0.15, C0 + 0.65, 0, 0.4, STEEL, K);
   for (const [s, c, w, h, col] of [[-20, 0.2, 1.2, 1.1, [0.5, 0.33, 0.1]], [-21.4, 0.2, 1.2, 0.8, [0.2, 0.3, 0.42]], [-20.1, 1.5, 1.0, 0.7, [0.42, 0.42, 0.4]], [-22.9, 0.3, 1.5, 1.5, [0.3, 0.32, 0.3]]]) bentBox(m, B, s, s + w, C0 + c, C0 + c + w * 0.8, 0, h, col, K);
+  // the dial on the far wall, before whoever comes in: a screen in a frame (walk-hub-plan.js has what it shows)
+  // (round, in metres: on the wall's own lines, which draw together toward the axis, it would be an egg. It hangs on spoke 1's line,
+  // where across the wall is the frame's x and up the wall is toward the axis)
+  const onWall = (r, t, out) => [r * Math.cos(t), C1 - out, -(DIAL.h + r * Math.sin(t))];
+  for (let i = 0; i < 48; i++) {
+    const t0 = (i / 48) * TAU, t1 = ((i + 1) / 48) * TAU, tm = (t0 + t1) / 2, R0 = DIAL.r, R1 = DIAL.r + 0.9, away = [Math.cos(tm), 0, -Math.sin(tm)];
+    m.tri(onWall(0, 0, 0.3), onWall(R0, t0, 0.3), onWall(R0, t1, 0.3), [0, -1, 0], [1, 1, 1], KIND.dial);
+    m.quad(onWall(R0, t0, 0.55), onWall(R1, t0, 0.55), onWall(R1, t1, 0.55), onWall(R0, t1, 0.55), [0, -1, 0], STEEL, K);
+    m.quad(onWall(R1, t0, 0), onWall(R1, t1, 0), onWall(R1, t1, 0.55), onWall(R1, t0, 0.55), away, STEEL, K);
+    m.quad(onWall(R0, t0, 0.3), onWall(R0, t1, 0.3), onWall(R0, t1, 0.55), onWall(R0, t0, 0.55), away.map((x) => -x), STEEL, K);
+  }
+  add(sign('THE WHEEL NOW', B, DIAL.s, C1 - 0.07, DIAL.h - DIAL.r - 1.35, 7, -1));
   // the signs: over the lockers; and on the far wall which country is under each pair of wells, and which lift is whose
   add(sign('ARRIVALS  \u00b7  RING TIME', B, 10, C0 + 0.07, 2.75, 5));
   add(sign('STOW WHAT FLOATS', B, -10, C0 + 0.07, 2.2, 4));
