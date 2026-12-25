@@ -14,6 +14,7 @@ Each on a page or two, in plain words, with its formulas and its numbers, so tha
 | [6 · The speed of sound, and the boom](6-sound-and-the-boom.md) | when it goes off, how hard, and who hears it when |
 | [7 · The plume and the mist](7-the-plume.md) | what the exhaust looks like at each height; when the wings go white |
 | [8 · Steps, frames, and drawing between them](8-steps-and-frames.md) | why nothing shakes |
+| [9 · The flight director](9-the-flight-director.md) | something to chase: a goal the pilot says, and from anywhere what to do with the hands to get there |
 
 At the foot of each page stands where the numbers live in the source. A test of this package looks for every one of them there, so a page cannot say one
 thing while the craft does another.
