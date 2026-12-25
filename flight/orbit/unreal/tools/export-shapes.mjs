@@ -269,7 +269,7 @@ const shaded = (o) => o.isPoints || Boolean(o.isMesh && o.material && o.material
 export function openShapes(P, tier) {
   const ring = new P.Ring(P.SETTINGS[tier]);
   ring.air = { sigma: [1, 0] };   // there is some: which world it is
-  ring.buildOpen = () => {};
+  ring.buildOpen = function* () {};   // (a generator, as the page's own is since the Ring is built in steps)
   ring.build();
   return openRing(P, tier, partsOf(P.THREE, ring.spin, { skip: shaded, shared: ring.shared, names: namesOf(ring, P.SETTINGS[tier].ring, true) }));
 }
