@@ -2128,7 +2128,16 @@ the woods. Distances stay sharp between two samples 4 m apart where a painted ed
 patches drawn fine near the eye and coarse far off, three draws in all. The trees, some 160,000, are planted from the plan
 alone, 64 m of the wheel at a time when somebody comes near (`web/src/ring-wood.js`; about a millisecond each), so that they
 are the same trees at every tier; those near by are drawn, two triangles each, painted by code from six heights of the eye
-and lit leaf by leaf (`web/src/ring-trees.js`). The houses are one shape drawn many times, a long one painted as a row of
+and lit leaf by leaf (`web/src/ring-trees.js`). Within thirty metres of the eye a picture is not enough of a tree, and the
+rest is worked out on it, in metres: sprays of leaves a third of a metre long, each turned its own way, and under sixteen
+metres the leaves in them, which make the crown's edge and its light and dark; a round trunk with its girth, in furrowed bark,
+a birch's pale with dark eyes; five boughs going up into the crown; and for an eye that comes right in among them the gaps
+between the sprays, through which the boughs and the land beyond are seen (until 25 December a tree nearer than nine metres
+was thinned out as a screen of dots, and at three it was gone). It is the same at every tier, and is paid for only by the
+pixels of a tree that is near: with one filling the picture, about a tenth of a frame at low, in software (332 to 406 ms
+against 302 to 367 with an oak 15 and 7 m off; from 3 m 355 to 371 against 326 to 331); at medium and high up to a
+twentieth (984 and 998 ms against 941 and 996; 1,466 and 1,595 against 1,477 and 1,507), and from inside a crown 1,207 against
+1,081 and 1,699 against 1,584. On foot at medium and high the nearest trees are the walk's own. The houses are one shape drawn many times, a long one painted as a row of
 fronts by the rule the houses near a walker are built by (`web/src/ring-fronts.js`). The walls' blocks are solids, and what
 is on them, and on the hull and the deck, is worked out in the shader as the share of a pixel each line and window fills, so
 that it greys with distance and does not crawl; what is in the arches, and behind the windows near by, is found by the way
