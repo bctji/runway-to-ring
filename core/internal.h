@@ -280,6 +280,11 @@ int crewPhaseFor(const State& s, const Local& L);        // the phase the crew p
 // it straight after (fd.cpp), as return.cpp sets its model from the state at each entry into its guidance.
 struct Aim { int set, air; Q q; double theta, phi; };
 extern Aim aim;
+// And what a law that flies on the small thrusters wanted of them this step: the velocity it asked for and the one the craft
+// has, both against the same thing (the Ring's centre), ECI axes, m/s; and the place it is making for, ECI. Not state
+// either: the flight director clears it and reads it as it does `aim`.
+struct Drift { int set; V3 want, has, to; };
+extern Drift drift;
 
 // ---- the features' hooks ------------------------------------------------------------------------
 // return.cpp: the flight home (OC_AUTO_RETURN). dock.cpp: docking at the hub and contact with the ring
