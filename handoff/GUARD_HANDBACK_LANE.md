@@ -42,7 +42,9 @@ What the pilots cannot do is theirs, not the guard's: under 25 m the page's play
   `HOLD_SURE` times the drag of level flight at that slowest speed; else keeps it until the stick moves. `HOLD_OVER` was 150 m at first and the hold
   slowed the craft to that speed: then `free.a_stunt_begun_too_low` (given back within 12 s, and rolls at once) failed, at 16 to 19 s; at 60 m and on the
   lever it is 6 s. Not while the tank is in its `RESERVE`: an attack's flight (entry 20003, hands off) was held level until the tank was dry and wrecked
-  in the glide after it. Tried first without the climb and without asking that the wing carries the craft (`HOLD_FALLS`): it gave the craft back 20 m up
+  in the glide after it. Not within `HOLD_CLEAR` (200 m) of a tower of a downtown: kept there, the craft was flown on past walls nearer than
+  the first look had promised, and `skyline.what_it_promises_there` went red (47 of 215); the platform, the ship and what is built in the Range do not
+  end it (tried: the hold then ended as the craft passed the platform, and it stalled there once more). Tried first without the climb and without asking that the wing carries the craft (`HOLD_FALLS`): it gave the craft back 20 m up
   with no lift on, and that sank into the next save. Not done for a landing, a glide, a crew, or with the wheels down. Not an alpha floor: a hand that
   pulls gets the stall (`kept_until_a_hand_takes_it_and_then_theirs`: 130 degrees of attack in the pilot's own hands).
 
