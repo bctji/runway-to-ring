@@ -16,19 +16,14 @@ double out[OC_RA_COUNT];
 
 const double R = OC_RING_FLOOR_M;
 const double GAMMA = 1.4;
-const double PULL = OC_RING_SPIN * OC_RING_SPIN * R;                   // m/s2, the floor's
-const double SCALE = OC_AIR_GAS * OC_AIR_TEMP_K / PULL;                // m: 8,430, as the Earth's, since the pull is
 const double SOUND = std::sqrt(GAMMA * OC_AIR_GAS * OC_AIR_TEMP_K);    // m/s
 
-// The density over the floor's, h m up, 0 <= h < OC_AIR_TOP_M. In the plateau, air of one temperature turning with the
-// Ring: its pressure falls as the pull times the density does, and the pull falls in a straight line toward the axis.
-// In the skin, a Gaussian's fall less its value at the top, so that the density meets nothing with no step.
+// The density over the floor's, h m up, 0 <= h < OC_AIR_TOP_M: an exponential, as an atmosphere of one temperature has,
+// but of 75 m and not of the 8,430 the spin's pull would hold; and brought to nothing at the top by a factor that is one
+// to a part in a thousand up to 45 m, and meets nothing there with no step in the density nor in how fast it falls.
 double sigmaOf(double h) {
-    auto spun = [](double x) { return std::exp(-(x / SCALE) * (1 - x / (2 * R))); };
-    if (h <= OC_AIR_PLATEAU_M) return spun(h);
-    const double x = h - OC_AIR_PLATEAU_M, top = OC_AIR_TOP_M - OC_AIR_PLATEAU_M, two = 2 * OC_AIR_SKIN_M * OC_AIR_SKIN_M;
-    const double last = std::exp(-top * top / two);
-    return spun(OC_AIR_PLATEAU_M) * (std::exp(-x * x / two) - last) / (1 - last);
+    const double x = h / OC_AIR_TOP_M, left = 1 - x * x * x * x;
+    return std::exp(-h / OC_AIR_SCALE_M) * left * left;
 }
 
 void airOf(double h, double y, double* a) {
@@ -69,7 +64,7 @@ const double SUCK_K = 0.04, SUCK_JET = 2.0, SUCK_MOST = 0.05, SUCK_TOP = 30.0;
 // The jet as one of air with the drive's thrust and the suck-down's effective diameter. In air it is a free turbulent
 // jet: its middle keeps its speed for CORE diameters (Hrycak and others, NASA TN D-5690, 1970: 6.0 to 6.7) and slows as
 // one over the distance after, and since its momentum is kept its half-radius grows as fast: 0.095 m a metre. In vacuum
-// nothing holds it in, and it fans out at FAN (chosen); between, in the skin, by the share of the density there. Where it
+// nothing holds it in, and it fans out at FAN (chosen); between, by the share of the density there. Where it
 // meets the floor it is turned aside, and presses it with its whole thrust: at its middle by its dynamic pressure, and
 // from there out as it is spread. Then it sweeps out along the floor, slowing as WASH (D / r)^FALL of an air jet's speed
 // at its nozzle (the same report's equation 15), counted from where that is its speed at the strike.
@@ -93,7 +88,7 @@ bool strikeOf(const State& s, double t, double thrust, Strike* k) {
     k->s = R * wrap(std::atan2(at.x, at.z) - OC_DECK_ANGLE_DEG * D2R);
     k->c = at.y;
     k->slant = std::acos(clampd(square, -1, 1));
-    // how wide it has grown: through the vacuum over the layer, and through the layer piece by piece
+    // how wide it has grown: through the vacuum over the air, and through the air piece by piece
     const double close = HALF0 / (CORE * SUCK_JET), top = R - OC_AIR_TOP_M, from = rho2 < top * top ? reach(top) : 0;
     double wide = FAN * from;
     const int pieces = 32;

@@ -104,7 +104,7 @@ test('the words: on the wheels, on the wings and adrift, by the floor, one thing
   assert.match(wings({}).hint, /A D bank.*6: the hover/);
   assert.match(wings({ along: -60 }).hint, /needs 75 m\/s against the spin/);
   assert.match(wings({ along: 99 }).hint, /against the spin/, 'with the spin it is heavy, and the wing does not carry it');
-  assert.match(wings({ height: 42 }).hint, /W: lower/);
+  assert.match(wings({ height: 120 }).hint, /W: lower/);
   assert.match(wings({ height: 6, vertical: -3 }).hint, /S: nose up/);
   assert.match(wings({ height: 120, vertical: -3.2 }, { ...ra, inside: 0 }).line, /INSIDE THE RING · 120 m over the floor · -3\.2 m\/s/);
   const wheels = (o, more = {}) => floorStatus({ ...s, ...more }, { onDeck: 1, along: -40, across: 0, vertical: 0, height: 2.95, c: 0, ...o }, ra);

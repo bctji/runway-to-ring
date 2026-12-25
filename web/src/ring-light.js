@@ -10,7 +10,7 @@ import { EDGE, HALF, STEP, SUN, YOKE } from './ring-sun.js';
 
 export { EDGE, HALF, YOKE };
 export const LAMP_R = RING.rim + 4;        // m from the axis: the lamps along the walls' tops
-export const AIR_TOP = 50;                 // m: the table's reach (OC_AIR_TOP_M)
+export const AIR_TOP = 300;                // m: the table's reach (OC_AIR_TOP_M)
 
 const f = (x) => { const t = Number(x).toFixed(6).replace(/0+$/, ''); return t.endsWith('.') ? `${t}0` : t; };
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));

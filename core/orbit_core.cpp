@@ -745,7 +745,7 @@ void pilot(State& s, const Local& L, double* throttle) {
             // hover holds it level, and off that at 92 m/s with no hand on it the craft sank onto the floor in a quarter of a minute.)
             if (L.inRing && !wheels && s.nozzle > 45 * D2R && std::fabs(L.beta) < 0.2 && std::fabs(L.alpha) < 0.3) {
                 const double carries = A.pull * 0.1 / std::fmax(tv::wingsGive(s, L, 0.1), 1e-6);   // rad of attack, here;
-                if (carries * L.air.rho / OC_AIR_FLOOR_RHO < 7 * D2R) s.thetaT = std::fmin(carries, 8 * D2R);   // and lower down, where the air is whole: from up in the skin it comes down to where it does
+                if (carries * L.air.rho / OC_AIR_FLOOR_RHO < 7 * D2R) s.thetaT = std::fmin(carries, 8 * D2R);   // and low down, where the air is thickest: from high up in it, it comes down to where it does
             }
         }
         s.atmoLaw = 1;
@@ -1085,6 +1085,7 @@ void oc_auto(int mode) {
     // readout: who was flying flies on, with their laws' memory and the flight director's. (The audit of 60e2582:
     // the director took up the guidance afresh before the refusal, and the pilot's pitch cue jumped 0.9 degrees.)
     if (g.autoMode == was) { g.atmoLaw = atmoLaw; g.holdValid = holdValid; writeOut(); return; }
+    if (was != OC_AUTO_OFF && g.autoMode != OC_AUTO_OFF && g.guard.on && ringGuardHas(g)) g.guard.minds = 1;   // called out of another crew's flight, near the Ring: looked at before it has the craft, as one called from the hands is (ring_guard.cpp)
     fdHanded(g, was);   // the flight director takes up the guidance afresh (fd.cpp)
     if (g.autoMode != OC_AUTO_CREW) { writeOut(); return; }
     crewTakesUp(g, localOf(g));

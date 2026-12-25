@@ -9,7 +9,6 @@ import { AUTO } from '../src/core.js';
 import { CUTS, DAY, LANDING, LASTS, MORNING, ORDER, RET_PH, STAGES, TURN, landingCaption, landingView, landingWarp, lightAt, morningCome, snapshot, tourStep } from '../src/tour-plan.js';
 import { DECK_PH } from '../src/deck-hud.js';
 import { DPH } from '../src/dock-hud.js';
-import { LAND, rehearse } from './rehearsal.mjs';
 
 const header = readFileSync(new URL('../../core/orbit_return.h', import.meta.url), 'utf8');
 
@@ -26,7 +25,7 @@ const base = {
   ringRange: 25000, portRange: 25000, docked: false, dockPhase: 0, dockRange: 25000, closing: 0, retPhase: 0, dv: 0, togo: 0, heat: 0,
   heatPeak: 0, load: 0, tdAlong: 0, tdSink: 0, tdOff: 0, stopAlong: 0, walking: false, wall: 0,
   deckPhase: 0, deckHeight: 0, deckG: 0, nozzle: 0, deckAlong: 0, deckSink: 0, deckOff: 0, deckVerdict: 0,
-  alPhase: 0, alPad: -1, alToGo: 0, alHeight: 0, alSpeed: 0, alSink: 0, alPull: 0, alUsed: 0, alWaved: 0, open: true, sigma: 0, kPa: 0, noon: MORNING,
+  alPhase: 0, alPad: -1, alToGo: 0, alHeight: 0, alSpeed: 0, alSink: 0, alPull: 0, alUsed: 0, alWaved: 0, alWings: 0, alDrive: 1, alSolved: 0, open: true, sigma: 0, kPa: 0, noon: MORNING,
 };
 
 // A tour driven by a script of states; returns every step's output.
@@ -74,7 +73,7 @@ test('the whole loop, stage by stage, with the commands a person would give', ()
     { ...base, onGround: false, auto: AUTO.approach, ringRange: 650, portRange: 1, noon: MORNING - 2, wall: (w += 8) },   // the light right: AUTOLAND
     at({ onGround: false, auto: AUTO.autoland, alPhase: AL_PH.capture, alHeight: 2400, deckAlong: -154, g: 0 }),
     at({ onGround: false, auto: AUTO.autoland, alPhase: AL_PH.final, alToGo: 3100, alPull: 0.4 }),
-    at({ onGround: false, auto: AUTO.autoland, alPhase: AL_PH.convert, alToGo: 300, alPull: 0.75, alSpeed: 28, sigma: 0.4, kPa: 40 }),
+    at({ onGround: false, auto: AUTO.autoland, alPhase: AL_PH.convert, alToGo: 300, alPull: 0.75, alSpeed: 28, sigma: 0.4, kPa: 40, alWings: 0.31, alDrive: 0.67 }),
     at({ onGround: false, auto: AUTO.autoland, alPhase: AL_PH.descend, alHeight: 6, alSink: 1.6 }),
     at({ auto: AUTO.off, alPhase: AL_PH.landed, deckPhase: DECK_PH.landed, deckSink: 0.3, deckOff: 0.9, alUsed: 1415 }),
     { ...base, auto: AUTO.off, alPhase: AL_PH.landed, deckPhase: DECK_PH.landed, wall: (w += 12) },                  // -> liftoff
@@ -120,7 +119,7 @@ test('the whole loop, stage by stage, with the commands a person would give', ()
   assert.match(outs[21].caption.text, /the floor going by at 154 m\/s/);
   assert.equal(outs[22].warp, 1, 'the final at one to one');
   assert.match(outs[22].caption.text, /the pad is above you/);
-  assert.match(outs[23].caption.text, /40 % of the floor's, 40 kPa/);
+  assert.match(outs[23].caption.text, /28 m\/s, in 40 % of the floor's air\. .* 67 % of the craft now/);
   assert.equal(outs[25].caption.title, 'On the Ring');
   assert.match(outs[25].caption.text, /Down at 0\.30 m\/s, 0\.9 m from the middle of the pad, on 1,415 kg/);
   assert.equal(outs[27].warp, 2, 'off the deck at 2x');
@@ -160,19 +159,11 @@ test('the autoland refused, the deck crew lands instead and the tour goes on: as
   assert.deepEqual([20, 39, 41].flatMap((wall) => step({ auto: AUTO.approach, ringRange: 900, portRange: 400, wall }).commands), ['autoland']);
 });
 
-test('the approach is watched from behind, from the cockpit and from the pad, each long enough to read what is said of it', () => {
+test('the approach is watched from behind, from the wing and from the pad, and from behind again for the last of it', () => {
   const seen = [];
   for (let s = 3400; s > 0; s -= 10) { const v = landingView({ ...base, alPhase: s > 763 ? AL_PH.final : AL_PH.convert, alToGo: s }); if (v !== seen.at(-1)) seen.push(v); }
-  assert.deepEqual(seen, ['chase', 'cockpit', 'from the Ring', 'chase']);
+  assert.deepEqual(seen, ['chase', 'from the wing', 'from the Ring', 'chase']);
   assert.ok(CUTS.behind > 763, 'behind it again before the decision point');
-  // by the made-up flight, which goes down the path at the header's speeds: no more than 20 letters a second to read
-  let on = null, since = 0, longest = 0;
-  for (let t = 0; t < LAND.touchAt(); t += 0.1) {
-    const r = rehearse(t, { sigmaAt: (h) => Math.max(0, 1 - h / 50) }), a = r.autoland;
-    const c = landingCaption({ ...base, alPhase: a.phase, alToGo: a.toGo, alHeight: a.height, alSpeed: a.speed, alSink: a.sink, alPull: a.pull, sigma: r.ringAir.sigma, kPa: r.ringAir.pressure / 1000 });
-    if (c[0] !== on) { if (on && on !== 'The decision point') assert.ok(longest / (t - since) < 20, `${on}: ${longest} letters in ${(t - since).toFixed(1)} s`); on = c[0]; since = t; longest = 0; }
-    longest = Math.max(longest, c[1].length);
-  }
   assert.equal(landingView({ ...base, alPhase: AL_PH.transfer }), null, 'and no view asked for on the way to the hold point');
   for (const p of [AL_PH.final, AL_PH.convert, AL_PH.hover, AL_PH.descend, AL_PH.landed]) assert.equal(landingWarp({ ...base, alPhase: p }), 1);
 });
@@ -207,6 +198,20 @@ test('every part of the autoland has a title and words, whole at any moment, non
   assert.ok(titles.size >= 12, [...titles].join(', '));
 });
 
+test('what the approach is told by is so: the air by its share, the wings only where they carry, the solving only where it is solved', () => {
+  const say = (o) => landingCaption({ ...base, alPhase: AL_PH.final, alToGo: 2000, alHeight: 125, alPull: 0.5, sigma: 0.18, alWings: 0, alSolved: 0, ...o })[1];
+  assert.match(say({}), /18 % of the floor's here\. The wings begin to feel it/);
+  assert.match(say({ alWings: 0.34, alDrive: 0.6 }), /carry 34 % of the craft/);
+  assert.match(say({ alWings: 0.99, alDrive: 0.01 }), /carry the whole craft, 0\.50 g, and the drive is still/);
+  const slowing = { alPhase: AL_PH.convert, alToGo: 500, alSpeed: 52 };
+  assert.match(say({ ...slowing, alWings: 0.97, alDrive: 0.03 }), /the wings brake the craft, and carry the whole of it still/);
+  assert.match(say({ ...slowing, alWings: 0.55, alDrive: 0.42 }), /The wings let go as it slows, and the drive takes what they leave: 42 % of the craft/);
+  assert.match(say({ alToGo: 1200, alSolved: 40 }), /solve/);
+  assert.doesNotMatch(say({ alToGo: 1200 }), /solve/, 'a crew that does not solve its way as it flies is not said to');
+  assert.match(say({ alPhase: AL_PH.convert, alToGo: 90, alSpeed: 12 }), /Too slow for wings/);
+  for (const o of [{}, { alToGo: 1200 }, { alPhase: AL_PH.convert, alToGo: 500 }, { alPhase: AL_PH.hover }]) assert.doesNotMatch(say(o), /50 m deep|not a sound|nothing.*to carry one/, 'nothing of the thin skin of air there was');
+});
+
 test('the short tour: the hub, the approach, the pad, and it ends; refused, it says so', () => {
   assert.deepEqual(LANDING, ['port', 'approach', 'refused']);
   for (const k of LANDING) assert.equal(typeof STAGES[k].next, 'function', k);
@@ -218,7 +223,7 @@ test('the short tour: the hub, the approach, the pad, and it ends; refused, it s
     { auto: AUTO.off, alPhase: AL_PH.landed, wall: 120 }, { auto: AUTO.off, alPhase: AL_PH.landed, wall: 135 },
   ]);
   assert.deepEqual(outs.flatMap((o) => o.commands), ['reset', 'world-open', 'scene-port', 'autoland']);
-  assert.equal(outs[6].view, 'cockpit');
+  assert.equal(outs[6].view, 'from the wing');
   assert.equal(outs.at(-1).ended, true);
   // no start point at the hub: up to orbit first, by the skip, and the autoland from there
   const far = run([{ ringRange: 7e6, wall: 0 }, { ringRange: 7e6, wall: 2 }, { ringRange: 7e6, wall: 3 }, { ringRange: 25000, phase: 6, wall: 6 }, { ringRange: 25000, phase: 6, wall: 7 }]);

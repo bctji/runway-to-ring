@@ -1,27 +1,33 @@
 // autoland-view.js — the autoland on the page (orbit_autoland.h): AUTOLAND (Shift-C), which opens the Ring first where it
-// may; the path standing in the sky; the eye behind the craft as it comes down the wheel, or beside the pad, or in the
-// cockpit following the pad down; the instrument; what a person needs to fly the approach by hand, and how they flew it.
-// The words are autoland-hud.js's, the geometry autoland-math.js's, the readings, the score and the panel's place
-// autoland-score.js's; the path is drawn by autoland-path.js and the instrument by autoland-panel.js. MIT.
+// may; what stands in the sky, the way the autoland has solved or a person's path with its gates; the eye behind the craft as it
+// comes down the wheel, on its wing, beside the pad, or in the cockpit following the pad down; the instrument; and once down
+// what the autoland foresaw against what came, or how the person flew it. The words are autoland-hud.js's, the geometry
+// autoland-math.js's, the ways and who holds the craft up autoland-way.js's, the readings, the score and the panel's place
+// autoland-score.js's; the road is drawn by autoland-solved.js, the path by autoland-path.js, the instrument by
+// autoland-panel.js. MIT.
 
 import * as THREE from 'three';
 import { AUTO, RING } from './core.js';
 import { landedLook } from './crew-shots.js';
-import { AL_PH, AUTOLAND_OUT, aboutTheDeck, autolandCommand, autolandLines, autolandStatus, byHand, engagedText, onApproach, padText, phaseOf, refusedText, wavedText } from './autoland-hud.js';
-import { FIX_OUT, approachEye, aside, behindYoke, cockpitLook, overPad, ringFrame, smooth, standEye, velocityOver, waysAt } from './autoland-math.js';
+import { AL_PH, AUTOLAND_OUT, aboutTheDeck, autolandCommand, autolandLines, autolandStatus, byHand, engagedText, fmtTime, keepHand, onApproach, padText, phaseOf, refusedText, wavedText } from './autoland-hud.js';
+import { FIX_OUT, approachEye, aside, behindYoke, cockpitLook, lensBy, overPad, padAngle, ringFrame, smooth, standEye, velocityOver, waysAt } from './autoland-math.js';
 import { Film } from './autoland-film.js';
+import { craftIn, lensOn, wingEye } from './autoland-replay.js';
 import { PANEL_CSS, Panel } from './autoland-panel.js';
 import { SkyPath } from './autoland-path.js';
+import { SolvedWay } from './autoland-solved.js';
+import { Foretold, HeldBy, Ways, readWay } from './autoland-way.js';
 import { Flown, LENS, SIZE, lensFor, offCentre, placePanel } from './autoland-score.js';
 import { DECK, DECK_V, padName } from './deck-hud.js';
 import { deck } from './deck-view.js';
 import { between } from './eye.js';
 import { add, dot, length, scale, sub, unit } from './frames.js';
-import { WORLD, airTable, ringAir, sigmaIn } from './ring-air.js';
+import { WORLD, airTable, ringAir, sigmaIn, windAt, windSeen } from './ring-air.js';
 import { sky } from './sky.js';
 
 const GLIDE_S = 2.4;     // s of the watcher's time for the eye to go from one view's place to the approach's, and back
 const AWAY_M = 50000;     // m: further from the Ring than the autoland begins (OC_DOCK_ENGAGE_M)
+const WING = 'from the wing';   // a view of its own, riding on the craft: by the Ring and in it (view-math.js, worthSeeing)
 const SCORE_S = 40;      // s the score stays up, unless a command or a lift-off puts it away
 
 // While the approach is on, the page's own marks for the Ring's hub and the orbit's velocity give way to the approach's, and
@@ -42,6 +48,8 @@ body.approach #readouts { height: 34px; line-height: 34px; padding-top: 0; paddi
 #al-pad i { position: absolute; left: -15px; top: -11px; width: 28px; height: 20px; border: solid #ff7ad9; border-width: 0 1.5px; border-radius: 3px; filter: drop-shadow(0 0 2px rgba(0, 0, 0, 0.9)); }
 #al-pad span { position: absolute; left: 22px; top: -6px; font: 600 12px/1 var(--mono); letter-spacing: 0.06em; color: #ffd0f1; white-space: nowrap; text-shadow: var(--shadow); }
 #al-pad { transition: opacity 0.4s; }
+#al-pad.solved span { color: #d8fff8; } #al-pad.solved i { border-color: #8ff5e6; }
+#al-pad small { display: block; margin: 5px 0 0 -6px; padding: 3px 6px; border-radius: 4px; background: rgba(5, 10, 16, 0.62); font: 500 11px/1.1 var(--mono); letter-spacing: 0; color: #a6f8ea; }
 #al-way i, #al-fd i { position: absolute; left: -9px; top: -9px; width: 14px; height: 14px; border: 2px solid var(--vector); border-radius: 50%; box-shadow: 0 0 3px rgba(0, 0, 0, 0.8), inset 0 0 3px rgba(0, 0, 0, 0.6); }
 #al-way i::before, #al-way i::after { content: ""; position: absolute; top: 6px; width: 12px; height: 2px; background: var(--vector); box-shadow: 0 0 3px rgba(0, 0, 0, 0.8); }
 #al-way i::before { left: -14px; } #al-way i::after { right: -14px; }
@@ -56,9 +64,15 @@ export const autoland = {
   init(ctx) {
     ctx.autoland = this;
     this.o = ctx.core.addBlock('autoland', '_oc_autoland_out', '_oc_autoland_out_len', AUTOLAND_OUT);
+    this.o.hand = 0;   // whether a person is flying the approach (autoland-hud.js, keepHand)
     this.touch = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
     this.path = new SkyPath();
-    ctx.ring.spin.add(this.path.group);
+    this.solved = new SolvedWay();
+    if (!ctx.VIEWS.includes(WING)) ctx.VIEWS.push(WING);
+    this.ways = new Ways();
+    this.heldBy = new HeldBy();
+    this.foretold = new Foretold();
+    ctx.ring.spin.add(this.path.group, this.solved.group);
     const style = document.createElement('style');
     style.textContent = CSS;
     document.head.appendChild(style);
@@ -154,6 +168,7 @@ export const autoland = {
     const d = ctx.core.deck, up = Math.max(-8, Math.min(8, d.vertical)), lever = Math.abs(up) < 0.2 ? 0 : Math.sign(up) * (0.12 + (0.88 * Math.abs(up)) / 8);
     deck.toHold(ctx, this.touch ? 'Your controls: through the gates. The stick up is faster, let go it slows; THR sets the sink' : 'Your controls: through the gates. W is faster, let go it slows; = and − set the sink');
     ctx.input.hands.throttle = 0.5 + lever / 2;
+    this.o.hand = 1;
   },
 
   // Whether the approach is what is looked at: being flown, or just landed by.
@@ -169,27 +184,30 @@ export const autoland = {
     if (this.film.on) { this.again(ctx); return; }
     const s = ctx.s, al = this.o, d = ctx.core.deck, dt = ctx.dt, phase = phaseOf(s, al), hand = byHand(s, al), flying = onApproach(s, al), watching = this.watching(ctx);
     if (phase !== this.seen.phase) {
-      if (phase === AL_PH.waveoff) ctx.say(`Waved off: ${wavedText(al.waved) || 'off the approach'}. It stops over the air, and takes the pad from there`);
+      if (phase === AL_PH.waveoff) ctx.say(`Waved off: ${wavedText(al.waved) || 'off the approach'}. It stops high over the pad, and goes down from there`);
       this.seen.phase = phase;
     }
-    this.judge(ctx, { flying, hand });
+    this.keep(ctx);
     document.body.classList.toggle('approach', watching);
     ctx.onApproach = watching || !!this.score;   // the deck's own display (deck-view.js) gives way while it is
     const { F, place, velocity, pad } = this.where;   // worked out as the eye was placed
     if (this.lens && Math.abs(ctx.camera.fov - this.lens) > 1e-3) { ctx.camera.fov = this.lens; ctx.camera.updateProjectionMatrix(); }   // sky.js puts the page's own back each frame before this
-    // the path in the sky
-    this.shown = step(this.shown, flying && phase !== AL_PH.waveoff ? 1 : 0, dt / 1.5);
+    // what stands in the sky: for a person the path and its gates; for the autoland, which flies none of them, the way it has solved
+    this.shown = step(this.shown, flying ? 1 : 0, dt / 1.5);
     this.path.aim(pad);
     const over = phase >= AL_PH.hover && phase <= AL_PH.landed;
-    this.path.update(ctx, { at: al.toGo, shown: this.shown, lines: 1 - (ctx.quiet || 0), near: over ? Math.max(0.4, 1 - smooth(DECK.gate, DECK.hover, al.height)) : 0 });
+    this.path.update(ctx, { at: al.toGo, shown: this.shown, lines: hand ? 1 - (ctx.quiet || 0) : 0, crew: !hand, near: over ? Math.max(0.4, 1 - smooth(DECK.gate, DECK.hover, al.height)) : 0 });
+    this.solved.update(ctx, { ways: this.ways, al, pad, t: s.t, shown: hand ? 0 : this.shown });
     this.mark(ctx, { F, place, velocity, pad, flying, hand: hand && !aboutTheDeck(s, al) });
-    // the instrument; but not on a phone whose pilot flies about the deck: the eye is behind the craft then, and the box stood on it
-    if ((flying || watching || this.score) && s.crashed === 0 && !(this.touch && aboutTheDeck(s, al))) {
+    // the instrument, while there is a way down to fly and until its card has been read; but not on a phone whose pilot flies about the deck:
+    // the eye is behind the craft then, and the box stood on it
+    if ((flying || this.score) && s.crashed === 0 && !(this.touch && aboutTheDeck(s, al))) {
       const w = waysAt(place), fwd = F.toRing(ctx.axes.fwd), right = scale(w.axis, -1), ahead = scale(w.spin, -1);
       this.panel.draw(this.placed.panel, s, al, ctx.core.ringAir, d, {
-        dt, hand, score: this.score && !flying ? this.score : null, flown: this.flown.through, sigmaAt: (h) => sigmaIn(this.air, h),
+        dt, hand, score: this.score && !flying ? this.score : null, flown: this.flown.through, ways: hand ? null : this.ways, heldBy: this.heldBy, t: s.t, air: { top: this.air.top, sigmaAt: (h) => sigmaIn(this.air, h) },
         pitch: Math.asin(Math.max(-1, Math.min(1, dot(fwd, w.up)))), drift: { right: dot(velocity, right), ahead: dot(velocity, ahead) },
         cue: hand ? { right: -(al.fdAcross - d.across), up: al.fdVertical - d.vertical } : null,
+        wind: ctx.core.ringAir.wind > 0 ? windSeen(this.wind(ctx, pad, place)) : null,
         warp: ctx.state.warp !== 1 ? (ctx.state.warp === 0 ? 'PAUSED' : `TIME ${ctx.state.warp}×`) : '',
       });
     } else this.panel.hide();
@@ -200,10 +218,31 @@ export const autoland = {
   again(ctx) {
     ctx.onApproach = true;
     if (Math.abs(ctx.camera.fov - this.lens) > 1e-3) { ctx.camera.fov = this.lens; ctx.camera.updateProjectionMatrix(); }
-    const phase = phaseOf(ctx.s, this.o), over = phase >= AL_PH.hover;
-    this.path.update(ctx, { at: this.o.toGo, shown: ctx.core.deck.onDeck > 0.5 ? 0.35 : 1, near: over ? Math.max(0.4, 1 - smooth(DECK.gate, DECK.hover, this.o.height)) : 0 });
+    const s = ctx.s, al = this.o, phase = phaseOf(s, al), over = phase >= AL_PH.hover, near = over ? Math.max(0.4, 1 - smooth(DECK.gate, DECK.hover, al.height)) : 0, { ways, tape } = this.film;
+    const crew = Math.round(s.auto) === AUTO.autoland, onDeck = ctx.core.deck.onDeck > 0.5;
+    ways.see(al, s.t, () => tape.wayAt(s.t));
+    this.path.update(ctx, { at: al.toGo, shown: onDeck ? 0.35 : 1, lines: crew || onDeck && tape.ways.length ? 0 : 1, crew: tape.ways.length > 0, near });
+    this.solved.update(ctx, { ways, al, pad: Math.round(al.pad), t: s.t, shown: crew ? 1 : 0 });
     this.film.tick(ctx, ctx.dt);
     if (!this.film.on) { this.path.fresh(); this.shown = 0; if (this.score) this.scoreAt = ctx.now; }   // over: the score is up again
+  },
+
+  // The wind to reckon with: over the pad at the hover's height until the craft is in the air itself, and then where it is.
+  wind(ctx, pad, place) {
+    const ra = ctx.core.ringAir;
+    if (ra.inside > 0.5) return { along: ra.windAlong, across: ra.windAcross };
+    return windAt(ctx.core, (padAngle(pad) - (RING.deck.angle * Math.PI) / 180) * RING.floor, 0, DECK.hover);
+  },
+
+  // What is kept of the flight as it goes, by the readouts alone and with nothing drawn: how it is flown, who holds the craft up, the ways it
+  // solves. Each frame; and whoever steps the core on without drawing, a test or a picture's tool, asks for it as it goes.
+  keep(ctx) {
+    const s = ctx.s, al = this.o;
+    al.hand = keepHand(al.hand, s, al, ctx.core.deck.onDeck > 0.5);
+    const hand = byHand(s, al), flying = onApproach(s, al);
+    this.judge(ctx, { flying, hand });
+    if (hand) { this.foretold.clear(); this.heldBy.clear(); } else if (flying) { this.heldBy.see(al, s.t); this.foretold.see(al, s.t); }
+    this.ways.see(al, s.t, () => readWay(ctx.core));
   },
 
   // How the approach is flown, by place; and once down, its score.
@@ -211,7 +250,7 @@ export const autoland = {
     if (ctx.replay && ctx.replay.playing) return;   // seen again is not flown again
     const s = ctx.s, al = this.o, d = ctx.core.deck, phase = Math.round(al.phase);
     const fresh = flying && !this.seen.flying && al.toGo > 200;
-    if (fresh) { this.flown.fresh(); this.path.fresh(); }
+    if (fresh) { this.flown.fresh(); this.path.fresh(); this.heldBy.clear(); this.foretold.clear(); }
     this.seen.flying = flying;
     const coming = phase === AL_PH.capture && al.toGo > 0 && al.toGo < FIX_OUT + 400;   // to the fix, whose gate is the first
     this.film.take(ctx, flying && (hand || coming || phase >= AL_PH.final), fresh);
@@ -220,7 +259,7 @@ export const autoland = {
       for (const g of this.flown.see(al, hand)) this.path.light(g.i, g.ok ? 1 : 2);
     }
     if (d.tdT !== this.seen.tdT) {
-      if (d.tdT > 0 && Math.round(d.tdVerdict) !== DECK_V.crashed) { this.score = this.flown.result(d); this.scoreAt = ctx.now; }
+      if (d.tdT > 0 && Math.round(d.tdVerdict) !== DECK_V.crashed) { this.score = this.foretold.result(al, d, this.heldBy) || this.flown.result(d); this.scoreAt = ctx.now; }   // the autoland's own, held to what it foresaw; a person's, to the path
       this.seen.tdT = d.tdT;
     }
     if (this.score && (ctx.now - this.scoreAt > SCORE_S * 1000 || d.onDeck < 0.5 && ctx.now - this.scoreAt > 3000 || s.crashed > 0)) this.score = null;
@@ -254,8 +293,11 @@ export const autoland = {
   // comes after draws from it. It goes over from the page's own, and back, in GLIDE_S.
   pose(ctx, base, { axes, P }) {
     const s = ctx.s, al = this.o, view = ctx.VIEWS[ctx.state.view], down = ctx.core.deck, landed = down && down.onDeck > 0.5 && Math.round(al.phase) === AL_PH.landed && s.t >= down.tdT;
-    const look = landed ? landedLook(ctx.input.look, s.t - down.tdT, Boolean(ctx.opening) && ctx.opening.turned(ctx.input.look)) : ctx.input.look;   // and once down, closer (crew-shots.js)
+    // once down, closer and slowly round it, by the flight's clock (crew-shots.js); a hand on the view, and it stays where it has got to
+    if (!landed) this.since = 0; else if (!(ctx.opening && ctx.opening.turned(ctx.input.look))) this.since = s.t - down.tdT;
+    const look = landed ? landedLook(ctx.input.look, this.since, this.placed ? this.placed.panel.free.w / this.placed.H : ctx.camera.aspect) : ctx.input.look;
     if (this.film.on) { const e = this.film.pose(ringFrame(s), P, axes, ctx.camera.aspect); this.lens = e.fov; return e; }
+    al.hand = keepHand(al.hand, s, al, ctx.core.deck.onDeck > 0.5);
     const F = ringFrame(s), place = F.place(P), pad = al.pad >= 0 ? Math.round(al.pad) : 1, velocity = velocityOver(place, ctx.core.deck);
     this.where = { F, place, velocity, pad };
     if (ctx.now - this.placedAt > 700) { this.placed = this.place(); this.placedAt = ctx.now; }
@@ -266,10 +308,18 @@ export const autoland = {
     this.share = s.ringRange > AWAY_M ? 0 : ctx.state.cut ? to : step(this.share, to, ctx.dt / GLIDE_S);
     this.lens = 0;
     if (this.share === 0) this.aim = null;   // begun afresh next time
+    if (view === WING && !sky.telescope && s.crashed === 0) {   // cut to, and not gone over to; aimed above the instrument, where there is one
+      const e = wingEye(craftIn(F, P, axes)), off = this.share > 0 ? this.settle(ctx.dt) : null, way = unit(sub(e.target, e.eye));
+      this.lens = Math.max(lensOn(e.fov, ctx.camera.aspect), off ? off.lens : 0);
+      return { eye: F.point(e.eye), target: F.point(add(e.eye, scale(off ? aside(way, e.up, off) : way, 100))), up: F.fromRing(e.up), fov: this.lens };
+    }
     if (this.share === 0 || sky.telescope || s.crashed > 0) return null;
     const share = smooth(0, 1, this.share), off = this.settle(ctx.dt), site = (e) => ({ eye: F.point(e.eye), target: F.point(e.target), up: F.fromRing(e.up) });
     const seen = (pose, lens) => { this.lens = lens; return { ...pose, fov: lens }; };
-    if (view === 'chase') return seen(between(base, site(approachEye({ place, velocity, pad, toGo: al.toGo, aspect: ctx.camera.aspect, off, room: off.room }, look)), share), LENS.own + (off.lens - LENS.own) * share);
+    if (view === 'chase') {
+      const e = approachEye({ place, velocity, pad, toGo: al.toGo, aspect: ctx.camera.aspect, off, room: off.room }, look);
+      return seen(between(base, site(e), share), lensBy(LENS.own + (off.lens - LENS.own) * share, 1 + (e.lens - 1) * share));
+    }
     if (view === 'from the Ring') { const e = standEye({ place, pad, off: this.placed.share }, look); return seen(site(e), e.fov); }
     if (view !== 'cockpit' || Math.abs(look.az) > 0.02) return null;   // the cockpit, looking where the pilot has not turned it
     const up = scale(axes.down, -1), way = aside(cockpitLook(axes.fwd, up, unit(sub(F.point(overPad(pad, 0, 0)), base.eye)), al.toGo), up, off);
@@ -283,9 +333,10 @@ export const autoland = {
     const show = (key, p) => { const e = this.marks[key]; if (!p) { e.style.display = 'none'; return; } e.style.display = 'block'; e.style.transform = `translate(${p[0].toFixed(1)}px, ${p[1].toFixed(1)}px)`; };
     const far = (v) => this.screen(ctx, scale(unit(F.fromRing(v)), 1e4), true);
     const near = flying && phase >= AL_PH.capture && phase <= AL_PH.convert || hand;
-    show('pad', near && !outside && al.toGo > 260 ? this.screen(ctx, F.point(overPad(pad, 0, 0))) : null);
+    show('pad', near && !outside && al.toGo > (this.ways.way && !hand ? 40 : 260) ? this.screen(ctx, F.point(overPad(pad, 0, 0))) : null);
     this.marks.pad.style.opacity = behindYoke(F.place(ctx.cam), overPad(pad, 0, 0)) ? 0.25 : 1;   // on the bridge in the way it would stand like a sign of the bridge's
-    if (this.named !== pad) { this.marks.pad.lastChild.textContent = padName(pad).toUpperCase(); this.named = pad; }
+    const told = this.ways.way && !hand && al.touchT > 0.5 ? `touch in ${fmtTime(al.touchT)}, ${al.touchSink.toFixed(2)} m/s` : '', named = `${padName(pad).toUpperCase()}|${told}`;
+    if (this.named !== named) { this.marks.pad.classList.toggle('solved', Boolean(told)); this.marks.pad.lastChild.innerHTML = told ? `${padName(pad).toUpperCase()}<small>${told}</small>` : padName(pad).toUpperCase(); this.named = named; }
     const going = flying && !outside && (hand || view === 'cockpit') && phase !== AL_PH.waveoff && length(velocity) > 3;
     show('way', going ? far(velocity) : null);
     const w = waysAt(place), want = add(add(scale(w.spin, al.fdAlong), scale(w.axis, al.fdAcross)), scale(w.up, al.fdVertical));

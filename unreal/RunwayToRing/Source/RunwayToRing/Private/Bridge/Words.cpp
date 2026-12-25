@@ -356,7 +356,7 @@ bool autolandStatus(const Snapshot& s, Status* o) {
     case OC_AL_PH_DESCEND: *o = {say({"AUTOLAND" T_DOT "DOWN" T_DOT, pad, T_DOT, num(std::fmax(0, a[OC_AL_HEIGHT] - 3), 1), " m" T_DOT, num(std::fabs(a[OC_AL_SINK]), 1), " m/s"}), take}; break;
     case OC_AL_PH_WAVEOFF: {
         const std::string why = autolandWaved(whole(a[OC_AL_WAVED]));
-        *o = {"AUTOLAND" T_DOT "WAVE-OFF" T_DOT + (why.empty() ? "off the approach" : why), "it goes to the pad from a hover over the air" T_DOT + take};
+        *o = {"AUTOLAND" T_DOT "WAVE-OFF" T_DOT + (why.empty() ? "off the approach" : why), "it stops high over the pad, and goes down from there" T_DOT + take};
         break;
     }
     default: *o = {std::string("AUTOLAND") + (pick(AUTOLAND_LABELS, phase)[0] ? T_DOT : "") + pick(AUTOLAND_LABELS, phase), take}; break;

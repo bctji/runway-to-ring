@@ -15,13 +15,16 @@ extern "C" {
 /* The path, over the pad: heights of the centre of mass over the floor, and speeds along the path (chosen;
    RING_AIR_SPEC.md, 4.3). It is aimed at the hover's height over the pad's centre, OC_DECK_HOVER_M, so it is
    OC_DECK_HOVER_M + s tan(OC_AL_GLIDE_DEG) up at s metres of the floor's arc from the pad: the fix is 3,435 m out,
-   the decision point 763 m. The speeds are the schedule's there (autoland.cpp): on the way down it is slowed by a
-   thrust that leans back at a constant angle, so it eases faster as the weight comes on. */
+   the decision point 763 m. The autoland comes to the fix at OC_AL_FIX_FAST and flies from there as it has solved it
+   (oc_autoland_way), no more than near this line. A person flies the line (OC_AL_FD_*), and the way out follows it, by a schedule
+   (autoland.cpp) of which these are the speeds: slowed by a push that leans back at a constant angle, it eases faster as the weight
+   comes on. */
 #define OC_AL_GLIDE_DEG 3.0        /* the glide path's angle to the floor, an airliner's */
 #define OC_AL_FIX_M 200.0          /* m: the final approach fix's height */
 #define OC_AL_DECIDE_M 60.0        /* m: the decision point's */
-#define OC_AL_FIX_SPEED 80.0       /* m/s at the fix */
-#define OC_AL_DECIDE_SPEED 47.6    /* m/s at the decision point; nought over the pad */
+#define OC_AL_FIX_FAST 94.2        /* m/s at the fix, the autoland's; as onto a carrier, 100 */
+#define OC_AL_FIX_SPEED 80.0       /* m/s at the fix, the schedule's */
+#define OC_AL_DECIDE_SPEED 47.6    /* m/s at the decision point, the schedule's; nought over the pad */
 #define OC_AL_RESERVE_KG 1500.0    /* kg: the crew refuses if it would land with less: enough to lift off and fly home */
 
 /* The pad it is to land on: 0, 1 or 2, as OC_DECK_PAD, or -1 for the crew's choice, the nearest. Kept for the next
@@ -94,6 +97,10 @@ int oc_autoland_waveoff(void);
 #define OC_AL_HOME_KG 500.0        /* kg: what the flight home from the hold point takes (the crew's: 413), and a little */
 int oc_autoland_depart(void);
 
+/* m: with the drive, the mass, the swivel and the navigation all wrong none of the Monte Carlo's touches was further than this from where it
+   had been foreseen, from the fix on (test_autoland) */
+#define OC_AL_TOUCH_BOUND_M 2.5
+
 /* indices into oc_autoland_out() */
 enum {
     OC_AL_PHASE = 0,     /* OC_AL_PH_* */
@@ -115,8 +122,45 @@ enum {
     OC_AL_FD_ALONG,      /* m/s against the deck, as OC_DECK_ALONG, ACROSS, VERTICAL */
     OC_AL_FD_ACROSS,
     OC_AL_FD_VERTICAL,
+    /* who holds the craft up and who slows it, m/s2, of the step just flown, whoever flies, on the way in: the air on its wings and its
+       body and under its jets; the drive; the small thrusters. UP toward the Ring's axis: what the craft weighs there, but for what it
+       is speeding up by; BACK against its way over the floor */
+    OC_AL_UP_AIR,
+    OC_AL_UP_DRIVE,
+    OC_AL_UP_RCS,
+    OC_AL_BACK_AIR,
+    OC_AL_BACK_DRIVE,
+    OC_AL_BACK_RCS,
+    OC_AL_TURN_AIR,      /* 0 to 1: of the turning moment asked for, how much the surfaces give; the rest the thrusters and the swivel */
+    /* the way down, solved as it is flown (oc_autoland_way) */
+    OC_AL_SOLVE_N,       /* ways solved and taken up since it was asked for */
+    OC_AL_SOLVE_AGE,     /* s since the one it has was solved */
+    OC_AL_SOLVE_STATE,   /* OC_AL_SV_* */
+    OC_AL_SOLVE_MOVED,   /* m: the most it then changed, up or across, from the one before at the same time to go */
+    OC_AL_TOUCH_T,       /* s from now to the touch it foresees; 0: none */
+    OC_AL_TOUCH_S,       /* m from the pad's centre, + spinward, + toward the +axis */
+    OC_AL_TOUCH_C,
+    OC_AL_TOUCH_SINK,    /* m/s */
+    OC_AL_TOUCH_SPREAD,  /* m: OC_AL_TOUCH_BOUND_M, a bound and no sigma */
     OC_AL_COUNT
 };
+enum { OC_AL_SV_NONE = 0, OC_AL_SV_SOLVED = 1, OC_AL_SV_HELD = 2 };   /* no way yet; as last solved; the last try found none that can be flown: the one before it is */
+
+/* The way down as it was last solved, the rest of it: OC_AL_WAY_NODES rows, evenly in time, of OC_AL_WAY_FIELDS each, the first where the
+   craft is now, the last the touch, or a wave-off's hover. While the craft is still on its way to the fix, the second is the fix. A row that is
+   not used has -1 for its time. */
+#define OC_AL_WAY_NODES 32
+enum {
+    OC_AL_WAY_T = 0,     /* s from now */
+    OC_AL_WAY_S,         /* m of the floor's arc to the pad, as OC_AL_TO_GO */
+    OC_AL_WAY_H,         /* m over the floor, the centre of mass */
+    OC_AL_WAY_C,         /* m across */
+    OC_AL_WAY_SPEED,     /* m/s over the floor */
+    OC_AL_WAY_PITCH,     /* degrees, the nose up from the floor */
+    OC_AL_WAY_FIELDS
+};
+const double* oc_autoland_way(void);
+int oc_autoland_way_len(void);   /* OC_AL_WAY_NODES * OC_AL_WAY_FIELDS */
 const double* oc_autoland_out(void);
 int oc_autoland_out_len(void);
 
