@@ -218,8 +218,8 @@ it first has the craft until the navigation has it a metre higher again).
 | the way down through the deep air, solved as it is flown: from the hold point, orbit, the port, inside the wheel, over the deck, part way down, out of hand | done |
 | the readouts and `oc_autoland_way()`, by the names autoland-display has them; LEARNT_* left out (nothing is learnt) | done; the page is built on them and its tests are green |
 | wave-off by call, the way out, a person's cues, the director's shadow, the carrier's manner, in the deep air | done |
-| `test/test_autoland.cpp`, 43 tests | green natively, run whole on 25 December |
-| mutations: `.lane/autoland/mut_autoland.py`, 94 | run whole on 25 December, after G66's cure: 75 caught, 19 not (below, and `INVARIANTS.md` G65) |
+| `test/test_autoland.cpp`, 45 tests | green natively, run whole on 25 December |
+| mutations: `.lane/autoland/mut_autoland.py`, 95 | run whole on 25 December, after G66's cure: 76 caught, 19 not (below, and `INVARIANTS.md` G65) |
 | README ("The autoland into the open Ring", "The autoland on the page"), INVARIANTS.md (O26 to O29, O39, O40, G51 to G59, G65), RING_AIR_SPEC.md section 4, the header's words, the provenance row | written anew on 25 December from that run |
 | the WebAssembly build | built; the page's `autoland*`, `tour*`, `scenes`, `challenges` and `sound-listens` test files green on it; the autoland's own 40 tests and `scene.starts_in_balance` as WebAssembly (`ctest --test-dir build-wasm -R`), green on 25 December, 209 s four at a time |
 
@@ -290,8 +290,10 @@ The deep air's flight is done, merged, and written up. What is left:
 
 1. The pool nobody had flown (50001 to 50100) is flown, once, in still air and in a wind, 100 of 100 each way (README's table; G57),
    and is spent. The first way that jammed far out on the path is cured (G66; section 7).
-2. Tests for the mutations that still want one (section 4's table): four are bounds to draw in, five are cases no test flies.
-3. The solving's time on a slow machine, in a browser (G59): a call from part way down is one step of up to 94 ms here.
+2. What a player can do to it that it does not answer (G67): called from most of the Ring's air it is refused, and given back by a
+   hand on the way to the fix it gives the craft back again within a second in 31 takes of 163.
+3. Tests for the mutations that still want one (section 4's table): four are bounds to draw in, five are cases no test flies.
+4. The solving's time on a slow machine, in a browser (G59): a call from part way down is one step of up to 94 ms here.
 
 Tools of this lane, in the container's scratch folder only: a flier (`fly`), sweeps of calls from states of every kind (`mid`), throws (`kick1`), the solver from drawn
 places (`rob`). What they found is in the tests; they are not worth keeping.
