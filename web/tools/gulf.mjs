@@ -193,7 +193,7 @@ async function open(browser, cfg) {
   return { p, errs };
 }
 
-async function main() {
+export async function main() {
   if (process.argv.includes('--list')) { for (const [n, c] of Object.entries(SHOTS)) console.log(n.padEnd(14), JSON.stringify(c)); return; }
   let chromium;
   try { ({ chromium } = require('playwright')); } catch { ({ chromium } = require(join(execSync('npm root -g').toString().trim(), 'playwright'))); }
