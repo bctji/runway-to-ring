@@ -4,12 +4,13 @@
 //
 //   node tools/look.mjs --out <folder> [--page <index.html>] [--only a,b,land-*] [--q medium] [--w 1280] [--h 720]
 //                       [--par 2] [--extra '&...'] [--do '<JavaScript run in the page before the picture>'] [--list]
+//                       [--shots <a JSON file of more places, as SHOTS below has them>]
 //
 // Anywhere but on the crew's flight the core's readouts are overwritten after each step, in the page only: the
 // flight itself stands still. Playwright and its Chromium must be installed (npm root -g). Pictures are not committed.
 
 import { execSync } from 'node:child_process';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -85,7 +86,8 @@ export const SHOTS = {
   'under-clouds': { date: '2026-11-12T20:30Z', place: [32.4, -97.6, 900, 60], look: [0, 0.05, 70] },
 };
 
-const INIT = `(cfg) => {
+/** Run in the page with a shot: the eye put there, the camera pointed, the words taken off. For a test that wants a place. */
+export const INIT = `(cfg) => {
   const o = window.orbitSketch, c = o.core, s = c.s;
   const pin = (obj) => { Object.defineProperty(obj, 'debt', { get: () => 0, set: () => {}, configurable: true }); };
   pin(o.state);
@@ -126,6 +128,7 @@ const INIT = `(cfg) => {
 const settle = `(n) => new Promise((done) => { let left = n; const tick = () => { if (--left > 0) requestAnimationFrame(tick); else { const gl = window.orbitSketch.renderer.getContext(); const px = new Uint8Array(4); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); done(true); } }; requestAnimationFrame(tick); })`;
 
 async function main() {
+  if (opt('shots', '')) Object.assign(SHOTS, JSON.parse(readFileSync(opt('shots', ''), 'utf8')));
   if (process.argv.includes('--list')) {
     for (const [n, c] of Object.entries(SHOTS)) console.log(n.padEnd(18), c.place ? `over ${c.place[0]}, ${c.place[1]} at ${c.place[2] / 1000} km` : `${c.at} s into the crew's flight`, c.date || 'at the default date');
     return;
@@ -164,4 +167,4 @@ async function main() {
   await browser.close();
   console.log(`${names.length} shots, ${((Date.now() - t0) / 1000).toFixed(0)} s`);
 }
-main();
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main();
