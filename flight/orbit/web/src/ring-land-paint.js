@@ -53,7 +53,7 @@ function groundColour(kind, col, c, water, v1, v2) {
     case KIND.beach: return mix(C.sand, C.reed, smooth(0.5, 0.75, v2));
     case KIND.heath: return mix(mix(C.heather, C.bracken, smooth(0.4, 0.7, v2)), C.meadow, smooth(0.6, 0.85, v1) * 0.7);
     case KIND.park: return mix(C.lawn, C.meadow, v1 * 0.6);
-    case KIND.garden: return BEDS[Math.round(col.parcel.seed * 7) % 7];
+    case KIND.garden: return mix(BEDS[Math.round(col.parcel.seed * 7) % 7], C.green, 0.34 + 0.26 * v2);   // flowers stand in their leaves
     case KIND.orchard: return mix(C.orchard, C.hay, v1 * 0.25);
     case KIND.field: { const p = col.parcel, k = C[p.crop]; return mix(k, mix(k, C.hay, 0.5), v1 * 0.5 + p.seed * 0.3); }
     case KIND.town: return mix(mix(C.lawn, C.orchard, smooth(0.35, 0.7, v2)), C.hay, 0.18 * v1);   // gardens; the streets and the houses are laid on them
@@ -88,6 +88,7 @@ export class LandMaps {
     this.path = new Float32Array(n).fill(-99);
     this.ground = new Float32Array(n);
     this.top = new Float32Array(n);
+    this.boxed = new Uint8Array(n);        // 1 where a house stands, whose shadow is its own (ring-built.js, boxShades) and not this map's
     this.colour = new Float32Array(n * 3);
     this.lamp = new Float32Array(n);
     this.rows = new Float32Array(n);       // -1 rows across the band, 1 along it
@@ -187,6 +188,7 @@ export class LandMaps {
         const [x, y] = local(h, s, c), d = Math.min(h.l / 2 - Math.abs(x), h.w / 2 - Math.abs(y)), a = Math.min(1, Math.max(0, 0.5 + d / texel));
         if (a <= 0) return;
         lay(k, roof, a);
+        if (a > 0) this.boxed[k] = 1;
         if (a > 0.4) { this.top[k] = g + h.h + h.ridge * 0.55; this.kind[k] = KIND.house; this.wood[k] = 0; this.path[k] = Math.min(this.path[k], -1); this.rows[k] = 0; }
       });
       // its windows' light on the ground about it
@@ -201,6 +203,7 @@ export class LandMaps {
         lay(k, h.type === 'hall' ? [0.5, 0.47, 0.41] : [0.2, 0.27, 0.25], 1);
         this.top[k] = Math.max(this.top[k], tall * (h.r ? Math.sqrt(Math.max(0.1, 1 - (Math.hypot(x, y) / h.r) ** 2)) : 1));
         this.kind[k] = KIND.house;
+        this.boxed[k] = 0;
         this.lamp[k] = 0.65;
         this.wood[k] = 0;
       });
@@ -231,7 +234,7 @@ export class LandMaps {
     for (let k = 0; k < n; k++) {
       out[k * 4] = enc(CODE.water, this.water[k]);
       out[k * 4 + 1] = enc(CODE.path, this.path[k]);
-      out[k * 4 + 2] = enc(CODE.top, Math.max(0, this.top[k]));
+      out[k * 4 + 2] = enc(CODE.top, Math.max(0, this.boxed[k] ? this.ground[k] : this.top[k]));
       out[k * 4 + 3] = enc(CODE.ground, this.ground[k]);
     }
     return out;

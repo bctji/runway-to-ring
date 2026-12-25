@@ -8,6 +8,7 @@ import { BAY_M, STOREY_M, frontsOf, turnedAbout } from './ring-fronts.js';
 import { roofOf } from './ring-land-paint.js';
 import { RING_LIGHT, RING_OUT } from './ring-light.js';
 import { LAND_REACH } from './ring-ground.js';
+import { DRAWN } from './ring-walls.js';
 
 const f = (x) => { const t = Number(x).toFixed(6).replace(/0+$/, ''); return t.endsWith('.') ? `${t}0` : t; };
 
@@ -54,6 +55,7 @@ const VERTEX = /* glsl */ `
 
 const FRAGMENT = /* glsl */ `
   ${RING_LIGHT}
+  ${DRAWN}
   uniform sampler2D uFronts;   // to each house a row, to each of its bays two texels: its front's wash and how its ground floor is, its trim
   varying vec3 vPos;
   varying vec3 vN;
@@ -73,10 +75,10 @@ const FRAGMENT = /* glsl */ `
       albedo = vec3(0.3, 0.19, 0.135);
     } else if (face > 1.5) {
       // tiles in courses, no two houses' alike, and each front's a shade its own; a flat roof is a garden
-      float d = fwidth(vAt.x), course = 1.0 - smoothstep(0.1, 0.5, d), b = clamp(floor((vHouse.y * vAt.x / vLong + 0.5) * bays), 0.0, bays - 1.0);
+      float b = clamp(floor((vHouse.y * vAt.x / vLong + 0.5) * bays), 0.0, bays - 1.0);
       vec4 A = texelFetch(uFronts, ivec2(2 * int(b), row), 0);
       albedo = vRoof.rgb * (0.86 + 0.2 * vnoise(vAt.xx * 0.7 + vRoof.a * 90.0) + 0.16 * fract(A.r * 37.0 + A.g * 11.0));
-      albedo *= 1.0 - 0.22 * course * step(0.72, fract(vAt.x / 0.36));
+      albedo *= 1.0 - 0.24 * share(vAt.x, 0.36, 0.7, 1.0, fwidth(vAt.x)) - 0.14 * share(vAt.y, 0.27, 0.0, 0.3, fwidth(vAt.y));   // each line's share of the pixel, so that no roof makes rings
       if (dot(n, up) > 0.995) albedo = mix(vec3(0.1, 0.135, 0.05), vec3(0.34, 0.31, 0.27), step(0.55, fract(vRoof.a * 13.0)));
     } else {
       float side = vAt.z - face > 0.0 ? 1.0 : -1.0, storey = ${f(STOREY_M)}, y = (vAt.y - 0.5) / storey, count = face < 0.5 ? bays : max(1.0, floor(vLong / ${f(BAY_M)}));

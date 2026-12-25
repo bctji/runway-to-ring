@@ -10,10 +10,15 @@ export const MIST = /* glsl */ `
     float x = dot(up, uSun), y = -dot(spin, uSun), l = max(length(vec2(x, y)), 1e-3), dawn = x / l;
     return y > 0.0 ? smoothstep(-0.85, -0.12, dawn) * (1.0 - smoothstep(0.12, 0.62, dawn)) : 0.0;
   }
-  float mistBank(vec2 sc, float h) {
+  // foot: how many metres of the water a pixel takes in: what is finer than that is left at its mean
+  float mistBank(vec2 sc, float h, float foot) {
     vec2 q = vec2(sc.x + uTime * 0.45, sc.y - uTime * 0.2);
-    float m = 0.62 * vnoise(q * 0.009 + 3.0) + 0.38 * vnoise(q * 0.034 + vec2(h * 0.11, 0.0));
-    return smoothstep(0.36, 0.74, m) * exp(-h * mix(0.75, 0.3, m));
+    q += 110.0 * (vec2(vnoise(q * 0.0061 + 7.0), vnoise(q * 0.0061 + 19.0)) - 0.5);                // drawn out and folded, as something that drifts is
+    q *= vec2(0.42, 1.0);                                                                          // and lying along the way the air goes
+    float m = 0.5 * mix(vnoise(q * 0.012 + 3.0), 0.5, smoothstep(20.0, 60.0, foot)) + 0.3 * mix(vnoise(q * 0.031 + vec2(h * 0.07, 0.0)), 0.5, smoothstep(8.0, 25.0, foot))
+      + 0.2 * mix(vnoise(q * 0.083 + vec2(0.0, h * 0.13)), 0.5, smoothstep(3.0, 9.0, foot));
+    float d = smoothstep(0.26, 0.86, m);
+    return 0.75 * d * exp(-h * mix(0.8, 0.28, d));
   }
   vec3 mistLight(vec3 v, vec3 up, float vis) {
     float ahead = max(dot(-v, uSun), 0.0);

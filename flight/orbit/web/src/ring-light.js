@@ -127,6 +127,13 @@ export const RING_LIGHT = /* glsl */ `
     return mix(mix(hash12(i), hash12(i + vec2(1.0, 0.0)), u.x), mix(hash12(i + vec2(0.0, 1.0)), hash12(i + vec2(1.0, 1.0)), u.x), u.y);
   }
 
+  // The same with its slope: x the noise, yz how it climbs along p.x and p.y. One look at the grid does for all three.
+  vec3 vslope(vec2 p) {
+    vec2 i = floor(p), f = fract(p), u = f * f * (3.0 - 2.0 * f), du = 6.0 * f * (1.0 - f);
+    float a = hash12(i), b = hash12(i + vec2(1.0, 0.0)), c = hash12(i + vec2(0.0, 1.0)), d = hash12(i + vec2(1.0, 1.0)), k = a - b - c + d;
+    return vec3(a + (b - a) * u.x + (c - a) * u.y + k * u.x * u.y, du * (vec2(b - a, c - a) + k * u.yx));
+  }
+
   vec3 upAt(vec3 p) { float r = length(p.xz); return r > 0.01 ? vec3(-p.x, 0.0, -p.z) / r : vec3(0.0, 1.0, 0.0); }
 
   // Over the wall's top on the Sun's side, its inner edge edge metres from the plane, which cuts light on its way in
@@ -203,7 +210,7 @@ export const RING_LIGHT = /* glsl */ `
     float lit = clamp(2.0 * EDGE * high / (max(ay, 0.02) * TALL), 0.0, 1.0);                       // how much of that wall's height the Sun is on
     light += uSunLight * vec3(0.6, 0.55, 0.46) * ay * lit * (uSun.y < 0.0 ? seen.x : seen.y);
     light += uSunLight * vec3(0.1, 0.11, 0.065) * high * (0.5 - 0.5 * nu) * 1.6;                   // off the land
-    light += uSunLight * vec3(0.066, 0.076, 0.09) * smoothstep(-0.06, 0.34, sunUp);                // and what has been round the valley more than once (chosen), which keeps the shade a cooler day
+    light += uSunLight * vec3(0.082, 0.091, 0.097) * smoothstep(-0.06, 0.34, sunUp);                // and what has been round the valley more than once (chosen), which keeps the shade a cooler day
     return light;
   }
 

@@ -141,14 +141,18 @@ What the drawing of the open world promises (README, "The open Ring, as a place"
 | S9 | **No shader leans on what GLSL leaves undefined or loose**: a `smoothstep` from high to low, a power of what may be under nought; and the ground's place does not hang on `sin()` and `cos()`, which a card owes to 1 part in 2,048 only, two metres at the floor's radius. | Written so; the ground turns by a series. | A scan of every `ring-*.js` for the first two (it would have found the wakes that were not drawn; it has found three more since). The third by review: it was seen as a garden cut off along a patch's edge. |
 | S10 | **Every pixel is a number**, from the valley all the way round the wheel, by day and by night. | Where a term could grow without bound at a sample out past a face's edge, it is held. | `web/test/ring-open.test.mjs`, "every pixel is a number": six looks at medium, half a turn apart, read back from the half-float picture before the glow and the tone: none infinite, none not a number. Able to fail: the corners' shade let past its edge, which was seen as black specks on the far walls. |
 | S11 | **The town on the walls stands**: end to end once round each wall; no block over the land or out of the wall's own height; a tower to every yoke, wider than it, and a gate at each end of the deck; tall over a town, low along the woods; and neither wall the other's mirror. | One plan of numbers (`ring-wall-plan.js`), which the mesh is made from. | `web/test/ring-walls.test.mjs`. Able to fail: blocks 40 m out; one taken out of the row; a tower 12 m short; no gate; one wall copied to the other; the towns left out of it. |
-| S12 | **What stands on the flight deck stands on its aprons**, over 404 m from the plane, with 24 m kept clear before every hangar's door, no two things in one place, and the tugs in their lane, through nothing and each other neither. | One plan of numbers (`ring-yard-plan.js`). | `web/test/ring-yard.test.mjs`; it found a tank in a gate tower and stairs through a wing. Able to fail: craft 30 m further in; pods before a door; stairs 2 m over; both ways on one lane. |
 | S13 | **A house keeps its fronts as one comes down to it**: how many, how wide, their washes and trim. | The land from the air paints them by the rule they are built by close to. | `web/test/ring-walls.test.mjs`, "a house is a row of fronts": every house, and against `ground-house.js` where that is in the tree. Able to fail: a front left out. |
+| S14 | **From afar the wheel reads as a world**: from 25 km out on the axis its half that has day is green and its half that has night is lit, gold; its few lamps are one to ten degrees, and one flash runs round each rim the way the wheel turns; a girder thinner than a pixel thins out and does not break up; and the numbers on the hull read left to right from outside. | The outer faces are bronze and glass, and what is through them is the valley's own land and lamps; a member is never drawn narrower than 1.15 pixels and gives up in cover what it gains in width. | `web/test/ring-far.test.mjs`, the colours in the built page at low and medium. Able to fail: the arches walled up; their lamps out; the girders as thin as they are; the flash the other way; the numbers mirrored, as all four of them were. |
+| S15 | **A tree stands in one place**, whoever asks for it, in whatever order, at whatever tier: on dry land, off the ways, out of the houses; and a wood steps down at its edge. | Planted from the plan alone, each 64 m by a number of its own (`ring-wood.js`); a tier draws fewer, never others. | `web/test/ring-land.test.mjs`, "a tree stands in one place" and "a wood steps down at its edge": every ninth stretch asked for backwards, every fifth tree held against the plan. Able to fail: trees by who asked first; in the lake; on the ways; a wood with a wall for an edge; meadows sprinkled evenly. |
+| S16 | **A garden lies behind its own house**, the whole of it to one side, on dry ground, off the ways and in nobody else's; and the plan that one thread hands another carries the gardens and which way each house is turned, so that nobody works them out twice. | Each plot is grown back from its house a step at a time over what the plan answers there (`ring-garden-plan.js`); `wholePlan` is what the hand sends. | `web/test/ring-land.test.mjs`, "a garden lies behind its own house…" and "the hand that paints the land sends its plan whole…"; `web/test/ring-open.test.mjs`: the gardens are a part of the open Ring, and its hub, radiators and arrays are the ones asked of the hands. Able to fail: a thread that takes no notice of what it is handed; the turn kept beside the house and not with it; the radiators not asked for; the gardens left out of the Ring. |
 
 Known gaps:
 
-- **GS1.** Settled. The core's walls stand where the drawn ones do, 470 m from the Ring's plane, with their three terraces from 434,
-  all round but at the deck (`test_audit`, `walls_are_solid_where_drawn`: every 1.5 m across and 1.7 up).
-- **GS2.** Nothing the land carries is solid in the core, nor what stands on the deck's aprons: houses, trees, bridges and parked
+- **GS1.** The core's walls stand where the drawn ones do, 470 m from the Ring's plane, with their three terraces from 434,
+  all round but at the deck (`test_audit`, `walls_are_solid_where_drawn`: every 1.5 m across and 1.7 up). The town's blocks,
+  which stand up to 17 m out from the wall from 50 m over the floor, are the picture's alone: a wing goes into their fronts
+  before it meets the wall behind.
+- **GS2.** Nothing the land carries is solid in the core, nor what stands on the deck: houses, trees, bridges and parked
   craft can be flown through and landed in.
 - **GS3.** The shadows of woods and hills come from a map with a sample every 4 m and a few steps along it: soft, and at low one
   step only, so the far part of a long shadow is missing there. A tree's own is an egg on a post, and falls on the ground only, not
@@ -156,6 +160,13 @@ Known gaps:
 - **GS4.** The spokes' shadow is a lattice's average (two fifths of the light) round a solid lift tube, not each member's.
 - **GS5.** A block on the wall takes the shadow of the block beside it and of no block further along, so that where a low one
   stands between two tall ones the far one's shadow stops at it.
+- **GS6.** The hall on the Ring's outer faces along the flight deck, 64 m out from each, is the picture's alone: the core has
+  nothing there, and a craft brought round the outside of the wheel goes through it. So are the gardens' hedges and sheds, as
+  the houses are (GS2).
+- **GS7.** A tree within 9 m of the eye thins out in a pattern of dots, so as not to be a wall of leaves before it: seen
+  standing still, from inside a crown, that is a screen and not a tree.
+- **GS8.** What the gardens, the hall, the hub's face and the water's ripples each cost has not been measured, only all of
+  them together (README, "The open Ring, as a place": within a twentieth of the frame before them at low and medium, in software).
 
 ### The flight deck's picture
 
