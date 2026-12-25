@@ -800,7 +800,7 @@ way's own rates; and a little back toward it, 0.3 /s² for a metre and 0.9 /s fo
 way's own push changing faster than 1.5 m/s³. Thrown 15 m or 4 m/s off it, another is sought in the same step (`seekNow`, up to a
 hundred goes, from three kinds of guess), and the craft is held until there is one. Turning at more than 15° a second, or with its nose or its wings 15° from where the way
 has them, it is steadied first (below). The last 1.1 m it goes straight down on its velocity alone, at 0.25 m/s (chosen), and once that law has the craft it keeps it
-until the navigation has the craft a metre higher again, which its error does not do and a throw does; sliding there at more than
+until the navigation has the craft a metre higher again (`KEPT`, chosen), which its error does not do and a throw does; sliding there at more than
 0.8 m/s, or 3 m from the pad's middle, it does not sit down, but goes up again and comes down another way.
 
 
@@ -852,7 +852,7 @@ when it has sat still there for a second, another, down.
 reasons the deck's crew has. A refusal changes nothing, to the last bit. The pad is the nearest, or the one asked for
 (`oc_autoland_pad`), which can be changed in the coast until 12 s before the push. It reckons the reserve when it is asked, again
 with its plan made, and for a landing joined on the way from the way it has found, gone over until five goes together better it by
-next to nothing: so it is taken at the hold point with 2,154 kg and no less, and joined 300 to 2,200 m out with 1,854 to 2,047.
+next to nothing (`LULL`, chosen: under 0.4 %): so it is taken at the hold point with 2,154 kg and no less, and joined 300 to 2,200 m out with 1,854 to 2,047.
 
 
 **By hand.** A person cannot fly a way that is another five times a second, and is given a path that stands still: a straight
@@ -940,11 +940,14 @@ turn, to any pad, with 300 kg of propellant more or less. It is flown in still a
 |---|---|---|---|---|---|
 | draws 1 to 100 | 100 of 100 | 683 and 761 kg | 191 and 215 s | 0.41 m/s, 0.94 m off the pad's centre | within 1.95 m and 5.3 s |
 | draws 40,001 to 40,100 | 100 of 100 | 674 and 743 kg | 195 and 230 s | 0.43 m/s, 0.93 m off the pad's centre | within 1.92 m and 4.4 s |
+| draws 50,001 to 50,100, flown once, on 25 December, and in no test | 100 of 100 | 677 and 784 kg | 192 and 218 s | 0.44 m/s, 1.25 m off the pad's centre | within 1.96 m and 5.2 s |
+| the same draws, each in a wind of any strength to the strongest | 100 of 100 | 679 and 789 kg | 192 and 218 s | 0.40 m/s, 1.00 m off the pad's centre | within 2.21 m and 7.4 s |
 
 None waved off, and no plan failed; at the fix within 0.7 m and 0.15 m/s; at most 1.6 m/s³, 6.3° a second and 1.08 g. 100 of 100 says that 96.3 % or more land, at 95 % confidence. The second pool was held
 out from the schedule's law of 23 December. From the way as it is solved now it was not: the lane flew it while it worked, and
-the law was mended once more on 25 December for what one of its draws showed (the last metre handed to and fro). A pool nobody has flown, draws 50,001 to 50,100, is still to be flown once, in still air and in a
-wind, and reported as it comes.
+the law was mended once more on 25 December for what one of its draws showed (the last metre handed to and fro). So a pool nobody had flown, draws 50,001 to 50,100, was flown once on that law, in still air and then with a wind of any
+strength on each draw, and is given above as it came: all land; in the wind at most 5.6 m/s³, and one touch 7.4 s from when it was
+foreseen, where the still pools' tests hold 2.5 m/s³ and 6 s. It is in no test, so that no bound is tuned on it.
 
 
 **What is weak.** The solver goes downhill from a guess: it finds a way near the one it starts from, not the best of all, and
@@ -953,7 +956,9 @@ A way solved again in flight is not run through the core's contact as a plan is:
 what a way may be, and knows nothing of the walls but the price of being off the pad's line. Thrown at 12 m/s and set spinning,
 which nothing in the sketch does, it is lost in the last few metres over the deck, where there is not the height to stop in. The
 pools fly in still air and the windy days with the drive, the mass and the navigation as the crew takes them: the two together
-are held only for the carrier's way and the way out. A go at the way from the fix costs 0.8 ms natively and 0.9 as WebAssembly
+are held only for the carrier's way and the way out, and for the airliner's were flown once (above). Joined far out on the path, a
+first way sometimes jams well above what it comes to, and the craft is refused with up to 88 kg more than it then needs
+(`INVARIANTS.md`, G66). A go at the way from the fix costs 0.8 ms natively and 0.9 as WebAssembly
 (measured, alone), so the four of a solve are a fifth of a step's 20 ms; but thrown off its way the craft makes up to a hundred in one
 step, 16 ms and 20 when shoved 18 m on its wings, and a call from part way down is one step of up to 94 ms, in which the picture
 stands still. Of 91 ways the law was broken on purpose its tests catch 71 (`INVARIANTS.md`, G65). The capture holds only as its plans do: a
