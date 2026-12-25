@@ -390,6 +390,84 @@ void fliesRound() {
     CHECK(get(OC_CRASHED) == 0 && gd(OC_GUARD_SAVES) == 0, "crashed %.0f, %.0f saves", get(OC_CRASHED), gd(OC_GUARD_SAVES));
 }
 
+// Round the floor against the spin at the speeds Once Round is flown at and past them: 300 to 700 m/s, where the craft weighs more again
+// the faster it goes and the air is thick. The wing's way must be a way there: flown by itself it holds the craft over the floor, stops a
+// sink that a pilot's pull would stop, and pushes a craft that weighs nothing back down into its air, each under 9 g. And a practised hand
+// (web/test/player.mjs, floorHand) lapping at 440 m/s is left alone, and at 500 and 600 is never pulled harder than 9 g nor thrown out of the
+// wheel. (Before: the wing's way sank into the floor from 500 m/s up, was offered only under 260, and the way out of the wheel at 27 to 40 g
+// was all there was: taken at 386 m/s and from 424 up, a yoke ahead, and thrown over the walls.)
+void roundAtSpeed() {
+    const auto felt = [] { return get(OC_G); };
+    const auto wingFrom = [&](double speed, double h, double up, double seconds, double* low, double* high, double* most) {
+        fresh(OC_WORLD_OPEN, 6000);
+        placeOver(100, 0, h, -speed, up, 0, oc::PI, 0, 0);
+        oc::State& s = oc::g;
+        *low = 1e9; *high = -1e9; *most = 0;
+        int r = 0;
+        for (int i = 0; i < seconds * 50 && r >= 0; i += 5) {
+            r = oc::ringGuardTry(s, 5, {0, 0, 0}, 0.35, 5, true);
+            oc::writeOut();
+            *low = std::fmin(*low, dk(OC_DECK_HEIGHT)); *high = std::fmax(*high, dk(OC_DECK_HEIGHT)); *most = std::fmax(*most, felt());
+        }
+        return r >= 0 && get(OC_CRASHED) == 0;
+    };
+    double low, high, most;
+    for (double v = 300; v <= 700; v += 100) {
+        const bool whole = wingFrom(v, 40, 0, 20, &low, &high, &most);
+        std::printf("  the wing's way from level at %.0f m/s, 40 m up, for 20 s: %s, %.0f to %.0f m, %.1f g at the most\n", v, whole ? "whole" : "STRUCK", low, high, most);
+        CHECK(whole && low > 12 && high < 120 && most < 9, "at %.0f m/s: whole %d, %.1f to %.1f m, %.1f g", v, whole, low, high, most);
+    }
+    bool whole = wingFrom(484, 35, -31, 10, &low, &high, &most);
+    std::printf("  from a sink of 31 m/s 35 m up at 484 m/s: %s, down to %.1f m, %.1f g\n", whole ? "whole" : "STRUCK", low, most);
+    CHECK(whole && low > 2 && most < 9, "whole %d, down to %.1f m, %.1f g", whole, low, most);
+    whole = wingFrom(266, 158, 14, 25, &low, &high, &most);
+    std::printf("  from a climb of 14 m/s 158 m up at 266 m/s, where it weighs next to nothing: %s, up to %.0f m\n", whole ? "whole" : "STRUCK", high);
+    CHECK(whole && high < 250, "whole %d, up to %.1f m", whole, high);
+    // and it is the way that is found there, by a guard that has kept none; nor is the way out of the wheel, which turns the craft broadside to
+    // air this thick, ever the one found, however the craft sinks
+    int found = 0, broadside = 0, none = 0, looks = 0;
+    for (double v = 300; v <= 700; v += 100) {
+        fresh(OC_WORLD_OPEN, 6000);
+        placeOver(100, 0, 40, -v, 0, 0, oc::PI, 0.3, 0);
+        found += oc::ringGuardLook(oc::g, nullptr, nullptr, nullptr) == 6;
+        for (double sink = 20; sink <= 80; sink += 20)
+            for (double h = 30; h <= 60; h += 30) {
+                fresh(OC_WORLD_OPEN, 6000);
+                placeOver(100, 0, h, -v, -sink, 0, oc::PI, 0, 0);
+                const int way = oc::ringGuardLook(oc::g, nullptr, nullptr, nullptr);
+                ++looks; broadside += way == 5; none += way == 0;
+            }
+    }
+    std::printf("  level at 300 to 700 m/s, the way found is the wing's %d times of 5; sinking at 20 to 80 m/s from 30 and 60 m up, the way out broadside %d times of %d, and none at all %d times\n", found, broadside, looks, none);
+    CHECK(found == 5 && broadside == 0 && none > 0, "the wing's %d of 5, broadside %d, none %d of %d", found, broadside, none, looks);
+    // the practised hand, a look ten times a second and acted on a look later
+    for (const double speed : {440.0, 500.0, 600.0}) {
+        fresh(OC_WORLD_OPEN, 9000);
+        oc_scene(OC_SCENE_FLOOR);
+        oc_guard(1);
+        oc_hands(OC_HANDS_FREE);
+        double trim = 0, p = 0, r = 0, thr = oc::hands.throttle, np = 0, nr = 0, nthr = thr, hardest = 0, top = 0;
+        const int secs = 110;
+        for (int i = 0; i < 50 * secs && get(OC_CRASHED) == 0; ++i) {
+            if (i % 5 == 0) {
+                p = np; r = nr; thr = nthr;
+                const double v = std::fmax(60.0, std::fabs(dk(OC_DECK_ALONG))), off = 35 - dk(OC_DECK_HEIGHT);
+                trim = clampd(trim + 0.002 * off * 57.3 / v, -3, 8);
+                const double knows = 2.45 * std::pow((221 - v) / 101, 2) * std::pow(120 / v, 2);
+                const double nose = clampd(trim + knows + (0.15 * off - 0.6 * dk(OC_DECK_VERTICAL)) * 57.3 / v, -6, 8), lean = clampd(0.08 * dk(OC_DECK_C) + 0.45 * dk(OC_DECK_ACROSS), -20, 20);
+                np = clampd((nose - oc_ring_air_out()[OC_RA_PITCH_DEG]) / 8, -1, 1); nr = clampd((lean - oc_ring_air_out()[OC_RA_BANK_DEG]) / 20, -1, 1); nthr = clampd(0.3 + 0.03 * (speed + dk(OC_DECK_ALONG)), 0, 1);
+            }
+            oc_controls(p, r, 0, thr, 0, 0, 0, 0, 0);
+            oc_step(1);
+            if (gd(OC_GUARD_FLYING) > 0.5) hardest = std::fmax(hardest, felt());
+            top = std::fmax(top, dk(OC_DECK_HEIGHT));
+        }
+        std::printf("  a practised hand for %d s, making for %.0f m/s 35 m up, at %.0f m/s in the end: the guard took the craft %.0f times, %.1f g at the most in its hands, and the craft was %.0f m up at the highest\n", secs, speed, -dk(OC_DECK_ALONG), gd(OC_GUARD_SAVES), hardest, top);
+        CHECK(get(OC_CRASHED) == 0 && hardest < 9 && top < 250 && -dk(OC_DECK_ALONG) > 380, "crashed %.0f, %.1f g, %.0f m up, %.0f m/s", get(OC_CRASHED), hardest, top, -dk(OC_DECK_ALONG));
+        if (speed < 450) CHECK(gd(OC_GUARD_SAVES) == 0, "taken %.0f times at %.0f m/s", gd(OC_GUARD_SAVES), speed);
+    }
+}
+
 // Through the wheel between two spokes, coasting, at 60 to 900 m/s: nothing is in the way, and nobody is told so.
 void betweenSpokes() {
     int through = 0;
@@ -757,7 +835,7 @@ struct Test { const char* name; void (*fn)(); };
 const Test tests[] = {
     {"random_hands_in_the_band", inTheBand}, {"random_hands_about_the_hub", aboutTheHub}, {"random_hands_inside_the_wheel", insideTheWheel}, {"random_hands_from_afar", fromAfar},
     {"random_hands_off_the_deck", offTheDeck}, {"random_hands_under_the_roof", underTheRoof}, {"aimed_at_the_floor_and_the_walls", aimedLow}, {"aimed_at_the_spokes_and_the_hub", aimedHigh},
-    {"a_good_pilot_docks_and_lands", docksAndLands}, {"a_good_pilot_flies_round", fliesRound}, {"through_between_the_spokes", betweenSpokes}, {"off_the_floor_and_back", offAndBack},
+    {"a_good_pilot_docks_and_lands", docksAndLands}, {"a_good_pilot_flies_round", fliesRound}, {"round_the_floor_at_speed", roundAtSpeed}, {"through_between_the_spokes", betweenSpokes}, {"off_the_floor_and_back", offAndBack},
     {"it_lands_before_the_tank_is_dry", beforeTheTankIsDry}, {"falling_in_short_of_a_landing", fallingInShort}, {"crews_are_left_alone", crewsAlone}, {"a_reviewers_five", aReviewersFive}, {"a_crew_has_the_craft_at_once", aCrewHasTheCraftAtOnce}, {"says_what_it_does", saysWhatItDoes}, {"every_field_in_the_hash", everyFieldInTheHash}, {"the_same_twice_and_resumed", sameTwice},
 };
 

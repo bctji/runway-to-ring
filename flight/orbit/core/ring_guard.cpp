@@ -72,9 +72,13 @@ double followed(const State& s, double speed) { return ISP * G0 * std::log1p(s.p
 // ---- turning the craft ---------------------------------------------------------------------------------------------------
 
 // At these body rates, on everything it has: the bells, the fins, the small thrusters and the jets (tv.cpp), that mode on or not.
-void turnAt(State& s, const Local& L, V3 w) {
+// borne: on the wing, fast, where the air turns the craft harder than anything else does: what it gives already is taken off, as the
+// hands' own laws have it (tv.cpp, vectorLoop). (Without that the wing's way held three fifths of the angle of attack it asked for at 500 m/s
+// over the floor, sank at 8 m/s, and was on the floor in five seconds: so no way served there but the one out of the wheel, at 30 g.)
+void turnAt(State& s, const Local& L, V3 w, bool borne = false) {
     const V3 off = w - s.w;
-    tv::turn(s, L, V3{IXX * off.x, IYY * off.y, IZZ * off.z} * GAIN + cross(s.w, V3{IXX * s.w.x, IYY * s.w.y, IZZ * s.w.z}));
+    const V3 air = borne && L.tas > 0.5 && L.qbar > 1e-6 ? airMoment(L.qbar, L.tas, L.alpha, L.beta, L.mach, s.w - L.airTurn) : V3{0, 0, 0};
+    tv::turn(s, L, V3{IXX * off.x, IYY * off.y, IZZ * off.z} * GAIN + cross(s.w, V3{IXX * s.w.x, IYY * s.w.y, IZZ * s.w.z}) - air);
 }
 
 // What it can turn the craft with about each axis now, rad/s2 (tv.cpp, reachOf). It is little with the drive swung down, when the
@@ -231,21 +235,27 @@ double rise(State& s, const Local& L, const Frame& f, const Over& o, const Way& 
 
 // On its wing over the open floor: the lift turned the way that is wanted of it, up and a little toward the middle, no more of it than
 // the wing gives short of its stall; the drive aft, for the speed. Low it climbs, high it comes down into the air again.
-const double WING_ALPHA = 16 * D2R, WING_MS = 95;
+const double WING_ALPHA = 16 * D2R, WING_MS = 95, WING_G = 8;
 double wing(State& s, const Local& L, const Frame& f, const Over& o, const Way& w, double* throttle) {
     const V3 up = fromRing(f, o.out * -1.0), go = rot(s.q, unit(L.vAirBody));   // through the air
     const double h = o.h - under(s, o), wh = h < 14 ? 5 : clampd(0.25 * (28 - h), -2, 4);
     const double felt = dot(ringPush(s, timeOf(s), s.r, s.v, s.q, 0), up) - o.rho * o.psid * o.psid;   // m/s2: how fast that is changing already
-    const double lift = o.rho * o.psid * o.psid + clampd(1.6 * (wh - o.hd - 0.6 * felt), -4, 18);   // eased off before it is there: the nose follows by half a second
+    // Fast, the wing gives many times the craft's weight, and as much of that as a person bears is pulled when it is needed: WING_G in all. (With 18 m/s2
+    // over the weight at any speed, a craft sinking at 31 m/s from 35 m up at 484 m/s, which its pilot's own pull cleared, had no way left on the wing.)
+    const double weight = o.rho * o.psid * o.psid, most = clampd(18 + 0.002 * (L.qbar - 15000), 18.0, std::fmax(18.0, WING_G * G0 - weight));
+    const double stop = o.hd < 0 ? 1.3 * o.hd * o.hd / (2 * std::fmax(h - 12, 3.0)) : -1e9;   // m/s2: and no less than stops the sink it has in the height it has
+    const double lift = weight + clampd(std::fmax(1.6 * (wh - o.hd - 0.6 * felt), stop), -4, most);   // eased off before it is there: the nose follows by half a second
     const double edge = std::fabs(o.c) - LANES + 80, wc = edge > 0 ? -std::copysign(std::fmin(6.0, 0.15 * edge), o.c) : 0;
     V3 want = up * std::fmax(lift, 1.0) + f.y * clampd(0.5 * (wc - o.cd), -6, 6);
     want = want - go * dot(want, go);
-    const double per = std::fmax(tv::wingsGive(s, L, 0.12) / 0.12, 5.0), alpha = clampd(norm(want) / per, 0.0, WING_ALPHA);
+    // Near 221 m/s against the spin it weighs nothing, and going up it is to be pushed down, the wing's back still to the axis: or it floats up out of its air
+    // to the yokes. (Taken over 260 m/s, where no hover is, a craft climbing at 14 m/s 158 m up had no way on the wing for want of that.)
+    const double per = std::fmax(tv::wingsGive(s, L, 0.12) / 0.12, 5.0), alpha = lift < 1 ? clampd(lift / per, -0.5 * WING_ALPHA, 1.0 / per) : clampd(norm(want) / per, 0.0, WING_ALPHA);
     const V3 back = unit(want), side = cross(go, back) ;   // its back to the lift; the right wing where that leaves it
     const V3 nose = go * std::cos(alpha) + back * std::sin(alpha), belly = go * std::sin(alpha) - back * std::cos(alpha);
     double angle;
     const V3 rates = toward(s, L, fromAxes(nose, side, belly), &angle);
-    turnAt(s, L, rates + irot(s.q, f.y * o.psid));
+    turnAt(s, L, rates + irot(s.q, f.y * o.psid), true);
     s.nozzleCmd = 0;
     const double speed = L.tas, thr = 0.04 + 0.03 * (WING_MS - speed) + (norm(want) / per > WING_ALPHA ? 0.4 : 0);
     *throttle = clampd(std::fmax(thr, angle > 0.3 ? w.turn : 0.0), 0, 1);
@@ -402,8 +412,8 @@ bool dry(const State& s, const Over& o) { return !s.deck.onDeck && s.prop < toLa
 struct Look { bool safe, clear; double low, room; int off; int steps; };   // safe: over, or as good as; clear: at least nothing struck for as long as it was followed; low: the least height of any part of it over the floor; room: how clear the ball about it stays of the rest, WIDE at most
 
 // Whether the craft flies over the floor on its wing, against the spin, where it is light, with the swivel no further down than this.
-bool winging(const State& s, const Local& L, const Over& o, double swivel) {
-    return L.inRing && L.qbar > 2500 && o.us < -60 && std::fabs(L.beta) < 0.2 && L.alpha > 0 && L.alpha < 0.3 && dot(rot(s.q, {0, 0, 1}), fromRing(frameAt(timeOf(s)), o.out)) > 0.8 && s.nozzle < swivel;
+bool winging(const State& s, const Local& L, const Over& o, double swivel, double least = 0) {
+    return L.inRing && L.qbar > 2500 && o.us < -60 && std::fabs(L.beta) < 0.2 && L.alpha > least && L.alpha < 0.3 && dot(rot(s.q, {0, 0, 1}), fromRing(frameAt(timeOf(s)), o.out)) > 0.8 && s.nozzle < swivel;
 }
 
 // The lowest of the craft's points over what stands under it, m: its wheels apart.
@@ -474,7 +484,7 @@ bool stands(const State& s, const Frame& f, const Over& o, double askew) {
 
 // Or WING, flying level on the wing, or up a little, with lift to spare and clear to the sides: it can go on round so.
 bool cruises(const State& s, const Local& L, const Over& o) {
-    return winging(s, L, o, PI) && L.alpha < 0.21 && o.hd > -1.5 && o.hd < 12 && o.h - under(s, o) > 12 && o.h < 200 && tv::wingsGive(s, L, WING_ALPHA) > 1.3 * o.rho * o.psid * o.psid && norm(s.w) < 0.3 && std::fabs(o.c + 4 * o.cd) < OC_RING_LAND_M - 40;
+    return winging(s, L, o, PI, -0.5 * WING_ALPHA) && L.alpha < 0.21 && o.hd > -1.5 && o.hd < 12 && o.h - under(s, o) > 12 && o.h < 200 && tv::wingsGive(s, L, WING_ALPHA) > 1.3 * o.rho * o.psid * o.psid && norm(s.w) < 0.3 && std::fabs(o.c + 4 * o.cd) < OC_RING_LAND_M - 40;
 }
 
 // (Strides of three steps for one, while the craft was high, cost a third and were not the same flight: the pilot was let go on where
@@ -584,20 +594,31 @@ bool refuge(const State& s, const Frame& f, int dir, V3* to) {
     return false;
 }
 
+// Whether the air is too thick, at the speed the craft has through it, for the way out of the wheel: that one turns the whole drive square to the way the craft
+// goes, and the craft with it, and here the wing would then pull the craft apart before the drive had pushed it anywhere (27 to 40 g, from 386 m/s up, low over
+// the floor). There the wing's way is the one there is, or to stop.
+const double BROADSIDE_PA = 12000;   // Pa: at this much the wing, stalled, gives some 7 g
+bool thick(const State& s, const Over& o) {
+    if (!ringOpen(s) || !overBand(s, o) || o.h > OC_AIR_TOP_M) return false;
+    double air[OC_AIR_FIELDS];
+    oc_ring_air(std::fmax(o.h, 0.0), o.c, air);
+    return 0.5 * air[OC_AIR_RHO] * dot(o.u, o.u) > BROADSIDE_PA;
+}
+
 const int WAYS = 27;
 int waysFrom(const State& s, const Frame& f, const Over& o, Way* w) {
     int n = 0;
     const bool band = overBand(s, o) && std::fabs(o.us) < 260;
     const Way brakes{ROLL, {0, 0, 0}, 0};
     if (s.deck.onDeck && s.gear && norm(o.u) < 15) w[n++] = brakes;
-    if (band && ringOpen(s) && o.us < -55 && o.h < 90) w[n++] = {WING, {0, 0, 0}, 0.35};
+    if (overBand(s, o) && ringOpen(s) && o.us < -55 && o.h < (band ? 90 : 250)) w[n++] = {WING, {0, 0, 0}, 0.35};
     if (band) { w[n++] = {STAND, {0, 0, 0}, 0.35}; w[n++] = {RISE, {0, 0, 0}, 1.0}; w[n++] = {RISE, {0, 0, 0}, 0.35}; w[n++] = {STAND, {0, 0, 0}, 0.0}; }
     if (s.deck.onDeck && s.gear && norm(o.u) >= 15) w[n++] = brakes;
     if (V3 to; norm(s.v - f.vc) < SLOW && refuge(s, f, 0, &to)) w[n++] = {HALT, to, SMALL};
     for (int dir = 0; dir < 5; ++dir) { V3 to; if (refuge(s, f, dir, &to)) { w[n++] = {HALT, to, 0.35}; w[n++] = {HALT, to, 1.0}; } }
     const V3 u = s.v - f.vc;
     const bool fast = !band && (norm(u) > 80 || all(s) <= 0);   // (over the floor every craft goes round at 221 m/s among the stars, and is not to dodge for that)
-    if (norm(u) > (all(s) > 0 ? 30 : 0.5)) {   // of the eight ways round, by a quick guess, the two that look clearest: the first of all where it is too fast to stop
+    if (norm(u) > (all(s) > 0 ? 30 : 0.5) && !thick(s, o)) {   // of the eight ways round, by a quick guess, the two that look clearest: the first of all where it is too fast to stop
         const V3 on = unit(u);
         V3 a = cross(on, ring.axis);
         a = norm(a) > 0.1 ? unit(a) : unit(cross(on, f.x));
@@ -630,7 +651,7 @@ void keep(RingGuardState& r, const Way& w) { r.kind = w.kind; r.to[0] = w.to.x; 
 // strikes last, if none does.
 // chosen: the way it has is the guard's own, being flown or about to be, and is judged as that.
 bool findWay(const State& s, bool fresh, double bare, bool chosen, int tries, int* turn, Way* way, Look* look) {
-    if ((way->kind == STAND || way->kind == RISE) && s.autoMode == OC_AUTO_OFF) {   // on its wing it is to stay there, if that serves: a hover is the end of a flight
+    if (way->kind != WING && way->kind != SETTLE && way->kind != ROLL && s.autoMode == OC_AUTO_OFF) {   // on its wing it is to stay there, if that serves: a hover is the end of a flight
         const Frame f = frameAt(timeOf(s));
         const Over o = overOf(s.r, s.v, f);
         const Local L = localOf(s);
@@ -642,6 +663,10 @@ bool findWay(const State& s, bool fresh, double bare, bool chosen, int tries, in
     }
     const Way had = *way;
     Look best = ahead(s, had, fresh, bare, chosen);
+    if (best.safe && had.kind == AWAY && !chosen) {   // found for where the craft was: not for air as thick as this
+        const Frame f = frameAt(timeOf(s));
+        if (thick(s, overOf(s.r, s.v, f))) best.safe = false;
+    }
     if (best.safe) { *look = best; *turn = 0; return true; }
     int spent = best.steps;
     const auto better = [&](const Way& w) {

@@ -1,7 +1,7 @@
 G = 'core/ring_guard.cpp'
 T = 'test_ring_guard '
 FIVE = T + 'a_reviewers_five'
-# All but two of these are caught. Two survive, 'the swing still to come' and 'the port's own rules': rules no flight here has needed, kept all the same.
+# All but two of these are caught (the last five were added with the mend for the floor at speed, 2026-12-25, and each was seen to turn its test red). Two survive, 'the swing still to come' and 'the port's own rules': rules no flight here has needed, kept all the same.
 MUTATIONS = [
  ('every step of the hands let stand', G, 'if (!waits && findWay(then, true, bareOf(was), false, TRIES, &r.looked, &w, &l) && !dry(then, o)) {', 'if (!waits && (findWay(then, true, bareOf(was), false, TRIES, &r.looked, &w, &l), true)) {', T + 'off_the_floor_and_back'),
  ('the tank not looked at over the floor', G, ('bool dry(const State& s, const Over& o) { return !s.deck.onDeck &&', 'return s.prop > 0.8 * toLand(s, o);\n}'), ('bool dry(const State& s, const Over& o) { return false && !s.deck.onDeck &&', 'return true;\n}'), T + 'it_lands_before_the_tank_is_dry'),
@@ -22,4 +22,9 @@ MUTATIONS = [
  ('taken too soon: ten metres kept over the floor', G, 'WALL_M = 1.0, FLOOR_M = 0.5;', 'WALL_M = 1.0, FLOOR_M = 10;', T + 'a_good_pilot_docks_and_lands'),
  ('a wall called the floor', G, 'if (overBand(s, e) && wall < 15 && wall < floor) r.off = OC_DOCK_HIT_RIM;', '(void)wall; (void)floor;', T + 'says_what_it_does'),
  ('a memory kept in a static', G, 'int leftAlone(const State& s, const Over& o, const Way& w, const Look& l) {', 'int leftAlone(const State& s, const Over& o, const Way& w, const Look& l) {\n    static int odd = 0;\n    if (++odd % 5 == 0) return 5;', T + 'the_same_twice_and_resumed'),
+ ('the wing\'s way not given what the air turns the craft with', G, 'turnAt(s, L, rates + irot(s.q, f.y * o.psid), true);', 'turnAt(s, L, rates + irot(s.q, f.y * o.psid), false);', T + 'round_the_floor_at_speed'),
+ ('the wing\'s way offered only under 260 m/s', G, ('if (overBand(s, o) && ringOpen(s) && o.us < -55 && o.h < (band ? 90 : 250))', 'if (way->kind != WING && way->kind != SETTLE && way->kind != ROLL && s.autoMode == OC_AUTO_OFF) {'), ('if (band && ringOpen(s) && o.us < -55 && o.h < 90)', 'if ((way->kind == STAND || way->kind == RISE) && s.autoMode == OC_AUTO_OFF) {'), T + 'round_the_floor_at_speed'),
+ ('the wing\'s way pulling 18 m/s2 over the weight at the most, whatever the sink', G, ('std::fmax(18.0, WING_G * G0 - weight));', 'std::fmax(1.6 * (wh - o.hd - 0.6 * felt), stop), -4, most)'), ('18.0);', '1.6 * (wh - o.hd - 0.6 * felt), -4, most)'), T + 'round_the_floor_at_speed'),
+ ('the wing\'s way never pushing down', G, 'alpha = lift < 1 ? clampd(lift / per, -0.5 * WING_ALPHA, 1.0 / per) : clampd(norm(want) / per, 0.0, WING_ALPHA);', 'alpha = clampd(norm(want) / per, 0.0, WING_ALPHA);', T + 'round_the_floor_at_speed'),
+ ('the way out of the wheel flown broadside in thick air', G, 'return 0.5 * air[OC_AIR_RHO] * dot(o.u, o.u) > BROADSIDE_PA;', 'return false;', T + 'round_the_floor_at_speed'),
 ]
