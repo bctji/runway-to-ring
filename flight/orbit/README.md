@@ -3197,6 +3197,15 @@ It costs more than over the ground: a look flies up to twelve seconds ahead at s
 hands is looked at. By that child's flights, native, four at once on this machine: 0.4 ms a step on the mean, over 8 ms ten
 times in a minute of flight, over 16 ms once in three or four minutes, 0.06 s at the most, and at a crew's call up to 0.12. In WebAssembly it is a third more.
 
+**Attacked on the merged line, 2026-12-25** (`handoff/GUARD_ATTACKS.md`; `.lane/integration/places.cpp` flies hostile and random hands at the town, the
+Range and the Gulf, from the hover too). Five holes were found, each a wreck with propellant in the tank, and each is closed with a test that fails without
+its mend: with the wheels down the craft was let down as onto a runway wherever it was slow and upright, onto a mountainside or into a street's end, and is
+now let down only onto ground that is level and bare for as far as it rolls (`landsOn`); a craft climbing out between towers on its drive was taken for out
+of it with a tower beside its way (`clearOn`); on its side and rolling back it could be sent the long way round on a hair (`judgeAs`); the hover could be let
+go where the guard itself had no way out, low over a slope, and is kept there (`hoverStays`); and on its wheels among towers or hills, where the guard was
+silent, the craft is braked before it can no longer stop short of what is ahead (`brakedShort`). On the runway, where nothing stands, none of it is asked.
+With an empty tank, or in its last fifteen seconds, a craft among towers or mountains is still often lost.
+
 ### Rigour
 
 `INVARIANTS.md` writes down what the core promises, in the owner's manner from Subsim: each rule with
