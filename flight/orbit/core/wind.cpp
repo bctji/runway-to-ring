@@ -271,6 +271,7 @@ Parts parts(const Day& D, V3 p, double t) {
 
 V3 windAt(const WindState& w, V3 r, double t) {
     if (!(w.strength > 0)) return {0, 0, 0};
+    if (w.stays) return w.is;
     ++windCalls;
     const Parts q = parts(dayOf(w.seed), toEarth(r, t), t);
     const V3 earth = (q.east * q.mean.e + q.north * q.mean.n + q.gust) * w.strength;
