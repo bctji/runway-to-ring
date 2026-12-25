@@ -8,7 +8,7 @@ import { existsSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { RING } from '../src/core.js';
-import { LEAST_PX, drawn, lights, reads } from '../src/ring-plan.js';
+import { COLLAR, LEAST_PX, drawn, lights, reads, spokeAngle } from '../src/ring-plan.js';
 import { SETTINGS } from '../src/quality.js';
 
 test('a girder hides as much of what is behind it however far off it is, and is never too thin to be drawn whole', () => {
@@ -25,6 +25,12 @@ test('the open Ring\'s rims have a lamp to each ten degrees, and a flash that ru
     const all = lights(SETTINGS[tier].ring, true).spin, rim = all.filter((l) => { const r = Math.hypot(l.p[0], l.p[2]); return r > RING.rim && r < RING.rim + 10; });
     assert.equal(rim.filter((l) => !l.blink).length, 72, `${tier}: steady lamps on the two rims`);
     assert.ok(all.length < 0.5 * lights(SETTINGS[tier].ring).spin.length, `${tier}: ${all.length} lamps in all, fewer than half the roofed Ring's`);
+    // and down each spoke a row of them, which is all there is of a spoke by night from far off
+    for (let k = 0; k < RING.spokes; k++) {
+      const a = spokeAngle(k), on = all.filter((l) => { const r = Math.hypot(l.p[0], l.p[2]); return !l.blink && r > COLLAR.r + 100 && r < RING.roof - 50 && Math.abs(l.p[0] * Math.cos(a) - l.p[2] * Math.sin(a)) < 60 && l.p[0] * Math.sin(a) + l.p[2] * Math.cos(a) > 0; });
+      const rows = new Set(on.map((l) => Math.round(Math.hypot(l.p[0], l.p[2]) / 20)));
+      assert.ok(rows.size >= 9, `${tier}: spoke ${k} has ${rows.size} rows of lamps`);
+    }
     const run = rim.filter((l) => l.blink && l.p[1] < 0), T = run[0].blink[0];
     const lit = (t) => run.filter((l) => ((t / T + l.blink[1]) % 1) < l.blink[2]).map((l) => Math.atan2(l.p[0], l.p[2]));   // as glow.js has it
     let turned = 0, last = null;
