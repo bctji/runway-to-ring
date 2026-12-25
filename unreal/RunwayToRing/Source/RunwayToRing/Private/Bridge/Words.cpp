@@ -228,7 +228,7 @@ void homeLines(const Snapshot& s, std::vector<std::string>* out) {
         out->push_back(say({"WIND ", zeros(from, 3), T_DEG " ", num(wind, 0), " m/s, as the crew reckons it from air data"}));
     }
     if (r[OC_RET_TOUCHED] > 0) {
-        out->push_back(say({"DOWN ", num(r[OC_RET_TD_ALONG], 0), " m past the threshold, ", num(std::fabs(r[OC_RET_TD_OFF]), 1), " m ", r[OC_RET_TD_OFF] >= 0 ? "right" : "left", " of the line, sinking ",
+        out->push_back(say({"DOWN ", r[OC_RET_TD_ALONG] < 0 ? distance(-r[OC_RET_TD_ALONG]) + " short of the runway, " : num(r[OC_RET_TD_ALONG], 0) + " m past the threshold, ", num(std::fabs(r[OC_RET_TD_OFF]), 1), " m ", r[OC_RET_TD_OFF] >= 0 ? "right" : "left", " of the line, sinking ",
                             num(r[OC_RET_TD_SINK], 2), " m/s", r[OC_RET_STOPPED] > 0 ? "   stopped at " + distance(r[OC_RET_STOP_ALONG]) : ""}));
     }
 }
@@ -498,12 +498,13 @@ bool handsStatus(const Snapshot& s, const Seat& seat, Status* o) {
         *o = {"HAND" T_DOT "CALM WHILE THE WHEELS ARE DOWN", climbsAway(s, seat.hands) ? "G: wheels up, and the stick is free" : near};
         return true;
     }
+    const bool atField = !(std::hypot(out[OC_SITE_E], out[OC_SITE_N]) > 9000);   // m: the coach's hints are for the way up from the runway and down to it
     constexpr double LETS_GO = 0.12, GONE = 0.35;   // of the shake: the wing is letting go; and of how far the craft flies on its wing: under this it has
     const bool up = !(out[OC_ON_GROUND] > 0.5), gone = up && t[OC_TV_WING] < GONE, going = up && !gone && t[OC_TV_SHAKE] > LETS_GO, open = seat.hands.throttle > 0.25;
     if (gone && out[OC_TAS] < 45 && open) *o = {"HAND" T_DOT "FREE" T_DOT "ON THE DRIVE ALONE", "W S: swing the nose" T_DOT "Q E: turn it" T_DOT "let go: it holds"};
     else if (gone) *o = {"HAND" T_DOT "FREE" T_DOT "THE WING HAS LET GO", open ? "the drive turns it now" T_DOT "let go and it flies again" : "let go: the nose falls, and it flies again" T_DOT "=: power"};
     else if (going) *o = {"HAND" T_DOT "FREE" T_DOT "THE WING IS LETTING GO", "ease off S, or go on through"};
-    else *o = {"HAND" T_DOT "FREE", !near.empty() && out[OC_ALT] < 700 ? near : std::string("S: pull, right round" T_DOT "A D: roll" T_DOT "Q E: rudder" T_DOT "let go: it holds") + (seat.homeward ? T_DOT "Space: the crew flies home" : "")};
+    else *o = {"HAND" T_DOT "FREE", !near.empty() && out[OC_ALT] < 700 && atField ? near : std::string("S: pull, right round" T_DOT "A D: roll" T_DOT "Q E: rudder" T_DOT "let go: it holds") + (seat.homeward ? T_DOT "Space: the crew flies home" : "")};
     return true;
 }
 

@@ -20,7 +20,7 @@ What the guard flies when it has the craft. A law from the state alone (page 2 s
 - *stand on the drive*: the thrust turned to point straight up by the least turn, whichever side of the craft comes with it, full throttle; when the sink has stopped, the swivel goes on out, the nose comes down under it, and the thrust leans ahead by what it can spare, for the
   speed the wing needs to have the craft again;
 - *between walls*, wings level first and only then the pull: a pull begun while the craft still rolls upright goes sideways, into a wall that the roll by itself would never have touched;
-- *falling out of space* faster than any pull can stop, broadside to the wind on the drive, down to 250 m/s of sink: across the wind the air gives by itself the twenty g that the wing is never asked for.
+- *falling out of space*, faster than 1,500 m/s and when nothing else clears the ground: broadside to the wind on the drive, down to 250 m/s of sink: across the wind the air gives by itself the twenty g that the wing is never asked for.
 
 It turns the craft on the drive's gimballed bells whether the pilot has them switched on or not (page 5). Choosing slow, it counts what each way comes to with a twentieth more speed too, and a twentieth less: some rest on a hair. It is looked at again ten times a second as it is flown.
 
@@ -32,5 +32,5 @@ wing could give 7 g, 12° down, steeper to win speed back, to the same flare.
 **What came of it**, by the core's own tests: of 2,100 upsets, any attitude, tumbling, from 40 to 900 m up, 1,647 were saved; of the rest, 452 that nothing else that was tried saves either, and one that another way would have.
 
 **In the source.** `core/guard.cpp`: `ATTACK = 33 * D2R`, `GAIN = 10.0`, `K_ROLL = 5.0, ROLL_MOST = 260 * D2R`, `K_PULL = 7.0, PITCH_MOST = 90 * D2R`, `STOPS = 0.8`, `LATE = 0.12`, `OPENS = -0.35, OPEN = 0.2`, `CARRY = 60 * D2R`, `CARRY_ALL = 3.0`,
-`SHUT = 1.2`, `CLIMB = 0.06, CLIMB_LEAST = 2.5, CLIMB_MOST = 14`, `WAYS[] = {{1.0, true, 1e9, OPENS, OPEN}, {3.0, false, 1e9, OPENS, OPEN}, {0.4, true, 1e9, OPENS, OPEN}, {1.0, true, 250, OPENS, OPEN}, {1.0, true, 1e9, 0.80, 0.97}}`, `RUNS = 25, COMES_S = 12`, `FLARE = 5.0, FLARE_LEAD = 0.5`, `GLIDES = 7, GLIDE_PATH = -12 * D2R`, `WITHIN_S = 6, WITHIN = 150, SIDE = 13, OVER = 21, STEEPLY = 3`.
+`SHUT = 1.2`, `CLIMB = 0.06, CLIMB_LEAST = 2.5, CLIMB_MOST = 14`, `WAYS[] = {{1.0, true, 1e9, OPENS, OPEN}, {3.0, false, 1e9, OPENS, OPEN}, {0.4, true, 1e9, OPENS, OPEN}, {1.0, true, 250, OPENS, OPEN}, {1.0, true, 1e9, 0.80, 0.97}}`, `RUNS = 25, COMES_S = 12`, `FROM_SPACE = 1500`, `FLARE = 5.0, FLARE_LEAD = 0.5`, `GLIDES = 7, GLIDE_PATH = -12 * D2R`, `WITHIN_S = 6, WITHIN = 150, SIDE = 13, OVER = 21, STEEPLY = 3`.
 `core/orbit_guard.h`: `OC_GUARD_LOAD_G 9.0`
