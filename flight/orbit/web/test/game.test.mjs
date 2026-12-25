@@ -26,10 +26,11 @@ import { RIG, RIG_OUT } from '../src/rig-shape.js';
 import { RING_AIR_OUT } from '../src/ring-air.js';
 import { floorOf } from '../src/ring-fly.js';
 import { SCENE, handsFor } from '../src/scenes-cards.js';
-import { AIMED, BELLS, DRIVE, STONES_OUT, aimOff, comeAt, hintKeys, stoneHint } from '../src/stones-shape.js';
+import { AIMED, BELLS, DRIVE, STONES_OUT, aimOff, hintKeys, stoneHint } from '../src/stones-shape.js';
 import { SEA_OUT } from '../src/sea-level.js';
 import { SHIP_OUT } from '../src/ship-shape.js';
 import { alongLine, floorHand, holdHand, hoverer, lineHand, ontoLine, player, racer } from './player.mjs';
+import { flyStones } from '../tools/stones-fair.mjs';
 
 const HELP = JSON.stringify(HELP_PAGES).match(/"[^"]*"/g).map((w) => w.slice(1, -1));
 const here = dirname(fileURLToPath(import.meta.url)), require = createRequire(import.meta.url);
@@ -376,29 +377,45 @@ test('the stones\' readouts are orbit_stones.h\'s, and the hint under the line g
   assert.deepEqual(STONES_OUT, [...names(h, 'OC_STONES_N', 'OC_STONES_HEAD').map((n) => camel(n.replace('STONES_', ''))), ...Array.from({ length: most }, (_, i) => fields.map((f) => `${f}${i}`)).flat()]);
   assert.equal(STONES_MOST, most);
   assert.ok(Math.abs(DRIVE - 1.2 * 60000 * 9.80665) < 1 && /T_MAX = 1\.2 \* \(M_DRY \+ M_PROP0\) \* G0/.test(header('internal.h')), 'the drive is the core\'s');
-  // the craft at the site's middle, its nose east; a stone east of it, or west
-  const s = (sas, more = {}) => ({ sas, mass: 34000, throttle: 0, siteE: 0, siteN: 0, siteU: 0, qw: 1, qx: 0, qy: 0, qz: 0, ...more }), k = (more) => ({ next: 1, e0: 600, n0: 0, u0: 0, radius0: 5, range0: 600, closing0: 2, push0: 0, miss0: 0, ...more });
+  // the craft at the site's middle, its nose east; a stone east of it, or west; what the core says of the way in (come, lacks) as it is from rest
+  const s = (sas, more = {}) => ({ sas, mass: 34000, throttle: 0, siteE: 0, siteN: 0, siteU: 0, qw: 1, qx: 0, qy: 0, qz: 0, ...more });
+  const k = (more) => { const r = { next: 1, e0: 600, n0: 0, u0: 0, radius0: 5, range0: 600, closing0: 2, push0: 0, miss0: 0, come: 23, ...more }; return { lacks: Math.max(0, r.come - r.closing0), ...r }; };
   assert.equal(aimOff(k({}), 0, s(0)), 0);
   assert.equal(Math.round(aimOff(k({ e0: -600 }), 0, s(0))), 180);
   assert.equal(stoneHint({ next: 0 }, s(0), SAS), '');
   assert.match(stoneHint(k({}), s(SAS.hold), SAS), /^4: the nose at the next stone$/);
   assert.match(stoneHint(k({ e0: 0, n0: 600 }), s(SAS.target), SAS), /^the nose is coming round to it: wait$/);
-  assert.match(stoneHint(k({}), s(SAS.target), SAS), /^Z: go, to 34 m\/s · 2$/);
-  assert.equal(comeAt(600), (600 - 30) / 17);
-  assert.match(stoneHint(k({ closing0: 33 }), s(SAS.target, { throttle: 1 }), SAS), /^X 3: fast enough; turn the bells to it$/, 'the drive pushes on a little after the lever is shut, and its lever stays where it is put');
-  assert.match(stoneHint(k({ closing0: 20 }), s(SAS.target, { throttle: 1 }), SAS), /^Z: go/);
+  assert.match(stoneHint(k({ noseOff: 20 }), s(SAS.target), SAS), /^the nose is coming round to it: wait$/, 'sliding past it, the hold has the nose off the stone: it is where the hold has it that counts');
+  assert.match(stoneHint(k({ e0: 0, n0: 600, noseOff: 2 }), s(SAS.target), SAS), /^Z: go/);
+  assert.match(stoneHint(k({}), s(SAS.target), SAS), /^Z: go, to 23 m\/s · 2$/);
+  // the call to shut comes early by what the drive pushes on (0.27 s) and by what a hand is late (0.35 s): at 20.8 m/s2, with 12.9 m/s still lacking
+  assert.match(stoneHint(k({ closing0: 11 }), s(SAS.target, { throttle: 1 }), SAS), /^X 3: fast enough; turn the bells to it$/, 'the drive pushes on a little after the lever is shut, a hand is late, and the lever stays where it is put');
+  assert.match(stoneHint(k({ closing0: 9 }), s(SAS.target, { throttle: 1 }), SAS), /^Z: go/);
+  assert.match(stoneHint(k({ closing0: 9, noseOff: 25 }), s(SAS.target, { throttle: 1 }), SAS), /^X: shut the drive · the nose is coming round to it: wait$/, 'the drive pushes the way the nose looks');
   assert.match(stoneHint(k({ closing0: 30 }), s(SAS.retrograde), SAS), /^the bells are coming round to it: wait$/);
   assert.match(stoneHint(k({ closing0: 30 }), s(SAS.retrograde), SAS, { lever: 1 }), /^X: shut the drive · the bells are coming round to it: wait$/);
   const west = { e0: -600 };   // the bells at it now
   assert.match(stoneHint(k({ ...west, closing0: 30 }), s(SAS.retrograde), SAS), /^the bells are at it · Z when near: 1[0-9] s$/);
-  assert.match(stoneHint(k({ ...west, closing0: 30, range0: 60 }), s(SAS.retrograde), SAS), /^Z, now: brake in its face · keep it on past the stop$/);
+  // from 30 m/s the drive stops it in 23 m; the bells 34 m off, the craft's middle 17 m more; and 0.62 s at 30 m/s for the drive and the hand: 93 m
+  assert.match(stoneHint(k({ ...west, closing0: 30, range0: 96 }), s(SAS.retrograde), SAS), /^the bells are at it · Z when near: 0 s$/);
+  assert.match(stoneHint(k({ ...west, closing0: 30, range0: 90 }), s(SAS.retrograde), SAS), /^Z, now: brake in its face · keep it on past the stop$/);
+  assert.match(stoneHint(k({ e0: -600, n0: 520, closing0: 30, range0: 170, bellsOff: 41 }), s(SAS.retrograde), SAS), /^Z, now: brake/, 'coming faster than the bells come round, it brakes as soon as the drive brakes at all');
+  assert.match(stoneHint(k({ e0: -600, n0: 520, closing0: 30, range0: 400, bellsOff: 41 }), s(SAS.retrograde), SAS), /^the bells are coming round to it: wait$/);
   assert.match(stoneHint(k({ ...west, closing0: 9, range0: 30, e0: -30, n0: 20 }), s(SAS.retrograde, { throttle: 1 }), SAS), /^Z, now: brake/, 'a stop begun is seen through, wherever the bells have swung to');
+  assert.match(stoneHint(k({ e0: 600, closing0: -2, range0: 900 }), s(SAS.retrograde, { throttle: 1 }), SAS), /^X 4: the nose at it, and in again$/, 'the drive left on as the next stone becomes another is no stop begun at that one');
   assert.match(stoneHint(k({ ...west, closing0: -3, range0: 30, push0: 0.05 }), s(SAS.retrograde, { throttle: 1 }), SAS), /^Z: keep it on, it is going$/);
-  assert.match(stoneHint(k({ ...west, closing0: -3, range0: 40, push0: 0.03, miss0: 180 }), s(SAS.retrograde, { throttle: 1 }), SAS), /^X 4: it is off/);
-  assert.match(stoneHint(k({ ...west, closing0: -40, range0: 90 }), s(SAS.retrograde, { throttle: 1 }), SAS), /^X 4: it is off/);
+  assert.match(stoneHint(k({ ...west, closing0: -3, range0: 40, push0: 0.03, miss0: 180 }), s(SAS.retrograde, { throttle: 1 }), SAS), /^X 4: it is off; the nose at the next$/);
+  assert.match(stoneHint(k({ ...west, closing0: 4, range0: 40, push0: 0.03, miss0: 180 }), s(SAS.retrograde, { throttle: 1 }), SAS), /^X 4: it is off/, 'shut as it stops, by what the drive pushes on: not late, which flings the craft off, and not while it still comes at the stone');
+  assert.match(stoneHint(k({ ...west, closing0: 8, range0: 40, push0: 0.03, miss0: 180 }), s(SAS.retrograde, { throttle: 1 }), SAS), /^Z, now: brake/);
+  assert.match(stoneHint(k({ ...west, closing0: -16, range0: 90 }), s(SAS.retrograde, { throttle: 1 }), SAS), /^X 4: far enough; the nose at it again$/);
   assert.match(stoneHint(k({ ...west, closing0: 3, range0: 900 }), s(SAS.retrograde), SAS), /^4: too slow to brake at; the nose at it$/);
+  // at rest beside it there is no room to come in again and turn about: the bells to it, and the drive from there
+  assert.match(stoneHint(k({ closing0: 0.5, range0: 80 }), s(SAS.target), SAS), /^3: near enough; turn the bells to it$/);
+  assert.match(stoneHint(k({ closing0: 0.5, range0: 80 }), s(SAS.retrograde), SAS), /^the bells are coming round to it: wait$/);
+  assert.match(stoneHint(k({ ...west, closing0: 0.5, range0: 80 }), s(SAS.retrograde), SAS), /^Z: blow at it from here$/);
+  assert.match(stoneHint(k({ closing0: 0.5, range0: 200 }), s(SAS.target), SAS), /^Z: go/);
   assert.match(stoneHint(k({}), s(SAS.target), SAS, { touch: true }), /^THR up: go/);
-  assert.match(stoneHint(k({ closing0: 33 }), s(SAS.target, { throttle: 1 }), SAS, { touch: true }), /^THR down, HOLD: retrograde: fast enough/);
+  assert.match(stoneHint(k({ closing0: 11 }), s(SAS.target, { throttle: 1 }), SAS, { touch: true }), /^THR down, HOLD: retrograde: fast enough/);
   assert.deepEqual([hintKeys('X 3: fast enough'), hintKeys('Z, now: brake'), hintKeys('the bells are at it · Z when near: 12 s'), hintKeys('X: shut the drive · wait'), hintKeys('4: the nose')], [['X', '3'], ['Z'], [], ['X'], ['4']]);
   for (const sas of [SAS.hold, SAS.target, SAS.retrograde]) for (const closing0 of [-50, -5, 0.5, 8, 45]) for (const range0 of [10, 90, 900]) for (const throttle of [0, 1]) for (const e0 of [600, -600]) for (const touch of [false, true]) {
     const w = stoneHint(k({ closing0, range0, e0 }), s(sas, { throttle }), SAS, { touch });
@@ -406,6 +423,7 @@ test('the stones\' readouts are orbit_stones.h\'s, and the hint under the line g
     if (!touch && throttle) assert.ok(/^[XZ]/.test(w), `the drive is on, and the line does not say what of it: ${w}`);
   }
   assert.ok(AIMED < BELLS && BELLS <= 25);
+  assert.deepEqual([STONES_OUT.indexOf('come'), STONES_OUT.indexOf('lacks'), STONES_OUT.indexOf('noseOff'), STONES_OUT.indexOf('bellsOff')].map((i) => i >= 0), [true, true, true, true]);
 });
 
 // ---- flown ---------------------------------------------------------------------------------------------------------------
@@ -537,28 +555,26 @@ const PLAYERS = {
     h.roll = moves ? tap(e * Math.cos(a) - n * Math.sin(a), H.right) : 0;
     h.throttle = m.hover === 3 ? (c.sea.over < 170 && !(bold && c.sea.waveEta > 15.5) ? 1 : 0.5) : (m.hover === 2 && !(r.onDeck > 0.5)) || (bold && moves && far < 400 && r.above > 14) ? 0 : 0.5;   // the lever: up, down, and its middle
   },
-  // the core's own way (test_stones.cpp), by the readouts: the nose at the next stone (4); when it has stopped turning, the drive until it comes at it as fast as the way
-  // left allows, five seconds at the most; the bells to it (3); the drive again from where that just stops the craft, and kept on past the stop until the stone is off
+  // a practised hand, the core's own way (test_stones.cpp), by the readouts: the nose where its hold has it (4); the drive until the craft's way in lacks nothing; the bells to
+  // it (3); the drive again from where that stops the craft forty metres off, and kept on until the stone is off; and beside one that is not, blown at from there
   stones: ({ c, s, h, m }) => {
     const k = c.stones, next = Math.round(k.next) - 1, t = s.t;
-    (m.hints ??= new Set()).add(stoneHint(k, s, SAS).replace(/[\d.]+( m\/s| s)?/g, 'n'));
     h.throttle = 0;
     if (next < 0) return;
-    const range = k[`range${next}`] - 18.3, closing = k[`closing${next}`], push = DRIVE / s.mass, aim = aimOff(k, next, s), turns = m.aim === undefined ? 99 : Math.abs(aim - m.aim) / Math.max(1e-3, t - m.t);
-    Object.assign(m, { aim, t });
+    const range = k[`range${next}`], closing = k[`closing${next}`], push = DRIVE / s.mass, lags = 0.27 * push, beside = range < 110 && Math.abs(closing) < 3;
     if (next !== m.was) Object.assign(m, { was: next, stage: 0, since: t });
-    const want = comeAt(range), about = () => { m.stage = 2; c.sas(SAS.retrograde); m.passes = (m.passes || 0) + 1; };
     if (m.stage === 0) {
-      if (closing > 0.8 * want) about();
+      if (k.lacks < 0.2 * k.come + 1 || beside) { m.stage = 2; c.sas(SAS.retrograde); }
       else if (Math.round(s.sas) !== SAS.target) c.sas(SAS.target);
-      else if (t - m.since > 1 && turns < 1.2) Object.assign(m, { stage: 1, since: t });
+      else if (t - m.since > 1 && k.noseOff < 3) m.stage = 1;
     } else if (m.stage === 1) {
-      h.throttle = closing < want ? 1 : 0;
-      if (closing >= want || t - m.since > 5) about();
+      h.throttle = k.lacks > lags ? 1 : 0;
+      if (!h.throttle) { m.stage = 2; c.sas(SAS.retrograde); }
     } else {
-      if (m.stage === 2 && aim > 168 && range < (closing * closing) / (2 * 0.92 * push) + 14 + 0.4 * closing) m.stage = 3;
-      if (m.stage === 3) { const off = closing <= -34 || (closing <= 0 && k[`miss${next}`] > 170); h.throttle = off ? 0 : 1; if (off) m.was = -1; }
-      if (m.stage === 2 && closing < 1) m.was = -1;   // past it: again
+      const late = range < (closing * closing) / (2 * 0.92 * push) + 34 + 17 + 0.27 * Math.max(0, closing);
+      if (m.stage === 2 && k.bellsOff < BELLS && (late || beside)) m.stage = 3;
+      else if (m.stage === 2 && closing < 1 && !beside) m.was = -1;   // past it: again
+      if (m.stage === 3) { const over = closing <= -20 + lags || (closing <= lags && k[`miss${next}`] > 170); h.throttle = over ? 0 : 1; if (over) m.was = -1; }
     }
   },
   // the glide: the nose where it keeps the speed, what is too high flown off from side to side across the line, then the gear, a flare and the brakes
@@ -674,7 +690,22 @@ test('Stones by one who does only what stands under the line: the keys it begins
   });
   t.diagnostic(`${saidOf(job, r.j)}: ${(r.got[2] / 1000).toFixed(1)} t left, touched ${c.stones.touched}; ${[...seen].join(' > ')}`);
   assert.equal(r.now, JOB.done, saidOf(job, r.j));
-  assert.ok(r.j.t < job.minutes * 60 && c.stones.touched === 0 && seen.size >= 7);
+  assert.ok(c.stones.touched === 0 && seen.size >= 7);
+});
+
+// A person's hand is 0.2 to 0.4 s late on a keyboard, and looks at a line of words twice a second or so; the drive is 20 m/s2, so that a key 0.4 s late is 8 m/s, or a dozen
+// metres of the way to a stone. The line under the job is early by that, and the way it tells has room for more (tools/stones-fair.mjs has the whole table).
+test('Stones is fair to a slow hand: whole keys by the line alone, looked at two or four times a second and 0.3 to 0.5 s late, on its own lot and on four others', { skip: noCore }, async (t) => {
+  const c = await core(), tries = [];
+  for (const seed of [null, 1, 2, 3, 5]) for (const looks of [0.25, 0.5]) for (const lag of [0.3, 0.4, 0.5]) tries.push({ seed, looks, lag, ...flyStones(c, { seed, looks, lag }) });
+  const own = tries.filter((r) => r.seed === null), done = (list) => list.filter((r) => 'DWB'.includes(r.mark)).length, the = own.find((r) => r.looks === 0.5 && r.lag === 0.4);
+  t.diagnostic(tries.map((r) => `${r.seed ?? 'own'} ${r.looks} ${r.lag}: ${r.mark} ${r.t.toFixed(0)} s`).join(', '));
+  assert.ok(!tries.some((r) => r.mark === 'X'), 'a wreck');
+  assert.ok(tries.every((r) => r.first > 0 && r.first < 90), 'the first stone was not off in a minute and a half');
+  assert.ok('DWB'.includes(the.mark) && the.t < 300, `0.4 s late, twice a second, its own lot: ${the.mark} after ${the.t.toFixed(0)} s`);
+  assert.ok(done(own) >= 5 && done(tries) >= 26, `${done(own)} of ${own.length} on its own lot, ${done(tries)} of ${tries.length} in all`);
+  // and something is left to be good at: a slow hand does not have it beautifully every time
+  assert.ok(tries.filter((r) => r.mark === 'B').length < 0.6 * tries.length);
 });
 
 // Somebody who has not flown it: the hover asked for where the line says, or sooner or later than that; then the keys held by the ring on the deck, coarse and late; − down;

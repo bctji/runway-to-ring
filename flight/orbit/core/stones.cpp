@@ -15,14 +15,15 @@ namespace {
 static_assert(STONES_MOST == OC_STONES, "the state has room for as many as the header says");
 double out[OC_STONES_HEAD + OC_STONES * OC_STONE_FIELDS];
 
-const double SNOW = 160;           // kg/m3: frost and snow, and a little gravel in it
-const double DRIFT = 2.2;          // m/s: how fast they come to the port
+const double SNOW = 60;            // kg/m3: hoar and old frost, as light as new snow, and a little gravel in it: a house of it weighs what the craft does, and a stop forty metres off moves it
+const double DRIFT = 1.5;          // m/s: how fast they come to the port, a stroll: what is to be blown out of one, and how far out they are met
 const double CONE = 11;            // the plume thins as the cosine to this power: half at OC_STONE_CONE_DEG
 const double CLEAR = 150;          // m from the hub's skin: a stone that will pass farther off than this is seen to
 const double DONE_WITH = 250;      // m: a stone that is off its way is still seen to while the craft comes at it from nearer than this
 const double AHEAD = 1200;         // s: how far on a stone's way is looked down
 const double LOOK = 4;             // s of it at a time
-const double GO = 40, SLOW = 12;   // m/s: stonesAim
+const double SLOW = 12, AT_LEAST = 5;                                   // m/s: aimBy
+const double COME_OFF = 90, COME_S = 22, COME_LEAST = 4, COME_MOST = 40;   // m, s, m/s, m/s: comeAt
 // the craft as three rods: from nose to tail, and out to either wing's tip; m in the body, and how thick
 const V3 RODS[3][2] = {{{16.5, 0, 0}, {-17, 0, 0}}, {{-2, -3, 0.4}, {-13.5, -8.5, 0.5}}, {{-2, 3, 0.4}, {-13.5, 8.5, 0.5}}};
 const double ROD = 1.4;
@@ -128,15 +129,30 @@ void stonesAfterStep(State& s) {
     all.at = nextOf(s);
 }
 
+// How fast to come at a stone that is so far off, m from the craft's middle to its skin: so that there is time to turn about, which takes thirteen seconds, and to stop;
+// and half as long again, for a hand that shuts the drive late comes faster than it meant to.
+static double comeAt(double range) { return clampd((range - COME_OFF) / COME_S, COME_LEAST, COME_MOST); }
+
+// What the craft's way lacks to be the way in to a stone, m/s: up to the speed to come at it by, and all of what it slides past it by.
+static V3 lacks(const State& s, const Stone& k) {
+    const V3 d = k.r - s.r, to = unit(d), goes = s.v - k.v;
+    const double closing = dot(goes, to);
+    return to * std::fmax(comeAt(norm(d) - k.radius) - closing, 0) - (goes - to * closing);
+}
+
+// Where a hold points the nose by the next stone. To go in: the way the drive has to push to make the craft's way the way in, and at the stone where that is all but so.
+// To stop: against the way it comes, which is how one brakes there, and never far off the stone's line, so that the bells look at it as the craft stands.
+static V3 aimBy(const State& s, const Stone& k, int sas) {
+    const V3 to = unit(k.r - s.r), goes = s.v - k.v, slides = goes - to * dot(goes, to);
+    if (sas == OC_SAS_TARGET) { const V3 l = lacks(s, k); return to * std::fmax(0, AT_LEAST - norm(l)) + l; }
+    return (to * std::fmax(dot(goes, to), SLOW) + slides) * (sas == OC_SAS_PROGRADE ? 1 : -1);
+}
+
 // Where the holds point while there are stones: false where they mean what they always do.
 bool stonesAim(const State& s, V3* way) {
     const int i = s.stones.at - 1;
     if (i < 0 || (s.sas != OC_SAS_TARGET && s.sas != OC_SAS_PROGRADE && s.sas != OC_SAS_RETROGRADE)) return false;
-    const Stone& k = s.stones.s[i];
-    const V3 to = unit(k.r - s.r), goes = s.v - k.v, slides = goes - to * dot(goes, to);
-    // at it, and by so much to the side that the drive takes what the craft slides past it by along with the rest: a run in of GO m/s, or a stop from what it closes at
-    if (s.sas == OC_SAS_TARGET) *way = to * GO - slides;
-    else *way = (to * std::fmax(dot(goes, to), SLOW) + slides) * (s.sas == OC_SAS_PROGRADE ? 1 : -1);
+    *way = aimBy(s, s.stones.s[i], s.sas);
     return true;
 }
 
@@ -157,6 +173,14 @@ void stonesWriteOut(const State& s) {
     out[OC_STONES_STRUCK] = all.struck;
     out[OC_STONES_NEXT] = all.at;
     out[OC_STONES_TOUCHED] = all.touched;
+    if (all.at) {
+        const V3 nose = rot(s.q, V3{1, 0, 0});
+        const auto off = [&](int sas) { return std::acos(clampd(dot(nose, unit(aimBy(s, all.s[all.at - 1], sas))), -1, 1)) / D2R; };
+        out[OC_STONES_NOSE_OFF] = off(OC_SAS_TARGET);
+        out[OC_STONES_BELLS_OFF] = off(OC_SAS_RETROGRADE);
+        out[OC_STONES_COME] = comeAt(norm(all.s[all.at - 1].r - s.r) - all.s[all.at - 1].radius);
+        out[OC_STONES_LACKS] = norm(lacks(s, all.s[all.at - 1]));
+    }
     for (int i = 0; i < all.n; ++i) {
         const Stone& k = all.s[i];
         double* o = out + OC_STONES_HEAD + i * OC_STONE_FIELDS;
