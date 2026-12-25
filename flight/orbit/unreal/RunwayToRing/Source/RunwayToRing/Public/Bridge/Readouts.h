@@ -65,6 +65,7 @@ struct Snapshot {
     int towers = 0;         // the boxes of the downtowns within sight of the start point, which are solid
     double tower[TOWERS_MOST][OC_TOWER_FIELDS] = {};
     double guard[OC_GUARD_COUNT] = {};
+    double fd[OC_FDO_COUNT] = {};   // the flight director's goal, and where the craft stands on the way to it (orbit_fd.h); its cues are in out
     double stones[OC_STONES_HEAD + OC_STONES * OC_STONE_FIELDS] = {};   // the stones off the Ring (orbit_stones.h): four numbers, then each stone's
     double nerve[OC_NERVE_OUT_COUNT] = {};                       // what flying near and fast is worth (orbit_nerve.h), with
     double nerveCalls[OC_NERVE_CALLS * OC_CALL_FIELDS] = {};     // the last acts called, the newest first,
