@@ -1,6 +1,6 @@
 // shore.cpp — see orbit_shore.h: the island, as a height over the sphere at a place. MIT.
 //
-// Across the island, from the sea: the floor rises from the Gulf's depth over ten kilometres, slowly and then, from some twenty metres, as a
+// Across the island, from the sea: the floor rises from the Gulf's depth over three and a half kilometres, slowly and then, from some twenty metres, as a
 // beach's foreshore does; three hundred metres off the beach lies a bar, the shoal, with a trough behind it; the beach rises a metre in twenty to a
 // berm three metres up; behind it the dunes, in ridges that wander, up to some twenty metres; then flats two metres over the water and the lee
 // shore, which goes down gently into a lagoon. Along the island that is whole in its middle and sinks toward either end, the dunes last, so that
@@ -11,6 +11,8 @@
 #include "orbit_shore.h"
 #include "shore.h"
 #include "orbit_sea.h"
+#include "orbit_rig.h"
+#include "rig.h"
 #include "sea.h"
 #include "skyline.h"
 
@@ -25,15 +27,34 @@ namespace {
 double out[OC_SHORE_COUNT];
 
 const double DEEP = OC_GULF_DEPTH_M;
+const double KNOLL = 15.5, KNOLL_FLAT = 20, KNOLL_OUT = 75;   // m: the lighthouse's knoll: its height, and from its middle to where its top ends and where its foot does
+const double APRON = 2.4, BASIN = 4.5;          // m: the harbour's apron over the still water, and the basin's depth under it
 const double TABLE = 14;                         // m under the sea: what the island stands on
-const double FALLS = 7.75e-7;                    // 1/m: how the floor's fall grows, from FALLS_FROM out, to be at the Gulf's depth at OC_SHORE_FROM_M
-const double FALLS_FROM = 1500;
+const double FALLS = 1.6e-5;                     // 1/m: how the floor's fall grows, from FALLS_FROM out, to be at the Gulf's depth at OC_SHORE_FROM_M
+const double FALLS_FROM = 800;
 const double BAR_AT = -330, BAR_WIDE = 85, BAR = 5.2;   // m: the shoal's crest from the waterline, its half width, its height over the foreshore
 const double BERM = 2.6, BERM_IN = 60;           // m: the beach's own rise, and the length it rises in
 const double DUNES_FROM = 120, DUNES_FULL = 230, DUNES_FALL = 330, DUNES_TO = 470;   // m in from the waterline
-const double KNOLL = 15.5, KNOLL_FLAT = 20, KNOLL_OUT = 75;   // m: the lighthouse's knoll: its height, and from its middle to where its top ends and where its foot does
-const double APRON = 2.4, BASIN = 4.5;          // m: the harbour's apron over the still water, and the basin's depth under it
+const double QUAY = 2.6;                         // m over the still water: the mole's top
 const double TIP = 1400;                         // m: from either end, the island sinks
+
+// What is built on it, as boxes (orbit_shore.h): m shoreward of the island's foot, m to the right, long and wide, from and to m over the sphere.
+const double LH = OC_SHORE_LIGHT_IN_M, LV = OC_SHORE_LIGHT_ASIDE_M, HI = OC_SHORE_HARBOUR_IN_M, HV = OC_SHORE_HARBOUR_ASIDE_M, HL = OC_SHORE_HARBOUR_LONG_M, HW = OC_SHORE_HARBOUR_WIDE_M;
+const RigBox BOXES[] = {
+    {LH, LV, 9, 9, 8, KNOLL + OC_SHORE_LIGHT_TALL_M, OC_SHORE_LIGHTHOUSE},
+    {LH + 2, LV - 16, 8, 10, 8, KNOLL + 6, OC_SHORE_HOUSE},
+    // the mole: an arm out from the apron at the harbour's left end, the long arm before the basin, a gap at its right end for the boats, and a short arm there
+    {HI + (HW + 10) / 2 - 2, HV - 6, HW + 14, 8, -8, QUAY, OC_SHORE_MOLE},
+    {HI + HW + 6, HV - 10 + (HL - 60) / 2, 8, HL - 60, -8, QUAY, OC_SHORE_MOLE},
+    {HI + 60, HV + HL + 6, 124, 8, -8, QUAY, OC_SHORE_MOLE},
+    {HI + HW + 6, HV + HL - 72, 2.4, 2.4, QUAY, QUAY + 7, OC_SHORE_BEACON},
+    // sheds on the apron
+    {HI - 52, HV + 60, 12, 30, 1, APRON + 6, OC_SHORE_SHED},
+    {HI - 50, HV + 170, 10, 18, 1, APRON + 5, OC_SHORE_SHED},
+};
+const int COUNT = (int)(sizeof BOXES / sizeof BOXES[0]);
+double told[COUNT * OC_BOX_FIELDS];
+const struct Tells { Tells() { for (int i = 0; i < COUNT; ++i) { const RigBox& b = BOXES[i]; const double t[OC_BOX_FIELDS] = {b.along, b.aside, b.long_, b.wide, b.low, b.top, (double)b.kind}; for (int k = 0; k < OC_BOX_FIELDS; ++k) told[i * OC_BOX_FIELDS + k] = t[k]; } } } TELLS;
 
 double smooth(double from, double to, double x) {
     const double t = clampd((x - from) / (to - from), 0, 1);
@@ -80,13 +101,15 @@ double shape(double s, double v, double back) {
         const double beach = BERM * (1 - std::exp(-s / BERM_IN)) + std::fmin(s, 150.0) / 250;
         const double field = smooth(DUNES_FROM, DUNES_FULL, s) * (1 - smooth(DUNES_FALL, DUNES_TO, s));
         const double wander = 60 * (rolling(13u, v / 900, 0.5) - 0.5);
-        const double ridges = 4.5 + 10.5 * rolling(14u, v / 260, (s + wander) / 170) + 3.2 * rolling(15u, v / 70, s / 44);
+        // ridges that wander along the island, their crests where a rolling surface passes its middle: sharp on top, hollows between
+        const double crest = 1 - std::fabs(2 * rolling(14u, v / 310, (s + wander) / 120) - 1), tall = 0.55 + 0.9 * rolling(16u, v / 800, 0.5);
+        const double ridges = 3.5 + tall * 13.5 * crest * std::sqrt(crest) + 2.6 * rolling(15u, v / 70, s / 44);
         const double up = (beach + field * ridges) * (1 - smooth(wide - 150, wide + 60, s));
         land = up - 6 * smooth(wide - 100, wide + 260, s) - (under - 6) * smooth(wide + 260, wide + 1500, s);
         // the knoll the lighthouse stands on, among the dunes; and in the lee the harbour: a level apron, and a basin dug before it
-        const double knoll = 1 - smooth(KNOLL_FLAT, KNOLL_OUT, std::hypot(s - OC_SHORE_LIGHT_IN_M, v - OC_SHORE_LIGHT_ASIDE_M));
+        const double knoll = 1 - smooth(KNOLL_FLAT, KNOLL_OUT, std::hypot(back - OC_SHORE_LIGHT_IN_M, v - OC_SHORE_LIGHT_ASIDE_M));
         land += (KNOLL - land) * knoll;
-        const auto over = [&](double s0, double s1, double v0, double v1, double soft) { return smooth(s0 - soft, s0, s) * (1 - smooth(s1, s1 + soft, s)) * smooth(v0 - soft, v0, v) * (1 - smooth(v1, v1 + soft, v)); };
+        const auto over = [&](double s0, double s1, double v0, double v1, double soft) { return smooth(s0 - soft, s0, back) * (1 - smooth(s1, s1 + soft, back)) * smooth(v0 - soft, v0, v) * (1 - smooth(v1, v1 + soft, v)); };
         land += (APRON - land) * over(OC_SHORE_HARBOUR_IN_M - 110, OC_SHORE_HARBOUR_IN_M + 10, OC_SHORE_HARBOUR_ASIDE_M - 50, OC_SHORE_HARBOUR_ASIDE_M + OC_SHORE_HARBOUR_LONG_M + 50, 40);
         land += (-BASIN - land) * over(OC_SHORE_HARBOUR_IN_M + 12, OC_SHORE_HARBOUR_IN_M + OC_SHORE_HARBOUR_WIDE_M, OC_SHORE_HARBOUR_ASIDE_M, OC_SHORE_HARBOUR_ASIDE_M + OC_SHORE_HARBOUR_LONG_M, 12);
     }
@@ -140,6 +163,7 @@ bool shoreDry(V3 place, double t) {
     return shoreBed(along, aside) > seaLevelBy(along, aside, t);
 }
 double shoreMost() { return OC_SHORE_MOST_M; }
+int shoreBoxes(const RigBox** boxes) { *boxes = BOXES; return COUNT; }
 
 void shoreWriteOut(const State& s) {
     std::memset(out, 0, sizeof out);
@@ -168,5 +192,7 @@ double oc_shore_at(double x, double y) {
 double oc_shore_calm(double along, double aside) { return oc::shoreCalm(along, aside); }
 const double* oc_shore_out(void) { return oc::out; }
 int oc_shore_out_len(void) { return OC_SHORE_COUNT; }
+const double* oc_shore_boxes_out(void) { return oc::told; }
+int oc_shore_boxes_out_len(void) { return oc::COUNT * OC_BOX_FIELDS; }
 
 }

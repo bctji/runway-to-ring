@@ -250,7 +250,7 @@ void theSameEverywhereItIsBuilt() {
         {1234.5, -678.9, 1000, 0.215863398395},
         {-40000, -52000, 12780, -1.223687840074},
         {25000, -9000, 43210.98, 0.522443382422},
-        {-20000, 24000, 777.7, -0.992477029910},   // in the island's lee, eleven kilometres behind it (orbit_shore.h)
+        {-20000, 24000, 777.7, -1.012440673058},
         {180000, -240000, 5000, -0.613279535063},
         {-240000, -250000, 64000, 0.395827223213},
         {52.5, 17.25, 71400, -0.510461003767},
@@ -466,9 +466,9 @@ void theGreatWaveGoesAsOneDoes() {
         for (double s = from; s <= to; s += 1) { const double h = oc_wave_at(s, 0, t); if (h > high) { high = h; at = s; } }
         return std::pair<double, double>(at, high);
     };
-    const auto a = top(600, -pace * 600 - 400, -pace * 600 + 400), b = top(1200, -400, 400), c = top(1350, pace * 150 - 400, pace * 150 + 400);   // the floor is level for ten kilometres past the platform
-    std::printf("  its crest goes at %.2f and %.2f m/s, where water %.0f m deep has it at %.2f; %.1f m high, then %.1f, then %.1f\n", (b.first - a.first) / 600, (c.first - b.first) / 150, OC_GULF_DEPTH_M, pace, a.second, b.second, c.second);
-    CHECK(std::fabs((b.first - a.first) / 600 - pace) < 0.01 && std::fabs((c.first - b.first) / 150 - pace) < 0.01, "%.3f, %.3f, not %.3f", (b.first - a.first) / 600, (c.first - b.first) / 150, pace);
+    const auto a = top(600, -pace * 600 - 400, -pace * 600 + 400), b = top(1200, -400, 400), c = top(1240, pace * 40 - 400, pace * 40 + 400);   // the floor is level for two and a half kilometres past the platform
+    std::printf("  its crest goes at %.2f and %.2f m/s, where water %.0f m deep has it at %.2f; %.1f m high, then %.1f, then %.1f\n", (b.first - a.first) / 600, (c.first - b.first) / 40, OC_GULF_DEPTH_M, pace, a.second, b.second, c.second);
+    CHECK(std::fabs((b.first - a.first) / 600 - pace) < 0.01 && std::fabs((c.first - b.first) / 40 - pace) < 0.01, "%.3f, %.3f, not %.3f", (b.first - a.first) / 600, (c.first - b.first) / 40, pace);
     CHECK(std::fabs(a.second - b.second) < 0.01 && std::fabs(b.second - c.second) < 0.01 && b.second > OC_GREAT_M && b.second < 1.08 * OC_GREAT_M, "%.2f, %.2f, %.2f m", a.second, b.second, c.second);
     // its back, where no trough lies, is the profile
     double off = 0;
@@ -548,7 +548,7 @@ void itBreaksOnTheShore() {
         CHECK(t < 64 || at > before, "it goes back at %.0f s", t);
         double steep = 0;
         for (double s = at; s < at + 400; s += 1) steep = std::fmax(steep, oc_wave_at(s, 0, t) - oc_wave_at(s + 1, 0, t));
-        if (at < OC_GULF_SHORE_M - 11000) CHECK(steep < 0.6 && std::fabs(top - 111.5) < 1, "%.1f m and %.2f steep, %.0f m from the shore", top, steep, OC_GULF_SHORE_M - at);
+        if (at < OC_GULF_SHORE_M - 3850) CHECK(steep < 0.6 && std::fabs(top - 111.5) < 1, "%.1f m and %.2f steep, %.0f m from the shore", top, steep, OC_GULF_SHORE_M - at);
         if (top > tallest) { tallest = top; high = at; }
         steepest = std::fmax(steepest, steep);
         if (atBeach == 0 && at >= OC_GULF_SHORE_M) { atBeach = t - start; highAtBeach = top; }
@@ -557,9 +557,9 @@ void itBreaksOnTheShore() {
     }
     std::printf("  highest %.0f m, %.1f km from the beach; as steep as %.2f; on the beach %.1f min after the platform, %.0f m high; spent %.1f km inland after %.1f min; never slower at sea than %.1f m/s\n", tallest, (OC_GULF_SHORE_M - high) / 1000, steepest, atBeach / 60, highAtBeach,
                 (last - OC_GULF_SHORE_M) / 1000, (spent - start) / 60, slowest);
-    CHECK(tallest > 120 && tallest < 135 && high > OC_GULF_SHORE_M - 10000 && high < OC_GULF_SHORE_M - 5000, "%.0f m at %.0f", tallest, high);
+    CHECK(tallest > 120 && tallest < 135 && high > OC_GULF_SHORE_M - 3500 && high < OC_GULF_SHORE_M - 1750, "%.0f m at %.0f", tallest, high);
     CHECK(steepest > 0.9, "%.2f: it does not steepen", steepest);
-    CHECK(highAtBeach > 18 && highAtBeach < 32 && atBeach > 400 && atBeach < 700, "%.0f m at %.0f s", highAtBeach, atBeach);
+    CHECK(highAtBeach > 18 && highAtBeach < 32 && atBeach > 120 && atBeach < 240, "%.0f m at %.0f s", highAtBeach, atBeach);
     CHECK(spent > 0 && last < OC_GULF_SHORE_M + 15000 && slowest > 10 && slowest < 40, "spent at %.0f s, %.0f m; %.1f m/s", spent, last, slowest);
 }
 
