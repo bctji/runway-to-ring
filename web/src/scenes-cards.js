@@ -101,6 +101,17 @@ export const CARDS = [
     view: 'chase', look: { az: 0, el: 0.16, dist: 62 },
     say: 'On pad 2, the brakes on',
   },
+  // The thirteenth, with a key of its own (the one left of 1), so that the twelve before it keep theirs (cardKeys, below).
+  {
+    scene: SCENE.floor, name: 'Over the floor', where: '45 m up, 120 m/s', part: 'ring', key: '`',
+    text: 'A river, woods and a town on the inside of the wheel, curving up ahead and down behind. Against the spin the craft weighs a fifth, and at 220 m/s nothing.',
+    press: [
+      { key: 'W S', touch: 'the stick', does: 'W keeps it low; S lets it up', doesTouch: 'forward keeps it low', hands: { pitch: -0.5 } },
+      { key: '= −', touch: 'THR', does: 'the power', hands: { throttle: 1 } },
+    ],
+    view: 'chase', look: { az: 0, el: 0.14, dist: 58 },   // behind the nose, by the Ring's up (ring-fly.js)
+    say: 'On the wings in the Ring, against the spin. Your controls',
+  },
   {
     scene: SCENE.entry, name: 'The entry', where: '115 km up, coming home', part: 'home',
     text: 'The burn is behind you and the air thirteen seconds ahead, at seven and a half kilometres a second. The whole Pacific to slow down over, and then Texas.',
@@ -146,6 +157,10 @@ export const CARDS = [
   },
 ];
 
+// The cards' keys, in their order: the keyboard's top row from 1, but for a card that has its own.
+export const KEYS = '1234567890-=';
+export const cardKeys = (cards = CARDS) => { let i = 0; return cards.map((c) => c.key || KEYS[i++]); };
+
 // The start points with no card of their own, reached by ?scene=: over a pad, where the deck's own card is as good; and a challenge's (challenges.js).
 export const OFF_MENU = [
   {
@@ -157,11 +172,6 @@ export const OFF_MENU = [
     scene: SCENE.glide, name: 'The tank dry', where: '12 km from 17C, 2.7 km up',
     view: 'chase', look: { az: 0, el: 0.37, dist: 62 }, homeward: true,   // high enough to see the runway over the fins, all the way down
     say: 'Gliding, 12 km from 17C, and nothing in the tank. Your controls',
-  },
-  {
-    scene: SCENE.floor, name: 'Over the floor', where: 'on the wings, 45 m up',
-    view: 'chase', look: { az: 0, el: 0.14, dist: 58 },   // behind the nose, by the Ring's up (ring-fly.js)
-    say: 'On the wings in the Ring, against the spin. Your controls',
   },
 ];
 
