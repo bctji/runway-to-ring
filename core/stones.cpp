@@ -233,7 +233,9 @@ int oc_stones(int n, double soon, double apart, unsigned seed) {
         const V3 from = out_ * std::cos(lean) + (e1 * std::cos(round) + e2 * std::sin(round)) * std::sin(lean);
         const long long steps = std::llround((soon + apart * i) / OC_DT);
         const double at = timeOf(g) + steps * OC_DT;
-        k.r = ringPos(at) - ring.axis * OC_HUB_PORT_M + (e1 * (dice(h) - 0.5) + e2 * (dice(h) - 0.5)) * 60.0;
+        // one die at a time: two in one sum are drawn in whichever order the compiler likes, and two compilers laid two lots for one seed
+        const double off2 = dice(h) - 0.5, off1 = dice(h) - 0.5;   // e2's first, as the native build always drew them
+        k.r = ringPos(at) - ring.axis * OC_HUB_PORT_M + (e1 * off1 + e2 * off2) * 60.0;
         k.v = ringVel(at) + from * -DRIFT;
         falls(k.r, k.v, -OC_DT, (int)steps);
         k.miss = missOf(k, timeOf(g), nullptr);
