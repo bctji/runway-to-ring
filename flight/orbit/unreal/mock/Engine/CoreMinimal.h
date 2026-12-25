@@ -10,6 +10,7 @@
 #include <initializer_list>
 #include <memory>
 #include <string>
+#include <string_view>
 #include <type_traits>
 #include <utility>
 #include <vector>
@@ -57,6 +58,17 @@ public:
 
 private:
 	std::wstring S;
+};
+
+// a piece of somebody else's text; not to be made from a nullptr
+class FStringView
+{
+public:
+	FStringView() = default;
+	FStringView(const TCHAR* Text) : S(Text) {}
+	FStringView(const FString& Text) : S(*Text) {}
+	FStringView(std::nullptr_t) = delete;
+	std::wstring_view S;
 };
 
 struct FMockUTF8ToTCHAR

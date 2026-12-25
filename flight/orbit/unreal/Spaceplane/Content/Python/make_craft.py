@@ -9,8 +9,8 @@
 #
 # NEVER RUN: written from the 5.8 pages of the Python API, and read by a checker that knows no more of the editor than its author does. What each
 # call is from: https://dev.epicgames.com/documentation/en-us/unreal-engine/python-api/class/MaterialEditingLibrary?application_version=5.8 and its
-# neighbours AssetTools, AssetImportTask, EditorAssetLibrary, Texture2D, Material, MaterialExpressionCustom. MaterialFactoryNew, CustomInput and the plain
-# expression classes are from memory. It stops at the first thing that is not as it should be, and says what. MIT.
+# neighbours AssetTools, AssetImportTask, EditorAssetLibrary, Texture2D, Material, MaterialExpressionCustom, CustomInput, MaterialFactoryNew. How that last is
+# handed over, and the plain expression classes, are from memory. It stops at the first thing that is not as it should be, and says what. MIT.
 
 import os
 
