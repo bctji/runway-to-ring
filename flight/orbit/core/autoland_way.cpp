@@ -37,7 +37,7 @@ const double USE = 1, TIME = 0.5;                          // the drive's push, 
 const double FORWARD = 0.5;                                // a push along the cabin's floor, m/s2
 const double TURNS = 0.15, TURNING = 0.05;                 // the nose's rate changed, deg/s2; its rate, deg/s
 const double BANKED = 0.02, BANKING = 0.25;                // the bank, deg; its rate, deg/s
-const double PUSHES = 0.4, ASIDE = 3.3;                    // the drive's pushes changed, m/s3; the small thrusters across, m/s2
+const double PUSHES = 1.0, ASIDE = 3.3;                    // the drive's pushes changed, m/s3; the small thrusters across, m/s2
 const double FELT = 0.8;                                   // the push through the seats changed, m/s3
 const double LINE = 0.0015, ACROSS = 0.004;                // off the glide path's line, m, far out; off the pad's, m
 // and past these it costs a great deal
@@ -50,7 +50,7 @@ const double CEILING = 250, UNDER = 270;                   // m: under the yokes
 const double YOKE_IN = 2160, YOKE_OUT = 3080, RISES = 0.35; // m of arc to the pad: where, for one pad or another, one crosses the way in; and how the ceiling rises further out
 const double BRAKE = 0.35;                                 // m/s2 backward, which the small thrusters give and the drive cannot
 const double LEAST = 0.3;                                  // s: no first interval shorter than this
-const double GUESS_LEAN[WAY_GUESSES] = {20 * D2R, 13 * D2R, 26 * D2R}, GUESS_SINK[WAY_GUESSES] = {3, 1.2, 2};   // the guesses' braking: the thrust, or the wing, leaning back so; m/s down over the pad, at most
+const double GUESS_LEAN[WAY_GUESSES] = {20 * D2R, 13 * D2R, 26 * D2R}, GUESS_SINK[WAY_GUESSES] = {12, 1.2, 3};   // the guesses' braking: the thrust, or the wing, leaning back so; m/s down over the pad, at most
 
 double hinge(double x) { return x > 0 ? x : 0; }
 double tamed(double x, double at) { return x / std::sqrt(1 + std::fabs(x) / at); }   // its square is a square near nothing, and past `at` grows as the distance does
@@ -261,7 +261,7 @@ double wayGives(const WayDown& w, const WayAir& air) {
     return all;
 }
 
-bool wayImprove(WayDown& w, double t, const double* now, const WayAir& air, const WayGoal& goal, double* moved, const double at[][WAY_X]) {
+double wayImprove(WayDown& w, double t, const double* now, const WayAir& air, const WayGoal& goal, double* moved, const double at[][WAY_X]) {
     // Room to work in, filled afresh by every go: nothing in it is read before it is written.
     static double X[WAY_MOST + 1][WAY_X], gap[WAY_MOST][WAY_X], A[WAY_MOST][WAY_X][WAY_X], B[WAY_MOST][WAY_X][WAY_U + 1];
     static double L[WAY_MOST][COSTS], Lx[WAY_MOST][COSTS][WAY_X], Lu[WAY_MOST][COSTS][WAY_U + 1], K[WAY_MOST][WAY_U + 1][WAY_X], k0[WAY_MOST][WAY_U + 1];
@@ -393,7 +393,7 @@ bool wayImprove(WayDown& w, double t, const double* now, const WayAir& air, cons
 
     // and forward, from where the craft is: first only answering that, then as much of what is better as is
     double least = 1e12;
-    bool better = false;   // (and if nothing comes of it at all, the way is as it was)
+    double better = 0;   // (and if nothing comes of it at all, the way is as it was)
     for (const double share : {0.0, 1.0, 0.5, 0.2, 0.05, 0.01}) {
         if (at && share == 0) continue;   // a guess's gaps are closed by the whole of it
         WayDown to = was;
@@ -420,9 +420,9 @@ bool wayImprove(WayDown& w, double t, const double* now, const WayAir& air, cons
         w = to;
         w.cost = least = all;
         if (moved) *moved = most;
-        if (share != 0) { better = true; break; }
+        if (share != 0) { better = share; break; }
     }
-    w.stiff = better ? std::fmax(was.stiff / 4, 1e-6) : std::fmin(was.stiff * 8 + 1e-6, 0.1);
+    w.stiff = better > 0 ? std::fmax(was.stiff / 4, 1e-6) : std::fmin(was.stiff * 8 + 1e-6, 0.1);
     return better;
 }
 
@@ -446,8 +446,9 @@ bool wayGuess(WayDown& w, double t, const double* from, const WayAir& air, const
         const double high = goal.h + (goal.down && aside > 4 ? H_HOVER - H_CONTACT : 0) + SLOPE * std::fmax(s, 0.0);
         const double sink = clampd(0.4 * (high - h), -9, 6) - (s > 5 ? SLOPE * fast : 0);
         // over the pad, down; and at the bottom it waits there until it is still. (Not waiting, one that came down still sliding went on through the floor.)
-        const double rise = !goal.down || aside > 4 ? sink : h > goal.h + 0.1 ? -clampd(0.1 * GUESS_SINK[which % WAY_GUESSES] * (h - goal.h) + goal.sink, goal.sink, GUESS_SINK[which % WAY_GUESSES]) : clampd(goal.h + 0.1 - h, 0, 1);
-        const double ahead = clampd(0.6 * (to - fast), -4, 2), up = clampd(rise - x[WX_HD], -3, 4), across = clampd(0.6 * (clampd(-0.15 * x[WX_C], -6, 6) - x[WX_CD]), -2, 2);
+        const double fall = std::fmin(0.25 * (h - goal.h) + goal.sink, std::sqrt(1.2 * std::fmax(h - goal.h, 0.0)));
+        const double rise = !goal.down || aside > 4 ? sink : h > goal.h + 0.1 ? -clampd(fall, goal.sink, GUESS_SINK[which % WAY_GUESSES]) : clampd(goal.h + 0.1 - h, 0, 1);
+        const double ahead = clampd(0.6 * (to - fast), -4, 2), up = clampd(rise - x[WX_HD], -3, 4), across = clampd(0.6 * (clampd(-0.15 * x[WX_C], -10, 10) - x[WX_CD]), -2, 2);
         // the push that takes, all of it, which the seats are turned to; and what of it the air does not give, sitting as the craft
         // sits now, which the drive and the small thrusters do
         const double fa = ahead * rho / R + 2 * x[WX_HD] * turn, fu = up + weigh;
