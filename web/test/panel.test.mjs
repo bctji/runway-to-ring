@@ -35,6 +35,7 @@ test('in orbit: the speed in space, the orbit\'s ends, and the Ring by the metre
   assert.ok(r.orbit && r.near && r.gear === 'UP');
   assert.equal(r.ring, '412 m');
   assert.equal(r.closing, '-2.34 m/s');
+  assert.equal(readings({ ...runway, alt: 2420 }, { ground: 2320 }).height, '100', 'among mountains, over the ground there'); assert.equal(readings({ ...runway, alt: 2420 }).height, '2420');
   assert.equal(readings({ ...orbit, ringRange: 9e5 }).ring, '900 km');
 });
 
