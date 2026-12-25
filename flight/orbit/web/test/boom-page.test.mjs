@@ -97,10 +97,11 @@ test('the very step of Mach 1 has its cloud: the core counts a passage one step 
   const browser = await chromium.launch({ args: ARGS });
   const watchdog = setTimeout(() => { browser.close().catch(() => {}); }, 280000);
   try {
-    const { p, errors } = await open(browser, 'at=95');
+    const { p, errors } = await open(browser, 'at=80');   // the page flies on by itself until it is told to stand: nineteen seconds before Mach 1
     const seen = await p.evaluate(async () => {
       const o = window.orbitSketch, k = o.core.boom, b = o.ctx.boom, frame = () => new Promise((d) => requestAnimationFrame(() => d())), out = [];
       o.state.warp = 0;
+      if (k.crossings > 0) return `the page was so long in starting that Mach 1 was past, at ${o.core.s.t.toFixed(1)} s`;
       while (k.mach < 0.9985) { o.core.step(10); await frame(); }
       await frame();
       const look = () => out.push({ M: k.mach, n: k.crossings, cloud: Boolean(b.vapour && b.vapour.mesh.visible) });
@@ -108,6 +109,7 @@ test('the very step of Mach 1 has its cloud: the core counts a passage one step 
       for (let i = 0; i < 3; i++) { o.core.step(1); await frame(); await frame(); look(); }
       return out;
     });
+    assert.ok(Array.isArray(seen), seen);
     const over = seen.findIndex((f) => f.M >= 1);
     console.log(`  ${seen.slice(over - 1).map((f) => `Mach ${f.M.toFixed(5)}, ${f.n} counted, ${f.cloud ? 'cloud' : 'none'}`).join('; ')}`);
     assert.ok(over > 0 && seen.length === over + 4 && seen[seen.length - 1].n === 1, 'it did not go through Mach 1 here');
