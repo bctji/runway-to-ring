@@ -8,7 +8,7 @@ import { fd } from './fd-view.js';
 import { RE, add, dot, length, scale, siteAxes, sub } from './frames.js';
 import { game } from './game-view.js';
 import { NerveNews, points } from './game-nerve.js';
-import { JOB, JOBS, JOB_OUT, JOB_ROWS_OUT, MARKS, RADIO, aheadWords, nerveOf, beginJob, clock, gotWords, jobOf, keepDone, lapClock, lineOf, loadLog, peopleOf, saidOf } from './game-jobs.js';
+import { JOB, JOBS, JOB_OUT, JOB_ROWS_OUT, MARKS, RADIO, nerveOf, beginJob, clock, gotWords, jobOf, keepDone, lapClock, lineOf, loadLog, peopleOf, saidOf } from './game-jobs.js';
 import { Lap, ahead, keepGhost, loadGhost, poseOf } from './game-ghost.js';
 import { GhostView } from './game-ghost-view.js';
 import { Gates } from './game-gates.js';
@@ -44,6 +44,10 @@ const CSS = `
   #radio.shown { opacity: 1; } #radio b { font: 600 11.5px/1.4 var(--mono); letter-spacing: 0.1em; color: var(--target); }
   @media (max-width: 1040px) { #radio { bottom: 128px; max-width: calc(100vw - 60px); } }
   @media (pointer: coarse) { #radio { bottom: auto; top: calc(var(--edge-t, 10px) + 86px); max-width: calc(100vw - 40px); font-size: 14.5px; } }
+  #ghost-gap { position: absolute; left: 50%; top: calc(var(--edge-t, 10px) + 64px); transform: translateX(-50%); pointer-events: none; display: none; text-align: center; color: var(--target); text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85), 0 0 18px rgba(0, 0, 0, 0.5); font: 600 11px/1.3 var(--mono); letter-spacing: 0.12em; text-transform: uppercase; }
+  #ghost-gap b { display: block; font: 300 clamp(26px, 3vw, 40px)/1.05 var(--sans); letter-spacing: 0; text-transform: none; font-variant-numeric: tabular-nums; color: #fff; }
+  #ghost-gap.ahead b { color: #9df0a6; } #ghost-gap.behind b { color: var(--target); } body.naming #ghost-gap, body.ended #ghost-gap { display: none !important; }
+  #ghost-mark i { border-style: dashed; }
   body.naming #autoland-panel { opacity: 0; } body.approach #radio { bottom: 214px; }
   body.naming #readouts { opacity: 0; } body.naming #say { visibility: hidden; } body.job-here #target { display: none !important; }
   #ending { position: fixed; inset: 0; z-index: 6; display: none; pointer-events: auto; color: #fff; }
@@ -109,7 +113,11 @@ export const log = {
     this.mark = new SkyMark(hud, 'job-mark');
     this.told = el('div', { id: 'radio' }, el('b', { textContent: 'RING' }), (this.words = el('span')));
     this.told.setAttribute('role', 'status');
-    hud.append(this.card, this.told, this.ending);
+    // against one's own best lap: where it is, marked in the sky as a place is, and how far ahead of it one is, large, where the eye is already
+    this.best = new SkyMark(hud, 'ghost-mark');
+    this.gap = el('div', { id: 'ghost-gap' }, (this.gapBy = el('b')), 'your best lap');
+    this.gap.setAttribute('role', 'status');
+    hud.append(this.card, this.told, this.ending, this.gap);
     window.addEventListener('keydown', (e) => { if (this.result && this.shown) this.key(e); }, true);
     const asked = new URLSearchParams(location.search).get('job');
     if (asked !== null) {
@@ -166,6 +174,8 @@ export const log = {
     this.stopReel();
     if (this.gates) this.gates.dispose(this.ctx);
     if (this.ghost) this.ghost.view.dispose(this.ctx);
+    this.best.hide();
+    this.gap.style.display = 'none';
     this.gates = this.people = this.ghost = null;
     deckView.out = false;
     this.job = this.result = this.ctx.game.job = null;
@@ -205,8 +215,8 @@ export const log = {
     if (!line) return null;
     // under it: the wing letting go before anything; how to fly it, on the wheels; what one may, for a while after the card and once all is done; and then the hands
     const extras = this.job.asks.filter((q, i) => (q.may || q.kept) && !(this.j.settled > 0 && this.rows[`stands${i}`] !== 0)).map((q) => q.words).join(' · ');
-    // round the Ring's floor, what the lap is flown by is under the line all the way: the height, which is the air there is, the speed, and the ghost
-    if (this.ghost) { const d = ctx.core.deck; return { line, hint: [`${d.height.toFixed(0)} m over the floor`, `${Math.hypot(d.along, d.across).toFixed(0)} m/s`, this.j.t < EXTRAS_S ? extras : aheadWords(this.ghost.ahead)].filter(Boolean).join(' · ') }; }
+    // round the Ring's floor, what the lap is flown by is under the line all the way: the height, which is the air there is, and the speed (the ghost has its own place)
+    if (this.ghost) { const d = ctx.core.deck; return { line, hint: [`${d.height.toFixed(0)} m over the floor`, `${Math.hypot(d.along, d.across).toFixed(0)} m/s`, this.j.t < EXTRAS_S ? extras : ''].filter(Boolean).join(' · ') }; }
     const goes = held || (own && /WING/.test(own.line)) ? own.hint : '', wheels = ctx.s.onGround > 0.5 || ctx.s.gear > 0.5;
     return { line, hint: goes || (wheels && coach(ctx.s, hands, this.touch)) || (this.j.t < EXTRAS_S || this.j.settled > 0 ? extras : '') || (own && own.hint) || extras };
   },
@@ -258,8 +268,14 @@ export const log = {
     const g = this.ghost, core = ctx.core, on = !this.result && !this.reel && Math.round(this.j.now) === JOB.on, rounds = this.rows[`got${g.row}`];
     if (on) g.lap.mark(this.j.t, core.deck, core.ringAir, rounds);
     const f = on && g.best && ctx.P ? floorOf(ctx.s, ctx.P) : null, was = f && inBand(f) ? g.best.at(this.j.t) : null;
-    g.view.update(ctx, was ? poseOf(was, f, core.deck.sectorS, ctx.P) : null);
+    const pose = was ? poseOf(was, f, core.deck.sectorS, ctx.P) : null;
+    g.view.update(ctx, pose, ctx.P);
+    if (pose) this.best.show(ctx, pose.at, 'your best'); else this.best.hide();
     g.ahead = on && g.best ? ahead(g.best, this.j.t, rounds) : null;
+    // large, and in two colours: ahead of it, or behind; not in the first seconds, when both are where they began
+    const by = g.ahead, told = by !== null && this.j.t > 2.5, words = told ? `${Math.abs(by).toFixed(1)} s ${Math.abs(by) < 0.05 ? 'level' : by > 0 ? 'ahead' : 'behind'}` : '';
+    if (this.gap.style.display !== (told ? 'block' : 'none')) this.gap.style.display = told ? 'block' : 'none';
+    if (told && this.gapBy.textContent !== words) { this.gapBy.textContent = words; this.gap.className = Math.abs(by) < 0.05 ? '' : by > 0 ? 'ahead' : 'behind'; }
   },
 
   // Who waits for the craft, and comes aboard while it stands: the job's own people, or the platform's nine, who are the sea's (rig-crew.js). It is all the core's readouts,

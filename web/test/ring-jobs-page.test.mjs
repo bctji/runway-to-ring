@@ -60,7 +60,7 @@ test('Once Round on the page: through the sound barrier with the eye behind the 
     await run(8);
     assert.match(await text('#statusline'), /^Once round, against the spin.* · \d\d\.\d km to go$/);
     assert.match(await text('#hint'), /^\d+ m over the floor · \d+ m\/s/);
-    assert.equal(await see(() => window.orbitSketch.ctx.near.getObjectByName('ghost').visible), false, 'a ghost, and no lap flown yet');
+    assert.equal(await see(() => window.orbitSketch.ctx.near.getObjectByName('ghost').visible || window.orbitSketch.ctx.near.getObjectByName('ghost-thread').visible || getComputedStyle(document.getElementById('ghost-gap')).display !== 'none'), false, 'a ghost, and no lap flown yet');
     assert.ok(await ended(140), 'the lap is not over');
     const fast = await see(() => ({ mach: window.fastest, flank: window.flank }));
     assert.ok(fast.mach > 1.05 && fast.flank === false, `Mach ${fast.mach} at the most; the eye taken to the craft's flank: ${fast.flank}`);
@@ -75,7 +75,14 @@ test('Once Round on the page: through the sound barrier with the eye behind the 
     await run(30);
     const ghost = await see(() => { const o = window.orbitSketch, g = o.ctx.near.getObjectByName('ghost'), at = o.ctx.rel(o.ctx.P), a = o.ctx.axes.fwd; return { seen: g.visible, far: Math.hypot(g.position.x - at[0], g.position.y - at[1], g.position.z - at[2]), ahead: (g.position.x - at[0]) * a[0] + (g.position.z - at[2]) * -a[1] + (g.position.y - at[1]) * a[2] }; });
     assert.ok(ghost.seen && ghost.far > 30 && ghost.far < 2500 && ghost.ahead > 0.9 * ghost.far, JSON.stringify(ghost));
-    assert.match(await text('#hint'), /^\d+ m over the floor · \d+ m\/s · \d+\.\d s behind your best$/);
+    // and it cannot be taken for the craft: amber, a dashed thread from the craft to it, a mark on it in the sky, and how far behind it one is, large
+    const told = await see(() => { const o = window.orbitSketch, g = o.ctx.near.getObjectByName('ghost'), t = o.ctx.near.getObjectByName('ghost-thread'), gap = document.getElementById('ghost-gap'), mark = document.getElementById('ghost-mark'); return { colour: g.children[0].material.color.getHexString(), skin: g.children[0].material.opacity, thread: t.visible && t.material.isLineDashedMaterial, gap: gap.innerText.replace(/\s+/g, ' '), shown: getComputedStyle(gap).display, how: gap.className, mark: getComputedStyle(mark).display !== 'none' && mark.innerText }; });
+    assert.equal(told.colour, 'ffb35c');
+    assert.ok(told.thread && told.skin > 0.3, JSON.stringify(told));
+    assert.match(told.gap, /^\d+\.\d s behind YOUR BEST LAP$/i);
+    assert.deepEqual([told.shown, told.how], ['block', 'behind']);
+    assert.match(told.mark, /^your best · [\d.]+ k?m$/);
+    assert.match(await text('#hint'), /^\d+ m over the floor · \d+ m\/s$/);
     assert.ok(await ended(140));
     assert.match(await text('#ending .nerve'), /^Time\s+1:\d\d\.\d\s+best 1:2\d\.\d/);
     assert.equal(JSON.parse(await see((k) => window.localStorage.getItem(k), keyOf('once-round'))).n, kept.n, 'a slower lap took the place of the best one');

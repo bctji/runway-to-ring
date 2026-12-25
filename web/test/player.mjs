@@ -82,16 +82,16 @@ export function hoverer(s, H, h, m, { e, n, lever = 0.5, looks = 0.5, lag = 0.4,
 // A person's hand over the Ring's floor, on the wings against the spin (the air law: the stick turns the nose over the floor, and it stays where it is put):
 // the nose a little under or over where the craft is going, by how far it is from the height wanted and how fast it is leaving it; a lean toward the
 // middle of the band; the power for a speed, or wide open. The stick in quarters (fine: as a practised hand has it, any way between), each look acted on a
-// tenth of a second late. d: the deck's readouts;
+// tenth of a second late. aside: m from the middle of the band that it keeps. d: the deck's readouts;
 // ra: the Ring's air's. Tells nothing.
-export function floorHand(d, ra, h, m, { high = 40, speed = 200, fine = false } = {}) {
+export function floorHand(d, ra, h, m, { high = 40, speed = 200, fine = false, aside = 0 } = {}) {
   const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v)), coarse = (v) => (fine ? clamp(v, -1, 1) : Math.round(clamp(v, -1, 1) * 4) / 4);
   if (m.next) Object.assign(h, m.next);
   const v = Math.max(60, Math.abs(d.along)), off = high - d.height;
   m.trim = clamp((m.trim ?? (fine ? 0 : 2)) + (0.002 * off * 57.3) / v, -3, 8);   // what the nose has to be held at to stay level, found as it goes
   // a practised hand knows it beforehand: the wing has less to carry the nearer the craft is to the speed that weighs nothing, and more air to carry it with
   const knows = fine ? 2.45 * ((221 - v) / 101) ** 2 * (120 / v) ** 2 : 0;
-  const nose = clamp(m.trim + knows + ((0.15 * off - 0.6 * d.vertical) * 57.3) / v, -6, 8), lean = clamp(0.08 * d.c + 0.45 * d.across, -20, 20);
+  const nose = clamp(m.trim + knows + ((0.15 * off - 0.6 * d.vertical) * 57.3) / v, -6, 8), lean = clamp(0.08 * (d.c - aside) + 0.45 * d.across, -20, 20);
   m.next = { pitch: coarse((nose - ra.pitch) / 8), roll: coarse((lean - ra.bank) / 20), yaw: 0, throttle: clamp(0.3 + 0.03 * (speed + d.along), 0, 1), gear: false };
 }
 
