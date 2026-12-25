@@ -2,7 +2,7 @@
 // it is out of sight. The challenges' next ring has it and a job's next place. MIT.
 
 import * as THREE from 'three';
-import { fmtDistance } from './hud.js';
+import { clearOfPanels, fmtDistance } from './hud.js';
 
 const CSS = `
   .sky-mark { position: absolute; left: 0; top: 0; display: none; will-change: transform; }
@@ -27,12 +27,6 @@ function panelBoxes(now) {
   panels = PANELS.map((q) => document.querySelector(q)).filter((e) => e && (e.id !== 'radio' || e.classList.contains('shown'))).map((e) => e.getBoundingClientRect()).filter((r) => r.width > 0 && r.height > 0).map((r) => [r.left, r.top, r.right, r.bottom]);
   return panels;
 }
-// Where an arrow with words `wide` px long, wanted at x, y, stands clear of those: moved up over a panel in the lower half of the picture, and down under one in the upper.
-export function clearOfPanels(x, y, wide, boxes, h) {
-  for (const [l, t, r, b] of boxes) if (x + wide / 2 + 4 > l && x - wide / 2 - 4 < r && y + 32 > t && y - 14 < b) y = (t + b) / 2 > h / 2 ? t - 34 : b + 16;
-  return y;
-}
-
 export class SkyMark {
   constructor(root, id = '') {
     if (!styled) { styled = true; document.head.append(Object.assign(document.createElement('style'), { textContent: CSS })); }
