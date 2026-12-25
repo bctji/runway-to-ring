@@ -760,7 +760,7 @@ From thrust vectoring (V1 to V8):
 - **GHV4.** Nothing turns the nose but the pedals. After the turn it points wherever the stop left it, and the place one came for may lie behind the eye, which is behind
   the tail. A job that has the craft stand over a place turns the nose to it by the pedals once the hover holds, until the pilot's own foot is on them
   (`noseHand`, `web/src/game-jobs.js`; `steer`, `game-log.js`), and names the key that brings the ring on the ground onto the place (`standOf`): a hand that knows
-  nothing but that line, 0.4 or 0.8 s late, has Twenty Seconds' nine aboard 48 to 63 s before the crest in six tries of six (`game.test.mjs`, "by one who knows
+  nothing but that line, at once or 0.4 or 0.8 s late, has Twenty Seconds' nine aboard 47 to 64 s before the crest in eleven tries of eleven (`game.test.mjs`, "by one who knows
   nothing but the line"; without the foot the first of them never stands on the deck). The hover itself is as it was, anywhere else.
 - **GHV5.** From a deck 40 m up, a lift-off later than some ten seconds before a crest of 110 m is not over it: the climb is 8 m/s, 11 with water coming. Measured on
   Twenty Seconds: the lever up 11 s before, and the crest passes 13 m under; 10 s before, a wreck at 94 m. So the platform's nine wait until 13 s and no longer
