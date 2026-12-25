@@ -82,7 +82,7 @@ export function refusedText(refused, { s = null, al = null, touch = false } = {}
     case DECK_NO.riding: return howText(al) || 'The craft turns with the Ring but is not over the deck: fly over it first, or out to the hold point';
     case DECK_NO.stop: return howText(al) || 'The craft is too far over, or going too fast, to be steadied over the deck from here: level it and slow it first';
     case DECK_NO.notDown: return 'That is for a craft on the deck, or hovering low over it';
-    case DECK_NO.plan: return 'No way onto the glide path was found from here: from the hold point there is one';
+    case DECK_NO.plan: return howText(al) || 'No way onto the glide path was found from here: from the hold point there is one';
     case AL_NO.roofed: return 'The autoland needs the open Ring: this one has a roof over the way in';
     case AL_NO.reserve: {
       const need = al && al.propNeed > 0 && s ? ` It has ${kg(s.prop)} and would use ${kg(al.propNeed)}.` : '';
