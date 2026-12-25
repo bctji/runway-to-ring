@@ -23,7 +23,7 @@ Android Studio, as you did for the Inspection Simulator; and the session you sta
 | `BOOTSTRAP_PROMPT.md` | the first message for the local session (also below) |
 | `VISION.md` | the register: the three films the idea grew from (Interstellar, Elysium, Total Recall 2012), the game in a sentence, and how the story meets the canon |
 | `OPEN_RING_AIR.md` | the owner's open Ring that holds its air by its spin: what the physics allows at each size, and what the Unreal version needs for it |
-| `RING_AIR_SPEC.md` | the spec of option 4, the owner's: the 5 km Ring open to space, its air one function (sea level to 30 m, a 20 m skin, vacuum from 50 m), and the Elysium-style autoland that flies a curved glide path in the turning frame and converts to a vertical landing; acceptance tests and the order to build it, core first; the Bishop ring as Appendix B |
+| `RING_AIR_SPEC.md` | the spec of option 4, the owner's: the 5 km Ring open to space, its air one function (sea level's on the floor, thinning all the way to nothing at 300 m: chosen, not physical), and the autoland that comes in along the band in the turning frame, solves its way down through that air as it flies it, and sets down on its jets; acceptance tests and the order to build it, core first; the Bishop ring as Appendix B |
 | `SOURCES.md` | where every claim about Unreal, Cesium, Blender, Claude Code and the licences came from, and how it was read |
 | `tools/package.mjs` | makes the zip you carry (below) |
 

@@ -226,7 +226,7 @@ test('in every wind the page offers the autoland comes down as softly, and in a 
     // the wind changes its mind for it, and the road with it: true for the next seconds, and only a plan for those after
     const one = drawn.off(1), five = drawn.off(5);
     assert.ok(one.side.most < 1.5 && one.along.most < 2 && five.side.middling < 1 && five.side.most < 10, `${WINDS[w].name}: ${JSON.stringify({ one, five })}`);
-    said.push(`${WINDS[w].name} (${met.toFixed(1)} m/s met): ${d.tdSink.toFixed(2)} m/s, ${d.tdOff.toFixed(2)} m off, its road ${five.side.middling.toFixed(2)} m out five seconds on, ${five.side.most.toFixed(1)} at the most`);
+    said.push(`${WINDS[w].name} (${met.toFixed(1)} m/s met): ${d.tdSink.toFixed(2)} m/s, ${d.tdOff.toFixed(2)} m off, its road ${one.side.most.toFixed(1)} m out a second on at the most, ${five.side.middling.toFixed(2)} m out five seconds on, ${five.side.most.toFixed(1)} at the most`);
   }
   t.diagnostic(said.join('; '));
 });

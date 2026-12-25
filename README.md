@@ -40,13 +40,13 @@ can be run faster (`.` or TIME +), or **TO ORBIT** skips ahead. Take the control
 | Enter | | docked: go aboard the Ring and walk (WALK); on a pad of the open Ring, the drive off: down the ladder and out |
 | R | | the crew flies home to KDFW 17C (RETURN); again, skip the wait for a pass |
 | C | | in orbit near the Ring: the crew lands on the Ring's flight deck |
-| Shift-C | | the autoland (AUTOLAND): down a glide path into the open Ring, which it opens if the craft is far enough; again on the way in, another pad; again on the final, wave off |
+| Shift-C | | the autoland (AUTOLAND): into the open Ring, by a way down it solves as it flies it; it opens the Ring first if the craft is far enough; again on the way in, another pad; again on the final, wave off |
 | 7 | | on the deck: the crew takes off, out of the Ring to the hold point (TAKE OFF) |
 | Shift-T | | over the Gulf: the great wave is let go, two minutes from the platform (WAVE); again: gone |
 | O | Start | skip ahead to orbit |
 | , . | bumpers | time slower, faster (up to 100×) |
 | V | B | view: chase, cockpit, from the Ring (on the autoland's approach: from beside the pad), from the ground (someone by the runway, or under the path where the boom will come down) |
-| Shift-V | | after a landing by the glide path: the landing again, by five cameras (REPLAY, on the score) |
+| Shift-V | | after a landing into the open Ring: the landing again, by five cameras (REPLAY, on the card) |
 | F | | the Moon through a telescope, and back |
 | 8 | | the flight director: shown while you fly, while the crew flies too, off |
 | 9 | | graphics: auto, low, medium, high, ultra (also GFX) |
@@ -115,7 +115,7 @@ The core is one program in parts, each with its own header, readouts and tests: 
 (the flight, the crew to orbit, the approach), `return.cpp` (the flight home), `dock.cpp` (docking and
 contact with the Ring), `deck.cpp` (the flight deck, and the craft as a jet), `fd.cpp` (the flight
 director), `wind.cpp` (the wind), `ring_air.cpp` (the open Ring's air), `ring_wind.cpp` (a wind over its floor),
-`autoland.cpp` (the autoland), `tv.cpp` (thrust vectoring), `show.cpp` (its display), `guard.cpp` (the guard against flying into the ground), `nerve.cpp` (what flying near and fast is worth), `job.cpp` (what a flight is asked to do), `craft.cpp` (what the craft's drawing asks), `boom.cpp` (the sound barrier), `sea.cpp` (the Gulf's water), `walk.cpp` (a person inside the
+`autoland.cpp` (the autoland) and `autoland_way.cpp` (the way down it solves), `tv.cpp` (thrust vectoring), `show.cpp` (its display), `guard.cpp` (the guard against flying into the ground), `nerve.cpp` (what flying near and fast is worth), `job.cpp` (what a flight is asked to do), `craft.cpp` (what the craft's drawing asks), `boom.cpp` (the sound barrier), `sea.cpp` (the Gulf's water), `walk.cpp` (a person inside the
 Ring), `scene.cpp` (the start points), `skyline.cpp` and `range.cpp` (what stands on the Earth); `internal.h` is what they share. The
 page is the same: `web/src/main.js` flies and draws, and each further part is a module of its own
 (`web/src/features.js` lists them and says what each may do). The Ring's shape is one set of numbers,
@@ -140,7 +140,7 @@ and leaves out what is this Earth's own, the towers, the trees and the Ring, unt
 | `edge` | 100 km up, climbing at 733 m/s, the drive at full power, 299 s into the crew's climb | the crew | Space, then the director's cues to orbit |
 | `orbit` | the crew's own orbit 40 s after its engine stops, the Ring 25.0 km ahead | the crew | P docks, C lands on the deck |
 | `port` | 300 m off the hub's port, lined up and turning with it | you, in the hold on the port | I and K |
-| `approach` | in the open Ring at the autoland's fix, 200 m up on the glide path to pad 2 and 80 m/s down it, the gear down, 3.95 t in the tank | the autoland, which lands it 87 s on | nothing: watch it down; Space takes it, on the display's cues |
+| `approach` | in the open Ring at the autoland's fix, 200 m up and 3,435 m out from pad 2, at 94 m/s down the glide path's line, the gear down, 3.95 t in the tank | the autoland, which has it on the pad 64 s on in still air | nothing: watch it down; Space takes it, on the display's cues |
 | `hover` | 20 m over pad 2, still, on the swivelled drive; no card of its own | you, in the deck hold, the lever in its middle | = and −; W S A D; C lands it |
 | `deck` | on pad 2, the drive idle, the brakes on | you, in the deck hold | 7 takes off |
 | `entry` | 115.4 km up at 7,542 m/s, 11,015 km from the runway, 13 s before the air begins to glow | the crew | time faster; Space |
@@ -247,7 +247,7 @@ tried by made-up pilots who read what is on the screen and move what a hand move
 | `?challenge=` | what to do | what counts | a made-up pilot's |
 |---|---|---|---|
 | `dock` | from 300 m off, touch the port in its middle at 0.1 m/s | the touch 400, the middle 300, the time 300 (all of it within 240 s) | 991: 0.09 m/s, 2 cm off, 4:06 |
-| `path` | take the approach from the autoland at the fix and fly the glide path's gates down to the pad, on the display's cues | the path 600, the touch 400, as the display judges any approach (by place, not time) | 965: 17 gates of 17, at most 0.8 of a dot off, 0.27 m/s |
+| `path` | take the approach from the autoland at the fix and fly the glide path's gates down to the pad, on the display's cues | the path 600, the touch 400, as the display judges any approach (by place, not time) | 973: 17 gates of 17, at most 0.7 of a dot off, 0.27 m/s |
 | `pad` | from over pad 2, the length of the deck to pad 3, and down in its middle | the middle 400, the sink 200, the drift 100, the time 300 (within 60 s) | 961: on its middle, 0.30 m/s, 1:16; 958 in the roofed Ring |
 | `glide` | 17C with the tank dry: down 300 to 600 m past the threshold, and stop on the runway | where 400, how softly 300, the line 200, the stop 100 | 972: 461 m, 0.5 m/s, turning from side to side to be rid of the height |
 | `slalom` | seven rings, 140 m across, from over Dallas to the runway's numbers | the rings 500, the time from the first 500 (all of it within 58 s) | all seven: 786 at 170 m/s, 880 at 200, 946 at 225, 999 at 250 and 2.3 g |
@@ -652,8 +652,8 @@ tightens under it all the way:
 | how fast it comes at the floor, and sweeps out | 6 m/s | 31 m/s | 55 m/s | 140 m/s | 294 m/s |
 | dust lifted out to (a wash over 10 m/s) | none | 35 m | 43 m | 50 m | 53 m |
 
-**A wind** blows over the floor when one is set, and none does by default (`oc_ring_wind(seed, strength)`,
-`ring_wind.cpp`; nothing on the page sets it yet). The seed picks the day, the strength scales it: at 1 a breeze along the
+**A wind** blows over the floor when one is set, and in the core none does by default (`oc_ring_wind(seed, strength)`,
+`ring_wind.cpp`; the page sets a breeze unless another is asked for: "The autoland on the page", below). The seed picks the day, the strength scales it: at 1 a breeze along the
 band, one way round or the other, some 3 m/s 10 m up and less near the ground, wandering between the walls in bends of
 one to six kilometres that drift and change over tens of minutes, with gusts of half a metre a second in eddies from
 300 m down to 12 m; at 3, the most, three times that. It is a flow the band could have: as much comes to any place as
@@ -740,139 +740,228 @@ itself; slower than that it falls, and the guard has it.
 
 ### The autoland into the open Ring
 
-With the Ring open ("The open Ring, and its air", above: no roof, and air that lies on the floor, 50 m deep) there is a way in along
-the band, and the autoland flies it: Shift-C, or AUTOLAND, from orbit, from the hub's port, from anywhere inside the
-wheel, or from part way down. The craft comes down a glide path nose first and wings level, as an airliner comes down
-to a runway, the floor curving up ahead of it; over the deck, as its speed goes, it comes onto its drive like a jump
-jet, stops over the pad, and sets itself down. (`core/autoland.cpp`, `orbit_autoland.h`; the design is
-`handoff/RING_AIR_SPEC.md`, section 4, whose 4.9 says what the craft changed in it.)
+With the Ring open ("The open Ring, and its air", above: no roof, and air that is sea level's on the floor and thins to nothing
+300 m over it, which is chosen and not physical, so that a landing has something to fly through) there is a way in along the band, and the autoland flies it: Shift-C, or AUTOLAND, from orbit, from the hub's port,
+from anywhere inside the wheel, over the deck, or from part way down. It comes to the fix on its drive, in next to nothing, nose
+first against the spin, the floor curving up ahead of it. As the air thickens under it the wings take its weight and their drag does
+its braking; the nose comes up as the speed goes; and over the pad it stands on its jets and sits down. None of that is laid down
+beforehand. The whole way down is solved from where the craft is, in the air and the wind it has, and solved again five times a
+second: the wings' share, the drag that brakes and the jets at the end come out of the solving. (`core/autoland.cpp`,
+`core/autoland_way.cpp`, `orbit_autoland.h`; `handoff/DEEP_AIR.md` is what was asked for, and `handoff/RING_AIR_SPEC.md`, section 4,
+the design as built.)
 
-| | | out from the pad | over the floor | speed | what the craft weighs |
-|---|---|---|---|---|---|
-| the fix, where the path begins | 125 s | 3,435 m | 200 m | 80.0 m/s | 0.37 g |
-| the decision point: go on, or wave off | 165 s | 763 m | 60 m | 47.5 m/s | 0.61 g |
-| the hover | 194 s | 0 | 20 m | 0 | 0.99 g |
-| on the pad | 212 s | 0 | | 0.25 m/s down | 1 g |
 
-**The path.** In the floor's own coordinates, metres of arc out from the pad and metres up from the floor, it is a
-straight line down at 3°, as an airliner's is over flat ground. But the floor curves, and turns once in 142 s, and the
-path with it: among the stars the craft is in one long turn about the Ring's axis, 1.6° a second at the fix. It is
-flown against the spin. A craft at rest among the stars goes that way over the floor already, at 221.5 m/s, and the way
-it weighs least: a third of a g at the fix, growing to one as it slows.
+One flight, from the hold point to pad 2 in still air:
 
-**The slowing.** The drive swivels no further than straight down, so whatever slows the craft leans its thrust back, and
-the craft must sit nose up by as much. Slowed at a constant rate, light as it is at the fix, it would have to rear up by
-31° there and by 11° at the decision point. So it is the lean that is held, not the slowing: 13° back from the vertical
-all the way down, the cabin still at 15° nose up, the push always through the seats. The slowing then grows by itself as
-the weight comes on, from 0.6 m/s² at the fix to 2.1, and in the last 8 s the lean and the nose come off together to a
-level stop. At the fix the curve of the floor puts the pad 16° above level, and the nose points within 2° of it.
+| | after | where | what holds it up |
+|---|---|---|---|
+| asked for | 0 | at the hold point, off the hub's port | nothing: it is weightless |
+| the coast begins | 22 s | out in the wheel | nothing |
+| the fix, where the way down begins | 123 s | 3,435 m out from the pad, 200 m over the floor, at 94.2 m/s; it weighs 0.30 g | the drive, at a twelfth of its thrust and going; the wings 40 % of its weight, in air 0.045 as thick as the floor's |
+| on its wings | | from 2,990 m out to 313 m | the wings, nine tenths and more; the drive under a twentieth of its thrust, and shut for most of it |
+| 763 m out | 156 s | where the path a person flies has its decision point: 59 m up, at 62 m/s, weighing 0.51 g, in air 0.46 of the floor's | the wings; the drive is shut, and 7 kg has gone since the fix |
+| over the pad | 174 s | within 12 m of its middle, 16 m up, at 7 m/s | the drive, at 0.44 of its thrust; the wings push it down by 4 % of its weight |
+| on the pad | 189 s, for 672 kg | | its legs: down at 0.25 m/s. The last 16 m took 14 s and 228 kg, a third of it all |
 
-**On the path** the crew flies by a clock on that schedule. What the craft is off it by when a phase begins is carried in
-the reference and eased away, its speed, its pull and that pull's change all bounded, so that no phase begins with a
-step; the feedback is the deck hover's, gain for gain, so that there is nothing to hand over when the craft stops. What
-the air gives it below 50 m the crew takes off what it asks of the drive (the ring's air is known to it).
 
-**Onto the path** it flies a plan of least propellant, solved in the core as the deck crew's are ("The flight deck",
-above), but one made for passengers. Its end is the path's beginning, the push and all: from rest among the
-stars to 133 m/s, which is the 213 the wheel goes round at 200 m over the floor less the path's 80. The push is a force that runs straight from node to node, not in steps, so that it can be held to 9 m/s², to a
-change of 1 m/s³ (0.6 in the last 18 s), and to a turn of 4° a second, because the cabin turns with it. From the hold
-point: out, still looking at the hub, pushed away from it through the seats; 75 s of coast, weightless, while the wheel
-goes round and the craft turns over once, slowly; and belly first into one push of 31 s, at most 0.92 g, which swings up
-from along the floor to away from it as the nose comes down out of the sky onto the deck ahead. That a push may turn only
-so fast is a cone about its own way, known only once there is a plan: so ten lengths are tried with the turn free, four
-more about the best, and that one made again three times about its own ways, a plan a step, 0.34 s in all; then again
-every 8 s in the coast, and every 3 near its end.
+**The way is solved, not looked up** (`autoland_way.cpp`). The craft in it is a point with a nose, eleven numbers: its arc from the
+pad, its height and its place across, and how fast each changes; the nose's angle to the floor and its rate; the bank; and the
+drive's push, through the seats and forward. It moves by the turning frame's own equations, on the core's own wing in the core's
+own air (`airForce`, `oc_ring_air`), in a wind that grows with the height by the logarithmic law. Five things are done to it: the
+nose's rate is changed, the bank turned, the drive's two pushes changed, and the small thrusters push across. So the wings are
+free, the drive costs what it burns, and what is smooth is cheap. What a way costs is a sum of squares, 23 along it and 11 at its
+end, all of them chosen: the drive's push, counted in metres a second (1.7 kg each, about); the time, at half a metre a second
+for each second; turns of the nose and changes of the push, which is what a passenger feels; being off the pad's line. Past some
+marks it costs a great deal: 30° of the wing to the air, the nose 27° up, 1.10 g, 1.2 m/s³ through the seats, less than 4 m of air
+under the bells, more than 250 m up where the yokes are. And some ways are none to be flown (`wayFault`): the wing past 36°, where
+its vortices have burst; over 1.3 g; the drive asked to pull; the bells or the legs within a metre and a half of the floor; over
+270 m between 2,160 and 3,080 m out, where for one pad or another a yoke crosses the band with its underside at 300; or not
+ending on the pad, within a metre and a half of its middle and 0.15 m/s of still.
 
-**No way is flown that has not been looked at whole.** A plan knows of the spokes' plane, which it keeps 85 m off, and of
-the yokes at the spokes' ends, which it keeps 70 m inside; of the hub, the radiators and the solar mast it knows nothing.
-So its whole path is run through the core's own contact first and must have 30 m clear all the way. If it has not, the
-crew goes round by the hold point, that way looked at in the same manner, to its end and at the speed the craft has now; and
-if that is not clear either, nothing is flown: the autoland is refused, or the craft given back within a second, and told why.
 
-**Called in the middle of something**, over the deck or on the way in, it first stops the craft and then flies it. The laws
-above are a passenger's: they let a craft's turn and its pull go as gently as they would change them, and called with the stick
-held over they let it roll on until it was past saving. So a craft that is turning, tilted, sliding or being pushed more than
-that law can take is brought level and to its place's own speed as the deck crew's hover is flown, by where it is and how it
-goes and nothing else, as hard as the drive and the jets it feeds can; and when it sits still the passengers' law goes on from
-there. The same happens to one that something throws off its path in flight. And it is taken only if that ends well: before the
-craft is touched its whole flight is flown ahead, on a copy, by the core's own steps, until it stands on the pad, and if that is
-not a landing, clear of the Ring's walls and with the reserve left, the call is refused. That takes a tenth of a second or two.
-With the guard on ("The guard", below) it is the guard that brings such a craft to order, and the look ahead comes when it has.
+It is found by going over it (iterated linear-quadratic control: Li and Todorov's, after Mayne's differential dynamic
+programming). Along the way as it stands, what each interval leads to and what it costs is differenced; worked back from the
+touch, that says what to do otherwise at every place, and how to answer being off it; flown forward from where the craft really
+is, that is a better way, taken whole or in part by which is cheaper. When it touches is its own to choose: the first interval may
+be longer or shorter. The intervals end at fixed times to go, a quarter of a second apart in the last three seconds and two and a
+half apart beyond thirty, 64 at the most, so a way is kept as where it begins and what is done in each of them, and nothing else
+of it is state. A first way comes from a guess, flown in the model by simple rules (down the path's line, braking as a lean of
+20°, 13° or 26° can still stop it in time, and down over the pad); the guess need not be a motion, and the first go closes its
+gaps.
 
-**Off the path** by 15 m up or down, 20 m to a side or 10 m/s (5, 10 and 5 at the decision point), it waves off, and so
-it does when asked (`oc_autoland_waveoff`). There is no runway to fly past: the wave-off is the same approach 40 m higher,
-to a hover at 60 m, over the air, and down to the pad from there.
 
-**Refused**: with the roof on; if it would land with under 1,500 kg, what it takes to lift off and fly home; and for all
-the reasons the deck's crew has. A refusal changes nothing, to the last bit. The pad is the nearest, or the one asked for
-(`oc_autoland_pad`), which can be changed in the coast until 12 s before the push.
+**As it is flown.** Every 0.2 s it is gone over again from where the craft is, up to four goes at a time, for the mass its crew
+believes it has and in the wind as it has been over the last six seconds: the gust of the moment, taken for the wind all the way
+down, threw the whole way about. A way that can be flown is taken up. One that cannot is not, and the one before is flown on; the
+second time running, a fresh guess is worked on beside it. While the craft coasts to the fix the way from there is solved already,
+so that at the fix there is one. Between solves the craft keeps to it (`flyWay`): the push the way has there, less what the air is
+giving now, which leaves the drive's part and the small thrusters'; the cabin at the way's own nose and bank, turning at the
+way's own rates; and a little back toward it, 0.3 /s² for a metre and 0.9 /s for a metre a second, nothing it asks beyond the
+way's own push changing faster than 1.5 m/s³. Thrown 15 m or 4 m/s off it, another is sought in the same step (`seekNow`, up to a
+hundred goes, from three kinds of guess), and the craft is held until there is one. Turning at more than 15° a second, or with its nose or its wings 15° from where the way
+has them, it is steadied first (below). The last 1.1 m it goes straight down on its velocity alone, at 0.25 m/s (chosen), and once that law has the craft it keeps it
+until the navigation has the craft a metre higher again, which its error does not do and a throw does; sliding there at more than
+0.8 m/s, or 3 m from the pad's middle, it does not sit down, but goes up again and comes down another way.
 
-**By hand.** Taken over anywhere on the way in, in the deck hold (6), the craft is flown by the same path, but by place
-alone, with no clock to chase: the velocity wanted where the craft is, in the readouts and in the flight director, whose
-shadow flies the capture on until the fix. In the open Ring the hold lets the craft down faster the higher it is, or the
-path could not be kept with it. Shift-C hands it back, from wherever on the path that is.
 
-**As onto a carrier** (`oc_autoland_manner`): the same path, the same rules and the same look at every way first, but
-tighter and faster, for a crew strapped in. The thrust leans back 22° and the cabin sits at 24°, so it can come to the fix
-at 99 m/s and slow at up to 3.7 m/s²; it is pushed at up to 13 m/s² on the way there, with changes of up to 2.5 m/s³; and it
-goes down as soon as it is over the pad. In the air's skin the wing, at 27° to the wind, carries most of it, and the drive
-runs down to a fourteenth of its thrust. 151 s from the hold point and 1,036 kg, against 213 s and 1,364 kg.
+**To the fix** it flies a plan of least propellant, solved in the core as the deck crew's are ("The flight deck", above), but one
+made for passengers. Its end is the way's beginning, the push and all: from rest among the stars to 118.7 m/s, which is the 212.6
+the wheel goes round at 200 m over the floor less what the craft has along it at the fix. The push is a force that runs straight
+from node to node, not in steps, so that it can be held to 9 m/s², to a change of 1 m/s³ (0.6 in the last 18 s), and to a turn of
+4° a second, because the cabin turns with it. From the hold point: out, still looking at the hub, pushed away from it through the
+seats; then the coast, weightless, while the wheel goes round and the craft turns over once, slowly; and belly first into one
+push, 7.9 m/s² at the most, which swings up from along the floor to away from it as the nose comes down out of the sky onto the
+deck ahead: 101 s from the coast's beginning to the fix. That a push may turn only so fast is a cone about its own way, known
+only once there is a plan: so ten lengths are tried with the turn free, four more about the best, and that one made again three
+times about its own ways, a plan a step, 0.34 s in all; then again every 8 s in the coast, and every 3 near its end.
 
-**The way out** (`oc_autoland_depart`) matches the way in: it is the same path seen in a mirror and run backward. The frame's
-equations are the same in that mirror, so the same schedule serves with its clock running the other way: straight up off the
-deck, and out along the curve against the spin, away from the pad and up at 3°, to 200 m and 80 m/s after 79 s, the craft
-growing lighter all the way. Only the cabin is not the way in's: nose up 6°, the drive leaning by its swivel alone, which
-comes aft as the speed does, so that a passenger is pushed from behind, as in any take-off. From the path's end a plan as
-gentle as the capture's takes it on: one more push, up to nine tenths of a g, along and away from the floor; 55 s of coast,
-weightless, turning to face the hub; and a stop at the approach's hold point, whose crew then holds it. R flies home from
-there. It lifts from wherever over the deck the craft stands or hovers, and turns it about first if it faces the wrong way,
-as the deck's crew leaves it; and is refused if it would come to the hold point with under 500 kg.
 
-From the tests (`test/test_autoland.cpp`; the numbers are the tests' own, and not certified in `evidence/`):
+**No way is flown that has not been looked at.** A plan to the fix knows of the spokes' plane, which it keeps 85 m off, and of
+the yokes at the spokes' ends, which it keeps 70 m inside; of the hub, the radiators and the solar mast it knows nothing. So its
+whole path is run through the core's own contact first and must have 30 m clear all the way. If it has not, the crew goes round by
+the hold point, that way looked at in the same manner, to its end and at the speed the craft has now; and if that is not clear
+either, nothing is flown: the autoland is refused, or the craft given back within a second, and told why. The way down keeps
+clear by what a way may be: off the floor, and under the yoke. One that is joined by a call (below) is besides run through the
+same contact whole, with 25 m to everything but the floor, or as near as the craft already is.
+
+
+**Called in the middle of something**, over the deck or on the way in, it is looked at before the craft is touched. On a copy of
+everything, by the core's own steps, the craft is brought to hand and a way down sought from there; that way is looked at whole,
+for room to every part of the Ring and for the reserve. If the craft cannot be brought to hand in 40 s without striking
+something, coming within 25 m of any part of the Ring but the floor (or nearer than it is already), or going under 10 m (from
+under 15 m, more than 5 m lower than it is); if no way is found from there; or if the way found would leave less than the
+reserve: the call is refused, and nothing has changed. Brought to hand means this. A craft that is turning at
+more than 5° a second, tilted more than 15° from how it should sit, not facing the way in to within 8°, going 6 m/s (3 across)
+otherwise than it should, or pushed 2.5 m/s² (1.2 across) otherwise than it should be, cannot be flown by a law made for
+passengers, which lets a turn and a pull go as gently as it would change them. So it is steadied (`steady`): brought level and to
+rest, or to the speed that would ease it onto the path if it goes that way, at up to 2.5 m/s² along and across and 4 up or down,
+and if it is falling at as much as it takes to stop over the deck; by where it is and how it goes and nothing else, as the deck
+crew's hover is flown. On its wings, faster than 25 m/s over the floor, it is righted at up to 34° a second and its nose turned
+into the wind of its going at once; slower, at up to 23. Steady, it is given a way from there. The same happens to a craft that
+something throws about in flight. With the guard on ("The guard", below) it is the guard that brings such a craft to order, and
+the look comes when it has. The look is one call, in which nothing else moves: joined on the way in, 21 to 83 ms natively and 25 to 94 as WebAssembly (measured, one at a time, on the machine these numbers were made on; nearest the pad the least).
+
+
+**Called off.** It no longer waves itself off for being off a path: from wherever it is there is another way down. Asked to
+(`oc_autoland_waveoff`: the pad is not clear), anywhere from the fix until it is over the pad, it is given another way there and
+then, to a hover 60 m over the pad, in air 0.45 as thick as the floor's, going no lower on the way than its sink carries it; and
+when it has sat still there for a second, another, down.
+
+
+**Refused**: with the roof on; if it would land with under 1,500 kg, what it takes to lift off and fly home; and for all the
+reasons the deck's crew has. A refusal changes nothing, to the last bit. The pad is the nearest, or the one asked for
+(`oc_autoland_pad`), which can be changed in the coast until 12 s before the push. It reckons the reserve when it is asked, again
+with its plan made, and for a landing joined on the way from the way it has found, gone over until five goes together better it by
+next to nothing: so it is taken at the hold point with 2,154 kg and no less, and joined 300 to 2,200 m out with 1,854 to 2,047.
+
+
+**By hand.** A person cannot fly a way that is another five times a second, and is given a path that stands still: a straight
+line in the floor's own coordinates, 3° down to a hover 20 m over the pad, with a speed for each place, 80 m/s at the fix and 47.6
+at 60 m, which is what a thrust leaning 13° back from the vertical slows the craft to as its weight comes on. Taken over anywhere
+on the way in, in the deck hold (6), the craft is flown by that path by place alone, with no clock to chase: the velocity wanted
+where the craft is, in the readouts and in the flight director, whose shadow flies the capture on until the fix. In the open Ring
+the hold lets the craft down faster the higher it is, or the path could not be kept with it. The autoland comes by the fix 14 m/s
+faster than that path has it, and its way is not quite that line, so a person who takes the craft has that to mend first: a hand
+that follows the cues and does nothing else is within 20 m of the path in its first quarter of a minute, and within 5 m after.
+Shift-C hands it back, from wherever that is, and the autoland has a way down from there.
+
+
+**As onto a carrier** (`oc_autoland_manner`): the same solving at other prices, for a crew strapped in. Time is worth four
+times as much and a turn of the nose a quarter, a change of the push half; its way may load it to 1.4 g where the other's may
+to 1.3; it comes to the fix at 100 m/s, by a plan that pushes at up to 13 m/s², with changes of up to 2.5 m/s³ and turns of 8° a
+second; it meets the deck at 0.3 m/s; and after a wave-off it waits a fifth of a second in its hover, not a whole one. 147 s
+from the hold point and 661 kg, against 189 to 191 s and 670 to 673 kg: three quarters of a minute sooner, for as much propellant. A person's cues are the airliner's in either.
+
+
+**The way out** (`oc_autoland_depart`) is not solved. It is the path a person flies in, seen in a mirror and run backward: the
+frame's equations are the same in that mirror, so the same schedule serves with its clock running the other way. Straight up off
+the deck, and out along the curve against the spin, away from the pad and up at 3°, to 200 m and 80 m/s, the craft growing
+lighter all the way, through the same air the way in comes down through. Only the cabin is not the way in's: nose up 6°, the
+drive leaning by its swivel alone, which comes aft as the speed does, so that a passenger is pushed from behind, as in any
+take-off. From the path's end a plan as gentle as the capture's takes it on: one more push, along and away from the floor; a
+coast, weightless, turning to face the hub; and a stop at the approach's hold point, whose crew then holds it. R flies home from
+there. It lifts from wherever over the deck the craft stands or hovers, and turns it about first if it faces the wrong way, as
+the deck's crew leaves it; and is refused if it would come to the hold point with under 500 kg.
+
+
+**What it says** (`oc_autoland_out`, `oc_autoland_way`). Who holds the craft up and who slows it, as the step just flown had it:
+the air on its wings and body, the drive, the small thrusters, each in m/s² toward the Ring's axis and against the craft's way
+over the floor; with the Earth's pull they are its acceleration among the stars, to 0.01 m/s² in still air and 0.05 in a wind. How much of the turning asked
+for the surfaces give. How many ways it has taken up, how old the one it has is, and how far that one moved from the one before.
+The touch it foresees: when, where and how fast, and the bound it vouches for, 2.5 m. And the rest of the way as 32 places evenly
+in time, the first where the craft is and the last the touch. The page draws all of it ("The autoland on the page", below). The
+time and the propellant still to come are the plan's and then the way's own. On the way to the fix the way down is drawn from the
+first one found, to be seen bettered, but reckoned with only once it has been gone over 25 times and is as good as it gets: taken
+from its first go, a way of 206 m/s that settled at 189 had the propellant to come 8.8 % out. In the last metre, which is flown on
+the velocity alone, they are that law's, from when it first has the craft.
+
+
+From the tests (`test/test_autoland.cpp`, 40 of them; the numbers are the tests' own, and not certified in `evidence/`):
 
 | | |
 |---|---|
-| from the hold point, to each of the three pads | 211 to 214 s, 1,364 to 1,367 kg; the touch at 0.25 m/s, 0.00 m off the centre, 0.04° off level. The specification's estimate was 200 s and 1.28 t; the deck crew's own way in, out of comfort's reach, takes 119 s and 711 kg |
-| what a passenger feels, all the way down | at most 1.06 g; the push within 3.4° of straight through the seats; no change of it faster than 1.02 m/s³ (a lift's is 1 to 2), and between the fix and the hover 0.59; the cabin turning at 5.5° a second at most; the wings within 0.2° of level from the fix to the hover |
-| on the path | nominally 2 cm off it at most from the fix to the decision point; the fix itself met to 2 cm and 0.01 m/s |
-| clear of the Ring | nothing but the floor nearer than 79 m to any part of the craft; under the yoke spinward of the deck by 120 to 162 m |
-| the air | none, exactly, until 49.96 m; the drive at 0.46 of its thrust at most in the conversion |
-| from orbit, 25 km off; let go from the port; from inside the wheel; from a hover over the deck | 942 s; 272 s; 203 to 282 s; 40 to 60 s |
-| from forty places all over the wheel | 30 taken, and all 30 land, as gently as from the hold point (1.02 m/s³, 5.5° a second); 10 refused, a spoke too near |
-| from beside the hub, among its radiators and arrays, 93 places | 61 flown, nothing nearer than 34 m to the craft's middle; 32 refused or given back. With the ways not looked at, 39 of 235 such starts struck something |
-| taken up part way down, off the path by up to 60 m and 12 m/s | on it by the decision point; or, with no time for that, by a hover at 60 m; all eight land, at most 1.11 m/s³ |
-| called in the middle of something: on the way in after one and three seconds of the stick; over the pad with the stick held over, turning at up to 32° a second; going 9 to 24 m/s any way; hovering, turned round | 134 calls: 125 taken, and all 125 land; 9 refused, with nothing changed. Before the craft was steadied first, 36 calls of 39 made while it banked over the pad ended in a wreck |
-| called with the craft on its side, 30 and 60 m over the pad, after 2 to 4 s of the stick | 18 calls: 3 taken and landed with the guard off, the rest refused; all 18 landed with it on |
-| thrown while it flies, at 5 and 8 m/s, half the times set turning at 20° a second as well | 48 of 48 land, 36 m up and 24 m aside at the most |
-| from outside the wheel, going toward it at 10 to 55 m/s, and falling toward the floor inside it | 31 places and speeds: 10 refused, and none of the 21 others strikes anything |
-| shoved off the path eleven ways, and called off twice | waved off each time for the right reason, never under 20 m, a hover at 59 to 62 m, and landed |
-| the time and the propellant it says are left | right to 1.5 s and 1.4 % from the plan until 20 s before the touch, and to 12 % in those (30 kg); waved off, or taken high over the deck or aside of the pad, to 7.8 s and 17 % |
-| by hand, on the cues, taken over at five places from the fix to 10 s from the hover | landed on the pad each time, at 0.27 m/s, at most 0.58 m off the path |
-| with as little propellant as it will take from the hold point, 2,846 kg | lands with 1,530; from a place among the spokes whose plan costs 34 m/s more than it first reckoned, 2,903 and 1,516; and joined over the deck or part way down, 1,500 to 1,502 |
-| as onto a carrier, to each pad | 151 s, 1,036 kg; at the fix to 6 cm, on the path to 7 cm; the touch at 0.29 m/s; at most 1.30 g, 2.5 m/s³, 11.9° a second. With the pools' errors and a wind of any strength, 40 of 40 land, the hardest at 0.44 m/s, but not smoothly: jolts of up to 8.2 m/s³ |
-| the way out, from each pad | at the hold point in 191 s for 1,250 kg, 4 cm off it, still; at most 1.10 g, 1.06 m/s³, 4.4° a second; never sinking; 72 to 99 m clear |
-| the way out from where the deck's crew leaves the craft, facing the other way | 215 s, 1,636 kg: 370 kg of it to turn about over the pad, at 8° a second |
-| the way out with everything wrong, as in the pools, and a wind of any strength | 40 of 40 reach the hold point, 0.7 m off it at the worst; 1,233 kg on the mean |
+| from the hold point, to each of the three pads | 189 to 191 s, 670 to 673 kg (the tests hold 215 s and 750 kg); the touch at 0.25 m/s, 0.08 m off the centre, 0.05° off level; its way taken up 381 to 383 times. The schedule it flew until 24 December, through the 50 m of air there was then, took 213 s and 1,364 kg; the deck crew's own way in, out of comfort's reach, takes 119 s and 702 kg |
+| the way it says is the way it flies | of 16 ways looked at to each pad, one every 4 s from the fix, none was wrong by more than 2.0 m and 0.24 m/s anywhere down to the touch, nor by more than 0.18 m in its next 4 s; the fix met to 3.1 m (to a side; 0.13 m in height) and 0.02 m/s; the touch foreseen a minute ahead came within 0.5 s |
+| who carries it | the wings and the body have 40 % of its weight at the fix, nine tenths and more of the whole push from 2,990 m out to 313, and over the pad push it down by 4 %; of its speed, down to 25 m/s, the air takes 71 m/s and the drive 10; the surfaces give 66 % of the turning at the most. In a wind of strength 2: 46 %, 3,101 to 201 m, 75 m/s and 6 |
+| what a passenger feels, all the way down | at most 1.05 g; the push within 3.5° of straight through the seats; no change of it faster than 1.01 m/s³ (a lift's is 1 to 2), and from the fix to over the pad 0.51; the cabin turning at 6.0° a second at most; the wings within 0.23° of level from the fix on |
+| clear of the Ring | nothing but the floor nearer than 64 m to any part of the craft; under the yoke spinward of the deck by 123 to 173 m |
+| the air | none, exactly, until 299.9 m; the drive at 0.49 of its thrust at most from 763 m out on |
+| the solver alone, from 150 places drawn all over the way in and over the deck, any wind to 12 m/s and any mass | a way from all 150, half in 3 goes and nine tenths in 6; flown out apart, every one goes where it says, to 0.88 m and m/s in any second, and ends on the pad, 0.95 m off at the worst, never under 2.9 m on the way, which is where it stands on its legs, the wing at 36.9° at the most, 1.32 g |
+| from orbit, 25 km off; let go from the port; from inside the wheel; from a hover over the deck | 918 s; 247 s; 180 to 257 s; 26 to 33 s |
+| from forty places all over the wheel | 30 taken, and all land, at most 1.01 m/s³ and 6.1° a second; 10 refused, a spoke too near |
+| from beside the hub, among its radiators and arrays | 61 flown, nothing nearer than 34 m to the craft's middle; 25 refused and 7 given back. Before ways were looked at, 39 of 235 such starts struck something |
+| taken up part way down, off the path by up to 60 m and 12 m/s, eight ways | all eight land, without waving off, in 29 to 73 s; at most 2.26 m/s³, as the hold's own push is let go |
+| asked for high over the path and beyond the yoke, 40 to 115 m up and 3.5 to 4.2 km out, 54 times | 45 taken, all of them land, the yoke never nearer over the craft's middle than 49 m; the rest refused. One of 1,322 such calls ended on the yoke while only a price held the way under it |
+| put off its way at a stroke, twelve ways: 18 m low or high, 25 m aside, 12 m/s fast or slow, sinking 5 m/s more over the pad | never waved off; another way in the same step for eleven of the twelve, and a second on for the one that sinks over the pad; down on the same pad, never under 20 m short of it, 526 kg from the fix at the most (335 unshoved) |
+| called off, 4 to 48 s past the fix | no more than 3 m lower than it was (called at 23 m, 21); a hover at 60.0 m, over the pad's middle to a tenth of a metre; at most 3.4 m/s³, called latest, and 0.7 called soonest; landed, 592 to 663 kg from the fix |
+| pushed aside in the last metres, at 1.5 and 3 m/s, 4 and 1.5 m over its legs, sixteen times | all sixteen land, sliding at no more than 0.02 m/s; none goes up over 17 m |
+| its navigation 0.8 m low from 5 m up, and 0.5 m high one to three seconds later, nine times | nine land, the last metre's law never giving the craft back to the way; no jolt over 0.71 m/s³ from 5 m down; the touch at 0.33 m/s at the most, foreseen to 1.5 s. (Handed to and fro as the navigation's height went, 2.1 m/s³ and 0.49 m/s) |
+| called in the middle of something: on the way in after one and three seconds of the stick; over the pad with the stick held over; going 9 to 24 m/s any way; hovering, turned round | 133 calls: 125 taken, and all of them land, none more than 77 m higher than it was, with 3,020 kg left at the least of 4,000; 8 refused, with nothing changed |
+| called with the craft on its side, 30 and 60 m over the pad, after 2 to 4 s of the stick | 18 calls: 3 land with the guard off, the rest refused; all 18 land with it on |
+| thrown while it flies, at 5 and 8 m/s, half the times set turning at 20° a second as well | 48 of 48 land, 7 m up and 24 m aside at the most |
+| from outside the wheel, going toward it at 10 to 55 m/s, and falling toward the floor inside it | 31 places and speeds: 10 refused, and none of the others strikes anything |
+| in a wind, twelve days at each of three strengths, from the fix | all 36 land on their pads, none waved off; in winds of up to 7, 15 and 22 m/s as met on the way, the touch at 0.25 m/s and 0.36 m off at the worst, never more than 2.0 m off the pad's line; at most 0.8 m/s³ in a breeze, 2.3 in a fresh wind and 4.1 in the strongest |
+| the time and the propellant it says are left, looked at 374 times from the hold point to the pad | before its way down is settled the time out by 0.8 s at the most and the propellant by 3.7 %; from then on by 0.5 s and 5.2 %; in the last 20 s but the last 5, by 2 % (the tests hold 4 s and 8.5 %, 2 s and 7 %, 15 %). Called off, or taken high over the deck or aside of the pad: 4.4 s and 14 % (held: 15 s and 40 %) |
+| by hand, on the cues, taken over at five places from 2 to 50 s past the fix | landed on the pad each time, at 0.27 m/s; 9.4 m off the path at the most in the first quarter of a minute, and then 2.0 |
+| with as little propellant as it will take | from the hold point with 2,154 kg and no less, and it lands with 1,522; from among the spokes 2,218 and 1,525; joined over the deck, aside of the pad or on the path 1,200 and 2,200 m out, with 1,854 to 2,047, and lands with 1,532 to 1,548 (the reserve is 1,500) |
+| as onto a carrier, to each pad | 146 to 147 s, 660 to 661 kg; the touch at 0.30 m/s; at most 1.29 g, 2.5 m/s³, 12.3° a second. With the pools' errors and a wind of any strength, 40 of 40 land, the hardest at 0.41 m/s, at most 1.34 g and 3.2 m/s³ |
+| the way out, from each pad | at the hold point in 191 s for 1,253 kg, 0.04 m off it, still; at most 1.10 g, 1.07 m/s³, 5.5° a second; never sinking; 72 to 99 m clear |
+| the way out from where the deck's crew leaves the craft, facing the other way | 215 s, 1,615 kg |
+| the way out with everything wrong, as in the pools, and a wind of any strength | 40 of 40 reach the hold point, 0.6 m off it at the worst; 1,210 kg on the mean |
+| stopped and taken up again: choosing its plan, solving its first way, on its wings, going over onto the jets, in the last metres | the same flight, hash for hash, with another flight flown in between; each of the state's 901 fields, changed alone by the least that changes it, moves the hash |
+| the start point at the fix (`?scene=approach`) | on the pad 64 s on, and given back at 66; never more than 13 m off the glide path's line in its first ten seconds |
 
-**The Monte Carlo** is drawn as the deck crew's is (the drive and the mass each 2 % wrong, the swivel late, the
-navigation 0.3 m and 0.05 m/s wrong an axis; up to 50 m and 0.5 m/s off the hold point on each axis), and besides at any
-moment of the Ring's turn, to any pad, with 300 kg of propellant more or less.
 
-| pool | landed | propellant, mean and most | time, mean and most | the worst touch |
-|---|---|---|---|---|
-| development, draws 1 to 100 | 100 of 100 | 1,372 and 1,483 kg | 215 and 240 s | 0.38 m/s, 1.10 m off the pad's centre |
-| held out, draws 40,001 to 40,100, not looked at while it was tuned | 100 of 100 | 1,361 and 1,461 kg | 219 and 254 s | 0.42 m/s, 0.99 m off |
+**The Monte Carlo** is drawn as the deck crew's is (the drive and the mass each 2 % wrong, the swivel late, the navigation 0.3 m
+and 0.05 m/s wrong an axis; up to 50 m and 0.5 m/s off the hold point on each axis), and besides at any moment of the Ring's
+turn, to any pad, with 300 kg of propellant more or less. It is flown in still air.
 
-None waved off, and no plan failed. 100 of 100 says that 96.3 % or more land, at 95 % confidence.
+| pool | landed | propellant, mean and most | time, mean and most | the worst touch | the touch as foreseen, from the fix on |
+|---|---|---|---|---|---|
+| draws 1 to 100 | 100 of 100 | 683 and 761 kg | 191 and 215 s | 0.41 m/s, 0.94 m off the pad's centre | within 1.95 m and 5.3 s |
+| draws 40,001 to 40,100 | 100 of 100 | 674 and 743 kg | 195 and 230 s | 0.43 m/s, 0.93 m off the pad's centre | within 1.92 m and 4.4 s |
 
-**What is weak.** The capture holds only as its plans do. None has failed in the pools, but a craft thrown far off its plan
-in the coast chooses again from where it is, and if no way is clear from there the pilot has it, moving. A way is looked at
-as it is planned, so a craft off its plan is that much nearer to things than was asked (`INVARIANTS.md`, G51). The small
-thrusters take no propellant, as everywhere in the sketch, and from far out in the wheel the plans lean on them for a
-minute or two. Nothing else flies in the Ring, so nothing but a person calls a wave-off for a pad that is not clear. By
-hand the way in is as wide as the deck hold makes it: let go of the stick, it stops. What it cannot steady in the height there
-is it refuses, and then the craft is still the pilot's: on its side at 30 m, that is no help. And flying the landing ahead is
-one long step of the core's, in which the picture stands still.
+None waved off, and no plan failed; at the fix within 0.7 m and 0.15 m/s; at most 1.6 m/s³, 6.3° a second and 1.08 g. 100 of 100 says that 96.3 % or more land, at 95 % confidence. The second pool was held
+out from the schedule's law of 23 December. From the way as it is solved now it was not: the lane flew it while it worked, and
+the law was mended once more on 25 December for what one of its draws showed (the last metre handed to and fro). A pool nobody has flown, draws 50,001 to 50,100, is still to be flown once, in still air and in a
+wind, and reported as it comes.
+
+
+**What is weak.** The solver goes downhill from a guess: it finds a way near the one it starts from, not the best of all, and
+where its three guesses lead to none the craft is held, or the call refused. Its prices are chosen, and were tuned on flights.
+A way solved again in flight is not run through the core's contact as a plan is: it is held off the floor and under the yokes by
+what a way may be, and knows nothing of the walls but the price of being off the pad's line. Thrown at 12 m/s and set spinning,
+which nothing in the sketch does, it is lost in the last few metres over the deck, where there is not the height to stop in. The
+pools fly in still air and the windy days with the drive, the mass and the navigation as the crew takes them: the two together
+are held only for the carrier's way and the way out. A go at the way from the fix costs 0.8 ms natively and 0.9 as WebAssembly
+(measured, alone), so the four of a solve are a fifth of a step's 20 ms; but thrown off its way the craft makes up to a hundred in one
+step, 16 ms and 20 when shoved 18 m on its wings, and a call from part way down is one step of up to 94 ms, in which the picture
+stands still. Of 91 ways the law was broken on purpose its tests catch 71 (`INVARIANTS.md`, G65). The capture holds only as its plans do: a
+craft thrown far off its plan in the coast chooses again from where it is, and if no way is clear from there the pilot has it,
+moving; and a plan is looked at as it is planned, so a craft off its plan is that much nearer to things than was asked
+(`INVARIANTS.md`, G51). The small thrusters take no propellant, as everywhere in the sketch, and from far out in the wheel the
+plans lean on them for a minute or two. Nothing else flies in the Ring, so nothing but a person calls a wave-off for a pad that is
+not clear. By hand the way in is as wide as the deck hold makes it: let go of the stick, it stops.
 
 ### The walk
 
@@ -1891,7 +1980,7 @@ gives its kind (water, wood, town, path, field, house, ...), its name, the groun
 - **The Round Town** stands overhead from the deck, ten kilometres up and beside the hub, a wheel of streets about a round
   basin, by night a wheel of lights.
 - **The rim walls** are cliffs with a town on them. At the foot are three planted terraces on arcades, in the open air, and over
-  them an arcade of gardens to a lit cornice 50 m up, which marks the top of the air. Above it, where there is none, the wall is
+  them an arcade of gardens to a lit cornice 50 m up, where the air is half the floor's. Above it, where it thins away, the wall is
   a giant order: 360 arches round the wheel, 87 m from pier to pier, a degree to each, so that the wall is a dial the whole
   valley can read; every pier has its number on it, and here and there an arch is glazed from pier to pier over a garden of
   trees five floors deep. Before them stand the town's sealed blocks (`web/src/ring-wall-plan.js`: which stands where, how far
@@ -1905,7 +1994,8 @@ gives its kind (water, wood, town, path, field, house, ...), its name, the groun
 - **From outside** (`web/src/ring-hull.js`) the wheel can be read as well: round each edge runs the colour of the reach inside,
   every tenth degree is numbered 50 m tall, belts of solar cells go the whole way round, since every part of the hull passes
   under the Sun once a turn, and a gallery of windows runs along the keel.
-- Nothing outside the deck stands more than 25 m over the floor, since the air is ordinary only to 30 m; the open ground is as
+- Nothing outside the deck stands more than 25 m over the floor: it was laid out for air that was ordinary to 30 m, and 20 m up
+  there is three quarters of the floor's now; the open ground is as
   flat as the core's floor (within 0.76 m), so that a craft down on a meadow stands on it, and the hills, to 8.5 m, are under
   the woods.
 - For those who look twice (`web/src/ring-games.js`): **the turn clock** by the deck, a sundial for a place whose day is 142 s. A
@@ -1926,8 +2016,9 @@ shade, so that an evening of them goes round the wheel after the Sun. Besides: t
 the Ring is lit; and the water, which mirrors the far side of the wheel, the walls with their windows, and the Earth going by.
 
 **The air** is the core's own (`airTable`, `web/src/ring-air.js`: a table filled from `oc_ring_air` once, and no formula for it in
-any shader): a haze lit where the Sun is on it, with a faint sheet where the skin thins out, so that the layer's top can be seen
-from inside it. How much light it scatters is chosen, that of a hazy morning.
+any shader): a haze lit where the Sun is on it, thickest on the floor and nothing at the yokes, with a faint sheet where it is
+half the floor's, some 50 m up. (The sheet was made to show the top of the air while that was 50 m up; the top is 250 m over it
+now, and shows as nothing.) How much light it scatters is chosen, that of a hazy morning.
 
 **Mist** (`web/src/ring-mist.js`) gathers on the water in the last of the night, lies in banks a few metres deep, takes the first
 of the Sun and is gone by the middle of the morning, some forty seconds in all: a belt of it goes round the wheel ahead of every
@@ -2643,15 +2734,15 @@ first shows) and the time warp and the view set for it:
 6. Off the deck again: straight up off the pad, out of the Ring, and on to the hold point.
 7. The way home, skipping the wait for a pass, through entry, to a stop on 17C.
 
-It takes 11.5 minutes. THE LANDING (Shift-0, `?tour=landing`) is the fifth part alone, from the hold point: 128 s. Should
+It takes 11.5 minutes. THE LANDING (Shift-0, `?tour=landing`) is the fifth part alone, from the hold point: 130 s. Should
 the core refuse the autoland, the deck crew lands instead and the tour goes on. Any command but one that only changes what
 is shown ends either and takes over from there.
 
 The deck has a day of 71 s and a night of 71, the Ring's turn. So the tours choose when to ask: the short one waits at the hold
 point, the time twelve times faster and the wheel seen turning, until the deck's noon is 187 s off; the whole one goes on at
 once where the touch will be by day as it is. The craft then glides in by night, and the day comes up on the deck as the wings
-let go of it. Flown, the touch comes 10 s after the deck's noon in the short tour, and 23 s before it, at 2,254 s, in the whole
-one; the way down takes 167 to 208 s, by how the wheel stands as it is asked for.
+let go of it. Flown, the touch comes 12 s after the deck's noon in the short tour, and 22 s before it, at 2,255 s, in the whole
+one; the way down takes 172 to 212 s, by how the wheel stands as it is asked for (seven stands of it flown).
 
 `tour-plan.js` is the plan, pure and tested on made-up states; `tour.js` is the buttons, the caption and the commands.
 `test/tour-core.test.mjs` flies both whole on the core in node, giving the commands and running the time as the page would.
@@ -2675,19 +2766,19 @@ where the craft is and in the wind it has, and says where that leads (`oc_autola
 touch). In the world it is a road 11 m wide, under the craft and before it, clear but for its edges and a rung at every second still
 to come: far apart while it is fast, closing up as it slows, and at the end straight down onto the pad. As a new one is taken up a light
 runs down it, and those before it fade in 2.2 s, so that one sees it change its mind. On the pad is a mark where it is to come
-down, as wide as the core vouches for (1.5 m), and by the pad's name the time and the speed of that touch. While the craft still
+down, as wide as the core vouches for (2.5 m), and by the pad's name the time and the speed of that touch. While the craft still
 falls out from the hub the road begins at the fix. Handed the craft somewhere it had no way from, it steadies it and looks for a
-first, for up to 4 s, and says so.
+first, a go at each step of the core's, from one kind of guess after another, and says so.
 
 It is a promise that can be held to the flight, and `test/autoland-core.test.mjs` does, over every way the core takes up from the fix
 to the touch: where a way has the craft some seconds on, against where it then is, up and to the side:
 
 | | a second on, at the most | five seconds on, the middling | five seconds on, at the most |
 |---|---|---|---|
-| still air | 0.3 m | 0.02 m | 0.8 m |
-| a breeze, 4.3 m/s met on the way | 0.3 m | 0.22 m | 5.9 m |
-| fresh, 8.7 m/s | 0.4 m | 0.26 m | 4.3 m |
-| strong, 13.0 m/s | 0.3 m | 0.32 m | 5.5 m |
+| still air | 0.2 m | 0.03 m | 0.3 m |
+| a breeze, 4.3 m/s met on the way | 0.2 m | 0.11 m | 1.4 m |
+| fresh, 8.6 m/s | 0.2 m | 0.13 m | 1.7 m |
+| strong, 12.9 m/s | 0.2 m | 0.20 m | 3.6 m |
 
 **The instrument** (`web/src/autoland-panel.js`; its readings and its place in `autoland-score.js`) is there for one question: what
 is holding the craft up now? It stands at the foot of a desktop's screen, over the thumbs' controls on a phone, beside them on a
@@ -2744,13 +2835,13 @@ lights green as the craft goes through it, amber if it goes by outside, and is g
 ring, the way the craft is going over the wheel, and a pink one, the way the guidance would go. Put the blue in the pink, through the
 gates. W goes faster and let go it slows, by itself, at 2 m/s²; = and − set the sink; A and D go across.
 
-**The landing again.** REPLAY, on the card, or Shift-V, plays the last approach as a film of 58 s (`web/src/autoland-film.js`,
+**The landing again.** REPLAY, on the card, or Shift-V, plays the last approach as a film of 60 s (`web/src/autoland-film.js`,
 its tape and its cameras in `autoland-replay.js`): from under the bridge as the craft passes below, from the wing, beside its way
 as it comes by (at a gate, for a person who flew through it), from the deck past the pad, and low before the nose for the touch,
 slower than it was. While the approach is flown the page keeps every readout it has, up to seventeen times a second, and every way
 solved; the film writes them back over the core's, so that all that is drawn and heard from them is again, the road with it, and the core
 stands still, its hash the same before and after. Read back at any moment the craft is within 0.2 cm of where it was over the
-floor (over the 68 s from the fix; 12 cm from a tape with two rows a second, as a slow page's), since its place is taken between two
+floor (over the 68 s of the tape from the fix; 13 cm from a tape with two rows a second, as a slow page's), since its place is taken between two
 rows in the wheel's own turning frame. V goes on to the next camera; any other key, or a tap, goes back, and does nothing else. Where
 the system asks for less motion only the two cameras that stand still are cut.
 
@@ -2758,12 +2849,12 @@ the system asks for less motion only the two cameras that stand still are cut.
 with it: the pads and the way in stand still, the craft's track winds in to them, the autoland's own way lies before it, and beside it is
 the arc still to go (`web/src/map-ring.js`).
 
-**Flown** on the core itself (`test/autoland-core.test.mjs`), from the hold point in still air: 195 s and 629 kg, down at 0.27 m/s on
-the pad's centre. At the fix it foresaw the touch in 62.6 s; it came in 62.5. (From the start point there, in the breeze, the first way it finds is not yet
-its best: foreseen in 1:08, it came in 1:03.) The wings had more than half of the craft from 3.31 km out to
-169 m, and all but a tenth of it for 39 s. In every wind above the touch is the same to a centimetre. By hand, a scripted person who has
-the fix, the two marks to look at five times a second and only the keys lands at 0.27 m/s, 0.5 m from the centre, through all 16 gates
-from there, and scores 94; in the fresh wind, 0.6 m off, 97.
+**Flown** on the core itself (`test/autoland-core.test.mjs`), from the hold point in still air: 197 s and 672 kg, down at 0.25 m/s,
+0.08 m from the pad's centre, its way solved 385 times. At the fix it foresaw the touch in 63.7 s; it came in 64.2. (From the start point
+there the first way it has says 63.9 s, and the touch comes in 64.3 in still air, 64.0 in the breeze and 63.2 in the strong wind.) The
+wings carried it from 3.29 km out to 171 m, and had all but a tenth of it for 36 s. In every wind above the touch is at 0.25 m/s, 0.07 to
+0.11 m from the centre. By hand, a scripted person who has the fix, the two marks to look at five times a second and only the keys
+lands at 0.27 m/s, 0.6 m from the centre, through all 16 gates from there, and scores 93; in the fresh wind, 0.6 m off, 97.
 
 Pictures of any moment of it, on the core's own flight: `node web/tools/approach.mjs shots/a 10 27 46 t11` (seconds from the fix, or after
 the touch), with `--wind`, `--hand`, `--view` and `--phone`.
