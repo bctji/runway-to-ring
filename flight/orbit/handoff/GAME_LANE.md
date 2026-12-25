@@ -51,6 +51,10 @@ the deck still 100 degrees off the nose; W held then flies past it at 40 m/s, ne
 - **Small ones.** A thing one may counts from a stage of its own (`once`; `core/job.cpp`, `early`); an arrow at the picture's edge is kept off the readouts, the top line and the radio
   (`hud.js`, `clearOfPanels`); HEIGHT among the readouts is the hover's measure while the hover has the craft (92 beside 102 were the centre of mass over the still sea and the wheels over a
   sea drawn down before the wave); what is seen again of a craft that stood in the air is seen from behind its wing and above, not from under its way (`game-reel.js`, `STANDS`).
+- **More small ones.** A job or a start point the address names and the page does not know (`?job=milk-run`) was said as the page started and gone before a picture was seen: it is said
+  for six seconds of the flight from the first picture (`notice`, `game-log.js`). Lost with some aboard, the last word is not that all nine are in the boat (`goneWith`). On the deck the eye
+  stays lifted (the chase's, behind a craft that came from the shore, is behind the quarters' roof). The eye that sees the wave come stood 3 m from the quarters' corner, the wall in a third of
+  the picture and the craft behind its edge: now 34 m shoreward, 56 aside and 14 over, looking 36 degrees across the wave's way (`WAVE_EYE`).
 - **Not mended.** The platform in the Sun's glare at the start: the Sun stands some 14 degrees right of the course and 10 up at that hour, its glitter beside the platform; another hour does not
   take it out of the picture before noon, and the wave's light is tuned to this one. A beacon on the derrick, or the flare lit, would find it (the sea's lane). The line's "= up, and over it"
   comes and goes each second while the craft climbs past what stopped it.
