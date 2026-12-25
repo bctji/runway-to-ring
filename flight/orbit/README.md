@@ -3401,7 +3401,8 @@ eighth was given back climbing, slowed, stalled, fell and was saved again, two t
 is on the stick when a recovery is over (`handsOff`: nearer its middle than a fiftieth of its way), the guard goes on (`GuardState.holds`): it climbs as
 after any save to 60 m over the ground, levels the craft on what the lever gives, no slower than the speed at which the wing could give four g, and gives
 it back there if the lever as it stands makes good the drag at that speed (`keptLevel`). If not, it keeps the craft so, at what power that takes, until a
-hand is on the stick; that hand has it with the next step, and may stall it again. The tank's last fifteen seconds of thrust are not spent on this.
+hand is on the stick; that hand has it with the next step, and may stall it again. The tank's last fifteen seconds of thrust are not spent on this, and within 200 m of a tower of a
+downtown nothing is kept: there the craft is given back as after any save, for to keep it would be to fly it on between walls.
 Measured over the sea and over the Range (`falsetakes stranger`), saved by a push, by a stall and by a wall, lever at 0, 12, 25, 39 and 70 %, both laws,
 three minutes of nobody each: over the sea no second save in any; over the Range one more in 7 of 30, each in the first minute and each a mountain met in
 level flight, and none after. With the lever shut or at 12 % the guard has the craft at the end, level at 103 to 114 m/s; from 25 % up it is the pilot's
