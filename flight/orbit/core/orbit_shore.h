@@ -22,15 +22,17 @@ extern "C" {
 #define OC_SHORE_HALF_M 4200.0     /* m: from its middle to either end, where the last of it goes under */
 #define OC_SHORE_BOW_M 30000.0     /* m: its seaward waterline lies on a parabola so wide, the middle toward the sea */
 #define OC_SHORE_GRID_M 10.0       /* m: the lattice its ground is flat between */
-#define OC_SHORE_MOST_M 24.0       /* m: no ground of it stands higher */
-#define OC_SHORE_FROM_M (-10000.0) /* m shoreward of the beach: the sea's floor begins to rise, */
+#define OC_SHORE_MOST_M 28.0       /* m: no ground of it stands higher */
+#define OC_SHORE_FROM_M (-3500.0)  /* m shoreward of the beach: the sea's floor begins to rise, */
 #define OC_SHORE_TO_M 8300.0       /* and has gone down again behind the island; */
 #define OC_SHORE_WIDE_M 8300.0     /* m to either side of its middle: and here to either side */
 
-/* The lighthouse stands on a knoll among the dunes, so far in from the bowed waterline and to the right of the island's middle; the harbour is in the
-   lee: an apron at the water's edge, and before it a basin, its near edge so far in, its left end so far to the right, so long and so wide. */
+/* The lighthouse stands on a knoll among the dunes, so far shoreward of the island's foot (the middle of its seaward waterline) and to the right of its
+   middle, and so tall from the knoll's top; the harbour is in the lee: an apron at the water's edge, and before it a basin, its near edge so far shoreward
+   of the foot, its left end so far to the right, so long and so wide. */
 #define OC_SHORE_LIGHT_IN_M 300.0
 #define OC_SHORE_LIGHT_ASIDE_M 350.0
+#define OC_SHORE_LIGHT_TALL_M 44.0
 #define OC_SHORE_HARBOUR_IN_M 590.0
 #define OC_SHORE_HARBOUR_ASIDE_M 730.0
 #define OC_SHORE_HARBOUR_LONG_M 300.0
@@ -68,6 +70,12 @@ enum {
 };
 const double* oc_shore_out(void);
 int oc_shore_out_len(void);
+
+/* What is built on it, as boxes, solid as the platform's are and in the same seven numbers each (orbit_rig.h, OC_BOX_FIELDS), but along is m shoreward
+   of the island's foot: the lighthouse, the keeper's house, the three arms of the mole, the light on its end, two sheds. */
+enum { OC_SHORE_LIGHTHOUSE = 0, OC_SHORE_HOUSE, OC_SHORE_MOLE, OC_SHORE_BEACON, OC_SHORE_SHED };
+const double* oc_shore_boxes_out(void);
+int oc_shore_boxes_out_len(void);
 
 #ifdef __cplusplus
 }
