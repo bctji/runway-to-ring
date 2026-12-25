@@ -10,6 +10,8 @@
 // TEST: thrown_about_near_it
 // TEST: the_wave_takes_it
 // TEST: nowhere_else
+// TEST: nine_come_aboard
+// TEST: nobody_is_left_when_the_wave_comes
 
 #include "../core/orbit_core.h"
 #include "../core/orbit_guard.h"
@@ -259,19 +261,20 @@ void itIsSolidAndThereIsAirUnderIt() {
 }
 
 // Set on the landing deck on its wheels, as on the ground.
-void onTheDeck(double along, double aside, double over, double prop = 9000) {
+void onTheDeck(double along, double aside, double over, double prop = 9000, bool round = false) {   // its nose to the sea, or, turned round, to the house
     double x, y;
     level(OC_RIG_DECK_ALONG_M + along, aside, &x, &y);
     put(x, y, OC_RIG_DECK_M + 2.9 + over, 0, SHORE, 0, 0, prop, 14000);
     State& s = oc::g;
     const V3 up = oc::unit(s.r);
     const Level g = gulf();
-    const V3 way = stars(g.e * std::sin(SHORE) + g.n * std::cos(SHORE), oc::timeOf(s)) * -1.0, ahead = oc::unit(way - up * oc::dot(way, up)), down = up * -1.0;   // the nose to the sea
+    const V3 way = stars(g.e * std::sin(SHORE) + g.n * std::cos(SHORE), oc::timeOf(s)) * (round ? 1.0 : -1.0), ahead = oc::unit(way - up * oc::dot(way, up)), down = up * -1.0;   // the nose to the sea
     s.q = oc::fromAxes(ahead, oc::cross(down, ahead), down);
     s.v = oc::cross(V3{0, 0, oc::WE}, s.r);
     s.thr = 0;
     s.gear = oc::hands.gearDown = 1;
     oc::hands.brake = 1;
+    oc::writeOut();
 }
 double rig(int i) { return oc_rig_out()[i]; }
 
@@ -401,6 +404,132 @@ void nowhereElse() {
     CHECK(oc_towers(nullptr, 0) == 136, "%d towers: the platform is counted among the downtowns'", oc_towers(nullptr, 0));
 }
 
+// The nine run to a craft that stands there, and up its ladder one by one; one that moves leaves the rest; and set down on firm ground they get out.
+void nineComeAboard() {
+    const auto count = [](double secs, double* first, double* last) {   // when the first and the last of them are in
+        *first = *last = 0;
+        int was = (int)rig(OC_RIG_ABOARD);
+        for (int i = 1; i <= secs * 50; ++i) {
+            oc_step(1);
+            const int now = (int)rig(OC_RIG_ABOARD);
+            CHECK(now == was || now == was + 1, "%d of them at once", now - was);
+            if (now > was && *first == 0) *first = i * OC_DT;
+            if (now > was) *last = i * OC_DT;
+            was = now;
+        }
+        return was;
+    };
+    double first, last, near, far;
+    onTheDeck(0, 0, 0);
+    const unsigned untouched = oc_hash();
+    int in = count(40, &first, &last);
+    std::printf("  from the deck's middle: the first is in after %.1f s, the ninth after %.1f\n", first, last);
+    CHECK(in == 9 && std::fabs(last - 20) < 1 && first > 4 && first < 11, "%d in, %.1f s, %.1f s", in, first, last);
+    CHECK(rig(OC_RIG_COMING) == 0 && !oc::g.crashed, "still running, and all of them in");
+    onTheDeck(8, -6, 0);   // no nearer, or its tail is in the house
+    count(40, &near, &last);
+    onTheDeck(-8, 14, 0);
+    in = count(40, &far, &last);
+    std::printf("  near the door the first after %.1f s, far from it after %.1f\n", near, far);
+    CHECK(in == 9 && near < first && far > first, "%.1f, %.1f, %.1f s", near, first, far);
+    // with its nose to the house the ladder is on the far side: nearer, and round the nose
+    onTheDeck(-4, 0, 0, 9000, true);
+    in = count(40, &far, &last);
+    const double straight = std::hypot(OC_RIG_DECK_ALONG_M - 4 + OC_RIG_LADDER_AHEAD_M - OC_RIG_DOOR_ALONG_M, -OC_RIG_LADDER_LEFT_M - OC_RIG_DOOR_ASIDE_M) / OC_RIG_RUN_MPS + OC_RIG_CLIMB_S;
+    std::printf("  its nose to the house: after %.1f s, where the straight way is %.1f\n", far, straight);
+    CHECK(in == 9 && far > straight + 1.5 && far < straight + 4, "%d, %.1f s, the straight way %.1f", in, far, straight);
+    // to one that rolls, or whose drive is more than idling though its brakes hold it, nobody comes
+    onTheDeck(0, 0, 0);
+    oc_step(5);
+    oc::hands.brake = 0;
+    oc::g.v = oc::g.v + oc::rot(oc::g.q, {1.5, 0, 0});
+    count(6, &first, &last);
+    CHECK(rig(OC_RIG_ON_DECK) == 1 && rig(OC_RIG_COMING) == 0, "they run after a craft that rolls");
+    onTheDeck(0, 0, 0);
+    oc_step(50);
+    CHECK(rig(OC_RIG_COMING) > 0, "it stands there, and nobody sets out");
+    oc::hands.throttle = oc::g.thr = 0.16;
+    oc_step(1);
+    CHECK(rig(OC_RIG_COMING) == 0 && oc_out()[OC_TAS] < 0.4, "they come to a craft with its drive lit, that stands yet");
+    // its drive opened, whoever is not in is left standing; shut again, they set out again, and those who are in stay in
+    onTheDeck(0, 0, 0);
+    count(13, &first, &last);
+    const int some = (int)rig(OC_RIG_ABOARD);
+    oc::hands.throttle = 0.2;   // its brakes hold it
+    count(10, &first, &last);
+    CHECK(some > 0 && some < 9 && rig(OC_RIG_ABOARD) <= some + 1 && rig(OC_RIG_COMING) == 0, "%d in, then %.0f, with the drive lit", some, rig(OC_RIG_ABOARD));
+    oc::hands.throttle = 0;
+    oc_step(100);
+    CHECK(rig(OC_RIG_COMING) > 0, "the drive shut, and nobody sets out");
+    CHECK(count(40, &first, &last) == 9, "%.0f in at the end", rig(OC_RIG_ABOARD));
+    CHECK(oc_hash() != untouched, "nothing of it is in the hash");
+    {
+        const unsigned full = oc_hash();
+        const int keep = oc::g.rig.aboard;
+        oc::g.rig.aboard = 3;
+        const unsigned three = oc_hash();
+        oc::g.rig.aboard = keep;
+        CHECK(full != three && oc_hash() == full, "three aboard and nine have one hash");
+    }
+    // away with them: nothing gets out in the air, nor back on the platform; on the runway they do, one by one
+    State s = oc::g;
+    put(0, 9000, 300, 120, SHORE, 0, 0, 9000, oc::timeOf(s));
+    oc::g.rig = s.rig;
+    oc_step(100);
+    CHECK(rig(OC_RIG_ABOARD) == 9, "%.0f in the air", rig(OC_RIG_ABOARD));
+    s = oc::g;
+    oc::g = fresh();
+    oc::hands = oc::Controls{};
+    oc::hands.gearDown = 1;
+    oc::hands.brake = 1;
+    oc::g.rig = s.rig;
+    oc::writeOut();
+    int steps = 0;
+    while (rig(OC_RIG_HOME) < 9 && steps < 50 * 60) { const double was = rig(OC_RIG_HOME); oc_step(1); ++steps; if (rig(OC_RIG_HOME) + rig(OC_RIG_ABOARD) != 9 || rig(OC_RIG_HOME) - was > 1) { CHECK(false, "%.0f out and %.0f in", rig(OC_RIG_HOME), rig(OC_RIG_ABOARD)); break; } }
+    std::printf("  on the runway all are out after %.1f s\n", steps * OC_DT);
+    CHECK(rig(OC_RIG_HOME) == 9 && steps * OC_DT < 20, "%.0f out", rig(OC_RIG_HOME));
+    // over the deck, or on it and moving, or in a craft that never came there, nobody runs
+    onTheDeck(0, 0, 6);
+    oc::g.v = oc::g.v + oc::unit(oc::g.r) * 3.0;
+    oc_step(20);
+    CHECK(rig(OC_RIG_COMING) == 0, "they run to a craft in the air");
+}
+
+// Whoever is not in the craft goes down in the lifeboat, before the wave is there; whatever the craft does, nobody is on the platform when it goes.
+void nobodyIsLeft() {
+    struct { const char* what; double at, leaves; bool there; } cases[] = {{"no craft there", 0, 0, false}, {"a craft that came late", 24, 9, true}, {"a craft that waits too long", 14, 0, true}, {"a craft in good time", 60, 12, true}, {"a craft that is a wreck by then", 40, -1, false}};
+    for (const auto& c : cases) {
+        if (c.there) onTheDeck(0, 0, 0);
+        else { double x, y; level(OC_RIG_DECK_ALONG_M, 0, &x, &y); put(x, y, 900, 150, SHORE, 0, 0, 9000, 14000); }
+        oc::g.sea = {1, oc::timeOf(oc::g) - 600, oc::timeOf(oc::g) + (c.there ? c.at : 40)};
+        if (c.leaves < 0) oc::g.crashed = 1;
+        oc::writeOut();
+        int most = 0;
+        double boat = 0, gone = -1;
+        for (int i = 0; i < 50 * 70 && gone < 0; ++i) {
+            if (c.leaves > 0 && oc_sea_out()[OC_SEA_WAVE_ETA] < c.leaves && !oc::g.crashed) {   // straight up and away, as if it had flown
+                const oc::RigState keep = oc::g.rig;
+                const oc::SeaState sea = oc::g.sea;
+                double x, y;
+                level(OC_RIG_DECK_ALONG_M, 0, &x, &y);
+                const double t = oc::timeOf(oc::g);
+                put(x, y, 900, 150, SHORE, 0, 0, 9000, t);
+                oc::g.rig = keep;
+                oc::g.sea = sea;
+                oc::writeOut();
+            }
+            const double was = rig(OC_RIG_BOAT);
+            oc_step(1);
+            most = std::max(most, (int)rig(OC_RIG_ABOARD));
+            if (rig(OC_RIG_BOAT) > was) boat = oc_sea_out()[OC_SEA_WAVE_ETA];
+            if (rig(OC_RIG_GONE) > 0) gone = oc_sea_out()[OC_SEA_WAVE_ETA];
+        }
+        std::printf("  %s: %d in it, %.0f by the boat, %.1f s before the crest; the platform goes %.1f s before\n", c.what, most, rig(OC_RIG_BOAT), boat, gone);
+        if (rig(OC_RIG_BOAT) > 0) CHECK(std::fabs(rig(OC_RIG_WENT) - (boat - gone)) < 0.05, "it says it went %.2f s ago, and that was %.2f", rig(OC_RIG_WENT), boat - gone);
+        CHECK(gone > 0 && most + (int)rig(OC_RIG_BOAT) == 9 && (rig(OC_RIG_BOAT) == 0 || boat > gone + 2), "%d and %.0f of nine", most, rig(OC_RIG_BOAT));
+    }
+}
+
 struct Test { const char* name; void (*fn)(); };
 const Test tests[] = {
     {"what_it_is_made_of", whatItIsMadeOf},
@@ -411,6 +540,8 @@ const Test tests[] = {
     {"thrown_about_near_it", thrownAboutNearIt},
     {"the_wave_takes_it", theWaveTakesIt},
     {"nowhere_else", nowhereElse},
+    {"nine_come_aboard", nineComeAboard},
+    {"nobody_is_left_when_the_wave_comes", nobodyIsLeft},
 };
 
 }   // namespace

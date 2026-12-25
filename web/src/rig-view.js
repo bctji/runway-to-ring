@@ -7,13 +7,18 @@ import { AIR_GLSL } from './earth-air.js';
 import { PRINT_GLSL, SKY_VIEW_GLSL } from './earth-sky.js';
 import { RE } from './frames.js';
 import { Lamps } from './lamps.js';
-import { KIND, flareAt, platform, rigLamps, skySeen } from './rig-shape.js';
-import { BOXES, BOXES_GLSL, GREAT_GLSL } from './sea-water.js';
+import { DYE, KINDS, POSE, person } from './folk-shape.js';
+import { NINE } from './rig-crew.js';
+import { KIND, STUFF, boarding, boatsAt, flareAt, lifeboat, platform, rigLamps, skySeen } from './rig-shape.js';
+import { BOXES, BOXES_GLSL, CRAFT_GLSL, CRAFT_SHADOW, GREAT_GLSL } from './sea-water.js';
 
 const VERTEX = /* glsl */ `
   attribute vec3 way;
   attribute vec4 tint;           // its colour, and how much of the sky it sees
   attribute float stuff;
+  #if PIECE
+    uniform mat4 uPiece;         // what goes about on it or away from it as one piece, a boat: where it is in the platform's ways
+  #endif
   varying vec3 vP;
   varying vec3 vN;
   varying vec4 vTint;
@@ -22,13 +27,67 @@ const VERTEX = /* glsl */ `
   void main() {
     vP = position;
     vN = way;
+    #if PIECE
+      vP = (uPiece * vec4(position, 1.0)).xyz;
+      vN = mat3(uPiece) * way;
+    #endif
     vTint = vec4(tint.rgb * tint.rgb, tint.a);
     vStuff = stuff;
-    vec4 at = modelMatrix * vec4(position, 1.0);
+    vec4 at = modelMatrix * vec4(vP, 1.0);
     vRel = at.xyz;
     gl_Position = projectionMatrix * viewMatrix * at;
   }
 `;
+
+// The people on it: folk-shape.js's figure, posed, and put down in the platform's own ways, so that the platform's own shader lights them. shade: the same laid
+// flat on the deck along the Sun's light, for their shadows.
+const FOLK_VERTEX = /* glsl */ `
+  attribute vec3 way;
+  attribute vec4 tint;
+  attribute float aBone;
+  attribute vec4 aPlace;         // their feet, and the way they face: rad from along toward aside
+  attribute vec4 aGait;          // m/s; where in the stride, rad; what the arms do; how tall
+  attribute vec3 aHat;
+  uniform float uTime;
+  uniform vec3 uRigSun;
+  varying vec3 vP;
+  varying vec3 vN;
+  varying vec4 vTint;
+  varying float vStuff;
+  varying vec3 vRel;
+  ${POSE}
+  void main() {
+    vec3 p = position, n = way;
+    pose(p, n, aBone, aGait.y, aGait.x, aGait.z, uTime, 0.0);
+    p *= aGait.w;
+    float s = sin(aPlace.w), c = cos(aPlace.w);
+    vP = aPlace.xyz + vec3(p.x * c - p.z * s, p.y, p.x * s + p.z * c);
+    vN = vec3(n.x * c - n.z * s, n.y, n.x * s + n.z * c);
+    vTint = tint.b > 0.99 ? vec4(aHat, tint.a) : vec4(tint.rgb * tint.rgb, tint.a);   // the helmets are each their own
+    vStuff = ${STUFF.cloth}.0;
+    #if SHADE
+      float up = vP.y - aPlace.y;
+      vP -= uRigSun * (up / max(uRigSun.y, 0.06));
+      vP.y = aPlace.y + 0.03;
+    #endif
+    vec4 at = modelMatrix * vec4(vP, 1.0);
+    vRel = at.xyz;
+    gl_Position = projectionMatrix * viewMatrix * at;
+  }
+`;
+const SHADE_FRAGMENT = /* glsl */ `
+  precision highp float;
+  uniform vec3 uRigSun;
+  varying vec3 vP;
+  void main() {
+    vec2 off = abs(vP.xz - vec2(-46.0, 0.0));
+    if (vP.y > 39.0 && max(off.x, off.y) > 28.0) discard;   // not beyond the deck's edge
+    gl_FragColor = vec4(0.0, 0.0, 0.0, 0.62 * smoothstep(0.03, 0.12, uRigSun.y));
+  }
+`;
+// What they wear: orange, with bright bands; the helmets white, yellow and blue.
+const WEARS = { [DYE.top]: [0.86, 0.23, 0.02], [DYE.legs]: [0.74, 0.19, 0.02], [DYE.shoes]: [0.03, 0.03, 0.035], [DYE.glove]: [0.06, 0.06, 0.07], [DYE.band]: [0.75, 0.76, 0.70], [DYE.helmet]: [1, 1, 1], [DYE.glass]: [0.03, 0.03, 0.035], [DYE.lamp]: [0.8, 0.8, 0.75], [DYE.wand]: [0.9, 0.3, 0.05], [DYE.skin]: [0.42, 0.26, 0.18], [DYE.face]: [0.42, 0.26, 0.18], [DYE.ear]: [0.42, 0.26, 0.18], [DYE.hair]: [0.04, 0.028, 0.02] };
+const HATS = [[0.78, 0.78, 0.74], [0.75, 0.52, 0.03], [0.78, 0.78, 0.74], [0.05, 0.20, 0.55], [0.75, 0.52, 0.03], [0.78, 0.78, 0.74], [0.78, 0.78, 0.74], [0.75, 0.52, 0.03], [0.55, 0.06, 0.04]];
 
 // The name on the deck and on the house, as strokes in letters 4 wide and 6 high: ax, ay, bx, by.
 const LETTERS = { P: [[0, 0, 0, 6], [0, 6, 3.4, 6], [3.4, 6, 3.4, 3], [3.4, 3, 0, 3]], A: [[0, 0, 0, 4.6], [0, 4.6, 1.7, 6], [1.7, 6, 3.4, 4.6], [3.4, 4.6, 3.4, 0], [0, 2.4, 3.4, 2.4]], T: [[0, 6, 3.4, 6], [1.7, 6, 1.7, 0]], I: [[1.7, 0, 1.7, 6]],
@@ -58,6 +117,7 @@ const FRAGMENT = /* glsl */ `
   ${PRINT_GLSL}
   ${GREAT_GLSL}
   ${BOXES_GLSL}
+  ${CRAFT_GLSL}
   varying vec3 vP;
   varying vec3 vN;
   varying vec4 vTint;
@@ -88,13 +148,13 @@ const FRAGMENT = /* glsl */ `
     vec4 g = grain(vP * vec3(1.0, 0.16, 1.0) + 3.0, 26.0, foot), h = grain(vP.zxy, 3.1, foot);
     vec3 lampLit = vec3(0.0);
     if (stuff == 4) c = mix(vec3(0.030, 0.034, 0.022), vec3(0.085, 0.075, 0.05), smoothstep(0.45, 0.8, h.b)) * (0.5 + g.r);   // weed and mussels
-    else {
+    else if (stuff != ${STUFF.cloth}) {
       // rust runs down from the seams; a coat of paint is never quite one colour
       float rust = smoothstep(0.70, 0.94, 0.62 * g.r + 0.38 * h.g) * (stuff == 2 ? 0.22 : 0.7);
       c = mix(c * (0.92 + 0.10 * h.r + 0.08 * g.g), vec3(0.17, 0.075, 0.035) * (0.6 + 0.8 * h.g), rust);
       if (stuff == 2) c *= 1.0 - 0.16 * band(fract((vP.y - 33.0) / 4.1), 0.965, 1.0, foot / 4.1) - 0.05 * band(fract(vP.x / 3.1 + vP.z / 3.1 + 0.02), 0.985, 1.0, foot / 3.1);   // the plates' seams
     }
-    if (stuff == 1) c *= 0.8 + 0.4 * band(fract(vP.x * 0.5) + 0.0 * vP.z, 0.06, 0.94, foot * 0.5);
+    if (stuff == 1) c *= 0.8 + 0.4 * band(fract(vP.x * 0.5), 0.06, 0.94, foot * 0.5);
     if (stuff == 2 && abs(N.y) < 0.5) {   // a wall with windows, a floor every 4.1 m
       vec2 u = vec2(abs(N.x) > 0.5 ? vP.z : vP.x, vP.y - 33.0), cell = vec2(3.1, 4.1), at = floor(u / cell), in_ = u - at * cell;
       float pane = band(in_.x, 0.75, 2.35, foot) * band(in_.y, 1.55, 2.75, foot) * step(0.0, u.y) * (1.0 - smoothstep(0.5, 1.6, foot));
@@ -121,6 +181,7 @@ const FRAGMENT = /* glsl */ `
     vec3 sun = airSun(max(vP.y, 0.0), mus), sky = airSky(mus);
     float ndl = max(dot(N, uRigSun), 0.0), lit = ndl > 0.0 ? boxesClear(vP + N * 0.06, uRigSun) : 0.0;
     WHEN(uGreat.z > 1.0 && uCrest.x > -2500.0 && uCrest.x < 6000.0) { vec2 inside; lit *= greatClear(uCrest + vP.xz, vP.y, vec3(uRigSun.x, uRigSun.z, max(uRigSun.y, 0.02)), clamp((uGreat.z * 1.08 - vP.y) / max(uRigSun.y, 0.02), 4.0, 2600.0), inside); }
+    WHEN(uCraft.w > 0.5 && lit > 0.0) { vec3 o = vRel - uCraft.xyz; if (dot(o, o) < 62500.0) lit *= craftClear(vRel); }
     float seen = vTint.a;
     // the sky from above, and from below what the sea sends back of it
     vec3 round_ = sky * (seen * (0.55 + 0.45 * N.y) + 0.075 * (0.5 - 0.5 * N.y)) + sun * max(mus, 0.0) * 0.03 * (0.5 - 0.5 * N.y);
@@ -128,8 +189,7 @@ const FRAGMENT = /* glsl */ `
     vec3 H = normalize(V + uRigSun);
     float fres = 0.04 + 0.96 * pow(1.0 - max(dot(N, V), 0.0), 5.0), shine = mix(18.0, 260.0, gloss);
     back += sun * lit * ndl * fres * gloss * (shine + 8.0) / 25.0 * pow(max(dot(N, H), 0.0), shine);
-    vec3 r = reflect(d, normalize(vRel * 0.0 + (dot(N, vec3(0.0, 1.0, 0.0)) > 0.99 ? up : up * N.y)));   // what glass and wet steel mirror: the sky's own light, mean
-    back += fres * gloss * seen * sky / PI * (0.6 + 0.8 * max(N.y, 0.0)) * step(-9.0, r.x);
+    back += fres * gloss * seen * sky / PI * (0.6 + 0.8 * max(N.y, 0.0));   // what glass and wet steel mirror: the sky's own light, mean
     vec3 light = uSunE * skyLight(d, dot(d, uUp) < uSkyView.x, dot(d, uSun), T);
     float hm = max(abs(uEyeHigh - vP.y), 1.0), lo = max(0.0, min(uEyeHigh, vP.y));
     vec3 ext = AIR_R * exp(-lo / 8000.0) * (8000.0 / hm) * (1.0 - exp(-hm / 8000.0)) + AIR_MX * exp(-lo / 1200.0) * (1200.0 / hm) * (1.0 - exp(-hm / 1200.0)), Tc = exp(-ext * t);
@@ -202,10 +262,10 @@ export class Rig {
     this.boxes = boxes;
     const take = ['uAirT', 'uAirM', 'uAirE', 'uSkyView', 'uSkyR', 'uSkyS', 'uSkyT', 'uUp', 'uSunFlat', 'uSun', 'uSunE', 'uGain', 'uLook', 'uGrain', 'uGrainN'];
     this.uniforms = {
-      ...Object.fromEntries(take.map((n) => [n, air[n]])), ...Object.fromEntries(['uGreat', 'uGreatLong', 'uDrawLong', 'uEyeUp', 'uEyeHigh', 'uBoxLow', 'uBoxHigh', 'uBoxes', 'uRigSun'].map((n) => [n, water[n]])),
+      ...Object.fromEntries(take.map((n) => [n, air[n]])), ...Object.fromEntries(['uGreat', 'uGreatLong', 'uDrawLong', 'uEyeUp', 'uEyeHigh', 'uBoxLow', 'uBoxHigh', 'uBoxes', 'uRigSun', ...CRAFT_SHADOW].map((n) => [n, water[n]])),
       uRigEye: { value: new THREE.Vector3() }, uCrest: { value: new THREE.Vector2(1e6, 0) }, uDark: { value: 0 }, uPixel: { value: 0.001 }, uFlame: { value: new THREE.Vector4() },
     };
-    this.material = new THREE.ShaderMaterial({ vertexShader: VERTEX, fragmentShader: FRAGMENT, uniforms: this.uniforms, side: THREE.DoubleSide });
+    this.material = new THREE.ShaderMaterial({ vertexShader: VERTEX, fragmentShader: FRAGMENT, defines: { PIECE: 0 }, uniforms: this.uniforms, side: THREE.DoubleSide });
     this.group = new THREE.Group();
     this.group.name = 'rig';
     this.group.matrixAutoUpdate = false;
@@ -220,12 +280,20 @@ export class Rig {
     this.flame = new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([-1, 0, 0, 1, 0, 0, 1, 1, 0, -1, 0, 0, 1, 1, 0, -1, 1, 0], 3)),
       new THREE.ShaderMaterial({ vertexShader: FIRE_VERTEX, fragmentShader: FIRE_FRAGMENT, uniforms: this.fireUniforms, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
     Object.assign(this.flame, { frustumCulled: false, renderOrder: 4, matrixAutoUpdate: false });
-    this.group.add(this.whole, this.lamps.points);
+    this.group.add(this.whole, this.lamps.points, ...this.people(fine));
+    this.boats = boatsAt(boxes).map((at, i) => {
+      const m = this.made(lifeboat(), []);
+      m.material = new THREE.ShaderMaterial({ vertexShader: VERTEX, fragmentShader: FRAGMENT, defines: { PIECE: 1 }, uniforms: { ...this.uniforms, uPiece: { value: new THREE.Matrix4().setPosition(...at) } }, side: THREE.DoubleSide });
+      m.name = `rig.boat.${i}`;
+      return Object.assign(m, { hangs: at });
+    });
+    this.group.add(...this.boats);
     this.gone = null;
   }
 
-  made(shape) {
-    const g = new THREE.BufferGeometry(), n = shape.at.length / 3, sky = skySeen(shape, this.boxes, this.fine > 1 ? 20 : 12), tint = new Uint8Array(n * 4), way = new Int8Array(n * 4);
+  // boxes: what stands between it and the sky
+  made(shape, boxes = this.boxes) {
+    const g = new THREE.BufferGeometry(), n = shape.at.length / 3, sky = skySeen(shape, boxes, this.fine > 1 ? 20 : 12), tint = new Uint8Array(n * 4), way = new Int8Array(n * 4);
     for (let i = 0; i < n; i++) {
       for (let c = 0; c < 3; c++) { tint[i * 4 + c] = Math.round(255 * Math.sqrt(Math.min(1, shape.tint[i * 3 + c]))); way[i * 4 + c] = Math.round(127 * shape.way[i * 3 + c]); }
       tint[i * 4 + 3] = Math.round(255 * sky[i]);
@@ -239,6 +307,53 @@ export class Rig {
     m.name = 'rig.shape';
     m.frustumCulled = false;
     return m;
+  }
+
+  // The nine, to be put where rig-crew.js has them, and their shadows.
+  people(fine) {
+    const { kit, bones, dyes } = person(KINDS.crew, [0.42, 0.7, 1][fine]), n = kit.nv, g = new THREE.InstancedBufferGeometry(), way = new Int8Array(n * 4), tint = new Uint8Array(n * 4);
+    for (let i = 0; i < n; i++) {
+      for (let c = 0; c < 3; c++) { way[i * 4 + c] = kit.nor[i * 4 + c]; tint[i * 4 + c] = Math.round(255 * Math.sqrt(WEARS[dyes[i]][c])); }
+      tint[i * 4 + 3] = kit.look[i * 4 + 1];
+    }
+    g.setAttribute('position', new THREE.BufferAttribute(kit.pos.slice(0, n * 3), 3));
+    g.setAttribute('way', new THREE.BufferAttribute(way, 4, true));
+    g.setAttribute('tint', new THREE.BufferAttribute(tint, 4, true));
+    g.setAttribute('aBone', new THREE.Float32BufferAttribute(bones.slice(0, n), 1));
+    g.setIndex(Array.from(kit.idx.slice(0, kit.ni)));
+    this.folk = Object.fromEntries([['aPlace', 4], ['aGait', 4], ['aHat', 3]].map(([name, k]) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(NINE * k), k).setUsage(THREE.DynamicDrawUsage); g.setAttribute(name, a); return [name, a]; }));
+    g.instanceCount = 0;
+    this.uniforms.uTime = { value: 0 };
+    const made = (fragmentShader, SHADE, over) => { const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ vertexShader: FOLK_VERTEX, fragmentShader, defines: { SHADE }, uniforms: this.uniforms, side: THREE.DoubleSide, ...over })); return Object.assign(m, { frustumCulled: false, name: SHADE ? 'rig.shades' : 'rig.people' }); };
+    this.crew = made(FRAGMENT, 0, {});
+    this.shades = made(SHADE_FRAGMENT, 1, { transparent: true, depthFunc: THREE.LessDepth, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });   // each place on the deck is darkened once
+    this.shades.renderOrder = 2;
+    return [this.crew, this.shades];
+  }
+  // who: rig-crew.js's; t: s, for what they do with their hands.
+  man(who, t) {
+    const f = this.folk;
+    who.slice(0, NINE).forEach((w, k) => { f.aPlace.setXYZW(k, ...w.p, w.turn); f.aGait.setXYZW(k, w.pace, w.phase, w.arms, w.tall); f.aHat.setXYZ(k, ...HATS[w.i % HATS.length]); });
+    for (const a of Object.values(f)) a.needsUpdate = true;
+    this.crew.geometry.instanceCount = who.length;
+    this.crew.visible = this.shades.visible = who.length > 0 && !this.gone;
+    this.uniforms.uTime.value = t % 1000;
+  }
+
+  // The ladder at a craft that stands on the deck, from ladder()'s foot to its head; null: none.
+  climb(L) {
+    const key = L && [...L.foot, ...L.head].map((v) => v.toFixed(1)).join();
+    if (key === this.climbs) return;
+    this.climbs = key;
+    if (this.steps) { this.steps.removeFromParent(); this.steps.geometry.dispose(); this.steps = null; }
+    if (L) this.group.add(this.steps = this.made(boarding(L.foot, L.head)));
+  }
+  // A lifeboat where rig-crew.js has it (boatAt), or null, at its davit.
+  boat(i, b) {
+    const m = this.boats[i].material.uniforms.uPiece.value;
+    this.boats[i].visible = Boolean(b) || !this.gone;
+    if (!b) { m.makeRotationY(this.boats[i].hangs[2] < 0 ? Math.PI : 0).setPosition(...this.boats[i].hangs); return; }
+    m.makeRotationY(-b.turn).multiply(new THREE.Matrix4().makeRotationZ(b.up)).multiply(new THREE.Matrix4().makeRotationX(-(b.roll || 0) * Math.sign(b.turn))).setPosition(...b.p);
   }
 
   // Whole, or as the great wave has left it.
@@ -257,6 +372,6 @@ export class Rig {
   dispose() {
     this.group.removeFromParent();
     this.flame.removeFromParent();
-    for (const m of [this.whole, this.broken, this.flame, this.lamps.points]) if (m) { m.geometry.dispose(); m.material.dispose(); }
+    for (const m of [this.whole, this.broken, this.flame, this.lamps.points, this.crew, this.shades, this.steps, ...this.boats]) if (m) { m.geometry.dispose(); m.material.dispose(); }
   }
 }

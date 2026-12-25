@@ -853,6 +853,7 @@ void stepOnce(State& s) {
     dockAfterStep(s);
     deckAfterStep(s);
     autolandAfterStep(s);
+    rigAfterStep(s);
     stonesAfterStep(s);  // none, but in the job they are for (stones.cpp)
     nerveAfterStep(s);   // the score of it only looks (nerve.cpp)
     jobAfterStep(s);     // and what was asked (job.cpp)
@@ -1023,6 +1024,7 @@ unsigned flightHash() {
     nerveHash(g, h);      // nothing with the score off
     jobHash(g, h);        // nothing with no job begun
     seaHash(g, h);        // nothing until the great wave is let go
+    rigHash(g, h);        // nor until somebody has set out for a craft on the platform
     return h;
 }
 

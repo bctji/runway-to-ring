@@ -3,14 +3,22 @@
 
 import * as THREE from 'three';
 import { RE, add, dot, scale, siteAxes, sub, three, unit } from './frames.js';
-import { FANS, GREAT, LEVEL, REACH, SEA_OUT, TO_SHORE, alongShore, crestAhead, ecefOf, fanFor, frameAt, onLevel, phasesAt, ripples, toSite, waveAsked } from './sea-level.js';
-import { RIG_OUT, boxesOf } from './rig-shape.js';
+import { FANS, GREAT, LEVEL, REACH, SEA_OUT, TO_SHORE, alongShore, crestAhead, ecefOf, fanFor, frameAt, greatAt, onLevel, phasesAt, ripples, toSite, waveAsked } from './sea-level.js';
+import { KIND, RIG_OUT, boxesOf } from './rig-shape.js';
+import { Nine, boatAt, ladder } from './rig-crew.js';
 import { Rig } from './rig-view.js';
+import { seeded } from './fx-math.js';
+import { jetsNow } from './fx-now.js';
+import { jetOn, pressOn, raised, standsBehind } from './sea-blown.js';
+import { Spindrift, Spray, Walls } from './sea-spray.js';
 import { Water, heightsDrawn } from './sea-water.js';
 
 const MARGIN = 65000;          // m past where the waves are gone: the water is made when the eye comes so near, for that is as far out as it is laid
 const SEEN = [3200, 5200];    // m up: over the first the globe's own sea begins to stand for it, and over the second does
 const RIG_SEEN = 45000;       // m: the platform is made when the eye comes so near
+const SMALL = { low: 128, medium: 256, high: 256, ultra: 512 }, FOAMS = { low: 0, medium: 384, high: 768, ultra: 1024 };   // texels a side: the small waves' tiles (sea-small.js), the foam's maps (sea-foam.js)
+const THRUST = 706e3;            // N, the drive's at full (orbit_core's T_MAX)
+const LONG = { low: 1, medium: 2, high: 8, ultra: 8 };   // how far along a pixel's foot the small waves are filtered, in its widths: at medium, 8 was half of the whole frame
 const EYE_OVER = 1.6;         // m: the eye is kept so far over the water under it
 
 // The platform's foot, the still sea at the middle of the Gulf's level, in the site's axes.
@@ -75,16 +83,23 @@ export const sea = {
     if (this.button) { const there = this.k.near > 0 ? '' : 'none'; if (this.button.style.display !== there) this.button.style.display = there; }
     ctx.atSea = this.k.near > 0 && ctx.s.alt < 3000 && Math.round(ctx.s.auto) === ctx.AUTO.off;
     const at = this.at = onLevel(ecefOf(ctx.cam, this.site)), near = ctx.alt < SEEN[1] && dot(ecefOf(ctx.cam, this.site), this.site.up) > 0 && Math.hypot(...at) < REACH.gone + MARGIN && at[1] < REACH.north + MARGIN && at[0] > REACH.west - MARGIN;
-    if (!near) { if (this.water) this.water.mesh.visible = false; if (this.rig) this.rig.group.visible = this.rig.flame.visible = false; return; }
+    if (!near) { if (this.water) this.water.mesh.visible = false; if (this.rig) this.rig.group.visible = this.rig.flame.visible = false; if (this.spray) this.walls.mesh.visible = this.spray.mesh.visible = this.drift.mesh.visible = false; return; }
     const tier = ctx.quality.name;
     if (!this.water || this.tier !== tier) {
       this.water?.dispose();
       this.rig?.dispose();
       this.rig = null;
       const [around, out] = FANS[tier] || FANS.medium;
-      this.water = new Water(ctx.earth.uniforms, { around, out });
+      this.water = new Water(ctx.renderer, ctx.earth.uniforms, this.waves, { around, out, small: SMALL[tier] ?? 256, foam: FOAMS[tier] ?? 512, bytes: tier === 'low' || tier === 'medium', anisotropy: Math.min(LONG[tier] ?? 4, ctx.renderer.capabilities.getMaxAnisotropy()) });
       this.tier = tier;
       ctx.near.add(this.water.mesh);
+      this.spray?.dispose();
+      this.drift?.dispose();
+      this.walls?.dispose();
+      this.walls = new Walls(ctx.earth.uniforms, this.water.uniforms, tier === 'low' ? 1 : 2);
+      this.spray = new Spray(ctx.earth.uniforms, this.water.uniforms, { low: 260, medium: 900 }[tier] ?? 1500);
+      this.drift = new Spindrift(ctx.earth.uniforms, this.water.uniforms, { low: [220, 160, 160], medium: [620, 340, 260] }[tier] ?? [1100, 520, 360]);
+      ctx.near.add(this.walls.mesh, this.spray.mesh, this.drift.mesh);
     }
     const F = frameAt(ctx.cam, this.site), u = this.water.uniforms, t = ctx.s.t;
     this.water.mesh.visible = true;
@@ -114,6 +129,88 @@ export const sea = {
       const near = Math.max(-GREAT.gone, Math.min(GREAT.gone, aside));
       u.uRidge.value.set(near, Math.max(12, 0.05 * Math.hypot(off - crestAhead(near), aside - near)));
     }
+    this.craft(ctx, F, u);
+    this.drift.update(t, k);
+    this.spray.update(t, three(ctx.cam));
+    this.walls.update(t, three(ctx.cam));
+    // the small waves and the foam, which lie on the water and not on the ground: the shaders count from the eye's place on the level, and what they
+    // look up is taken back by what the great wave has carried on, there and not here
+    const fwd = this.v.set(0, 0, -1).applyQuaternion(ctx.camera.quaternion).toArray(), e = dot(fwd, three(F.east)), n = dot(fwd, three(F.north)), flat = Math.hypot(e, n) || 1;
+    this.water.before(ctx.renderer, t, F.at, [(300 * e) / flat, (300 * n) / flat], this.stirs(ctx, F), F.high);
+  },
+
+  // The craft over the water: its shadow, the dish its jets dig, and the spray it raises, by the core's readouts.
+  craft(ctx, F, u) {
+    const s = ctx.s, k = this.k, over = k.over, low = over < 400 && s.crashed < 0.5, c = ctx.craft;
+    const fwd = three(ctx.axes.fwd), right = three(ctx.axes.right), down = three(ctx.axes.down), up = three(F.up), P = three(ctx.P), cam = three(ctx.cam), from = sub(P, cam);
+    // the sheet the craft's shade is drawn on elsewhere lies flat, and the water does not
+    const sheet = c && c.contact;
+    if (sheet) { sheet.visible = false; u.uPlan.value = sheet.material.uniforms.uPlan.value; }
+    u.uCraft.value.set(...from, low && sheet ? 1 : 0);
+    u.uCraftX.value.set(...fwd);
+    u.uCraftY.value.set(...down.map((v) => -v));
+    u.uCraftZ.value.set(...right);
+    const dt = this.t === undefined ? 0 : s.t - this.t;
+    this.t = s.t;
+    this.wake = [];
+    for (const v of u.uDish.value) v.w = 0;
+    if (!low) return;
+    // the jets that are lit (fx-now.js), each from its own mouth: where it strikes the water, how wide it is by then and how hard
+    const swivel = ((ctx.core.deck && Number.isFinite(ctx.core.deck.nozzle) ? ctx.core.deck.nozzle : 0) * Math.PI) / 180, lit = jetsNow({ throttle: s.throttle, swivel, jet: Math.min(1, Math.max(0, swivel * 1.6 - 0.8)) });
+    const all = lit.reduce((a, j) => a + j.size * j.size * j.power, 0) || 1, turned = (v) => [0, 1, 2].map((i) => fwd[i] * v[0] - down[i] * v[1] + right[i] * v[2]), jets = [];
+    for (const j of lit) {
+      const p = add(P, turned(j.p)), way = turned(j.d), J = jetOn({ over: over + dot(sub(p, P), up), down: -dot(way, up), thrust: (s.throttle * THRUST * j.size * j.size * j.power) / all });
+      if (!(J.push > 150 && J.way < 160)) continue;
+      const at = add(p, scale(way, J.way)), near = jets.find((o) => Math.hypot(...sub(o.at, at)) < o.wide + J.wide);
+      if (near) { const f = J.force / (J.force + near.force); near.at = near.at.map((v, i) => v + (at[i] - v) * f); near.force += J.force; near.wide = Math.max(near.wide, J.wide) * 1.12; near.push = near.force / (Math.PI * near.wide * near.wide); } else jets.push({ ...J, at });
+    }
+    jets.sort((a, b) => b.force - a.force);
+    const foot = P.map((v, i) => v - up[i] * over);
+    const spin = this.pace(ctx, P, up), fast = Math.hypot(...spin), side = unit([spin[1] * up[2] - spin[2] * up[1], spin[2] * up[0] - spin[0] * up[2], spin[0] * up[1] - spin[1] * up[0]].map((v) => v || 1e-9));
+    const press = pressOn({ over, load: s.mass * 9.8 * Math.min(3, Math.max(0, s.g)), mach: s.mach });
+    const [E, N] = [three(F.east), three(F.north)], there = (p) => { const r = sub(p, cam); return [dot(r, E), dot(r, N)]; };
+    u.uDishTime.value = s.t % 1000;
+    u.uDish.value.forEach((v, i) => {   // each presses a dish in the water, as deep as the weight of what it pushes aside
+      const j = jets[i];
+      if (!j) { v.w = 0; return; }
+      const at = there(j.at);
+      v.set(at[0], at[1], Math.max(1, j.wide * 1.25), Math.min(2.2, (1.5 * j.push) / 9800));
+    });
+    for (const j of jets) {   // and the foam of it is left on the water as it goes on
+      const white = raised(j.push), at = there(j.at), n = 3;
+      if (white > 0.05) for (let i = 0; i < n; i++) { const a = (i / n) * 2 * Math.PI + 1.7 * s.t; this.wake.push([at[0] + Math.cos(a) * j.wide * 1.3, at[1] + Math.sin(a) * j.wide * 1.3, j.wide * 1.2, 0.8 * white]); }
+    }
+    // what it drives up as it goes over: from under its nose on, or, past Mach 1, from where the nose's shock comes down
+    const stands = standsBehind({ press, fast, over, mach: s.mach }), way = fast > 1 ? spin.map((v) => v / fast) : fwd, ahead = 12 - over * Math.sqrt(Math.max(0, s.mach * s.mach - 1)), off = 3.5 + 0.16 * over;
+    if (dt > 0) this.walls.pass(s.t, add(foot, scale(way, ahead)), side, up, stands, off);
+    if (stands.much > 0.02 && fast > 40) {   // foam along the track, as far as it went in this frame
+      const steps = Math.min(8, Math.max(1, Math.ceil((fast * Math.max(dt, 0.001)) / 7))), at = there(foot), d = [dot(way, E), dot(way, N)], w = off + 3;   // churned here more and there less, so that it is a track and not a road
+      for (let i = 0; i < steps; i++) { const b = -ahead + (fast * dt * i) / steps, n = Math.floor((s.t - (dt * i) / steps) * 9), side_ = (seeded(n, 61) - 0.5) * 0.9 * w; this.wake.push([at[0] - d[0] * b - d[1] * side_, at[1] - d[1] * b + d[0] * side_, w * (0.55 + 0.6 * seeded(n, 62)), (0.35 + 0.5 * seeded(n, 63)) * stands.much]); }
+    }
+    this.spray.raise({ t: s.t, dt, up, over, jets, foot, stands, fast, way: spin, side, off, ahead, slip: spin.map((v) => v * 0.15), along: E, aside: N }, ctx.quality.name === 'low' ? 0.4 : 1);
+  },
+
+  // The craft's velocity over the water, three.js's axes, m/s: by where it was a moment ago, for the core gives its place.
+  pace(ctx, P, up) {
+    const s = ctx.s, was = this.was;
+    if (was && s.t > was.t && s.t - was.t < 0.6) this.speed = P.map((v, i) => (v - was.P[i]) / (s.t - was.t));
+    else if (!was || s.t !== was.t || !this.speed) { const f = three(ctx.axes.fwd), v = Math.sqrt(Math.max(0, s.tas * s.tas - s.vs * s.vs)), flat = unit(f.map((x, i) => x - up[i] * dot(f, up))); this.speed = flat.map((x) => x * v); }
+    if (!was || s.t !== was.t) this.was = { t: s.t, P };
+    return this.speed;
+  },
+
+  // What stirs the water, m from the eye's place: the platform's legs, where the waves run past them.
+  stirs(ctx, F) {
+    const out = [];
+    if (Math.hypot(...F.at) < 3000 && this.r.gone < 1) for (const b of this.boxes) {
+      if (b.kind !== KIND.leg) continue;
+      const along = (b.x0 + b.x1) / 2, aside = (b.z0 + b.z1) / 2, carried = greatAt(this.k, along, aside)[1], s = along - carried;
+      const x = s * TO_SHORE[0] + aside * TO_SHORE[1], y = s * TO_SHORE[1] - aside * TO_SHORE[0];
+      out.push([x - F.at[0], y - F.at[1], 3.6, 0.95]);
+    }
+    const b = this.afloat;   // and the lifeboat, where it goes
+    if (b) { const s = b.p[0] - greatAt(this.k, b.p[0], b.p[2])[1]; out.push([s * TO_SHORE[0] + b.p[2] * TO_SHORE[1] - F.at[0], s * TO_SHORE[1] - b.p[2] * TO_SHORE[0] - F.at[1], b.wet < 1.5 ? 6 : 2.4, b.wet < 1.5 ? 1 : 0.7]); }
+    return [...out, ...(this.wake || [])];
   },
 
   // The platform, from the eye: made when it first comes into sight.
@@ -139,7 +236,14 @@ export const sea = {
     U.uCrest.value.set(k.wave > 0 ? -k.waveCrest : 1e6, 0);
     U.uPixel.value = ((ctx.camera.fov * Math.PI) / 180) / ctx.renderer.domElement.height;
     const high = Math.asin(Math.max(-1, Math.min(1, dot(sun, three(F.up))))), dark = U.uDark.value = 1 - Math.min(1, Math.max(0, (high + 0.05) / 0.2));
-    if (gone) return;
+    if (k.wave > 0 && this.spray) {   // where the great wave meets it
+      const eta = k.waveEta, C = three(ctx.cam), dt = this.burstAt === undefined ? 0 : ctx.s.t - this.burstAt;
+      this.burstAt = ctx.s.t;
+      this.spray.burst(ctx.s.t, dt, eta, (al, h, as) => [0, 1, 2].map((i) => C[i] + at[i] + x[i] * al + y[i] * h + z[i] * as), x, y);
+    }
+    this.boat(ctx, R);
+    if (gone) { R.climb(null); return; }
+    this.people(ctx, R, at, [x, y, z]);
     const t = ctx.s.t, flicker = 0.85 + 0.1 * Math.sin(t * 9.1) + 0.08 * Math.sin(t * 23.7 + 1);
     U.uFlame.value.w = flicker;
     R.flame.visible = true;
@@ -149,6 +253,42 @@ export const sea = {
     fx.uFireWay.value.set(...to(w.toArray()));
     fx.uFire.value = (3.2 + 3.5 * dark) * flicker;
     R.lamps.update(ctx, t, 0.05 + 0.95 * dark);
+  },
+
+  // The part of the picture anything beyond the water shows in, parts of it from its left and its bottom edges: over the horizon, and a little under it, for
+  // the globe drawn beneath the water is not seen. null where the water does not hide it. For whoever draws the far scene (main.js).
+  skySeen(ctx) {
+    if (!this.water || !this.water.mesh.visible || this.water.uniforms.uShown.value < 1) return null;
+    const c = ctx.camera, high = this.water.uniforms.uEyeHigh.value, up = this.water.uniforms.uEyeUp.value, least = -Math.sin(Math.acos(RE / (RE + Math.max(0, high))) + 0.004), e = c.matrixWorld.elements, tall = Math.tan((c.fov * Math.PI) / 360), wide = tall * c.aspect;
+    const across = up.x * e[0] + up.y * e[1] + up.z * e[2], over = up.x * e[4] + up.y * e[5] + up.z * e[6], back = up.x * e[8] + up.y * e[9] + up.z * e[10], N = 48;
+    let y0 = 2, y1 = -1;
+    for (let j = 0; j <= N; j++) for (let i = 0; i <= 12; i++) {
+      const x = ((i / 12) * 2 - 1) * wide, y = ((j / N) * 2 - 1) * tall;
+      if ((across * x + over * y - back) / Math.sqrt(1 + x * x + y * y) > least) { y0 = Math.min(y0, j / N); y1 = Math.max(y1, j / N); }
+    }
+    return y1 < 0 ? { x0: 0, x1: 0, y0: 0, y1: 0 } : { x0: 0, x1: 1, y0: Math.max(0, y0 - 1.5 / N), y1: Math.min(1, y1 + 1.5 / N) };
+  },
+
+  // The nine on the platform, where the core's count of them has them (rig-crew.js).
+  people(ctx, R, foot, [x, y, z]) {
+    const s = ctx.s, r = this.r, k = this.k, crew = this.nine || (this.nine = new Nine());
+    if (Math.hypot(...foot) > 2500) { R.man([], s.t); return; }
+    const inRig = (v) => [dot(v, x), dot(v, y), dot(v, z)], at = inRig(sub(sub(three(ctx.P), three(ctx.cam)), foot)), fwd = inRig(three(ctx.axes.fwd)), craft = { at, turn: Math.atan2(fwd[2], fwd[0]) };
+    R.climb(r.onDeck > 0 && s.crashed < 0.5 && s.throttle < 0.2 ? ladder(craft) : null);
+    const lands = s.crashed < 0.5 && Math.hypot(at[0] + 46, at[2]) < 500 && at[1] < 220 && at[1] > 36 && s.tas < 90, comes = k.wave > 0 && k.waveEta < 170 && k.waveEta > 0;
+    R.man(crew.at(s.t, r, lands || comes || r.onDeck > 0, r.onDeck > 0 ? craft : null, lands || r.onDeck > 0 ? at : comes ? [-2000, 60, 0] : null), s.t);
+  },
+
+  // The lifeboat, once it has gone with whoever was left, and on the water as the core has it.
+  boat(ctx, R) {
+    const k = this.k, r = this.r, t = ctx.s.t;
+    this.afloat = null;
+    R.boat(0, null);
+    if (!(r.boat > 0)) { R.boat(1, null); return; }
+    const m = ctx.core.m, level = (al, as) => [al * TO_SHORE[0] + as * TO_SHORE[1], al * TO_SHORE[1] - as * TO_SHORE[0]];
+    const b = boatAt(r.went, R.boats[1].hangs, (al, as) => m._oc_sea_level_at(...level(al, as), t), (al, as) => greatAt(k, al, as)[1]);
+    R.boat(1, b);
+    if (b.wet > 0) this.afloat = b;
   },
 
   // The heights the shader gives at places, m from the eye's own on the Gulf's level: for a test.

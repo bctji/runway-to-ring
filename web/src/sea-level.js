@@ -93,7 +93,7 @@ export function frameAt(cam, site) {
  * The fan of rings the water is drawn on (sea-water.js): its first ring and its last, m, for an eye so high; how far out ring j of `out` lies;
  * and how far apart its corners stand there, half: the fan's half width, rad.
  */
-export const FANS = { low: [96, 180], medium: [192, 320], high: [256, 448], ultra: [384, 640] };   // by tier: its steps, round and out
+export const FANS = { low: [96, 180], medium: [160, 256], high: [256, 448], ultra: [384, 640] };   // by tier: its steps, round and out
 export function fanFor(high) { const h = Math.max(1, high); return [Math.max(0.4, 0.06 * h), Math.min(60000, 1.12 * Math.sqrt(2 * RE * h) + 6000)]; }
 export function ringAt(j, out, [first, last]) { return first * (last / first) ** (j / out); }
 export function apartAt(r, [first, last], half, around, out) { return r * Math.max(Math.log(last / first) / out, (2 * half) / around); }
