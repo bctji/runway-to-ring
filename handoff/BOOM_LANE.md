@@ -7,7 +7,36 @@ drop it at the last merge.
 
 ## 1. State of play
 
-See section 9 (the log and the exact next step). It is the section that changes with every commit.
+**2026-12-24: the brief has changed.** The owner looked at Mach 1 as it was and wants it done again, with force. The brief now is
+`handoff/BOOM.md` (on this branch), and it goes over section 2 where they differ. In short: every passage up through Mach 1 is the
+whole event; in any single frame of the half second round it, it must look as if something went off; a nose boom and a tail boom
+that anybody can tell apart, like the Space Shuttle's; the physics stays; what is chosen is said to be ("What is stronger than life",
+README). This lane leads it across files (the mix is lane sound's, the passes craft-fx's: edits there small). Medium and low count: the
+owner is on a laptop. Film it with its sound, look at it as a stranger would, and ask a fresh subagent of three single frames "what has
+just happened here?" A first version with the film (`.lane/boom/film.mp4`, under 8 MB, taken off again before the last handover) went
+first; then the second passage, the ground's view, the flight home; then stop: the week's allowance has to last the week.
+
+**How it is made now** (the files as section 7, but):
+
+- `boom-math.js` has the moment's sums, all of them pure and tested without a browser: `discOf` (the cloud up to Mach 1, and its skirt after it
+  has let go), `clingOf` (what stays on the craft, a second and a half), `shellOf`, `LET_GO`, `GAP` 0.38 s, `flashOf`, `airOf`, `lampsOf` (the cloud's
+  light and what is blinding, from the scene's own lamps: gold at dawn), `shudder`.
+- `boom-draw.js`: `Vapour` (the cone, twice: on the craft, and `torn`, left behind in the air), `Shells` (two torn rings of cloud), `Blow` (one pass over the
+  finished picture: the shells' bending, the kick, the streaks, the split colours, the flash; it overexposes and does not whiten; `blind` 0.15 from the seat),
+  `Glass` (the calm: two cones with no hoop at the end), `Stream` (the cloud past the canopy), `Fronts` (the shocks as lines: second shot and ground),
+  `Ground`, `GroundLine`, `Struck`.
+- `boom-view.js`: `crossings` makes the event and lets go the shells, `thrown` moves them and finds when each went over the eye (between two frames),
+  `struckBy` strikes it, `fromTheFlank` is the chase plane that brakes at Mach 1, `lamps` hands the scene's lights to `lampsOf`, `warm` makes every shader
+  ready at Mach 0.93, `busy` keeps the frame governor out of it, `homeward` gives the listeners their west wind (`oc_boom_air`) on the way home. `due`: the core
+  counts a passage one step late, and that step has Mach 1's cloud all the same.
+- `boom-sound.js`: the breath (`engine.duck`), `blow`, `overhead` (the ground, at the core's hours), `fromAfar` (home, from aboard), a ceiling of its own past
+  the limiter; `boom-tone.js`: `blast` (NOSE_BOOM, TAIL_BOOM), `rattle`, `roll`.
+
+**Tools**: `web/tools/boom-film.mjs --out <folder> --take climb|low|cockpit|cabin|again|ground|home` films the page as a player has it, with its sound
+(`--still x,-0.1,0,0.1` for single pictures), in the runway's own hour, sunrise. Look at every change at both hours: at 7.5 km the sunrise is eight
+times as bright as on the runway, and what is right in one burns out in the other. `boom-shoot.mjs` as before.
+
+Then see section 9 (the log and the exact next step), the section that changes with every commit.
 
 ## 2. The brief, as given (it stays in force)
 
@@ -259,3 +288,46 @@ station that is off; make the tables again as that test reckons them, then measu
   Found on the way: a ray within half a degree of grazing had its tube too narrow (the 1/q^3 spike at the ground); taken out of the quadrature in closed
   form (`Path.over`, `carry`). Scratch `work/mutate2.py` breaks the core 25 ways; all are caught.
 - **Next**: the list above; the dust at the feet made visible; the tests of the redrawn page; every suite again; the second report.
+- 2026-12-24, 19:48: the week's limit had stopped the lane; the owner is back; the new brief (section 1). `origin/integration/wip` merged
+  (4bb56f5). 20:18: the new event pushed (cone, flash, two shells, blows, boom and boom, the breath); the first film rendered.
+- 20:22: the first report sent, with the film (`.lane/boom/film.mp4`, the climb, the first version).
+- A stranger shown three frames of that said "a force field", "hyperspace". So: the cone stays on the craft through the half second
+  (`clingOf`; `discOf` is what lets go), the shells are rings of torn cloud and not balls, no bright hoop, streaks from the craft and no
+  fog in the blow. The next stranger: "a rocket spaceplane breaks the sound barrier", 72 % on the first frame, 85 % on the last.
+- The cost in software drawing: three to five times a frame at first; now about 1.6 times before Mach 1 and twice in the half second after
+  (nothing looked up where no cloud can be; only the shells' belt drawn). The governor leaves those seconds out (`busy`, features.js, main.js).
+- 21:00: the way home. `oc_boom_air(35)` gives the listeners a west wind (state grew to 1760 bytes); `homeward` in boom-view.js turns it on
+  with the return; beside 17C 8.8 Pa, 0.304 s, 540 s before the craft stands still; aboard `sound.fromAfar` and a line.
+- A trap for the tools: the title's own shot leaves `input.look.az` turned; V sets it to 0, a script that sets `state.view` must too.
+- README, INVARIANTS (O46, O24, O25, G32), provenance rewritten for it.
+- 21:15: merged the integration branch: the page begins at **sunrise** now, and all near things have one light. The cloud's light and the glare were
+  made for noon: grey fog over a dawn, white-out at 7.5 km, the cabin lost in it. Hence `lampsOf`, the flash as overexposure, `blind`.
+- A stricter look at the calm: the glass bell read as a bubble because of the hoop at its end. Two cones from the nose and the tail, no hoop.
+- 21:50: at four frames a second a test failed now and then, "no cloud on the craft at 0.00 s": the hole of one step at Mach 1 itself, in every passage there
+  had ever been. Load is a good tester. 22 breaks of the page's code, each caught by the assertion meant for it (scratch: `break.py`).
+- The main line's own red at 3b2e231: `unreal.words` (the plugin has an older sentence for a refused deck landing than `autoland-hud.js`). Not this lane's.
+- 22:10: a stranger shown three frames of that said "a hard pull-up", "a warp jump", "something has blown up": the combed cloud was "a pleated
+  bedsheet", the torn ring "ripped paper", the flash "a white hole". What put it right, in the order it counted: the eye **behind the quarter**
+  (`WIDE` along -34: the disc's round is seen, and both ends of the craft), which at Mach 1 **all but stops in the air** (`FALL`: the rings open whole and
+  the craft flies out of them; running along with the craft, the eye lost them at once); a cloud **thin in front of the craft** (`through`);
+  **fine** threads and a round rim (the broad ones were pleats); a flash that runs round the rim and leaves the shape; the rings combed as the cone
+  is, and soft outside. The next one: "punched through the sound barrier", "thrown out a big ring of cloud", "gone supersonic".
+- 22:35: merged 0dcc1642 (the Range, the Gulf, the play-tester's list). `free.not_set_down_spinning` fails in WebAssembly alone (18 come down on their wheels,
+  natively 22, more than 20 wanted): not this lane's.
+- The rings' band of sphere may not be narrowed to save time: their cloud is deep, and it cuts corners off them.
+- 23:03: the film of the new look on the branch (5151a1c0, `.lane/boom/film.mp4`) and a word to the integrating session: for the owner; not to be merged yet.
+- 23:15: found by its own test: down through Mach 1 there was a softer blow only if the craft slowed fast, for it was dated from Mach 1 and the core is sure
+  of a passage down at Mach 0.98. It lets go then (`when`, in `crossings`). And the camera is shaken before the cloud is laid out (`shaken` stands before it in
+  `update`): the cloud is thin where the craft is behind it, and had a hole of the craft's shape beside the craft in the frames of a blow.
+- 23:18: running in the background, on the head as it is: both suites whole (the core is as in 02500547), then every page file one at a time. 25 breaks of the
+  page's code, each caught by the assertion meant for it.
+- 00:15, 2026-12-25: **the gate.** On the merge with 0dcc1642, both suites whole: native 594 of 598, WebAssembly 514 of 518, every `boom.*` green in both. Red there:
+  `unreal.words`, `unreal.readouts` (the Range's block is not in the plugin's Readouts.cpp), `guard.from_the_edge_of_space` and `sea.nor_into_the_great_wave` (natively green
+  again on 531f0b9c), and in WebAssembly alone `free.not_set_down_spinning` (18 come down on their wheels, more than 20 wanted) and `walk.step_out_and_board` (the last bit of
+  a place). `free` and `guard` fail with the same numbers built from the main line without this lane; the lane's whole difference in the core is the boom's six files.
+  On the merge with 531f0b9c: the boom's own natively and in WebAssembly, `orbit_run 10 760` at 7b2cae00, and all 101 page files: green but `earth-half` and `ring-far`, known
+  red (CONTINUE.md). (`play` ran out of time once with two browsers' queues side by side, and passes by itself.)
+- The film was `.lane/boom/film.mp4` at 5151a1c0: `git show 5151a1c0:.lane/boom/film.mp4`. It is off the branch.
+- **Next**: nothing. The brief is done, and says to stop. What could be better, for whoever comes after: no stranger has seen the last version's opened disc; the
+  low tier's half second after Mach 1 takes up to three and a half times as long a frame in software drawing, and no real graphics card has been asked; a speckle at the
+  edges of the cloud, where a march of 7 to 24 steps is coarse.
