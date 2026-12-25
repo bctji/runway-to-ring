@@ -73,6 +73,7 @@ const double NUDGE = RCS_ACC;                    // m/s2: the small thrusters, s
 // stick again or the lever as it stands holds that speed (the drag there made good HOLD_SURE times over). STILL: a stick nearer its middle than this is nobody's.
 const double HOLD_WING = 4.0, HOLD_SURE = 1.05, STILL = 0.02;   // g; -; of the stick's way
 const double HOLD_OVER = 60, HOLD_CLIMB = 1.0;                 // m over the ground: it climbs to there as after any save, and from there on only so fast, m/s: what is let go level and a hair too slow sinks
+const double HOLD_CLEAR = 200;                                 // m: with a tower of a downtown nearer than this, whatever its height, it keeps nothing: the craft is given back as after any save
 const double HOLD_SINK = 1.5, HOLD_FALLS = 0.6, HOLD_TURN = 0.1, HOLD_LEAN = 0.985;   // m/s off that, m/s2, rad/s and the cosine of the bank: within these it is level, and carried by its wing
 
 // ---- chosen: a landing --------------------------------------------------------------------------
@@ -1210,10 +1211,13 @@ int guardFly(State& s, const Local& L, double* throttle) {
     s.guard.round = a.round;
     s.guard.doing = k.doing;
     s.guard.load = std::fmax(s.guard.load, -f.force.z / (a.mass * G0));
-    if (a.plan != OUT || s.gear || s.autoMode != OC_AUTO_OFF || b.left <= RESERVE) s.guard.holds = 0;   // a landing, a glide, a crew's flight and the tank's last end as they did
+    // A landing, a glide, a crew's flight and the tank's last end as they did; and so does a save with a tower of a downtown within HOLD_CLEAR, where to keep the craft would
+    // be to fly it on past walls that no look of this recovery has seen, nearer than that look promised (skyline.what_it_promises_there).
+    const bool ends = a.plan != OUT || s.gear || s.autoMode != OC_AUTO_OFF || b.left <= RESERVE || (a.town >= 0 && townHome(a.town) && amongTowers(a.town, placeOf(a, b.at), HOLD_CLEAR, 1e4));
+    if (ends) s.guard.holds = 0;
     if (s.guard.holds) return keptLevel(s, L, b, a, f, over) ? 1 : 0;
     if (!recovered(s, L, b, a, f, k, over)) return 0;
-    if (a.plan != OUT || s.gear || s.autoMode != OC_AUTO_OFF || b.left <= RESERVE || f.wing < WING_FLIES || !handsOff()) return 1;
+    if (ends || f.wing < WING_FLIES || !handsOff()) return 1;
     s.guard.holds = 1;   // over, and nobody takes it: on, to where it flies by itself
     return 0;
 }
