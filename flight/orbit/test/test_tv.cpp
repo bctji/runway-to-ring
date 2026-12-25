@@ -260,6 +260,9 @@ bool hold(Stick k, double throttle, double secs, const std::function<bool()>& un
     return !until;
 }
 
+// Never two draws among one call's arguments, nor either side of one operator: their order there is the compiler's own, and the
+// native build and WebAssembly flew different tries. Where there were, they are drawn one at a time (a9 before a1: last argument
+// first, as the native build drew them, so that its tries are the ones it always flew).
 // Numbers from a seed, and a pilot who presses keys at random: each axis left alone or all the way over, for a tenth of a
 // second to two and a half, as a hand on a keyboard has them.
 struct Dice {
@@ -594,12 +597,12 @@ void standsHoweverItIsLeft() {
     int stood = 0, flickers = 0, slides = 0;
     double slowest = 0;
     for (int k = 0; k < 240; ++k) {
-        aloft(d.u(60, 115), 0.8, d.u(1500, 4000), d.u(3000, 25000), d.u(2, 12));
+        { const auto a5 = d.u(2, 12); const auto a4 = d.u(3000, 25000); const auto a3 = d.u(1500, 4000); const auto a1 = d.u(60, 115); aloft(a1, 0.8, a3, a4, a5); }
         oc_tv(1);
         const double hover = tv(OC_TV_HOVER), over = d.u(35, 85);
         hold({0, 0, 0}, hover, 0.5);
-        if (d.u(0, 1) < 0.6) { hold({0, 0, d.u(0, 1) < 0.5 ? 1.0 : -1.0}, hover, d.u(0.3, 3.5)); hold({0, 0, 0}, hover, d.u(0.1, 1)); }
-        if (d.u(0, 1) < 0.5) { hold({0, d.u(0, 1) < 0.5 ? 1.0 : -1.0, 0}, hover, d.u(0.05, 0.3)); hold({0, 0, 0}, hover, d.u(0.1, 1)); }
+        if (d.u(0, 1) < 0.6) { const double for_ = d.u(0.3, 3.5); hold({0, 0, d.u(0, 1) < 0.5 ? 1.0 : -1.0}, hover, for_); hold({0, 0, 0}, hover, d.u(0.1, 1)); }
+        if (d.u(0, 1) < 0.5) { const double for_ = d.u(0.05, 0.3); hold({0, d.u(0, 1) < 0.5 ? 1.0 : -1.0, 0}, hover, for_); hold({0, 0, 0}, hover, d.u(0.1, 1)); }
         hold({1, 0, 0}, hover, 4, [&] { return noseUp() > over - 15; });
         int changes = 0, was = (int)tv(OC_TV_HANG);
         const double from = get(OC_T);
@@ -722,7 +725,7 @@ void theWingBearsNoMore() {
     }
     Dice d{9};
     for (int k = 0; k < 200; ++k) {
-        aloft(d.u(200, 400), 1, d.u(3000, 14000), d.u(500, 30000), 2);
+        { const auto a4 = d.u(500, 30000); const auto a3 = d.u(3000, 14000); const auto a1 = d.u(200, 400); aloft(a1, 1, a3, a4, 2); }
         oc_tv(1);
         playedAtRandom(d, d.u(0.3, 1), 12, [&] { random = std::fmax(random, std::fabs(tv(OC_TV_LOAD))); });
     }
@@ -863,7 +866,7 @@ void theCrewHomeCalledInAFigure() {
     Dice d{5000};
     int called = 0, landed = 0;
     for (int k = 0; k < 16; ++k) {
-        aloft(d.u(90, 200), 1, d.u(3500, 9000), d.u(8000, 26000), 5);
+        { const auto a4 = d.u(8000, 26000); const auto a3 = d.u(3500, 9000); const auto a1 = d.u(90, 200); aloft(a1, 1, a3, a4, 5); }
         const double e = d.u(-9000, 9000), n = d.u(-9000, 9000), h = oc::norm(oc::g.r), v = get(OC_TAS);
         oc::g.r = oc::unit(oc::g.r + oc::site.e * e + oc::site.n * n) * h;
         oc::g.v = oc::cross(V3{0, 0, oc::WE}, oc::g.r) + oc::localOf(oc::g).east * v;

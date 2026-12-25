@@ -67,6 +67,9 @@ const char* hitName(int h) {
     return h >= 0 && h < 12 ? n[h] : "?";
 }
 
+// Never two draws among one call's arguments, nor either side of one operator: their order there is the compiler's own, and the
+// native build and WebAssembly flew different tries. Where there were, they are drawn one at a time (a9 before a1: last argument
+// first, as the native build drew them, so that its tries are the ones it always flew).
 struct Dice {
     unsigned long long x;
     explicit Dice(int run) : x(0x9E3779B97F4A7C15ull * (unsigned long long)(run + 1)) { for (int i = 0; i < 8; ++i) u(); }
@@ -116,7 +119,7 @@ void placeAt(V3 p, V3 u, Dice& d) {
     s.v = oc::ringVel(t) + u;
     const V3 n = d.way(), m = oc::unit(oc::cross(n, d.way()));
     s.q = oc::fromAxes(n, m, oc::cross(n, m));
-    s.w = d.way() * d.r(0, 0.3);
+    { const double rate = d.r(0, 0.3); s.w = d.way() * rate; }
     s.nozzle = s.nozzleCmd = d.u() < 0.5 ? 0 : d.r(0, oc::PI / 2);
     s.thr = d.r(0, 0.5);
     s.gear = 0;
@@ -135,17 +138,19 @@ bool begin(Place where, int world, Dice& d) {
         if (where == BAND) {
             const int kind = (int)(d.u() * 4);
             const double deg = world == OC_WORLD_OPEN ? d.r(0, 360) : d.r(24, 36), slow = world == OC_WORLD_OPEN ? 1 : 0.4;
-            if (kind == 0) placeOver(deg, d.r(-300, 300), d.r(15, 45), -d.r(80, 120) * slow, 0, 0, oc::PI, 4, 0);
-            else if (kind == 1) placeOver(deg, d.r(-350, 350), d.r(5, 60), 0, 0, 0, d.r(0, 2 * oc::PI), 0, 90);
-            else if (kind == 2) placeOver(deg, d.r(-300, 300), d.r(30, 250), -d.r(0, 100) * slow, 0, d.r(-10, 10), oc::PI, d.r(-10, 20), d.r(0, 90));
-            else placeOver(deg, d.r(-400, 400), d.r(60, 350), -d.r(0, 220) * slow, d.r(-15, 15), d.r(-20, 20), d.r(0, 6.28), d.r(-60, 60), d.r(0, 90));
-        } else if (where == HUB) placeAt(ax * d.r(-900, 900) + out * d.r(0, 700), d.way() * d.r(0, 25), d);
-        else if (where == WHEEL) placeAt(ax * d.r(-300, 300) + out * d.r(500, 4500), d.way() * d.r(0, 120), d);
+            if (kind == 0) { const auto a4 = -d.r(80, 120) * slow; const auto a3 = d.r(15, 45); const auto a2 = d.r(-300, 300); placeOver(deg, a2, a3, a4, 0, 0, oc::PI, 4, 0); }
+            else if (kind == 1) { const auto a7 = d.r(0, 2 * oc::PI); const auto a3 = d.r(5, 60); const auto a2 = d.r(-350, 350); placeOver(deg, a2, a3, 0, 0, 0, a7, 0, 90); }
+            else if (kind == 2) { const auto a9 = d.r(0, 90); const auto a8 = d.r(-10, 20); const auto a6 = d.r(-10, 10); const auto a4 = -d.r(0, 100) * slow; const auto a3 = d.r(30, 250); const auto a2 = d.r(-300, 300); placeOver(deg, a2, a3, a4, 0, a6, oc::PI, a8, a9); }
+            else { const auto a9 = d.r(0, 90); const auto a8 = d.r(-60, 60); const auto a7 = d.r(0, 6.28); const auto a6 = d.r(-20, 20); const auto a5 = d.r(-15, 15); const auto a4 = -d.r(0, 220) * slow; const auto a3 = d.r(60, 350); const auto a2 = d.r(-400, 400); placeOver(deg, a2, a3, a4, a5, a6, a7, a8, a9); }
+        } else if (where == HUB) { const double fast = d.r(0, 25); const V3 going = d.way() * fast; const double far = d.r(0, 700), along = d.r(-900, 900); placeAt(ax * along + out * far, going, d); }
+        else if (where == WHEEL) { const double fast = d.r(0, 120); const V3 going = d.way() * fast; const double far = d.r(500, 4500), along = d.r(-300, 300); placeAt(ax * along + out * far, going, d); }
         else if (where == AFAR) {
-            const V3 p = d.way() * d.r(9000, 60000);
-            placeAt(p, oc::unit(ax * d.r(-600, 600) + out * d.r(0, 5200) - p) * d.r(50, 1500), d);
+            const double away = d.r(9000, 60000);
+            const V3 p = d.way() * away;
+            const double fast = d.r(50, 1500), far = d.r(0, 5200), along = d.r(-600, 600);
+            placeAt(p, oc::unit(ax * along + out * far - p) * fast, d);
         } else {
-            placeOver(30 + d.r(-6, 6), d.r(-100, 100), 2.95, 0, 0, 0, d.r(0, 6.28), 0, 0);
+            { const auto a7 = d.r(0, 6.28); const auto a2 = d.r(-100, 100); const auto a1 = 30 + d.r(-6, 6); placeOver(a1, a2, 2.95, 0, 0, 0, a7, 0, 0); }
             oc::g.thr = 0;
             oc::g.gear = 1;
             oc_controls(0, 0, 0, 0, 0, 0, 0, 1, 1);
@@ -633,8 +638,9 @@ void aReviewersFive() {
         Dice d(7000 + 3 * run);
         fresh(OC_WORLD_OPEN, 0);
         oc_guard(1);
-        placeAt(d.way() * d.r(5600, 9000), {0, 0, 0}, d);
-        const V3 at = d.way() * d.r(0, 4000);
+        { const double away = d.r(5600, 9000); placeAt(d.way() * away, {0, 0, 0}, d); }
+        const double off = d.r(0, 4000);
+        const V3 at = d.way() * off;
         for (int i = 0; i < 50 * 600 && get(OC_CRASHED) == 0; ++i) {
             const V3 b = oc::irot(oc::g.q, oc::unit(at - (oc::g.r - oc::ringPos(oc::timeOf(oc::g)))));
             const auto way = [](double v) { return v > 0.3 ? 1.0 : v < -0.3 ? -1.0 : 0.0; };

@@ -47,6 +47,9 @@ using oc::V3;
 const double LAT = 32.91569901, LON = -97.02600098, HDG = 180.3;
 const int FIRST[] = {0, 74, 110}, COUNT[] = {74, 36, 26};   // Dallas, Fort Worth, Las Colinas
 
+// Never two draws among one call's arguments, nor either side of one operator: their order there is the compiler's own, and the
+// native build and WebAssembly flew different tries. Where there were, they are drawn one at a time (a9 before a1: last argument
+// first, as the native build drew them, so that its tries are the ones it always flew).
 struct Dice {
     unsigned long long a;
     explicit Dice(unsigned long long n) : a(n * 0x9E3779B97F4A7C15ull + 1) {}
@@ -304,7 +307,7 @@ void thrownAboutAmongThem() {
             Dice d(700 + i);
             fresh();
             const double* t = tower(FIRST[i % 3] + (int)(d.u() * COUNT[i % 3]));
-            putAt(t, d(-600, 900), d(-300, 300), d(60, 330), d(80, 330), d(0, 2 * oc::PI), d(2000, 30000));
+            { const auto a7 = d(2000, 30000); const auto a6 = d(0, 2 * oc::PI); const auto a5 = d(80, 330); const auto a4 = d(60, 330); const auto a3 = d(-300, 300); const auto a2 = d(-600, 900); putAt(t, a2, a3, a4, a5, a6, a7); }
             if (i % 4 == 0) oc_tv(1);
             if (!canBeSaved()) continue;
             oc_guard(on);
@@ -323,7 +326,7 @@ void slowlyAmongThem() {
         Dice d(900 + i);
         fresh();
         const double* t = tower(FIRST[i % 3] + (int)(d.u() * COUNT[i % 3]));
-        putAt(t, d(0, 200), d(-200, 200), top(t) + d(40, 90), d(5, 70), d(0, 2 * oc::PI), d(2000, 30000));
+        { const auto a7 = d(2000, 30000); const auto a6 = d(0, 2 * oc::PI); const auto a5 = d(5, 70); const auto a4 = top(t) + d(40, 90); const auto a3 = d(-200, 200); const auto a2 = d(0, 200); putAt(t, a2, a3, a4, a5, a6, a7); }
         oc_tv(1);
         if (!canBeSaved()) continue;
         oc_guard(1);
@@ -344,7 +347,7 @@ void whatItPromises() {
         fresh();
         const double* t = tower(FIRST[i % 3] + (int)(d.u() * COUNT[i % 3]));
         const double course = d(0, 2 * oc::PI), away = d(60, 900), aside = d(-60, 60);
-        put(t[0] - std::sin(course) * away + std::cos(course) * aside, t[1] - std::cos(course) * away - std::sin(course) * aside, d(40, 230), d(70, 330), course, d(-0.3, 0.3), d(-1.2, 1.2), d(3000, 30000));
+        { const auto a8 = d(3000, 30000); const auto a7 = d(-1.2, 1.2); const auto a6 = d(-0.3, 0.3); const auto a4 = d(70, 330); const auto a3 = d(40, 230); put(t[0] - std::sin(course) * away + std::cos(course) * aside, t[1] - std::cos(course) * away - std::sin(course) * aside, a3, a4, course, a6, a7, a8); }
         State& s = oc::g;
         double ground;
         if (clear(s, &ground) < 5) continue;
@@ -407,7 +410,7 @@ void overTheTreetops() {
         for (int i = 0; i < 12; ++i) {
             Dice d(40 + i);
             fresh();
-            put(field ? d(-1500, 500) : d(5500, 7500), field ? d(1500, 3000) : d(8000, 16000), d(60, 200), d(90, 160), oc::PI, 0, 0, d(3000, 30000));
+            { const auto a8 = d(3000, 30000); const auto a4 = d(90, 160); const auto a3 = d(60, 200); const auto a2 = field ? d(1500, 3000) : d(8000, 16000); const auto a1 = field ? d(-1500, 500) : d(5500, 7500); put(a1, a2, a3, a4, oc::PI, 0, 0, a8); }
             oc_guard(1);
             fly(f, field ? 25 : 40, [&](double) { oc::hands.pitch = -1; oc::hands.throttle = 0.6; });
         }
@@ -434,7 +437,7 @@ void norIntoAHill() {
             fresh();
             oc_ground_by(hills, nullptr, 1900);
             const double x = d(-60000, -8000), y = d(22000, 60000);
-            put(x, y, hills(LAT + y / 111195, LON + x / 93345, nullptr) + d(150, 600), d(80, 400), d(0, 2 * oc::PI), 0, 0, d(3000, 30000));
+            { const auto a8 = d(3000, 30000); const auto a5 = d(0, 2 * oc::PI); const auto a4 = d(80, 400); const auto a3 = hills(LAT + y / 111195, LON + x / 93345, nullptr) + d(150, 600); put(x, y, a3, a4, a5, 0, 0, a8); }
             if (i % 5 == 0) oc_tv(1);
             if (!canBeSaved()) continue;
             oc_guard(on);

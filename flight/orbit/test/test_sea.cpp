@@ -57,6 +57,9 @@ using oc::V3;
 
 const double LAT = 32.91569901, LON = -97.02600098, HDG = 180.3;
 
+// Never two draws among one call's arguments, nor either side of one operator: their order there is the compiler's own, and the
+// native build and WebAssembly flew different tries. Where there were, they are drawn one at a time (a9 before a1: last argument
+// first, as the native build drew them, so that its tries are the ones it always flew).
 struct Dice {
     unsigned long long a;
     explicit Dice(unsigned long long n) : a(n * 0x9E3779B97F4A7C15ull + 1) {}
@@ -333,7 +336,7 @@ void thrownAboutOverIt() {
         Tally f;
         for (int i = 0; i < (on ? 160 : 30); ++i) {
             Dice d(4000 + i);
-            put(d(-60000, 60000), d(-60000, 30000), d(40, 260), d(70, 340), d(0, 2 * oc::PI), 0, d(-1, 1), d(5000, 30000), d(1000, 70000));
+            { const auto a9 = d(1000, 70000); const auto a8 = d(5000, 30000); const auto a7 = d(-1, 1); const auto a5 = d(0, 2 * oc::PI); const auto a4 = d(70, 340); const auto a3 = d(40, 260); const auto a2 = d(-60000, 30000); const auto a1 = d(-60000, 60000); put(a1, a2, a3, a4, a5, 0, a7, a8, a9); }
             if (i % 4 == 0) oc_tv(1);
             oc_guard(on);
             Child child;
@@ -351,7 +354,7 @@ void heldDownAtIt() {   // the stick forward for two minutes, wheels up and whee
     Tally f;
     for (int i = 0; i < 16; ++i) {
         Dice d(80 + i);
-        put(d(-60000, 60000), d(-60000, 30000), d(60, 400), d(90, 300), d(0, 2 * oc::PI), 0, 0, 24000, d(1000, 70000));
+        { const auto a9 = d(1000, 70000); const auto a5 = d(0, 2 * oc::PI); const auto a4 = d(90, 300); const auto a3 = d(60, 400); const auto a2 = d(-60000, 30000); const auto a1 = d(-60000, 60000); put(a1, a2, a3, a4, a5, 0, 0, 24000, a9); }
         oc::g.gear = oc::hands.gearDown = i % 2;
         oc_guard(1);
         const double lever = i % 3 == 0 ? 1 : i % 3 == 1 ? 0.45 : 0.1;
@@ -369,7 +372,7 @@ void heldDownAtIt() {   // the stick forward for two minutes, wheels up and whee
     for (int i = 0; i < 12; ++i) {
         Dice d(300 + i);
         const double sinks = d(0.8, 3.5), speed = d(72, 100), from = d(15, 40);
-        put(d(-60000, 60000), d(-60000, 30000), from, speed, d(0, 2 * oc::PI), 0, 0, 6000, d(1000, 70000));
+        { const auto a9 = d(1000, 70000); const auto a5 = d(0, 2 * oc::PI); const auto a2 = d(-60000, 30000); const auto a1 = d(-60000, 60000); put(a1, a2, from, speed, a5, 0, 0, 6000, a9); }
         oc::g.gear = oc::hands.gearDown = 1;
         oc_guard(1);
         fly(g, 45, [&](double at) { level(from - sinks * at, speed); });
@@ -385,7 +388,7 @@ void lowOverItIsThePilots() {
     for (int i = 0; i < 18; ++i) {
         Dice d(600 + i);
         const double h = 10 + i % 3, speed = 130 + 25.0 * (i % 7);
-        put(d(-60000, 60000), d(-60000, 30000), h, speed, d(0, 2 * oc::PI), 0, 0, 12000, d(1000, 70000));
+        { const auto a9 = d(1000, 70000); const auto a5 = d(0, 2 * oc::PI); const auto a2 = d(-60000, 30000); const auto a1 = d(-60000, 60000); put(a1, a2, h, speed, a5, 0, 0, 12000, a9); }
         oc_guard(1);
         fly(f, 40, [&](double) { level(h, speed); mean += oc_out()[OC_ALT]; });
     }
