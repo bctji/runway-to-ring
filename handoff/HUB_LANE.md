@@ -101,21 +101,26 @@ The hub's barrel is `cylinder({ r: RING.hub, y0: -HUB_PORT_M, y1: HUB_PORT_M })`
 
 ## Where it stands, and what is next
 
-Done and handed back: the wells and the sky through them; the hall and its people; the lift's car and the board over its door.
+The lane ended on 25 December at 08:30 UTC, at the integrating session's word. Everything is whole and handed back; nothing is
+half done. Done: the wells and the sky through them; the hall, its people, its dial, its port board; the wells' polished
+lining; the lift's car (glass door, pane in the floor, the column of one's weight) and the board over its door; the line
+to the glass; the roofed world looked at; nothing outside drawn without a well in view.
 
-Next, best first:
+Asked for and not begun, best first:
 
-1. **Arriving, the wells are at the picture's sides**, and seen so low over their glass that they show their lining. A
-   blue line now leads from the hatch's way onto the first well's glass, somebody points to it, and the words on coming
-   aboard say so; but the first look is still at the hall, not out of it. The overhead wells do show the far side of the
-   wheel, 60 degrees and more above the level: a first look that tilts up to them for a moment (as the ladder's look does
-   on the pad, and not for whoever asks for less motion) would be the next thing to try.
-2. **The hub from outside**: the twelve mouths in the barrel (`ring.js`, when the scenery lane's commits have settled),
-   lit from inside, so that the craft sees the hall it is about to dock at.
-3. **Things one walks through**: the desk, the lockers and the rails could go to the core as boxes of the hub's zone
-   (`walk.cpp`'s plan), with a test each; the people as the land's are.
-4. **The way from the port to the hatch** (350 m of the hub's inside): a transit tube with the craft's nose in its far end
-   would let the walker see what they flew.
-5. The hall by ear: `sound-rooms.js` has the lobby as a drum of 5.7 million m3; the wells and the people change nothing there yet.
-6. The view leans a quarter of the way to the felt up (the walk's own rule): in the first seconds of a ride, at 0.03 g,
-   that is 25 degrees of tilt. It reads as a fault through a glass door; it may want easing by weight.
+1. **The ride's first seconds lean 25 degrees.** The walk leans the view a quarter of the way to the felt up (`walk-view.js`,
+   `LEAN`, `viewNow`): right on a floor, wrong in a car one stands in holding a rail, and through the glass door it reads
+   as a fault. Proposed: while `where` is the lift and the car moves, no lean at all (the rider holds the rail and the
+   car's own frame is what the eye keeps); the sideways push is still said in the lines and shown by the column.
+2. **The column shows standing weight, not the car's easing and braking** (0.501 against 0.524 felt). Either say so on its
+   plate ("standing weight"), or drive it from the walk's felt (`o.g`) for the car one rides and from the rim's speed squared over r for the rest.
+3. **The dial's countries against the land's own plan**: the test holds its Sun's side and its handedness; `reachAt(s)` of
+   `ring-land.js` at four places round would hold its countries to what is painted (a few lines in `walk-hub.test.mjs`:
+   `dialAt(...dialPlace(s / 5000)).reach === reachAt(s)`). Until then the shader's own arithmetic is by eye.
+4. **Stills of the ride at low and in a phone's shape; the hall on a phone** (the page test runs low at 390 by 664 and passes;
+   nobody has looked at those pictures).
+5. **The hub from outside**: the twelve mouths, above.
+6. **Things one walks through** (desk, lockers, rails): boxes of the hub's zone in `walk.cpp`'s plan, a test each.
+7. `speed-page.test.mjs` has not been run since the dial, the lining and the board went in; the hall's own "nobody waits"
+   case has, and passes.
+8. Not rebased onto d9e5ac50: the patch is on bf7e3426, and its merges have been clean.
