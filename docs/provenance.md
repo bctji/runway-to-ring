@@ -498,10 +498,11 @@ nobody's: no height map, no picture and no mesh of a real place or of anyone els
 |---|---|---|
 | J. Braun and S. D. Willett, "A very efficient O(n), implicit and parallel method to solve the stream power equation governing fluvial incision and landscape evolution", *Geomorphology* 180–181 (2013), 170–179 | the paper's method | wearing land down by its rivers: the height of each place solved from the place its water goes to, from the mouths upward, in steps as long as one likes. No code of theirs was read |
 | R. Barnes, C. Lehman and D. Mulla, "Priority-flood: an optimal depression-filling and watershed-labeling algorithm for digital elevation models", *Computers & Geosciences* 62 (2014), 117–127 | the paper's method | water led out of every hollow over its lowest sill, by a queue of places from the lowest up |
-| P.-E. Danielsson, "Euclidean distance mapping", *Computer Graphics and Image Processing* 14 (1980), 227–248 | the paper's method | what of a line is nearest to every place of a map, passed on from neighbour to neighbour |
 | J. Duda, "Asymmetric numeral systems" (2009), arXiv:0902.0271 | the paper's method, given to the public domain by its author | packing the heights' small numbers by how often each comes |
 | E. Catmull and R. Rom (1974); F. N. Fritsch and R. E. Carlson, "Monotone piecewise cubic interpolation", *SIAM Journal on Numerical Analysis* 17 (1980), 238–246 | textbook | the curve between the table's places; and the river's height along the Way, which never rises on the way down |
 | F. Strugar, "Continuous distance-dependent level of detail for rendering heightmaps" (2009) | the paper's idea | a quadtree of squares, each larger the further off, its corners coming down onto the next coarser square's edges before that takes over. The shader is ours |
+| Clay John and Rune Skovbo Johansen, their "erosion" noise for terrain (published as shaders and in talks and posts, from 2018 on) | the idea alone; none of their code was read or taken | gullies as stripes laid along the fall line, one patch blended into the next, each finer lot along the slope the coarser have left, so that they branch. The sums, the numbers and the ledges are ours |
+| M. S. Mikkelsen, "Bump mapping unparametrized surfaces on the GPU" (2010) | the paper's method | a rock face's own lean added to the ground's as a slope along it, and not as a turned frame |
 | this project | — | the plan of the valleys, the peaks, every number of the rock and the rain, the walls, the net, and every tone |
 
 #### The map and the sound

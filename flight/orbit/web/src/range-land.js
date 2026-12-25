@@ -4,7 +4,7 @@
 
 import { RE, siteAxes } from './frames.js';
 
-export const RANGE = { lat: 37.5, lon: -105.5, half: 32768, out: 31000, net: 4, tile: 32, table: 2048, cell: 32, top: 3600, units: 8 };   // orbit_range.h's and range_plan.h's; a test reads the headers
+export const RANGE = { lat: 37.5, lon: -105.5, half: 32768, out: 31000, net: 4, tile: 32, table: 2048, cell: 32, top: 3600, units: 8, told: 3, wide: 16 };   // orbit_range.h's and range_plan.h's; a test reads the headers
 export const WAY = ['x', 'y', 'z', 'floor', 'rim', 'along', 'hx', 'hy'];
 
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
@@ -32,17 +32,29 @@ export function mapFrom(lat0, lon0) {
 export class RangeLand {
   constructor(core) {
     this.m = core.m;
-    for (const f of ['_oc_range_table', '_oc_range_tile', '_oc_range_way_out', '_oc_range_height']) if (typeof this.m[f] !== 'function') throw new Error(`the flight core has no ${f}: rebuild it`);
+    for (const f of ['_oc_range_table', '_oc_range_tile', '_oc_range_wide', '_oc_range_wet', '_oc_range_way_out', '_oc_range_built_out', '_oc_range_height']) if (typeof this.m[f] !== 'function') throw new Error(`the flight core has no ${f}: rebuild it`);
     const n = RANGE.table;
     this.table = new Int16Array(this.m.HEAPF64.buffer, this.m._oc_range_table(), n * n).slice();   // its own copy: the graphics card is sent it whole
+    this.wet = new Int8Array(this.m.HEAPF64.buffer, this.m._oc_range_wet(), n * n).slice();   // m within water, or under nought how far from it
     const at = this.m._oc_range_way_out() / 8, len = this.m._oc_range_way_out_len(), H = this.m.HEAPF64;
     if (len % WAY.length) throw new Error('the core and the page do not tell the Way alike: rebuild one of them');
     this.way = Array.from({ length: len / WAY.length }, (_, i) => Object.fromEntries(WAY.map((k, j) => [k, H[at + i * WAY.length + j]])));
-    this.pyramid();
   }
 
-  /** The corners of one piece of the net, 33 a side, two numbers each: the ground, and the ground without what is finer than the table. */
-  tile(i, j) { return new Float32Array(this.m.HEAPF64.buffer, this.m._oc_range_tile(i, j), (RANGE.tile + 1) ** 2 * 2); }
+  /** The land read from the core and made ready, a few milliseconds of it between one yield and the next; and what comes of it. */
+  static* make(core) {
+    while (typeof core.m._oc_range_ready === 'function' && !core.m._oc_range_ready()) yield;
+    const land = new RangeLand(core);
+    yield;
+    yield* land.pyramid();
+    return land;
+  }
+
+  /** The corners of one piece of the net, 33 a side, three numbers each: the ground, the ground as the wide net has it, and m within water. */
+  tile(i, j) { return new Float32Array(this.m.HEAPF64.buffer, this.m._oc_range_tile(i, j), (RANGE.tile + 1) ** 2 * RANGE.told); }
+
+  /** And of one piece of the wide net, its corners four times as far apart. */
+  tileWide(i, j) { return new Float32Array(this.m.HEAPF64.buffer, this.m._oc_range_wide(i, j), (RANGE.tile + 1) ** 2 * RANGE.told); }
 
   /** The table's height at a place of the map, m, between its places in a straight line: for whatever wants no more than that. */
   rough(x, y) {
@@ -52,41 +64,56 @@ export class RangeLand {
     return ((a[k] * (1 - s) + a[k + 1] * s) * (1 - t) + (a[k + n] * (1 - s) + a[k + n + 1] * s) * t) / RANGE.units;
   }
 
-  /** The very ground at a latitude and a longitude, m: the core's own answer. */
+  /** The very ground at a latitude and a longitude, m: the core's own answer; and at a place of the map. */
   height(lat, lon) { return this.m._oc_range_height(lat, lon); }
+  ground(x, y) {
+    const z = Math.sqrt(RE * RE - x * x - y * y), q = [0, 1, 2].map((i) => (here.east[i] * x + here.north[i] * y + here.up[i] * z) / RE);
+    return this.height((Math.asin(q[2]) * 180) / Math.PI, (Math.atan2(q[1], q[0]) * 180) / Math.PI);
+  }
 
-  // The least and the most the ground is in every square of the tree: level 0 is 4 cells of the table a side, 128 m, each next one twice that.
-  pyramid() {
+  // The least and the most the ground is in every square of the tree: level 0 is 4 cells of the table a side, 128 m, each next one twice that. And which of
+  // them have water in them, or its edge.
+  * pyramid() {
     const n = RANGE.table, a = this.table;
     this.low = [];
     this.high = [];
+    this.wets = [];
     for (let level = 0, m = n / 4; m >= 1; level++, m /= 2) {
-      const lo = new Int16Array(m * m), hi = new Int16Array(m * m);
-      for (let j = 0; j < m; j++) for (let i = 0; i < m; i++) {
-        let l = 32767, h = 0;
-        if (level === 0) {
-          for (let q = j * 4; q <= Math.min(n - 1, j * 4 + 4); q++) for (let p = i * 4, k = q * n + p; p <= Math.min(n - 1, i * 4 + 4); p++, k++) { const v = a[k]; if (v < l) l = v; if (v > h) h = v; }
-        } else {
-          const L = this.low[level - 1], M = this.high[level - 1], w = 2 * m;
-          for (const k of [2 * j * w + 2 * i, 2 * j * w + 2 * i + 1, (2 * j + 1) * w + 2 * i, (2 * j + 1) * w + 2 * i + 1]) { if (L[k] < l) l = L[k]; if (M[k] > h) h = M[k]; }
+      const lo = new Int16Array(m * m), hi = new Int16Array(m * m), wet = new Uint8Array(m * m);
+      for (let j = 0; j < m; j++) {
+        for (let i = 0; i < m; i++) {
+          let l = 32767, h = 0, w = 0, dry = 0;
+          if (level === 0) {
+            for (let q = j * 4; q <= Math.min(n - 1, j * 4 + 4); q++) for (let p = i * 4, k = q * n + p; p <= Math.min(n - 1, i * 4 + 4); p++, k++) { const v = a[k]; if (v < l) l = v; if (v > h) h = v; if (this.wet[k] > -45) w = 1; if (this.wet[k] < 3) dry = 1; }
+          } else {
+            const L = this.low[level - 1], M = this.high[level - 1], W = this.wets[level - 1], c = 2 * m;
+            for (const k of [2 * j * c + 2 * i, 2 * j * c + 2 * i + 1, (2 * j + 1) * c + 2 * i, (2 * j + 1) * c + 2 * i + 1]) { if (L[k] < l) l = L[k]; if (M[k] > h) h = M[k]; w |= W[k] & 1; dry |= W[k] === 3 ? 0 : 1; }
+          }
+          lo[j * m + i] = l;
+          hi[j * m + i] = h;
+          wet[j * m + i] = w && !dry ? 3 : w;
         }
-        lo[j * m + i] = l;
-        hi[j * m + i] = h;
+        if (j % 24 === 23) yield;
       }
       this.low.push(lo);
       this.high.push(hi);
+      this.wets.push(wet);
     }
     this.levels = this.low.length;
   }
+
+  /** Whether a square of the tree, its south-west corner at a place, has any water in it or beside it: 0 none, 1 some, 3 nothing else. */
+  watered(x, y, level) { const m = RANGE.table / 4 / 2 ** level, size = sizeOf(level); return this.wets[level][Math.round((y + RANGE.half) / size) * m + Math.round((x + RANGE.half) / size)]; }
 }
 
 export const SQUARES = 32;              // to a side of every piece drawn, whatever its size
-export const FINE = 3;                  // the levels under this one are drawn from the net's own corners, those from it on from the table
+export const FINE = 3;                  // the levels under this one are drawn from the net's own corners,
+export const WIDE = 5;                  // those under this from the wide net's, and those from it on from the table
 export const sizeOf = (level) => SQUARES * RANGE.net * 2 ** level;   // m
 
 /**
  * What to draw from an eye at (x, y, h) of the map: the squares of a quadtree, each as fine as its nearness asks. near: a square is cut in four
- * while it is nearer than so many times its size. fine(level, i, j): whether the net's corners there are at hand. seen(x, y, size, low, high): whether
+ * while it is nearer than so many times its size. fine(level, i, j): whether the corners a piece wants are at hand, the net's or the wide net's. seen(x, y, size, low, high): whether
  * the view has any of it. into(x, y, level, nearest, low, high) takes each.
  */
 export function choose(land, eye, near, fine, seen, into) {
@@ -97,7 +124,7 @@ export function choose(land, eye, near, fine, seen, into) {
     if (!seen(x, y, size, low, high)) return;
     const dx = Math.max(x - eye[0], 0, eye[0] - x - size), dy = Math.max(y - eye[1], 0, eye[1] - y - size), dz = Math.max(low - eye[2], 0, eye[2] - high);
     const off = Math.sqrt(dx * dx + dy * dy + dz * dz);
-    if (level > 0 && off < near * size && (level > FINE || fine(level - 1, i, j))) {
+    if (level > 0 && off < near * size && (level > WIDE || fine(level - 1, i, j))) {
       for (const [a, b] of [[0, 0], [1, 0], [0, 1], [1, 1]]) visit(level - 1, 2 * i + a, 2 * j + b);
       return;
     }

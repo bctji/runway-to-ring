@@ -23,10 +23,14 @@
 // components take the horizontal scale and intensity, the vertical the vertical. Sampled along any straight
 // path the field has von Karman's longitudinal spectrum along the path and the transverse across it.
 //
+// Among the mountains of the Range (range.h) the mean wind goes up the slopes that face it and down behind the ridges, faster over a crest and slower in a
+// valley, and the gusts are the stronger where it tumbles down.
+//
 // Every number not named for a source above is this sketch's. MIT.
 
 #include "internal.h"
 #include "orbit_wind.h"
+#include "range.h"
 
 #include <cmath>
 #include <cstdint>
@@ -249,7 +253,7 @@ V3 gusts(const Day& D, V3 p, V3 up, double h, double w20, double t) {
 V3 toEarth(V3 x, double t) { const double th = WE * t, c = std::cos(th), s = std::sin(th); return {c * x.x + s * x.y, -s * x.x + c * x.y, x.z}; }
 V3 fromEarth(V3 x, double t) { const double th = WE * t, c = std::cos(th), s = std::sin(th); return {c * x.x - s * x.y, s * x.x + c * x.y, x.z}; }
 
-struct Parts { V3 east, north, up; EN mean; V3 gust; };   // the local axes and the two parts at strength 1, Earth-fixed
+struct Parts { V3 east, north, up; EN mean; V3 gust; double rises = 0; };   // the local axes and the two parts at strength 1, Earth-fixed; rises: the mean wind's own way up, which it has among mountains (range.h)
 
 Parts parts(const Day& D, V3 p, double t) {
     Parts o;
@@ -264,6 +268,8 @@ Parts parts(const Day& D, V3 p, double t) {
     const double lat = std::asin(clampd(o.up.z, -1, 1)), lon = std::atan2(p.y, p.x);
     o.mean = meanWind(D, h, lat, lon, t);
     if (h < OC_WIND_GUST_TOP_M) o.gust = gusts(D, p, o.up, h, D.w20 * wanderFactor(D, lon, t), t);
+    double rough = 1;
+    if (rangeWind(p, &o.mean.e, &o.mean.n, &o.rises, &rough)) o.gust = o.gust * rough;
     return o;
 }
 
@@ -273,7 +279,7 @@ V3 windAt(const WindState& w, V3 r, double t) {
     if (!(w.strength > 0)) return {0, 0, 0};
     ++windCalls;
     const Parts q = parts(dayOf(w.seed), toEarth(r, t), t);
-    const V3 earth = (q.east * q.mean.e + q.north * q.mean.n + q.gust) * w.strength;
+    const V3 earth = (q.east * q.mean.e + q.north * q.mean.n + q.up * q.rises + q.gust) * w.strength;
     return fromEarth(earth, t);
 }
 
@@ -297,7 +303,7 @@ void windWriteOut(const State& s) {
     const double t = timeOf(s);
     const Parts q = parts(dayOf(w.seed), toEarth(s.r, t), t);
     const V3 gust = q.gust * w.strength;
-    const double e = q.mean.e * w.strength + dot(gust, q.east), n = q.mean.n * w.strength + dot(gust, q.north), u = dot(gust, q.up);
+    const double e = q.mean.e * w.strength + dot(gust, q.east), n = q.mean.n * w.strength + dot(gust, q.north), u = dot(gust, q.up) + q.rises * w.strength;
     out[OC_WIND_E] = e;
     out[OC_WIND_N] = n;
     out[OC_WIND_U] = u;
@@ -305,7 +311,7 @@ void windWriteOut(const State& s) {
     out[OC_WIND_FROM_DEG] = std::hypot(e, n) > 0 ? std::fmod(std::atan2(-e, -n) * R2D + 360.0, 360.0) : 0;
     out[OC_WIND_GUST_E] = dot(gust, q.east);
     out[OC_WIND_GUST_N] = dot(gust, q.north);
-    out[OC_WIND_GUST_U] = u;
+    out[OC_WIND_GUST_U] = dot(gust, q.up);
     // against the track over the ground, or the nose's heading when the craft is not moving over it
     const V3 vg = toEarth(s.v - cross(V3{0, 0, WE}, s.r), t);
     double te = dot(vg, q.east), tn = dot(vg, q.north);
@@ -353,6 +359,7 @@ void oc_wind_at(double lat_deg, double lon_deg, double alt_m, double t, double* 
     const Parts q = parts(dayOf(w.seed), p, t);
     mean3[0] = q.mean.e * w.strength;
     mean3[1] = q.mean.n * w.strength;
+    mean3[2] = q.rises * w.strength;
     gust3[0] = dot(q.gust, q.east) * w.strength;
     gust3[1] = dot(q.gust, q.north) * w.strength;
     gust3[2] = dot(q.gust, q.up) * w.strength;

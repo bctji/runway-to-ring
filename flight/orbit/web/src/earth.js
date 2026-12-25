@@ -841,7 +841,7 @@ export class Earth {
     this.night.update(camera, viewportHeight, this.ratio, this.time, [earthCentre[0], earthCentre[1] + RE, earthCentre[2]], alt, sun[1]);
     this.standing.update(-earthCentre[0], earthCentre[2], alt);
     this.country.look(-earthCentre[0], earthCentre[2], alt, [u.uSun.value.x, -u.uSun.value.z, u.uSun.value.y]);   // the start frame's east and north of the eye
-    u.uGain.value = this.gain = moonlit > 0 ? 1 : exposure(airTables(), alt, up, sun, u.uCamFwd.value.toArray());
+    u.uGain.value = this.gain = (moonlit > 0 ? 1 : exposure(airTables(), alt, up, sun, u.uCamFwd.value.toArray())) * (this.adapt || 1);   // adapt: an eye down between walls opens (range.js)
   }
 
   // Bytes the textures hold, for the page's report (with their mipmaps, a third more).

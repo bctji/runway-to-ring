@@ -20,7 +20,7 @@ endif()
 # may have to be put back: on 2026-12-23 what the page flies went 52 KB deep, measured, and two tests' own copies went over.
 if(EMSCRIPTEN)
   add_link_options(-sSTACK_SIZE=1048576 -sSTACK_OVERFLOW_CHECK=1)   # and it says so, should a megabyte ever not do
-  add_link_options(-sINITIAL_MEMORY=67108864)   # the Range's heights and the pieces of its ground kept near by are 17 MB (core/range.cpp), one over what a program has unless it asks
+  add_link_options(-sINITIAL_MEMORY=67108864)   # the Range's heights, its water and the pieces of its ground kept near by are 18 MB (core/range.cpp), and its making asks for 5 more; a program has 16 unless it asks
 endif()
 
 # The core is every core/*.cpp, for the library and the page's two modules alike: a part is its source there, its header

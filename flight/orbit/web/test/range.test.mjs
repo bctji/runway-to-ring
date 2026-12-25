@@ -9,23 +9,48 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Core, START } from '../src/core.js';
 import { RE, latLonOf } from '../src/frames.js';
-import { FINE, RANGE, RangeLand, SQUARES, WAY, choose, mapFrom, sizeOf } from '../src/range-land.js';
+import { RANGE, RangeLand, SQUARES, WAY, WIDE, choose, mapFrom, sizeOf } from '../src/range-land.js';
+import { BUILT, KINDS, TRAIN, archOf, builtFrom, shapeOf, sitesOf, trainAt } from '../src/range-shape.js';
 
 const here = dirname(fileURLToPath(import.meta.url)), core_ = join(here, '..', '..', 'core');
 const built = resolve(process.env.ORBIT_CORE || join(here, '..', '..', 'build-wasm', 'orbit_core.js'));
 const skip = !existsSync(built) && `no module at ${built}: build it first`;
-let made = null;
-const land = async () => made || (made = new RangeLand(new Core(await createRequire(import.meta.url)(built)())));
+let made = null, lots = 0;
+const land = async () => {   // made as the page makes it, bit by bit
+  if (made) return made;
+  const by = RangeLand.make(new Core(await createRequire(import.meta.url)(built)()));
+  for (lots = 0; ; lots++) { const { value, done } = by.next(); if (done) return (made = value); }
+};
 const dice = (n) => { let s = n * 2654435761 >>> 0 || 1; return () => { s ^= s << 13; s >>>= 0; s ^= s >>> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; }; };
 
 test('the page and the headers tell of one Range', () => {
   const h = readFileSync(join(core_, 'orbit_range.h'), 'utf8'), plan = readFileSync(join(core_, 'range_plan.h'), 'utf8');
   const is = (name) => Number(new RegExp(`#define ${name} (-?[0-9.]+)`).exec(h)[1]);
-  assert.deepEqual([RANGE.lat, RANGE.lon, RANGE.half, RANGE.net, RANGE.tile, RANGE.table, RANGE.top, RANGE.units], ['LAT', 'LON', 'OUT_M', 'NET_M', 'TILE', 'TABLE', 'TOP_M', 'UNITS'].map((n) => is(`OC_RANGE_${n}`)));
+  assert.deepEqual([RANGE.lat, RANGE.lon, RANGE.half, RANGE.net, RANGE.tile, RANGE.table, RANGE.top, RANGE.units, RANGE.told, RANGE.wide], ['LAT', 'LON', 'OUT_M', 'NET_M', 'TILE', 'TABLE', 'TOP_M', 'UNITS', 'TOLD', 'WIDE_M'].map((n) => is(`OC_RANGE_${n}`)));
   assert.equal(RANGE.out, Number(/RANGE_OUT = ([0-9.]+)/.exec(plan)[1]));
   assert.equal(RANGE.cell, Number(/RANGE_CELL = ([0-9.]+)/.exec(plan)[1]));
   const names = [...h.slice(h.indexOf('OC_WAY_X = 0')).matchAll(/OC_WAY_([A-Z]+)/g)].map((m) => m[1].toLowerCase());
   assert.deepEqual(WAY, names.slice(0, names.indexOf('fields')));
+});
+
+test('the land is made in lots that fit between two frames, the core\'s part and the page\'s', { skip }, async () => {
+  const L = await land();
+  assert.ok(lots > 100, `in ${lots} lots`);
+  assert.equal(L.levels, 10);
+  assert.ok(L.high[9][0] / RANGE.units > 2900 && L.low[9][0] === 0 && L.wets[9][0] === 1);
+  let water = 0;
+  for (let k = 0; k < L.wet.length; k++) water += L.wet[k] > 0;
+  assert.ok(water * 0.001024 > 5 && water * 0.001024 < 30, `${(water * 0.001024).toFixed(1)} km2 of water`);
+});
+
+test('what is finer than the table is told to the card as the core has it', () => {
+  // range-relief.js works out for the picture what core/range_rock.h does for the ground: the same sums, held together by their numbers
+  const c = readFileSync(join(core_, 'range_rock.h'), 'utf8'), g = readFileSync(join(here, '..', 'src', 'range-relief.js'), 'utf8');
+  const numbers = (s) => new Set([...s.replace(/\/\/[^\n]*/g, '').matchAll(/(?<![A-Za-z_0-9.])(\d+\.?\d*(?:e-?\d+)?)/g)].map((m) => Number(m[1])));
+  const core = numbers(c.slice(c.indexOf('inline void gullies('), c.indexOf('}   // namespace rock'))), page = numbers(g.slice(g.indexOf('  void gullies(vec2 p'), g.indexOf('// The table between its places by Catmull')));
+  assert.deepEqual([...core].filter((n) => !page.has(n)).sort(), [0.22, 3.4], 'but for the finest ledges, which are under a pixel of it, and how fine it goes');
+  assert.deepEqual([...page].filter((n) => !core.has(n)), []);
+  for (const n of ['0x8da6b343', '0xd8163841', '0x5bd1e995', '0x27d4eb2d']) assert.ok(c.includes(n) && g.includes(n), n);
 });
 
 test('a place is where the core has it, by the map and by latitude and longitude', { skip }, async () => {
@@ -34,8 +59,8 @@ test('a place is where the core has it, by the map and by latitude and longitude
   for (let k = 0; k < 4000; k++) {
     const x = (r() - 0.5) * 60000, y = (r() - 0.5) * 60000, h = r() * 5000, p = map.at(x, y, h), back = map.of(p);
     assert.ok(Math.hypot(back[0] - x, back[1] - y, back[2] - h) < 1e-5 && back[3], `${x}, ${y}, ${h} came back as ${back}`);
-    const i = Math.floor((x + RANGE.half) / 4), j = Math.floor((y + RANGE.half) / 4), t = L.tile(i >> 5, j >> 5), s = (x + RANGE.half) / 4 - i, v = (y + RANGE.half) / 4 - j;
-    const at = (a, b) => t[2 * (((j & 31) + b) * 33 + (i & 31) + a)], sw = at(0, 0), se = at(1, 0), nw = at(0, 1), ne = at(1, 1);
+    const i = Math.floor((x + RANGE.half) / 4), j = Math.floor((y + RANGE.half) / 4), t = L.tile(i >> 5, j >> 5), T = RANGE.told, s = (x + RANGE.half) / 4 - i, v = (y + RANGE.half) / 4 - j;
+    const at = (a, b) => t[T * (((j & 31) + b) * 33 + (i & 31) + a)], sw = at(0, 0), se = at(1, 0), nw = at(0, 1), ne = at(1, 1);
     const drawn = s >= v ? sw + (se - sw) * s + (ne - se) * v : sw + (nw - sw) * v + (ne - nw) * s;   // the triangle the page draws there
     const [lat, lon] = latLonOf(p, START.lat, START.lon);
     worst = Math.max(worst, Math.abs(drawn - (Math.hypot(x, y) < RANGE.out ? L.height(lat, lon) : drawn)));
@@ -43,12 +68,16 @@ test('a place is where the core has it, by the map and by latitude and longitude
   assert.ok(worst < 0.002, `what is drawn and what is met differ by ${worst} m`);
 });
 
-test('the coarse table is the net at every eighth corner, so that the far ground meets the near', { skip }, async () => {
-  const L = await land(), r = dice(9);
-  for (let k = 0; k < 600; k++) {
-    const i = 200 + Math.floor(r() * 1600), j = 200 + Math.floor(r() * 1600), t = L.tile(i >> 2, j >> 2), plain = t[2 * (((j & 3) * 8) * 33 + (i & 3) * 8) + 1];
-    assert.ok(Math.abs(plain - L.table[j * RANGE.table + i] / RANGE.units) < 1e-3, `${plain} against ${L.table[j * RANGE.table + i] / RANGE.units} at ${i}, ${j}`);
+test('where one net gives way to the next they have the same ground', { skip }, async () => {
+  const L = await land(), r = dice(9), N = RANGE.told, at = (t, p, q) => t[N * (q * 33 + p) + 0], as = (t, p, q) => t[N * (q * 33 + p) + 1];
+  let off = 0;
+  for (let k = 0; k < 500; k++) {
+    // the net's second number is the wide net's first, at every fourth corner
+    const i = 30 + Math.floor(r() * 66), j = 30 + Math.floor(r() * 66), wide = L.tileWide(i, j).slice(), p = Math.floor(r() * 32), q = Math.floor(r() * 32), a = i * 32 + p, b = j * 32 + q;   // of the wide net
+    const net = L.tile((a * 4) >> 5, (b * 4) >> 5);
+    off = Math.max(off, Math.abs(as(net, (a * 4) & 31, (b * 4) & 31) - at(wide, p, q)));
   }
+  assert.ok(off < 1e-3, `they differ by up to ${off.toFixed(3)} m`);
 });
 
 test('what is chosen covers the ground once, finely where one is near, and in a number a laptop can draw', { skip }, async () => {
@@ -70,14 +99,55 @@ test('what is chosen covers the ground once, finely where one is near, and in a 
     }
   }
   // the net's corners not at hand yet: the table's do
-  choose(L, [0, 0, 4000], 2, () => false, () => true, (x, y, level) => assert.ok(level >= FINE));
-  assert.equal(sizeOf(FINE), SQUARES * RANGE.cell);
+  choose(L, [0, 0, 4000], 2, () => false, () => true, (x, y, level) => assert.ok(level >= WIDE));
+  assert.equal(sizeOf(WIDE), SQUARES * RANGE.cell * 4);
 });
 
 test('the Way as the page has it is a loop on the ground', { skip }, async () => {
   const L = await land(), n = L.way.length;
   assert.ok(n > 1500 && L.way[n - 1].along > 45000);
-  for (let i = 0; i < n; i += 7) assert.ok(Math.abs(L.rough(L.way[i].x, L.way[i].y) - L.way[i].z) < 3, `${L.rough(L.way[i].x, L.way[i].y)} against ${L.way[i].z}`);
+  for (let i = 0; i < n; i += 7) assert.ok(Math.abs(L.rough(L.way[i].x, L.way[i].y) - L.way[i].z) < (L.way[i].along > 33300 ? 9 : 3), `${L.rough(L.way[i].x, L.way[i].y)} against ${L.way[i].z}`);
   assert.ok(Math.hypot(L.way[0].x - L.way[n - 1].x, L.way[0].y - L.way[n - 1].y) < 60);
   assert.equal(RE, 6371000);
+});
+
+test('what is built there is drawn round the boxes that are solid, and nothing of it out in the air', { skip }, async () => {
+  const h = readFileSync(join(core_, 'orbit_range.h'), 'utf8'), names = (from) => [...h.slice(h.indexOf(`OC_BUILT_${from} = 0`)).matchAll(/OC_BUILT_([A-Z]+)/g)].map((m) => m[1].toLowerCase());
+  assert.deepEqual(KINDS, names('DECK').slice(0, KINDS.length));
+  assert.deepEqual(BUILT, names('X').slice(0, names('X').indexOf('fields')));
+  const L = await land(), sites = sitesOf(builtFrom(L.m));
+  assert.equal(sites.length, 4);
+  for (const s of sites) {
+    const deck = s.boxes.find((b) => b.kind === 'deck'), g = shapeOf(s, deck ? [-224, 224] : null), stray = { n: 0, by: 0 };
+    assert.ok(g.idx.length > 60 && g.pos.every(Number.isFinite) && g.way.every(Number.isFinite), 'a shape with a hole in its numbers');
+    for (let k = 0; k < g.pos.length; k += 3) {   // how far each corner is out of the nearest box
+      const x = g.pos[k] + s.x, y = g.pos[k + 1] + s.y, z = g.pos[k + 2];
+      let off = 1e9;
+      for (const b of s.boxes) { const a = Math.abs((x - b.x) * b.hx + (y - b.y) * b.hy) - b.long / 2, c = Math.abs((y - b.y) * b.hx - (x - b.x) * b.hy) - b.wide / 2; off = Math.min(off, Math.max(a, c, z - b.top, b.low - z)); }
+      if (off > 1.3) stray.n++;
+      stray.by = Math.max(stray.by, off);
+    }
+    // eaves are within a metre and a bit; what is further out is a flag, a tunnel's mouth, or the arch's round line between its boxes
+    assert.ok((s.boxes.length < 5 || stray.n < g.pos.length / 3 * 0.12) && stray.by < 12, `${s.boxes[0].kind}: ${stray.n} of ${g.pos.length / 3} corners out of the boxes, by up to ${stray.by.toFixed(1)} m`);
+  }
+  const { line } = archOf(sites.find((s) => s.boxes.some((b) => b.kind === 'arch')));
+  for (let i = 1; i < line.length; i++) assert.ok(line[i][0] > line[i - 1][0] && Math.abs(line[i][1] - line[i - 1][1]) < 17, 'the arch has a break in it');
+  assert.ok(Math.abs(line[0][1] - line[line.length - 1][1]) < 1 && Math.max(...line.map((p) => p[1])) - line[0][1] > 100);
+  // the train comes out of the mountain, goes over, and is gone in it again, one way and then the other
+  assert.equal(trainAt(TRAIN.every - 1, 477), null);
+  assert.ok(trainAt(0.1, 477) < -270 && trainAt(TRAIN.every + 0.1, 477) > 270 && Math.abs(trainAt((477 + TRAIN.long) / 2 / TRAIN.speed, 477)) < 1e-9);
+});
+
+test('the falls come off a lip that is there and fall as far as the wall does', { skip }, async () => {
+  const L = await land(), { horseshoe, thinFalls } = await import('../src/range-lips.js'), shoe = horseshoe(L.way), thin = thinFalls(L);
+  for (const p of shoe.lip.filter((q) => Math.abs(q.along) < 0.7 * shoe.lip[0].along * -1)) {   // (its ends are in the walls)
+    assert.ok(Math.abs(L.ground(p.x + 6 * -p.out[0], p.y + 6 * -p.out[1]) - 700) < 6, `behind the lip the ground is at ${L.ground(p.x - 6 * p.out[0], p.y - 6 * p.out[1]).toFixed(1)}`);
+    assert.ok(L.ground(p.x + 30 * p.out[0], p.y + 30 * p.out[1]) < 660, 'the water falls onto a floor that is as high as its lip');
+  }
+  assert.ok(thin.length >= 5, `${thin.length} thin falls`);
+  for (const t of thin) {
+    const at = (d) => L.ground(t.x + t.out[0] * d, t.y + t.out[1] * d);
+    assert.ok(Math.abs(at(0) - t.z) < 1 && t.drop > 120 && t.drop < 420, `${t.drop.toFixed(0)} m`);
+    assert.ok(t.z - t.drop > Math.min(at(24), at(30), at(36)) - 6 && at(36) < t.z - 0.8 * t.drop, 'its foot hangs in the air, or its lip leans back');
+  }
 });

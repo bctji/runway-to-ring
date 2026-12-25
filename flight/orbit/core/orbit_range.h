@@ -27,12 +27,24 @@ double oc_range_height(double lat_deg, double lon_deg);
 
 #define OC_RANGE_UNITS 8           /* the coarse table's heights to a metre */
 /* The coarse table: OC_RANGE_TABLE squared heights, OC_RANGE_UNITS to a metre, row by row from the south-west, 32 m apart: what the mountains are
-   without what is finer than that. The first call that needs them unpacks them, some tens of milliseconds. */
+   without what is finer than that. The first call here that needs the mountains makes them from what is packed, a few hundred milliseconds. */
 const short* oc_range_table(void);
+/* A lot of that making, some three milliseconds of it: 1 once all of it is done. For whoever draws, to have it done between frames before anybody comes
+   there. Who never calls it has the same mountains. */
+int oc_range_ready(void);
+
+/* And for the same places how far each is within water, m to the shore (or in the lake something like it), or under nought how far from it; -100 for
+   far, and from there down to -127 where the ground is ice, the lower the nearer the middle of it. */
+const signed char* oc_range_wet(void);
 
 /* The corners of one piece of the net, OC_RANGE_TILE + 1 to a side, row by row from the south-west, for the piece i east and j north of the
-   south-west corner of all: two floats each, m, the ground's height and the same without what is finer than the table. Good until the next call. */
+   south-west corner of all: OC_RANGE_TOLD floats each: the ground's height, m, where there is water the water's; the same with no more than
+   corners OC_RANGE_WIDE_M apart can carry; and how far within water it is, as oc_range_wet has it. Good until the next call. */
+#define OC_RANGE_TOLD 3
 const float* oc_range_tile(int i, int j);
+/* The same for a net with its corners OC_RANGE_WIDE_M apart, for what is seen from further off; its pieces are so many times as wide. */
+#define OC_RANGE_WIDE_M 16.0
+const float* oc_range_wide(int i, int j);
 
 /* The Way, places some 25 m apart in the order it is flown, OC_WAY_FIELDS numbers each; it closes on itself. */
 enum {
@@ -48,6 +60,26 @@ enum {
 };
 const double* oc_range_way_out(void);
 int oc_range_way_out_len(void);
+
+/* What is built there, as boxes that stand upright, solid as the ground is, and kept off by the guard: a bridge over the gorge, high enough to be flown under;
+   a village at the head of the lake, with its church, its landing stage and its boats; a hut at the pass; and a refuge on a ledge of the gorge's wall, to
+   hover beside. What stands on them that is not told here can be flown through: roofs lean in from the box's top, and a train is not there. */
+enum { OC_BUILT_DECK = 0, OC_BUILT_ARCH, OC_BUILT_COLUMN, OC_BUILT_HOUSE, OC_BUILT_BARN, OC_BUILT_CHURCH, OC_BUILT_TOWER, OC_BUILT_SPIRE, OC_BUILT_STAGE, OC_BUILT_BOAT, OC_BUILT_HUT, OC_BUILT_REFUGE };
+/* the boxes, OC_BUILT_FIELDS numbers each */
+enum {
+    OC_BUILT_X = 0,      /* m on the Range's map: its middle */
+    OC_BUILT_Y,
+    OC_BUILT_HX,         /* which way its long side goes, a unit vector there */
+    OC_BUILT_HY,
+    OC_BUILT_LONG,       /* m: its sides */
+    OC_BUILT_WIDE,
+    OC_BUILT_LOW,        /* m over the sphere: its underside, in the ground where it stands on it, */
+    OC_BUILT_TOP,        /* and its top */
+    OC_BUILT_KIND,       /* one of those above */
+    OC_BUILT_FIELDS
+};
+const double* oc_range_built_out(void);
+int oc_range_built_out_len(void);
 
 #ifdef __cplusplus
 }
