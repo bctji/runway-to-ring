@@ -149,6 +149,7 @@ and leaves out what is this Earth's own, the towers, the trees and the Ring, unt
 | `glide` | 12 km from 17C and in line, 2,700 m up at 122 m/s, the gear up and nothing in the tank | you | a challenge's (below), with no card of its own: it glides 5.7 m for each it sinks |
 | `gulf` | 50 m over the Gulf at 200 m/s, 8 km from the platform and flying at it, the Sun 10° up behind it | you | down to ten metres; under its decks; Shift-T sends the great wave ("The Gulf", below) |
 | `streets` | 84 m over the east side of Dallas at 160 m/s, 1 km from its middle and at the town's edge, under the roofs and in line with a street, 12 t in the tank: thrust 1.7 times the weight | you | hands off it goes through four gaps, the narrowest 43 m from wall to wall; then come round again |
+| `floor` | in the open Ring, on the wings 45 m over its floor at 120 m/s against the spin, under the yoke a quarter of the way round from the deck, 9 t in the tank: it weighs a fifth of a g there | you, in the plain hold, the air law flying the wings; no card of its own | = and W: faster is lighter, and the air is only down low ("The log", Once Round) |
 
 **How they are made.** The edge of space and the orbit are the crew's own climb, stopped: flown on from the edge, the
 crew ends in the orbit's state to the last bit. The rest are set: the clock, the place, the velocity, the attitude
@@ -219,11 +220,39 @@ over, how well, and what lost it. Row and words are checked as the page starts, 
 | `house-call` | a doctor from 17C to the hub in one go, never over three g; the crew may fly any of it, and time runs faster at a key | all of it within 25 minutes; all of it by hand | done, 30:06, by the crew alone |
 | `knock-gently` | from 300 m off, dock by hand | at 0.12 m/s or less; within 4½ minutes | done beautifully, 4:05, 0.09 m/s |
 | `the-quiet-one` | the tank dry 12 km from 17C at 2,700 m: land it, by hand | at 1.5 m/s or less; 300 to 600 m down it and on the line | done well, 2:32: 348 m, 0.4 m/s, 7 m off the line |
+| `night-shift` | the Ring in the Earth's shadow, the pads' floods out: from the autoland's fix, 200 m up and 3.4 km out at 94 m/s, down to a pad in the deck's hold, by hand, with 400 kg left at the least | on pad 2's cross within three metres; down in a minute and a half | done well, 1:32, on the cross at 0.31 m/s, 2,990 kg left; braking later, done beautifully, 1:27 |
+| `once-round` | once round the Ring's floor, 31.4 km, against the spin, from under a yoke and back under it, never counted over 250 m | round in 1:40; all of it under 60 m | done well, 2:31 at 200 m/s; a practised hand at 400 m/s, done beautifully, 1:26, Mach 1.15 at the line |
 
 A job begins with its name over the place it begins at, and the keys it is flown by, for four seconds, and the hands are the pilot's from the first. One line says what to do next, and a mark
 stands in the sky on it. With the last of it done its clock stops, and it is not over in the middle of something: it waits for the chain in the air to end, and in a town for the craft to be out of it, a minute at the most. **Again** is one key at any moment (Backspace), at the start of the job with no words between. At its end the core stands still while one
 reads a sentence, the marks and the measures, and the best three moments are seen again behind them from cameras the flight was not flown by
 (`game-reel.js`, from the same tape as "The last landing again"); Enter is again.
+
+**Once Round** (`?job=once-round`; the start point `floor`) is a lap against the clock and against oneself. Against the spin, because that way the craft is light: it weighs
+(ωr − u)²/r, a fifth of a g at the 120 m/s it begins with, nothing at all at 221 m/s, and more again past that; and the Ring's air is all on the floor and gone at 300 m, so that a
+craft let climb has nothing to fly in. The drive is a rocket's and does not care; the wing and the surfaces do. So the lap is flown low, the nose a hair under where a light craft wants
+to go, and the two marks are the two ways of being good at it: **round in 1:40**, which wants some 330 m/s on the mean and so the sound barrier, inside the wheel; and **all of it under
+60 m**, where the air is a little under half of sea level's and thicker (the judge counts the way round twice, once under 250 m and once under 60, and the second is whole only if nothing was
+flown higher). Under the line stand the height over the floor and the speed, which is what it is flown by. Made-up pilots (`player.mjs`, `floorHand`: the nose by how far off the height is
+and how fast it is leaving it): 85 m up at 200 m/s, done, 2:29; 35 m up, done well, 2:31; a practised hand, who knows how the weight goes with the speed, at 400 m/s, done beautifully,
+1:26, between 25 and 46 m all the way. With the guard on that hand goes round at 440 m/s in 81.0 s; with the drive wide open the guard takes the craft some 900 m before a yoke, at 459 m/s,
+and throws it up out of the air (INVARIANTS, GJ5); with the guard off it is 72.8 s and Mach 1.5. Nerve does not count about the Ring (GJ4): here the marks stand for it.
+
+**The ghost** (`game-ghost.js`, `game-ghost-view.js`). The best lap is kept in the browser and flown again beside the next one: a pale outline of a craft, where the best lap was so long
+after its start, and under the line how many seconds ahead of it one is, or behind. The tape (`replay.js`) keeps fifty seconds and a lap is longer, so the lap keeps its own: twice a second,
+how far round, how far from the middle, how high, and how the craft lay, as whole tenths and each mark's change from the last: 86 s of it is 173 marks and under nine thousand characters.
+It is where it was over the floor, not among the stars, so it is found from the floor under the craft itself. What is seen again behind the ending stands on the floor too: the
+standing camera is kept by the floor's own measures, for a place fixed in the site's axes is left behind by the wheel at seven kilometres a second (it was: the first ending showed the
+Ring from outside, receding).
+
+**Night Shift** (`?job=night-shift`). The hour is the job's own (`hours.js`, `JOB_HOURS`: 02:15 UTC, the Ring 6,800 km behind the Earth from the Sun and 820 km from the middle of its
+shadow at the fix, and in it for the five minutes after); the pads' floods are out (`ring-deck-view.js`, `out`) until the craft is down, and then come up, which is the dispatcher's last
+word; and what is left to see by is what a pilot has: the landing lamps' shaft and their pool on the plating from 90 m down, the deck's own lit marks, the town's windows, the wet of
+the deck. It is flown in the deck's hold (the start is the autoland's fix, taken from it): the stick held forward keeps the speed, let go it stops, the lever sinks. **The autoland's
+instrument stays and its way does not**: the box with the height, the sink, the speed, the weight, the air and who holds the craft up is the craft's own, and a pilot at night flies on
+it; the gates and the line drawn in the sky are what the autoland has solved, and with them the dark would be no job. Calling the autoland, or any crew, loses it; so does a tank under
+400 kg, which a craft left hovering 190 m up comes to within five minutes. Down anywhere but on a pad is not down: the job waits. Made-up pilots (`player.mjs`, `holdHand`): on the cross
+at 0.31 m/s in 1:32, done well; braking later, 1:27, done beautifully.
 
 **The radio** (`game-radio.js`) is the wheel's dispatcher, in words at the foot of the picture: one line for a thing done, for the time running out, now and then for the guard's work, and a last one at the end, by the
 mark. One at a time, none talked over in its first second and a half, none twice in a flight. The words are the job's own, in `jobs.json`; what a pilot has to know is never only in them.
@@ -234,7 +263,7 @@ should at any hour. Nothing is loaded. At medium, in software, the street costs 
 
 What is where: `game-view.js` nerve beside the craft (its voice is the sound's: "Nerve, by ear" below), `game-log.js` a job flown, `game-log-page.js` the book, `game-jobs.js` and
 `game-nerve.js` what of it needs no browser. `game.test.mjs` flies them all with made-up pilots; `game-page.test.mjs` goes from the title into the first by real keys on
-the built page. `node web/tools/game-shots.mjs --only chain,saved,banked,ending` takes stills of it as it is played.
+the built page, and `ring-jobs-page.test.mjs` flies the Ring's two there. `node web/tools/game-shots.mjs --only chain,saved,banked,ending` takes stills of it as it is played.
 
 ### Challenges
 

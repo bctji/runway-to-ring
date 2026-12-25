@@ -26,7 +26,7 @@ import { RING_AIR_OUT } from '../src/ring-air.js';
 import { floorOf } from '../src/ring-fly.js';
 import { SCENE, handsFor } from '../src/scenes-cards.js';
 import { SEA_OUT } from '../src/sea-level.js';
-import { alongLine, floorHand, ontoLine, player, racer } from './player.mjs';
+import { alongLine, floorHand, holdHand, ontoLine, player, racer } from './player.mjs';
 
 const HELP = JSON.stringify(HELP_PAGES).match(/"[^"]*"/g).map((w) => w.slice(1, -1));
 const here = dirname(fileURLToPath(import.meta.url)), require = createRequire(import.meta.url);
@@ -307,16 +307,9 @@ const PLAYERS = {
     const nose = low ? Math.asin(s.vs / s.tas) / D + attack : clamp((s.tas - 115 - (m.side ? 0 : clamp(over * 0.35, 0, 45))) * 0.8, -12, 10) - 5;
     h.pitch = clamp((nose - s.pitch) * (low ? 0.3 : 0.05), -0.5, 0.5);
   },
-  // from the autoland's fix to the pad in the deck's hold: the stick held forward while the craft should go faster than it does and let go to slow down, which the
-  // hold does by itself; down a slope to twenty metres over the pad; the last of the way on a little stick; and the lever down once it stands over the cross
-  // (bold: braking later; short: down two hundred metres before the pad, on the bare deck)
-  'night-shift': ({ h, deck: d, bold = false, short = false }) => {
-    const to = d.sectorS - (short ? 200 : 0), far = Math.abs(to), v = -d.along * Math.sign(to), want = Math.min(95, Math.sqrt(2 * (bold ? 1.4 : 1) * Math.max(0, far - 8)));
-    h.pitch = far > 60 ? (v < want - 1.5 ? -1 : 0) : -clamp((0.3 * to) / 10, -0.85, 0.85);
-    h.roll = clamp(d.c * 0.03, -0.5, 0.5);
-    const over = far < 4 && Math.abs(d.along) < 1.5, sink = over ? -8 : clamp(0.4 * (Math.min(200, 22 + 0.06 * far) - d.height), -8, 3);
-    h.throttle = 0.5 + (Math.abs(sink) < 0.05 ? 0 : Math.sign(sink) * (0.12 + (0.88 * Math.min(8, Math.abs(sink))) / 8)) / 2;   // the lever: its middle holds the height
-  },
+  // from the autoland's fix to the pad in the deck's hold, as somebody does it on a first evening (bold: braking later; short: down two hundred metres
+  // before the pad, on the bare deck)
+  'night-shift': ({ h, deck, bold = false, short = false }) => holdHand(deck, h, { brakes: bold ? 1.4 : 1, short: short ? 200 : 0 }),
   // round the Ring's floor against the spin, as somebody does it on a first evening: 40 m up at 200 m/s, which is well under the speed that weighs nothing
   // (high: over the thick air most of the way; bold: a practised hand at 400 m/s, which is faster than sound; faster still, and the guard takes the craft at a yoke)
   'once-round': ({ h, m, deck, c, high = false, bold = false }) => floorHand(deck, c.ringAir, h, m, bold ? { high: 35, speed: 400, fine: true } : { high: high ? 85 : 35, speed: 200 }),

@@ -1,0 +1,75 @@
+# The Ring's two jobs: notes of the lane that made them
+
+Branch `lane/ring-jobs`, begun on 2026-12-25 from the integrating line at cf9d2b84. The brief: make Once Round (job 12) and Night Shift (job 9) so that
+each is a job somebody flies twice. Kept so that another machine can carry on.
+
+## Where it stands
+
+Both are whole: a row in `web/data/jobs.json`, flown on the page, judged by the core with nothing added to its judge, made-up pilots for one, two and
+three marks (`web/test/game.test.mjs`), a person's hand for each in `web/test/player.mjs` (`floorHand`, `holdHand`), and both flown on the built page
+(`web/test/ring-jobs-page.test.mjs`). Stills: `node web/tools/game-shots.mjs --only round,sound,lap,ghost,night`.
+
+## What was decided, and why
+
+**Once Round**
+
+- **Against the spin.** That way the craft is light, (ωr − u)²/r: a fifth of a g at 120 m/s, nothing at 221, and more again past it. So the faster it
+  goes the less the wing has to do and the more the craft wants to float up out of its air, which is all on the floor and gone at 300 m. That is the whole
+  of the flying: held down, lightly. With the spin it weighs 3.6 g at 200 m/s and sits in its air by itself: heavy, and nothing to learn. The lap counts
+  either way round all the same (the judge's does).
+- **It begins and ends under a yoke**, a quarter of the way round spinward of the deck, on the wings already: 45 m up, 120 m/s, in balance. The lakes are
+  first, then the deck, the gardens, the woods, the Round Town, the fields. **A start point of its own** (`OC_SCENE_FLOOR`, `?scene=floor`), because the
+  only other one in the open Ring is the autoland's fix, where the craft is on its jets in a twentieth of the air, nose up, the swivel down: taken by hand
+  there with the plain hold it climbs out of the Ring.
+- **The marks: round in 1:40, and all of it under 60 m.** The first wants the sound barrier; the second wants the thick air. Either alone is "done well";
+  both together is the hard one. "The guard never having to take it" is not a mark: the guard's save throws the craft up out of the air, and both marks
+  are gone with it.
+- **Under 250 m counts; higher does not.** The yokes' undersides are at 300 m and the air ends there.
+- **Nerve does not count in the Ring** (it looks at the Earth's ground). Asked for, it would be the low mark again. Left open (INVARIANTS, GJ4).
+- **The ghost is the lap, not the tape.** The tape keeps 50 s. A lap keeps its own, twice a second, by the floor's measures, as whole tenths and
+  differences: under 9,000 characters for a lap of 86 s. It is kept when the time is the best there has been, or there is none yet.
+- **The ghost is an outline, not a second craft.** The craft's own model is drawn by the eye's lamps, with plumes; a copy would be taken for somebody.
+- **The time is told to the tenth** at the end, and how far ahead of the ghost one is, in seconds, under the line all the way.
+- **What is seen again stands on the floor.** The standing camera was a place in the site's axes, which the wheel leaves at 7 km/s.
+
+**Night Shift**
+
+- **From the fix, in the deck's hold.** Taken from the autoland there the craft is in the pilot's hold already: the stick held forward keeps its speed, let
+  go it stops (in 47 s, 960 m short, 194 m up), the lever sinks. Three keys.
+- **The autoland may not be called**, nor any crew: it would fly all of it. It loses the job, as it does Knock Gently.
+- **The instrument stays, the way does not.** The box is the craft's own (height, sink, speed, weight, air, who holds it up) and is what a pilot flies on at
+  night. The gates and the line in the sky are the autoland's solution; drawn, the dark would be no job. The approach's score (out of 100, against that
+  way) is left out with it.
+- **The floods come up when the craft is down.** It is the dispatcher's last word, and the ending is seen by them.
+- **The hour is the job's own**, apart from the start points' (`JOB_HOURS`): the look test holds every key of `HOURS` to be a start point.
+- **The tank is the clock.** A hover 190 m up in next to no air costs some 16 kg a second; the job is lost under 400 kg.
+- **Down beside a pad is not down.** The judge's `pad` with any pad takes a touchdown anywhere on the floor: the row asks for 25 m from a pad's middle.
+- **How softly is no mark**: the hold eases every touchdown to 0.31 m/s. The marks are the cross, within 3 m, and a minute and a half.
+
+## Traps paid for
+
+- The site's axes go round with the Earth, and the Ring goes through them at 7 km/s: anything that is to stand still in the Ring has to be kept by the
+  floor's measures (how far round, across, up) and found again from the floor under the craft at that moment. A readout a tenth of a second old is 760 m off.
+- `Core.step(0)` in the tests takes no step: after `_oc_sky_set_epoch` ask `_oc_step(0)` of the module itself.
+- Faster than sound in the Ring the page stopped: `boom-view.js` keeps the way flown only under 100 km, and asked for it at 495. Mended there, in two lines.
+- A pilot put into the page a second time (after Enter) has to be seated again: the first one waits for a clock that has gone back.
+- The guard on the floor: at 20 m and 280 m/s it lets a craft alone; at 450 m/s and more it takes it at a yoke.
+
+## Files of others touched
+
+`core/scene.cpp`, `core/orbit_scene.h`, `test/test_scene.cpp` (the start point); the Unreal bridge's `Desk.cpp` and `Words.cpp` (its view and its words);
+`web/src/scenes-cards.js`, `scenes-art.js` (its card off the menu and its picture); `game-jobs.js`, `game-log.js`, `game-reel.js` (the jobs' flow);
+`boom-view.js` (two lines); `ring-deck-view.js` (`out`); `autoland-view.js` (two conditions); `hours.js` (`JOB_HOURS`); `web/tools/game-shots.mjs`.
+
+## Red before this lane began, and still
+
+`game.test.mjs`, The Milk Run (the Range's); `boom-page.test.mjs`, "a second passage…" (0.215 s between the nose's blow and the tail's); native
+`unreal.package`.
+
+## What is next
+
+- Nerve about the Ring (GJ4), so that the floor at 20 m is worth what a street is.
+- The guard at the yokes (GJ5): told to the integrating session; the guard's lane has it.
+- A bang inside the wheel (GJ6): the boom lane's.
+- The ghost of somebody else: a lap is 9 kB of text, and could be pasted.
+- Once Round on a phone: the card says where the thumbs go; nobody has flown it there.
