@@ -3,10 +3,10 @@
 // graphics tier draws, when each is built again, and the order of the passes a frame needs before its own. MIT.
 
 import * as THREE from 'three';
-import { NEAR_LIGHT, Shades, brightness, exposureFor, nearLight, settle } from './ground-light.js';
+import { NEAR_LIGHT, Shades, asInFlight, brightness, exposureFor, nearLight, settle } from './ground-light.js';
 import { Field, NearGround, OverMap, WayMap, floorFrame, waysUniforms } from './ground-land.js';
 import { stuffMaterials } from './ground-mesh.js';
-import { paintMaterials } from './ground-paint.js';
+import { painting } from './ground-paint.js';
 import { OpenPlace, along, wrapS } from './ground-plan.js';
 import { NearThings } from './ground-things.js';
 import { NearTown } from './ground-town.js';
@@ -20,6 +20,7 @@ import { NearWater } from './ground-water.js';
 import { KINDS } from './ring-tree-paint.js';
 import { SPECIES } from './ring-land-paint.js';
 import { sunOver } from './ring-sun.js';
+import { planting } from './ring-wood.js';
 
 export { NEAR_LIGHT };
 
@@ -57,12 +58,36 @@ export class NearWorld {
     this.group = new THREE.Group();
     this.group.name = 'near';
     this.group.renderOrder = -2;             // drawn before the land seen from the air, much of which it hides
+    this.group.visible = false;              // until it is whole and in use (walk-world.js, borrow)
     scene.add(this.group);
+    this.hurry = false;
+    this.steps = this.parts(scene, ctx, q, open);
+  }
+
+  // All of it now, or whatever of it is left.
+  finish() { this.hurry = true; for (const step of this.steps) void step; return true; }
+  // A step of it, and more while there is time for them (more()); true when it is all there. (A step that only waits for a shader
+  // says so.)
+  work(more = () => false) {
+    for (;;) {
+      const step = this.steps.next();
+      if (step.done) return true;
+      if (step.value === 'wait' || !more()) return false;
+    }
+  }
+
+  // Its parts, one after another (walk-world.js, nearAhead).
+  *parts(scene, ctx, q, open) {
     const r = ctx.renderer, aniso = Math.min(r.capabilities.getMaxAnisotropy(), q.aniso);
+    yield* planting();
     this.place = new OpenPlace(open.trees.planted);
+    yield;
     this.shades = new Shades();
     this.shades.set(q.shades);
-    this.stuff = paintMaterials(r, q.stuff, aniso);
+    const painted = painting(r, q.stuff, aniso, { ask: (asides) => { if (!this.hurry) ctx.warmer?.also(asides); }, ready: ctx.ready, hurry: () => this.hurry });
+    this.stuff = painted.next().value;
+    yield;
+    yield* painted;
     this.field = new Field(this.place);
     this.ways = new WayMap(q.ways, q.wayM);
     this.waysNear = new WayMap(q.ways, 72);
@@ -75,15 +100,21 @@ export class NearWorld {
     this.defines = { TIER: q.level, SHADES: q.shades.length, SOFT: q.soft };
     this.ground = new NearGround(this.uniforms, q, this.defines);
     this.group.add(this.ground.mesh);
+    yield;
     this.trees = new NearTrees(this.group, this.shades.casters, this.uniforms, q, this.defines);
+    yield* this.trees.steps;
     this.mats = stuffMaterials(this.uniforms, this.defines);
     this.water = new NearWater({ ...this.uniforms, uReach: this.ground.uniforms.uReach }, q, this.defines);
     this.group.add(this.water.mesh);
+    yield;
     this.town = new NearTown(this.group, this.shades.casters, this.mats, q);
     this.things = new NearThings(this.group, this.shades.casters, this.mats, q);
+    yield;
     this.walls = new NearWalls(this.group, this.shades.casters, this.mats, q);
     this.falls = new NearFalls(this.group, this.uniforms, q, this.defines);
+    yield;
     this.life = new NearLife(this.group, this.shades.casters, this.uniforms, this.mats, q, this.defines);
+    yield;
     this.grass = new NearGrass(this.group, this.uniforms, q, this.defines);
     this.frame = new THREE.Object3D();       // the floor's frame about the walker, that near things are put down in
     this.at = null;                          // where that is: s, c
@@ -92,7 +123,11 @@ export class NearWorld {
     this.inverse = new THREE.Matrix4();
     this.glow = open.light.uGlow.value.clone();   // the lamps' light as the flight sees it: those by the ways,
     this.high = open.light.uLamp.value.clone();   // and those along the walls' tops
+    if (!this.hurry) ctx.warmer?.also(this.asides());
+    ctx.warmer?.watch(this.shades.casters, this.shades.camera);   // what is built as the walker goes throws its shadow when its shader is there
   }
+  // The passes it draws of its own, [scene, camera]: the maps from above, and the Sun's of whatever throws a shadow.
+  asides() { return [[this.ways.scene, this.ways.camera], [this.over.scene, this.over.camera], [this.shades.casters, this.shades.camera]]; }
 
   // Whoever stands at eye (the Ring's frame), with `at` { s, c } under them: what is near is built again where it is too far
   // from where it was. ahead: the way they look; cos: the cosine of the picture's half-angle to its corner
@@ -184,7 +219,7 @@ export class NearWorld {
     for (const m of flat_) m.visible = true;
   }
   mirrorScene() {   // the near things alone, for the moment
-    if (!this.alone) this.alone = new THREE.Scene();
+    if (!this.alone) { this.alone = new THREE.Scene(); asInFlight(this.alone); this.alone.userData.shadows(this.ctx.quality.shadowMap > 0); }   // or its shaders would be others than the picture's
     this.alone.add(this.group);
     return this.alone;
   }
@@ -201,6 +236,7 @@ export class NearWorld {
 
   // The frame is drawn: the Ring's land is whole again, and its lamps the flight's
   giveBack() {
+    if (!this.high) return;
     this.far.light.uNearM.value.set(0, 0, 0, 0);
     this.far.light.uGlow.value.copy(this.glow);
     this.far.light.uLamp.value.copy(this.high);
@@ -211,8 +247,9 @@ export class NearWorld {
 
   dispose() {
     this.giveBack();
-    for (const k of ['ground', 'water', 'things', 'walls', 'falls', 'life', 'grass', 'town', 'trees', 'ways', 'waysNear', 'over', 'shades', 'stuff', 'mats']) this[k].dispose();
-    this.field.texture.dispose();
+    if (this.shades) this.ctx.warmer?.unwatch(this.shades.casters);
+    for (const k of ['ground', 'water', 'things', 'walls', 'falls', 'life', 'grass', 'town', 'trees', 'ways', 'waysNear', 'over', 'shades', 'stuff', 'mats']) this[k]?.dispose();   // it may not be all there yet
+    this.field?.texture.dispose();
     this.scene.remove(this.group);
   }
 }

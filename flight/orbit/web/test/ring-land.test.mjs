@@ -12,7 +12,7 @@ import {
 import { LandMaps, lamps } from '../src/ring-land-paint.js';
 import { CELL, CELLS, STRIDE, plant, treesIn } from '../src/ring-wood.js';
 import { boats, flocks, onTramway, sheep, trams } from '../src/ring-moves.js';
-import { EDGE, HALF, YOKE, frameShade, sunOver } from '../src/ring-sun.js';
+import { EDGE, HALF, YOKE, frameShade, sunOver, wayOut } from '../src/ring-sun.js';
 
 const D = Math.PI / 180;
 // places spread evenly over the land, the same ones every time (the golden ratio's and the plastic number's fractions)
@@ -261,4 +261,32 @@ test('no shader of the Ring\'s leans on what GLSL leaves undefined: a smoothstep
   assert.deepEqual(found, []);
   check('made up', 'smoothstep(1.0, 0.5, x) + smoothstep(120.0, 6.0 * 0.5 + 1.0, x) + pow(1.0 - c, 5.0)');
   assert.equal(found.length, 3, 'the check finds each of them');
+});
+
+test('where the sky can be seen from inside the open Ring: no ray that gets out is left out of the box, and there is none where none does', () => {
+  const D = Math.PI / 180, cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], unit = (v) => { const l = Math.hypot(...v); return v.map((x) => x / l); };
+  // a ray walked: straight on to a wall's outer face; out, if it is then nearer the axis than the wall's top (r never comes back once past the floor)
+  const out = (p, d) => { const t = (HALF - Math.sign(d[1]) * p[1]) / Math.abs(d[1]); return Math.hypot(p[0] + t * d[0], p[2] + t * d[2]) < RING.rim; };
+  let shut = 0, told = 0, extra = 0, seen = 0;
+  for (let i = 0; i < 700; i++) {
+    const n = (k) => (i * k + 0.13) % 1, low = i % 3 ? 2 + 300 * n(0.6180339887) ** 2 : 4200 * n(0.6180339887);        // two thirds of them low over the floor
+    const a = 2 * Math.PI * n(0.7548776662), r = RF - low, eye = [r * Math.sin(a), 930 * (n(0.5698402909) - 0.5), r * Math.cos(a)];
+    const up = [-Math.sin(a), 0, -Math.cos(a)], on = [Math.cos(a), 0, -Math.sin(a)], yaw = 2 * Math.PI * n(0.3819660112), dip = (n(0.2451223338) - 0.62) * 80 * D;   // most look down on it
+    const level = [0, 1, 2].map((k) => on[k] * Math.cos(yaw) + [0, 1, 0][k] * Math.sin(yaw)), fwd = unit([0, 1, 2].map((k) => level[k] * Math.cos(dip) + up[k] * Math.sin(dip))), right = unit(cross(fwd, up)), top = cross(right, fwd);
+    const fov = 25 + 45 * n(0.891), aspect = i % 5 ? 1.78 : 0.5, ty = Math.tan((fov * D) / 2), box = wayOut(eye, { fwd, right, up: top }, fov, aspect);
+    let any = false, x0 = 1, x1 = 0, y0 = 1, y1 = 0;
+    for (let j = 0; j <= 48; j++) for (let k = 0; k <= 30; k++) {
+      const x = j / 48, y = k / 30, d = [0, 1, 2].map((m) => fwd[m] + right[m] * (2 * x - 1) * ty * aspect + top[m] * (2 * y - 1) * ty);
+      if (Math.abs(d[1]) < 1e-9 || !out(eye, d)) continue;
+      any = true;
+      x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y);
+      assert.ok(box && x >= box.x0 && x <= box.x1 && y >= box.y0 && y <= box.y1, `view ${i}: a ray at ${x.toFixed(2)}, ${y.toFixed(2)} gets out, and the box is ${JSON.stringify(box)}`);
+    }
+    if (!any) { shut++; if (!box) told++; } else { seen++; extra += (box.x1 - box.x0) * (box.y1 - box.y0) - (x1 - x0) * (y1 - y0); }
+  }
+  assert.ok(shut > 100 && seen > 100, `${shut} views with no sky, ${seen} with some`);
+  assert.ok(told > 0.95 * shut, `told so in ${told} of ${shut}`);
+  assert.ok(extra / seen < 0.06, `the box is ${(100 * extra / seen).toFixed(1)} % of the picture larger than what is seen, on the mean`);
+  // and an eye outside it is told the whole picture
+  assert.deepEqual(wayOut([0, 700, RF - 100], { fwd: [0, -1, 0], right: [1, 0, 0], up: [0, 0, 1] }, 60, 1.78), { x0: 0, x1: 1, y0: 0, y1: 1 });
 });

@@ -24,6 +24,7 @@ import { BallPlay } from './walk-ball.js';
 import { Terminal } from './terminal.js';
 import { helpHtml } from './input.js';
 import { WalkWorld } from './walk-world.js';
+import { within } from './cut.js';
 
 const WARPS = [1, 2, 5, 10, 25, 50];
 const TURN_RATE = 1.8;     // rad/s: the arrow keys and a gamepad's right stick at full
@@ -141,6 +142,42 @@ function makeCore(ctx) {
   if (!ctx.core.walk && ctx.core.addBlock) ctx.core.addBlock('walk', '_oc_walk_out', '_oc_walk_out_len', WALK_OUT);
 }
 
+function makeWorld(ctx, open, boxes) {
+  v.world = new WalkWorld(boxes, ctx);
+  v.worldOpen = open;
+  v.quality = null;
+  v.cam = new THREE.PerspectiveCamera(60, 1, 0.05, NEAR_SPLIT);
+  v.world.camera = v.cam;
+  v.toEcef = ctx.frames.threeToEcef(ctx.START.lat, ctx.START.lon);
+}
+
+// What a walk in the open world will need, made on the way in to the Ring, a step at a time (features.js, ahead): some seconds of
+// it, which stood between the key and the first step. A walk begun before it is done takes over what there is.
+const AHEAD_M = 30000;
+function* ahead(ctx) {
+  while (!ctx.ring.open) yield;
+  if (v.on) return;
+  const boxes = (v.core || new WalkCore(ctx.core.m)).boxes();
+  if (v.world && !v.worldOpen) leaveWorld(ctx);   // the last walk was in the other world
+  if (!v.world) makeWorld(ctx, true, boxes);
+  v.world.setQuality(ctx.quality);
+  yield;
+  if (!v.on && !v.stage) v.stage = new OpenStage(boxes);
+  yield;
+  if (!v.on && !v.play) v.play = new BallPlay();
+  if (!v.on && !v.terminal) v.terminal = new Terminal();
+  yield;
+  watch(ctx);
+  for (const step of v.world.nearAhead()) { yield; if (v.on) return; }
+}
+// Its scenes looked after as the flight's are: nothing in them is drawn before its shader is there (warm.js).
+function watch(ctx) { for (const part of [v.world, v.stage, v.play, v.terminal]) if (part && ctx.warmer) ctx.warmer.watch(part.scene, v.cam); }
+function leaveWorld(ctx) {
+  if (ctx.warmer) ctx.warmer.unwatch(v.world.scene);
+  if (v.world.dispose) v.world.dispose();
+  v.world = null;
+}
+
 function start(ctx, place) {
   makeCore(ctx);
   const why = v.core.refusal(place);
@@ -149,18 +186,8 @@ function start(ctx, place) {
     return false;
   }
   const o = v.core.reset(place), open = o.open > 0.5;
-  if (v.world && v.worldOpen !== open) {   // the last walk was in the other world
-    if (v.world.dispose) v.world.dispose();
-    v.world = null;
-  }
-  if (!v.world) {
-    v.world = new WalkWorld(v.core.boxes(), ctx);
-    v.worldOpen = open;
-    v.quality = null;
-    v.cam = new THREE.PerspectiveCamera(60, 1, 0.05, NEAR_SPLIT);
-    v.world.camera = v.cam;
-    v.toEcef = ctx.frames.threeToEcef(ctx.START.lat, ctx.START.lon);
-  }
+  if (v.world && v.worldOpen !== open) leaveWorld(ctx);   // the last walk was in the other world
+  if (!v.world) makeWorld(ctx, open, v.core.boxes());
   if (open) {
     if (!v.stage) v.stage = new OpenStage(v.core.boxes());
     if (!v.play) v.play = new BallPlay();
@@ -170,6 +197,7 @@ function start(ctx, place) {
     v.land.round(o.s, o.c, Infinity);
     v.core.step(0);
   }
+  watch(ctx);
   v.look = { heading: o.heading, pitch: o.pitch };
   v.prev = { ...v.core.o };
   v.cur = { ...v.core.o };
@@ -495,26 +523,6 @@ function draw(ctx, o, f) {
 }
 const SEEN = new Set(['sky', 'ringView', 'flightDeck']);   // the features whose update is of what is seen, whoever looks
 
-// Draw fn with the picture cut to win (skyWindow's), into the target in hand: the pipeline's, or the canvas.
-function scissored(renderer, win, fn) {
-  const rt = renderer.getRenderTarget();
-  if (rt) {
-    const W = rt.width, H = rt.height;
-    rt.scissor.set(Math.floor(win.x0 * W), Math.floor(win.y0 * H), Math.ceil((win.x1 - win.x0) * W) + 1, Math.ceil((win.y1 - win.y0) * H) + 1);
-    rt.scissorTest = true;
-    renderer.setRenderTarget(rt);
-    fn();
-    rt.scissorTest = false;
-    renderer.setRenderTarget(rt);
-  } else {
-    const c = renderer.domElement, pr = renderer.getPixelRatio(), W = c.width / pr, H = c.height / pr;
-    renderer.setScissor(win.x0 * W, win.y0 * H, (win.x1 - win.x0) * W + 1, (win.y1 - win.y0) * H + 1);
-    renderer.setScissorTest(true);
-    fn();
-    renderer.setScissorTest(false);
-  }
-}
-
 // The walk's own camera, in the ring's frame.
 function aimWalk(eye, fwd, lean, fov, aspect) {
   const cam = v.cam;
@@ -548,7 +556,7 @@ function drawPasses(ctx, { open, near, enclosed, camera, rel, alt, eye, sunSite,
     const hidden = [ctx.ring && ctx.ring.group, ctx.craft && ctx.craft.group].filter((g) => g && g.visible && g.parent === ctx.far);   // seen from outside, not from in
     for (const g of hidden) g.visible = false;
     if (win === WHOLE) renderer.render(ctx.far, camera);
-    else scissored(renderer, win, () => renderer.render(ctx.far, camera));
+    else within(renderer, win, () => renderer.render(ctx.far, camera));
     for (const g of hidden) g.visible = true;
   }
   // the ring's inside: far, then near
@@ -660,6 +668,14 @@ export const walk = {
         break;
     }
     return true;
+  },
+
+  // Once for each Ring, tier and world: when the craft is near enough that somebody may want to get out.
+  ahead(ctx) {
+    const ring = ctx.ring.open, open = Boolean(ctx.core.ringAir && ctx.core.ringAir.open > 0.5);
+    if (v.on || !open || !(ctx.s.ringRange < AHEAD_M) || (v.madeFor && v.madeFor.ring === ring && v.madeFor.quality === ctx.quality)) return null;
+    v.madeFor = { ring, quality: ctx.quality };
+    return ring ? ahead(ctx) : null;
   },
 
   owns() { return v.on; },

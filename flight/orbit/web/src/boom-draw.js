@@ -43,6 +43,16 @@ export class FrameCopy {
     }
     if (!this.target) this.target = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, depthBuffer: false });
     if (this.target.width !== w || this.target.height !== h) this.target.setSize(w, h);
+    this.prepare();
+    this.quad.material.uniforms.t.value = pipeline.target.texture;
+    renderer.setRenderTarget(this.target);
+    renderer.render(this.scene, this.eye);
+    renderer.setRenderTarget(pipeline.target);
+    return this.target.texture;
+  }
+
+  // The pass it copies by, where there is a target to copy; and that for warm.js: [scene, camera].
+  prepare() {
     if (!this.quad) {
       this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
         uniforms: { t: { value: null } }, depthTest: false, depthWrite: false, toneMapped: false,
@@ -54,12 +64,8 @@ export class FrameCopy {
       this.scene.add(this.quad);
       this.eye = new THREE.Camera();
     }
-    this.quad.material.uniforms.t.value = pipeline.target.texture;
-    renderer.setRenderTarget(this.target);
-    renderer.render(this.scene, this.eye);
-    renderer.setRenderTarget(pipeline.target);
-    return this.target.texture;
   }
+  asides(pipeline) { if (!pipeline.target) return []; this.prepare(); return [[this.scene, this.eye]]; }
 
   dispose() { this.canvas?.dispose(); this.target?.dispose(); this.canvas = this.target = null; }
 }
@@ -116,22 +122,26 @@ const SHEET_FRAG = /* glsl */ `
   varying float vSide;
   ${NOISE}
   void main() {
-    if (vHigh < 0.0 || vHere <= 0.004) discard;
     vec3 n = normalize(vN), v = normalize(-vP);
+    float far = length(vP), c = dot(n, v), unit = uSize.y / 450.0, edge = abs(c), wide = max(fwidth(c) * unit, 1e-6), most = 0.007 * uSize.y;
+    float seen = uFade * vHere * smoothstep(0.0, 3.0, vHigh) * smoothstep(1.0, 6.0, far) * (1.0 - uOpen * smoothstep(0.45, 0.85, vSide));
+    // A sheet is seen only near where the eye looks along it. Most of it lies square on, four of them one behind another over half the
+    // picture, and shows nothing: that is known here, before the air is worked out (the breath below ends at 0.42, and the light is bent
+    // by less than the 0.6 of a pixel that counts).
+    if (vHigh < 0.0 || seen < 0.004 || (edge > 0.42 && edge - 0.006 > wide * max(8.0, 9.0 * log(max(most / 0.6, 1.0))))) discard;
     // the air it runs through is never quite even: the sheet is a little rough, so its edge shimmers
-    float far = length(vP), rough = noise3((vW + uDrift) * 0.11) - 0.5 + 0.5 * (noise3((vW + uDrift) * 0.37) - 0.5);
-    float c = dot(n, v), unit = uSize.y / 450.0;
+    float rough = noise3((vW + uDrift) * 0.11) - 0.5 + 0.5 * (noise3((vW + uDrift) * 0.37) - 0.5);
     // how far on the screen from where the eye looks along the sheet, in pixels of a picture 450 high
-    float off = abs(c + 0.008 * rough) / max(fwidth(c) * unit, 1e-6), edge = abs(c);
+    float off = abs(c + 0.008 * rough) / wide;
     vec2 way = n.xy * sign(c);
     way /= max(length(way), 1e-4);
-    float slant = min(sqrt(max(0.0, 1.0 - c * c)) / max(edge, 0.02), 30.0), most = 0.007 * uSize.y;
+    float slant = min(sqrt(max(0.0, 1.0 - c * c)) / max(edge, 0.02), 30.0);
     float px = most * (1.0 - exp(-uIndex * vDp * slant * uFocal / most)) * exp(-off / 9.0);   // as far as the light is bent, as drawn
     // Edge on, and only there, the light that crosses it is turned enough to leave a dark line where the shock is and a bright one
     // just within, which is what a shadowgraph shows; about them the sheet is a breath on the picture, and square on it is nothing.
     float dark = exp(-off * off / 1.6), light = exp(-(off - 2.5) * (off - 2.5) / 1.7), breath = 0.11 * (1.0 - smoothstep(0.0, 0.42, edge)) * (1.0 - 0.5 * dark);
     float hard = uHard * sqrt(clamp(vDp / 1300.0, 0.0, 1.0)) * (1.0 + 0.7 * rough) * exp(-vAge * 0.10);
-    float shade = hard * (0.50 * light + breath - 0.62 * dark), seen = uFade * vHere * smoothstep(0.0, 3.0, vHigh) * smoothstep(1.0, 6.0, far) * (1.0 - uOpen * smoothstep(0.45, 0.85, vSide));
+    float shade = hard * (0.50 * light + breath - 0.62 * dark);
     float shown = seen * clamp(5.0 * abs(shade) + 0.5 * smoothstep(0.6, 2.0, px), 0.0, 1.0);
     if (shown < 0.004) discard;
     vec3 col = texture2D(uFrame, clamp((gl_FragCoord.xy + way * px) / uSize, vec2(0.001), vec2(0.999))).rgb;
@@ -150,12 +160,14 @@ export class Fronts {
       uFrame: { value: null }, uSize: { value: new THREE.Vector2(1, 1) }, uFocal: { value: 1000 }, uIndex: { value: 0 }, uFade: { value: 1 }, uWhite: { value: new THREE.Vector3(1, 1, 1) }, uHard: { value: 1 }, uOpen: { value: 1 }, uGoing: { value: new THREE.Vector3(1, 0, 0) },
       uDrift: { value: new THREE.Vector3() }, uSun: { value: new THREE.Vector3(0, 0, -1) },
     };
-    const index = [];
-    for (let k = 0; k < rings - 1; k++) for (let j = 0; j < around - 1; j++) { const a = k * around + j, b = a + 1, c = a + around, d = c + 1; index.push(a, c, b, b, c, d); }
+    this.square = new Float32Array(n);   // for each point of a sheet: how squarely the eye looks at it there, -1 to 1,
+    this.aside = new Float32Array(n);    // and how far round toward the eye it lies (SHEET_VERT, vSide)
     this.sheets = Object.keys(SHOCKS).map((which, i) => {
       const g = new THREE.BufferGeometry(), data = { pos: new Float32Array(3 * n), nor: new Float32Array(3 * n), dp: new Float32Array(n), age: new Float32Array(n), high: new Float32Array(n), here: new Float32Array(n) };
       const attr = (name, array, size) => { const a = new THREE.BufferAttribute(array, size); a.setUsage(THREE.DynamicDrawUsage); g.setAttribute(name, a); };
       attr('position', data.pos, 3); attr('nor', data.nor, 3); attr('dp', data.dp, 1); attr('age', data.age, 1); attr('high', data.high, 1); attr('here', data.here, 1);
+      const index = new THREE.BufferAttribute(new Uint16Array(6 * (rings - 1) * (around - 1)), 1);   // of the cells that can be seen (cells)
+      index.setUsage(THREE.DynamicDrawUsage);
       g.setIndex(index);
       const m = new THREE.ShaderMaterial({ uniforms: this.uniforms, vertexShader: SHEET_VERT, fragmentShader: SHEET_FRAG, transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false });
       const mesh = new THREE.Mesh(g, m);
@@ -166,8 +178,45 @@ export class Fronts {
     });
   }
 
-  // Set the fronts of now, seen from cam (site frame). Returns whether there is anything to draw.
-  set(flown, t, near, up, cam) {
+  // The cells of a sheet that can be seen, into its index. Square on it shows nothing (SHEET_FRAG, whose own test this is, a little on the safe
+  // side), nor where it is under the ground, or left out round toward the eye: most of four sheets, each over half of the picture, was sent
+  // to the card to be thrown away there. going: the craft's way; focal: pixels a radian in a picture 450 high; open: as draw()'s.
+  cells({ pos, nor, high, here }, geometry, going, focal, open) {
+    const { rings, around, square, aside } = this, index = geometry.index.array;
+    for (let i = 0; i < rings * around; i++) {
+      const x = pos[3 * i], y = pos[3 * i + 1], z = pos[3 * i + 2], u = nor[3 * i], v = nor[3 * i + 1], w = nor[3 * i + 2], far = Math.hypot(x, y, z) || 1;
+      square[i] = -(x * u + y * v + z * w) / (far * (Math.hypot(u, v, w) || 1));
+      const p = x * going[0] + y * going[1] + z * going[2], n = u * going[0] + v * going[1] + w * going[2];
+      const ex = x - going[0] * p, ey = y - going[1] * p, ez = z - going[2] * p, ox = u - going[0] * n, oy = v - going[1] * n, oz = w - going[2] * n;
+      aside[i] = Math.abs(ex * ox + ey * oy + ez * oz) / ((Math.hypot(ex, ey, ez) || 1) * (Math.hypot(ox, oy, oz) || 1));
+    }
+    let k = 0;
+    for (let r = 0; r < rings - 1; r++) for (let j = 0; j < around - 1; j++) {
+      const a = r * around + j, b = a + 1, c = a + around, d = c + 1;
+      if (high[a] < 0 && high[b] < 0 && high[c] < 0 && high[d] < 0) continue;
+      if (here[a] <= 0.004 && here[b] <= 0.004 && here[c] <= 0.004 && here[d] <= 0.004) continue;
+      if (open && aside[a] > 0.86 && aside[b] > 0.86 && aside[c] > 0.86 && aside[d] > 0.86) continue;
+      const lo = Math.min(square[a], square[b], square[c], square[d]), hi = Math.max(square[a], square[b], square[c], square[d]), least = lo > 0 ? lo : hi < 0 ? -hi : 0;
+      if (least > 0.46) {
+        // and it is large enough in the picture for its line, if it had one, to end within it
+        const wide = Math.min(this.apart(pos, a, b), this.apart(pos, a, c), this.apart(pos, b, d), this.apart(pos, c, d)) * focal * 0.46;
+        if ((least - 0.006) * wide > 30 * (hi - lo)) continue;
+      }
+      index[k++] = a; index[k++] = c; index[k++] = b; index[k++] = b; index[k++] = c; index[k++] = d;
+    }
+    geometry.setDrawRange(0, k);
+    geometry.index.needsUpdate = true;
+    return k;
+  }
+  // how far apart two points of a sheet are, as an angle at the eye
+  apart(pos, a, b) {
+    const x = pos[3 * a], y = pos[3 * a + 1], z = pos[3 * a + 2];
+    return Math.hypot(x - pos[3 * b], y - pos[3 * b + 1], z - pos[3 * b + 2]) / Math.max(1, Math.hypot(x, y, z));
+  }
+
+  // Set the fronts of now, seen from cam (site frame) through a lens of fov degrees; going: the craft's way, three.js's axes. Returns whether
+  // there is anything to draw.
+  set(flown, t, near, up, cam, { going, fov, open = true }) {
     let any = false;
     for (const s of this.sheets) {
       const got = frontGrid(flown, t, s.which, near, up, cam, this.rings, this.around, s.data);
@@ -183,6 +232,7 @@ export class Fronts {
         nor[3 * i + 1] = nor[3 * i + 2]; nor[3 * i + 2] = -nn;
       }
       for (const a of Object.values(s.g.attributes)) a.needsUpdate = true;
+      if (!this.cells(s.data, s.g, going, 225 / Math.tan((fov * Math.PI) / 360), open)) s.mesh.visible = false;
     }
     return any;
   }

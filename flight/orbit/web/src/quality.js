@@ -116,6 +116,9 @@ const FASTEST = /\brtx\s?(4080|4090|5070\s?ti|5080|5090)\b|\brx\s?(7900|9070)\b/
 const RADEON_CARD = /\brx\s?(vega\s?)?\d{2,4}\b|radeon\s?vii\b/i;
 const RADEON_MIDDLE = /radeon\s?pro|firepro|\b\d{3}m\b|vangogh|custom gpu|\bw\d{4}\b|\br9\b/i;
 
+// Whether the processor draws and not a card, by the renderer's name: a few shaders are written another way for it.
+export function inSoftware(report = {}) { return SOFTWARE.test(String(report.renderer || '')); }
+
 // What a device says of itself, read by the page (deviceReport in main.js fills it):
 //   renderer        WEBGL_debug_renderer_info's unmasked renderer, or '' when the browser withholds it
 //   maxTextureSize  the largest texture side

@@ -18,6 +18,7 @@ function make() {
     land = new RangeLand(ctx.core);
     view = new RangeView(land, ctx.earth.uniforms);
     ctx.near.add(view.close);
+    ctx.warmer?.watch(view.far, ctx.camera);   // a scene of its own, drawn by under(): its shader is asked for ahead too (warm.js)
   } catch (e) { failed = `The mountains cannot be drawn: ${e.message || e}`; }
 }
 

@@ -34,7 +34,8 @@ export function frontsOf(h) {
 }
 
 // Whether the house is turned end for end from its plan's own turn for its front to be to the street: the side nearer a way.
-export function turnedAbout(h) {
+export function turnedAbout(h) { return h.about ??= turned(h); }
+function turned(h) {
   const segs = land().at.segs, n = segs.length, i = Math.floor(wrapS(h.s) / 64), nx = -Math.sin(h.a), ny = Math.cos(h.a);
   const near = (g) => {
     const s = h.s + g * nx * (h.w / 2 + 3), c = h.c + g * ny * (h.w / 2 + 3);

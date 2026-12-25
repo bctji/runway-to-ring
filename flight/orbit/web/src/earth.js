@@ -24,15 +24,14 @@ import { CLOUD_GLSL } from './earth-cloud.js';
 import { COUNTRY_GLSL, Country, REACH } from './earth-country.js';
 import { CUMULUS_GLSL, CUMULUS_MAIN, CumulusPass, VOLUME } from './earth-cumulus.js';
 import { GROUND_GLSL } from './earth-ground.js';
-import { paintLand, paintShape, temperature } from './earth-map.js';
-import { Night } from './earth-night.js';
+import { temperature } from './earth-map.js';
+import { Night, nightWork } from './earth-night.js';
 import { Standing } from './earth-standing.js';
-import { noiseBlocks } from './earth-noise.js';
 import { PRINT_GLSL, SKY_VIEW_GLSL, SkyView, airUniforms } from './earth-sky.js';
-import { paintWeather } from './earth-weather.js';
 import { RE } from './frames.js';
-import { maskBytes, paintLights } from './land.js';
+import { hands } from './hands.js';
 import { sunSeen } from './sky-model.js';
+import { cutAlike } from './cut.js';
 
 // Where the Earth is worked out at a fraction of the picture's size (resolution under 1), the band round the
 // limb that is worked out in full instead (bandAngles): where the ground's distance changes by more than
@@ -315,7 +314,13 @@ const SHARED = /* glsl */ `
 
 `;
 
+// TONED: where the picture goes straight to the canvas (low), the pass at a fraction of the size gives its light already by the camera's
+// curve and in the canvas's own coding, so that the curve, which is a good part of what the composite costs, is worked out at a
+// quarter of the pixels; the airglow's line, which only the composite has, is put through it there.
 const MAIN = /* glsl */ `
+  #if TONED && EARTH_PASS == 1
+    #include <tonemapping_pars_fragment>
+  #endif
   void main() {
     #if EARTH_PASS >= 2
       vec3 d = pixelRay();
@@ -328,7 +333,14 @@ const MAIN = /* glsl */ `
       float tHit = hitOf(d);
       vec4 c = textureLod(uLow, (gl_FragCoord.xy - uViewport.xy) / uViewport.zw, 0.0);   // bilinear; no mipmaps, and after a discard no derivatives to choose one by
       if (tHit > 0.0) c.a = 0.0;
-      else c.rgb += airglow(-uEarthC, d, dot(-uEarthC, d));
+      else {
+        vec3 glow = airglow(-uEarthC, d, dot(-uEarthC, d));
+        #if TONED
+          if (glow.r + glow.g > 1e-5) c.rgb += linearToOutputTexel(vec4(toneMapping(glow), 1.0)).rgb;
+        #else
+          c.rgb += glow;
+        #endif
+      }
       if (uDebug == 5) c = vec4(0.0, 0.0, 0.0, 0.0);   // what the band draws shows magenta; the rest black
     #else
       #if EARTH_PASS == 3
@@ -346,7 +358,10 @@ const MAIN = /* glsl */ `
       #endif
     #endif
     #if EARTH_PASS == 1
-      gl_FragColor = c;   // the pass at a fraction of the size: linear, its depth the composite's
+      gl_FragColor = c;   // the pass at a fraction of the size: linear but where TONED, its depth the composite's
+      #if TONED
+        gl_FragColor.rgb = sRGBTransferOETF(vec4(AgXToneMapping(c.rgb), 1.0)).rgb;
+      #endif
     #else
       if (tHit > 0.0) {
         float zv = max(tHit * dot(d, uCamFwd), uNear);
@@ -355,8 +370,10 @@ const MAIN = /* glsl */ `
         gl_FragDepth = 1.0;
       }
       gl_FragColor = c;
-      #include <tonemapping_fragment>
-      #include <colorspace_fragment>
+      #if EARTH_PASS != 2 || !TONED
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      #endif
     #endif
   }
 `;
@@ -410,10 +427,22 @@ function bandGeometry(n = 256) {
   return new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
 }
 
+const startOf = (siteUp) => [Math.asin(siteUp[2]) * 180 / Math.PI, Math.atan2(siteUp[1], siteUp[0]) * 180 / Math.PI];   // the start's latitude and longitude, deg
+
 export class Earth {
+  // The painting a tier's Earth takes, for hands.js, the longest first.
+  static work(quality, siteUp, day = DAY) {
+    const q = { ...DEFAULT, ...(quality.earth || quality) }, start = startOf(siteUp);
+    return [['weather', q.weather, day, start, q.grain], ['shape'], ['noise', q.grain], ['land', q.map, day], ...nightWork(q, start), ['mask', q.mask], ['cities', q.cities]];
+  }
+
   // maskWidth: the land mask's width, texels (the tier's earth.mask, where quality is given);
-  // siteUp: the start point, Earth-fixed; quality: a tier's settings (quality.js).
-  constructor({ maskWidth = 4096, siteUp = [1, 0, 0], quality = null } = {}) {
+  // siteUp: the start point, Earth-fixed; quality: a tier's settings (quality.js); software: drawn by the processor,
+  // whose shaders are written for it (earth-ground.js, WHEN).
+  // agx: the picture goes through three.js's AgX, which may then be worked out ahead of the canvas (TONED).
+  constructor({ maskWidth = 4096, siteUp = [1, 0, 0], quality = null, software = false, agx = false } = {}) {
+    this.software = software;
+    this.agx = agx;
     this.uniforms = {
       uInvProj: { value: new THREE.Matrix4() },
       uCamWorld: { value: new THREE.Matrix4() },
@@ -450,7 +479,7 @@ export class Earth {
     };
     this.day = DAY;
     this.country = null;
-    this.start = [Math.asin(siteUp[2]) * 180 / Math.PI, Math.atan2(siteUp[1], siteUp[0]) * 180 / Math.PI];
+    this.start = startOf(siteUp);
     this.held = 0;   // bytes of the painted maps
     this.country = new Country(this.start[0], this.start[1]);
     this.cumulus = new CumulusPass();
@@ -492,6 +521,7 @@ export class Earth {
     this.composite = drawn(2, { ...this.uniforms, ...this.band, uLow: { value: null } });
     this.bandMaterial = drawn(3, { ...this.uniforms, ...this.band }, VERTEX_BAND);
     this.bandMaterial.side = THREE.DoubleSide;   // the strip faces the eye either way round
+    for (const m of [this.material, this.composite, this.bandMaterial]) m.userData.must = true;   // no picture without it (warm.js)
     this.lowUniforms = { ...this.uniforms, uPixelAngle: { value: 0.001 } };
     this.low = new THREE.ShaderMaterial({
       vertexShader: VERTEX, fragmentShader: FRAGMENT, uniforms: this.lowUniforms, depthTest: false, depthWrite: false,
@@ -517,6 +547,7 @@ export class Earth {
       m.renderOrder = 10;
       this.mesh.add(m);
     }
+    this.comp.userData.needs = [this.low];     // drawn just before it (drawLow)
     this.mesh.renderOrder = 10;
     // whatever camera draws it (the view's, or the six of the reflected sky's cube) sets its own rays
     this.full.onBeforeRender = (renderer, scene, camera) => {
@@ -567,7 +598,7 @@ export class Earth {
         this.setCamera(camera, this.viewportHeight);
         this.cumulus.draw(renderer, camera, target, this.uniforms.uAlt.value, this.uniforms.uPixelAngle.value, this.scratch());
       }
-      const half = this.resolution < 1 && !(target && target.isWebGLCubeRenderTarget) && !this.bandFills(camera);
+      const half = this.resolution < 1 && !(target && target.isWebGLCubeRenderTarget) && !this.bandFills(camera) && this.halfReady();
       this.full.visible = !half;
       this.comp.visible = this.strip.visible = half;
     };
@@ -590,6 +621,19 @@ export class Earth {
     this.comp.visible = this.strip.visible = s < 1;
     if (s >= 1 && this.lowTarget) { this.lowTarget.dispose(); this.lowTarget = null; }
   }
+
+  // What it draws in passes of its own, for warm.js: [scene, camera]. at a fraction of the size, that pass too.
+  asides() {
+    this.country.prepare(this.uniforms.uGrain, this.uniforms.uGrainN);
+    const any = new THREE.Camera(), c = this.country;
+    return [[this.sky.scene, any], [c.marks, any], [c.scene, any], [c.lit, any], ...this.cumulus.asides(any), ...(this.resolution < 1 ? [[this.lowScene, any]] : [])];
+  }
+
+  later() { return this.resolution < 1 ? [] : [[this.lowScene, new THREE.Camera()]]; }
+
+  // Whether the shaders of the Earth at a fraction of the size are there: until they are it is drawn in full, for they are the
+  // largest the page has, and the frame rate's controller asks for them in mid-flight. ready: warm.js's, set by the page.
+  halfReady() { return !this.ready || [this.composite, this.bandMaterial, this.low].every((m) => this.ready(m)); }
 
   scratch() { return this.tmp || (this.tmp = { size: new THREE.Vector2(), cut: new THREE.Vector4(), view: new THREE.Vector4(), any: new THREE.Vector3(), sun: new THREE.Vector3() }); }
 
@@ -630,13 +674,7 @@ export class Earth {
       this.lowTarget.texture.name = 'orbit.earth.low';
     } else if (this.lowTarget.width !== w || this.lowTarget.height !== h) this.lowTarget.setSize(w, h);
     const lt = this.lowTarget;
-    const cut = target ? target.scissorTest : renderer.getScissorTest();
-    lt.scissorTest = cut;
-    if (cut) {
-      const r = target ? tmp.cut.copy(target.scissor) : renderer.getScissor(tmp.cut).multiplyScalar(renderer.getPixelRatio());
-      const k = this.resolution, x0 = Math.max(0, Math.floor(r.x * k) - 2), y0 = Math.max(0, Math.floor(r.y * k) - 2);
-      lt.scissor.set(x0, y0, Math.min(w, Math.ceil((r.x + r.z) * k) + 2) - x0, Math.min(h, Math.ceil((r.y + r.w) * k) + 2) - y0);
-    }
+    cutAlike(renderer, target, lt, this.resolution, tmp.cut);
     this.lowUniforms.uPixelAngle.value = this.uniforms.uPixelAngle.value * this.footScale;
     this.composite.uniforms.uLow.value = lt.texture;
     renderer.setRenderTarget(lt);
@@ -650,7 +688,7 @@ export class Earth {
     const q = { ...DEFAULT, ...(quality.earth || quality) };
     if (this.maskWidth !== q.mask) {
       this.uniforms.uLand.value?.dispose();
-      const tex = new THREE.DataTexture(maskBytes(q.mask), q.mask, q.mask / 2, THREE.RedFormat, THREE.UnsignedByteType);
+      const tex = new THREE.DataTexture(hands.get('mask', q.mask), q.mask, q.mask / 2, THREE.RedFormat, THREE.UnsignedByteType);
       Object.assign(tex, { wrapS: THREE.RepeatWrapping, wrapT: THREE.ClampToEdgeWrapping, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: true });
       tex.needsUpdate = true;
       this.uniforms.uLand.value = tex;
@@ -659,7 +697,7 @@ export class Earth {
     }
     if (this.citiesWidth !== q.cities) {
       this.uniforms.uCities.value?.dispose();
-      const tex = new THREE.DataTexture(paintLights(q.cities), q.cities, q.cities / 2, THREE.RedFormat, THREE.UnsignedByteType);
+      const tex = new THREE.DataTexture(hands.get('cities', q.cities), q.cities, q.cities / 2, THREE.RedFormat, THREE.UnsignedByteType);
       Object.assign(tex, { wrapS: THREE.RepeatWrapping, wrapT: THREE.ClampToEdgeWrapping, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: true });
       tex.needsUpdate = true;
       this.uniforms.uCities.value = tex;
@@ -672,14 +710,14 @@ export class Earth {
     this.night.setQuality(q);
     this.standing.set(this.blocks, q.lights, q.homes);
     const costs = {
-      BANDS: q.bands, CLOUD_SHADOWS: q.cloudShadows ? 1 : 0, GLITTER: q.glitter ? 1 : 0, RELIEF_BROAD: '8.0', RELIEF_FINE: '4.6',
+      BANDS: q.bands, CLOUD_SHADOWS: q.cloudShadows ? 1 : 0, GLITTER: q.glitter ? 1 : 0, RELIEF_BROAD: '8.0', RELIEF_FINE: '4.6', WHEN_LOOPS: this.software ? 1 : 0,
     };
     for (const m of [this.material, this.composite, this.bandMaterial, this.low]) {
       const pass = m.defines.EARTH_PASS;
-      m.defines = { ...costs, EARTH_PASS: pass, SMOOTH_ONLY: pass === 1 ? 1 : 0 };
+      m.defines = { ...costs, EARTH_PASS: pass, SMOOTH_ONLY: pass === 1 ? 1 : 0, TONED: this.agx && quality.hdr === false ? 1 : 0 };
       m.needsUpdate = true;
     }
-    this.cumulus.setQuality(VERTEX, SHARED + CUMULUS_GLSL + CUMULUS_MAIN, { ...costs, EARTH_PASS: 4, SMOOTH_ONLY: 1 }, q.cumulusSteps, q.cumulusShare);
+    this.cumulus.setQuality(VERTEX, SHARED + CUMULUS_GLSL + CUMULUS_MAIN, { ...costs, EARTH_PASS: 4, SMOOTH_ONLY: 1, TONED: 0 }, q.cumulusSteps, q.cumulusShare);
     this.quality = q;
     this.setResolution(q.resolution ?? 1);
   }
@@ -696,7 +734,7 @@ export class Earth {
     const put = (name, tex) => { u[name].value?.dispose(); u[name].value = tex; };
     const round = 2 * Math.PI * RE;
     if (made.grain !== q.grain) {
-      const b = this.blocks = noiseBlocks(q.grain);
+      const b = this.blocks = hands.get('noise', q.grain);
       for (const [name, data] of [['uGrain', b.grain], ['uBump', b.bump]]) {
         const t = new THREE.Data3DTexture(data, b.n, b.n, b.n);
         Object.assign(t, { format: THREE.RGBAFormat, type: THREE.UnsignedByteType, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, wrapR: THREE.RepeatWrapping, minFilter: THREE.LinearMipmapNearestFilter, magFilter: THREE.LinearFilter, generateMipmaps: true, unpackAlignment: 1 });
@@ -708,13 +746,13 @@ export class Earth {
       made.weather = null;
     }
     if (!u.uShape.value) {
-      const s = paintShape();
+      const s = hands.get('shape');
       put('uShape', flat(s.data, s.w, s.h, false));
       u.uMapTexel.value.y = round / s.w;
       made.shape = s.w;
     }
     if (made.map !== q.map || made.day !== this.day) {
-      const m = paintLand(q.map, this.day);
+      const m = hands.get('land', q.map, this.day);
       put('uGround', flat(m.ground, m.w, m.h, true));
       put('uGrowth', flat(m.growth, m.w, m.h, true));
       u.uMapTexel.value.x = round / m.w;
@@ -724,7 +762,7 @@ export class Earth {
       u.uIceEdge.value.set(edge(1), edge(-1));
     }
     if (made.weather !== q.weather || made.day !== this.day) {
-      const m = paintWeather({ w: q.weather, day: this.day, blocks: this.blocks, start: this.start });
+      const m = hands.get('weather', q.weather, this.day, this.start, q.grain);
       this.weather = m;
       this.night.setWeather(m);
       put('uWeather', flat(m.data, m.w, m.h, false));

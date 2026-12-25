@@ -95,3 +95,20 @@ test('the downtowns stand where they are, their tallest in the middle', { skip: 
     if (mid.length && out.length) assert.ok(avg(mid) > avg(out), d.name);
   }
 });
+
+test('the country\'s maps are drawn one a frame while the old ones reach round the eye, and all together after a jump', { skip: why }, () => {
+  const country = new C.Country(32.9, -97.04), none = () => {}, into = [];
+  const renderer = { autoClear: true, getRenderTarget: () => null, getActiveCubeFace: () => 0, getActiveMipmapLevel: () => 0, setClearColor: none, clear: none, render: none, setRenderTarget: none };
+  country.setSize(1024);
+  const frame = (x, y, alt) => { const was = country.redraws; country.look(x, y, alt, [0.3, 0.2, Math.sqrt(0.87)]); country.draw(renderer, { value: null }, { value: 1 }); into.push(country.redraws - was); return into.at(-1); };
+  const off = (x, y) => Math.max(...C.LEVELS.map((side, k) => (k && country.wanted[k] ? Math.max(Math.abs(x - country.drawn[k].x), Math.abs(y - country.drawn[k].y)) / side : 0)));
+  assert.equal(frame(0, 0, 300), C.LEVELS.length, 'the first picture has them all');
+  // low and fast, a thousand frames of six metres and more: never two in one frame, and never one left behind
+  let x = 0, most = 0, far = 0;
+  for (let i = 0; i < 6000; i++) { x += 9; most = Math.max(most, frame(x, 0.6 * x, 300)); far = Math.max(far, off(x, 0.6 * x)); }
+  assert.equal(most, 1);
+  assert.ok(into.filter((n) => n === 1).length > 100, 'and many were drawn');
+  assert.ok(far < 0.08, `the eye ${far.toFixed(3)} of a side from a map's middle at the most`);
+  assert.ok(frame(x + 60000, 0, 300) > 1, 'somewhere else at once: all that no longer reach');
+  assert.equal(frame(x + 60000, 0, 300), 0, 'and nothing is left to do');
+});

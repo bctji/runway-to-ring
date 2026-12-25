@@ -8,7 +8,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { boards, chevrons, pavement, within } from '../src/airfield-plan.js';
+import { boards, chevrons, faceUp, pavement, within } from '../src/airfield-plan.js';
 import { morning } from '../src/airfield-math.js';
 import { AUTO, Core, START } from '../src/core.js';
 import { AHEAD, crewLook, landedLook, lookBetween } from '../src/crew-shots.js';
@@ -151,4 +151,12 @@ test('the crew\'s shots go round the craft slowly all the way up, over the groun
   for (const t of [30, 45]) assert.ok(Math.abs((landedLook(own, t + 1).az - landedLook(own, t).az) / D - 0.5) < 0.01, `${t} s`);
   assert.deepEqual(landedLook(own, 80), landedLook(own, 300), 'and then stands');
   assert.equal(landedLook(own, 20, 0.6).dist, own.dist, 'from no nearer on a narrow screen, which would cut the craft off');
+});
+
+test('what is painted on the overrun faces up, or it is lit as if it faced the ground', () => {
+  const at = chevrons(START.lat, START.lon).flatMap(([e, n]) => [e, 0.15, -n]), ups = (v) => { const out = []; for (let i = 0; i < v.length; i += 9) out.push((v[i + 5] - v[i + 2]) * (v[i + 6] - v[i]) - (v[i + 3] - v[i]) * (v[i + 8] - v[i + 2])); return out; };
+  const before = ups(at), after = ups(faceUp([...at]));
+  assert.ok(before.some((x) => x < 0), 'as the plan lays them out some face down');
+  assert.ok(after.every((x) => x > 0));
+  assert.deepEqual(after, before.map(Math.abs), 'and the same triangles');
 });

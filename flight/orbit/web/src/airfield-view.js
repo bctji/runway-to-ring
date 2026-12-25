@@ -7,7 +7,7 @@
 
 import * as THREE from 'three';
 import { morning, smooth } from './airfield-math.js';
-import { boards, chevrons, pavement, within } from './airfield-plan.js';
+import { boards, chevrons, faceUp, pavement, within } from './airfield-plan.js';
 import { AIR_GLSL, airTables } from './earth-air.js';
 import { PRINT_GLSL, SKY_VIEW_GLSL } from './earth-sky.js';
 import { RE } from './frames.js';
@@ -261,6 +261,7 @@ export const airfield = {
     const meshes = ctx.airport.group.children.filter((m) => m.isMesh), slab = meshes.find((m) => m.material.map && m.material.polygonOffset && m.material.polygonOffsetFactor === -3);
     const flat = (pieces, y) => { const v = []; for (const p of pieces) { const c = (s, t) => [p.e + s * p.a * p.way[1] + t * p.l * p.way[0], p.n - s * p.a * p.way[0] + t * p.l * p.way[1]]; for (const [s, t] of [[-1, -1], [-1, 1], [1, 1], [-1, -1], [1, 1], [1, -1]]) { const [e, n] = c(s, t); v.push(e, y, -n); } } return v; };
     const made = (v, material, order = 0) => {
+      faceUp(v);
       const g = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(v, 3)), uv = [], nor = [];
       for (let i = 0; i < v.length; i += 3) { uv.push(v[i] / 60, v[i + 2] / 60); nor.push(0, 1, 0); }
       g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)).setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));

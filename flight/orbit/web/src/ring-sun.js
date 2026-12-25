@@ -48,3 +48,58 @@ export function frameShade(p, d) {
   }
   return shade;
 }
+
+// Where in the picture anything beyond the open Ring can be seen by an eye inside it: the box of it, as parts of the picture from
+// its left and its bottom edges, { x0, x1, y0, y1 }; null where the floor, the walls and the land that curves up behind them cover it
+// all, and nothing out there need be drawn. eye: the Ring's frame; axes: { fwd, right, up }, the camera's in that frame, unit; the
+// vertical field of view in degrees. An eye that is not between the walls and over the floor is told the whole picture.
+//
+// A ray gets out if it is nearer the axis than a wall's top where it crosses that wall's outer face. Along any line across the picture
+// that is a quadratic, so it is known exactly on the lines asked: the picture's own four edges, and rows between them.
+const WHOLE = { x0: 0, x1: 1, y0: 0, y1: 1 }, LINES = 40, CUT = [0, 0, 0, 0, 0];
+export function wayOut(eye, axes, fovDeg, aspect) {
+  if (Math.abs(eye[1]) > EDGE - 1 || Math.hypot(eye[0], eye[2]) > RING.floor - 0.5) return WHOLE;
+  const ty = Math.tan((fovDeg * Math.PI) / 360), tx = ty * aspect, { fwd: F, right: R, up: U } = axes;
+  const top = RING.rim + 3, T2 = top * top;       // the wall taken three metres lower than it stands
+  let x0 = 2, x1 = -2, y0 = 2, y1 = -2;
+  for (const side of [-1, 1]) {
+    const K = HALF - side * eye[1];
+    // the ray f + r w for w from -1 to 1: where it gets out, as the ends of that part of it (from, to), or false
+    let from = 0, to = 0;
+    const along = (fx, fy, fz, rx, ry, rz) => {
+      const a0 = side * fy, a1 = side * ry, X0 = eye[0] * a0 + K * fx, X1 = eye[0] * a1 + K * rx, Z0 = eye[2] * a0 + K * fz, Z1 = eye[2] * a1 + K * rz;
+      const A = X1 * X1 + Z1 * Z1 - T2 * a1 * a1, B = X0 * X1 + Z0 * Z1 - T2 * a0 * a1, C = X0 * X0 + Z0 * Z0 - T2 * a0 * a0, D = B * B - A * C;
+      // cut where it turns from one to the other: the two roots, and where the ray turns to this side
+      const root = D > 0 ? Math.sqrt(D) : 0;
+      CUT[0] = -1;
+      CUT[1] = D > 0 && A !== 0 ? clamp((-B - root) / A, -1, 1) : -1;
+      CUT[2] = D > 0 && A !== 0 ? clamp((-B + root) / A, -1, 1) : -1;
+      CUT[3] = a1 !== 0 ? clamp(-a0 / a1, -1, 1) : -1;
+      CUT[4] = 1;
+      CUT.sort((p, q) => p - q);
+      from = 2; to = -2;
+      for (let i = 0; i < 4; i++) {
+        const w = 0.5 * (CUT[i] + CUT[i + 1]);
+        if (CUT[i + 1] - CUT[i] < 1e-9 || a0 + a1 * w <= 0 || A * w * w + 2 * B * w + C >= 0) continue;
+        from = Math.min(from, CUT[i]);
+        to = Math.max(to, CUT[i + 1]);
+      }
+      return to > from;
+    };
+    for (let j = 0; j <= LINES; j++) {
+      const v = (2 * j) / LINES - 1, h = v * ty;
+      if (!along(F[0] + U[0] * h, F[1] + U[1] * h, F[2] + U[2] * h, R[0] * tx, R[1] * tx, R[2] * tx)) continue;
+      x0 = Math.min(x0, from); x1 = Math.max(x1, to);
+      y0 = Math.min(y0, v - 2 / LINES); y1 = Math.max(y1, v + 2 / LINES);
+    }
+    for (const u of [-1, 1]) {
+      const h = u * tx;
+      if (!along(F[0] + R[0] * h, F[1] + R[1] * h, F[2] + R[2] * h, U[0] * ty, U[1] * ty, U[2] * ty)) continue;
+      x0 = Math.min(x0, u); x1 = Math.max(x1, u);
+      y0 = Math.min(y0, from); y1 = Math.max(y1, to);
+    }
+  }
+  if (x1 < x0) return null;
+  const m = 1.5 / LINES;                           // between two rows it may reach a little further than on either
+  return { x0: clamp((x0 - m + 1) / 2, 0, 1), x1: clamp((x1 + m + 1) / 2, 0, 1), y0: clamp((y0 + 1) / 2, 0, 1), y1: clamp((y1 + 1) / 2, 0, 1) };
+}

@@ -51,6 +51,9 @@ export class CraftDepth {
     this.target = null;
   }
 
+  // Its pass, for warm.js: [thing, camera]. (A thing with bones, as the craft is: to three.js that is another shader.)
+  asides(craft) { return [[new THREE.SkinnedMesh(craft.mesh.geometry, this.material), this.camera]]; }
+
   draw(renderer, craft, camera, width, height) {
     const w = Math.max(1, width), h = Math.max(1, height), u = this.uniforms;
     if (!this.target || this.target.width !== w || this.target.height !== h) {

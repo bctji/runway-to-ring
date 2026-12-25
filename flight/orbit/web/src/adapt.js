@@ -204,7 +204,9 @@ export class Resolution {
 // size looks better than one higher at half of it; up when a minute has passed at the tier's full size
 // on target, on trial. A trial that has to come down two rungs within ten seconds of its start goes
 // back, and that tier is not tried again; nor is one the page has stepped down from. The first three
-// seconds at a tier (its shaders compiling) count for nothing. Chosen by hand, the tier stays; where the
+// seconds at a tier (its shaders compiling) count for nothing, nor, for up to three quarters of a minute, does the time in
+// which the page is still making ahead what the flight will want (making; warm.js): a card is not judged by what the
+// processor is at, and a tier once left is not come back to. The picture's size is held to the frame rate meanwhile. Chosen by hand, the tier stays; where the
 // GPU's time shows room for the next one, the page says so, once.
 export const STEPS = {
   downRung: 3,           // the rung at which a slow picture takes a tier down instead
@@ -213,6 +215,7 @@ export const STEPS = {
   trialMs: 10000,        // a trial's length
   trialRung: 2,          // a trial that comes down to this rung fails
   warmMs: 3000,          // after a tier change, time that counts for nothing
+  makingMs: 45000,       // and at most so long while things are made ahead
   gpuRoom: 0.5,          // where the GPU's time is known, a trial only under this share of the target
   offerRoom: 0.4,        // and an offer, chosen by hand, under this
   gpuBusy: 0.75,         // slow, fewer pixels no help, and the GPU over this share of the target: a tier down
@@ -239,10 +242,17 @@ export class TierSteps {
   }
 
   // After each window the resolution has judged: t its clock, ms the window's frame time, slow, rung,
-  // gpu (ms or null), target. Returns null, or { tier, why } to change to, or { offer, why } to say.
-  judge({ t, ms, slow, rung, gpu = null, target, stuck = false }) {
+  // gpu (ms or null), target; making: whether things are still being made ahead. Returns null, or { tier, why } to change to, or
+  // { offer, why } to say.
+  judge({ t, ms, slow, rung, gpu = null, target, stuck = false, making = false }) {
     const S = this.steps;
     if (t - this.at < S.warmMs) return null;
+    if (making && t - this.at < S.makingMs) {
+      this.slowFrom = null;
+      this.roomFrom = t;
+      if (this.trial) this.trial.t = t;
+      return null;
+    }
     const at = this.tiers.indexOf(this.tier);
     if (slow || rung > 0) this.roomFrom = t;
     // slow where fewer pixels have done what they can: three rungs down, or, by the GPU's own time, busy
@@ -286,7 +296,8 @@ export class TierSteps {
 }
 
 // The two together, as the page uses them: frame() with each frame's interval, and whether to count it
-// (not while the flight is skipped ahead: those frames are the core's). Returns null, or
+// (not while the flight is skipped ahead: those frames are the core's), and whether the page is still making things ahead.
+// Returns null, or
 // { resize: true } when the picture's size changed, and { tier, why } or { offer, why } from the tiers.
 export class Governor {
   constructor({ target = TARGET.desktop, tier = 'medium', auto = true, fixed = false, law = LAW, steps = STEPS, tiers } = {}) {
@@ -305,7 +316,7 @@ export class Governor {
     this.tiers.set(tier, auto, this.clock);
   }
 
-  frame(ms, { count = true, gpuMs = null } = {}) {
+  frame(ms, { count = true, gpuMs = null, making = false } = {}) {
     if (this.fixed || !(ms > 0) || !Number.isFinite(ms)) return null;
     this.clock += ms;
     const r = this.resolution;
@@ -314,7 +325,7 @@ export class Governor {
     const change = r.push(ms, gpuMs);
     let out = change ? { resize: true, change } : null;
     if (r.windows !== windows) {
-      const step = this.tiers.judge({ t: this.clock, ms: r.lastMs, slow: r.slow, rung: r.rung, gpu: r.lastGpu, target: r.target, stuck: r.stuck });
+      const step = this.tiers.judge({ t: this.clock, ms: r.lastMs, slow: r.slow, rung: r.rung, gpu: r.lastGpu, target: r.target, stuck: r.stuck, making });
       if (step && step.tier) {
         r.reset();
         out = { resize: true, ...step };

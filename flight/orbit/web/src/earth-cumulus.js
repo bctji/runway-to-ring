@@ -11,6 +11,7 @@
 // cloud's own thickness (cloudAt, below, the same shapes worked out on the processor for one point).
 
 import * as THREE from 'three';
+import { cutAlike } from './cut.js';
 import { FAIR } from './earth-weather.js';
 import { RE } from './frames.js';
 
@@ -197,6 +198,9 @@ export class CumulusPass {
     }
   }
 
+  // Its two passes, for warm.js: [thing, camera].
+  asides(camera) { return this.material ? [this.material, this.smooth].map((m) => [new THREE.Mesh(this.mesh.geometry, m), camera]) : []; }
+
   // How much of the heaps an eye at this height sees: all of them low down, none from 52 km up.
   static weight(alt) { return Math.min(1, Math.max(0, (VOLUME.high - alt) / (VOLUME.high - VOLUME.low))); }
 
@@ -223,6 +227,7 @@ export class CumulusPass {
     this.reads.uVolume.value = null;   // never read while it is drawn into
     const auto = renderer.autoClear;
     renderer.autoClear = false;
+    for (const t of [this.raw, this.target]) cutAlike(renderer, target, t, this.share, tmp.cut);
     this.mesh.material = this.material;
     renderer.setRenderTarget(this.raw);
     renderer.render(this.scene, camera);

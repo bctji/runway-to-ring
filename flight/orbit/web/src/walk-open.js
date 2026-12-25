@@ -33,6 +33,7 @@ export class OpenStage {
     this.yard = new Yard(boxes);
     this.hallAt = overFloor(HALL.s / RING.floor, 0, HALL.c, 2);
     this.scene = new THREE.Scene();
+    this.scene.fog = new THREE.FogExp2(0x000000, 0);   // none: but the craft's shaders are written for a scene that has it (main.js)
     this.sun = new THREE.DirectionalLight(0xffffff, SUN);
     this.sky = new THREE.HemisphereLight(0xb9cdf0, 0x6a675e, 0.3);
     this.scene.add(this.sun, this.sun.target, this.sky, this.yard.group);
