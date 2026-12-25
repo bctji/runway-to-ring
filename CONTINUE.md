@@ -8,6 +8,28 @@ up to date at each milestone; the newest state is under **Now**. When the push i
 
 **`PLAN.md`, beside this file, is what is left in one page, for somebody who has none of this in their head** (asked for by the owner on 2026-12-25 at 00:52, in case the allowance ends first). Keep the two in step: when a step of its section 4 is done, say so there.
 
+*2026-12-25, 06:15 UTC.* **The full line is at 8825cb6f, and round 6 is running on it.** What stands under this block is older; where they differ, this one is right.
+
+**Round 5, the whole of bf7e3426** (machines that did nothing else): natively 692 of 693 (`unreal.package`); as WebAssembly 590 of 593 (`free.not_set_down_spinning`, and the hover's mark and Stones' third lot, both since seen to); the page's files 116 of 120 (`earth-half`, `ring-far`, `speed-page` at the Gulf, and `play-tool` once in a whole run and not alone). Since then mended and seen green here: `speed-page` (8 of 8), `ring-far` (4 of 4), the hover's mark.
+
+**Merged since 05:35**, each lane's tree checked against its own, each built here and the tests it touches run:
+
+| commit | what |
+|---|---|
+| 5ef0d5eb | the Range's pictures: the village's valley seen into the Sun, the river water and no road, the falls in strands (its lane has stopped: the river's even grain, the houses' own light, smudges by the pass and The Ledge are for a fresh one) |
+| ce83d4be, c644d6f8 | Stones is job 10; the hover's mark is where the craft then stands in both arithmetics; a time asked for a mark is met when the clock one is shown says so (the Twenty Seconds lane, which has stopped: Stones is not fair to a hand later than 0.2 s, and the guard knows nothing of stones) |
+| bc9dc32f | the name on the craft's flanks can be another (`?name=`, `--name`; the whole alphabet; `/slanted/`, `*heavy*`, `_underlined_`): asked for by the owner for another project of theirs, whose session had spent 45 minutes repainting the baked paint by hand; the craft's own sheet is unchanged to the byte |
+| 00d513f6, 8825cb6f | Once Round's ghost amber, marked and with the gap large over the picture; Night Shift flown by the craft's own floods |
+| 38f0f3e8 | nobody waits for the sea's own passes; a part's own pass is not drawn early on a first picture |
+| 15e4e51e | the Ring's scenery: the nine commits of `lane/ring-scenery` brought in the main line's way; at most 4 % of a frame at low and medium |
+| 5e2bd101 | the first hour's rough edges, eight of thirteen |
+
+**Red on it, as far as is known before round 6:** `unreal.package` (the guard's lane, last); `free.not_set_down_spinning` as WebAssembly and `earth-half`, long known; `play-tool`, which goes by the clock and failed once in a whole run. Nothing else.
+
+**Still out:** the guard's wrecks (no mend handed back yet; its last word was that the town's tests pass and it was proving each fails without its mend); the guard's false saves and hand-back; the wave's look; Dallas at middle distance; the hub; the autoland's gaps; the first hour's 9 to 13; nerve in the Ring and a boom in the wheel; the Ring's trees close to, its hedges by night, its spokes at low; a second stranger's look at bf7e3426. Not placed: the Ring's own guard, the shore, the storm, a fresh lane for the Range, Stones made fair.
+
+**Asked of the owner and not answered yet:** whether to start the lanes the permission check held back; and a repository under their other GitHub account, for which the form was put up (they create it; then `wip/next`, `release-1` and `main` are pushed there).
+
 *2026-12-25, 05:15 UTC.* **Release 1 is made, and the owner has it.** What stands under this block is the state at 04:10, kept for its table of the merges, its rules and how a lane's work comes in; where the two differ, this block is right.
 
 **Release 1** is the branch `release-1` (3e35455d): steps 1 to 5 of the plan with every mend they wanted, and the words step 1 owed. Its zip is `Runway-to-Ring-release-1.zip` (3,679,497 bytes, sha256 fce57e17...), the plan's folder
