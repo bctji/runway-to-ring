@@ -949,7 +949,14 @@ Verdict judgeAs(Ride b, Sky a, double floor, bool best) {   // best: not the fir
         if (o.low > l.low) { l = o; way = by; round = side; }
     };
     const int side = l.round, kind = l.kind;
-    if (side && (best || !good(l, a, floor))) tries(0, -side);   // nearly upside down: the other way round
+    // Nearly upside down, the other way round: taken only if it is clearly the better. A degree past the right angle and rolling back, the two are one way in the
+    // look's long steps, which the roll it has carries back over the right angle, and the other came out a hair the better by chance; the core, in its short
+    // steps, then flew that one all the way round, three quarters of a turn for a quarter. (An attack's find, 2026-12-25: 288 m/s, 19 m up, promised 3.4 m.)
+    if (side && (best || !good(l, a, floor))) {
+        a.round = -side;
+        const Look o = firm(lookAhead(b, a));
+        if (o.low > l.low + SLACK) { l = o; round = -side; }
+    }
     for (int other = 1; other < ACROSS && kind == SLOW && (best || !good(l, a, floor)); ++other) tries(other, 0);
     if ((a.town >= 0 || a.needs > 0) && !good(l, a, floor)) tries(LEVEL_FIRST, side);
     double low, until, sure = 1;
