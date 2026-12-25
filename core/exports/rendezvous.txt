@@ -1,2 +1,3 @@
 oc_rdv_out
 oc_rdv_out_len
+oc_rdv_price
