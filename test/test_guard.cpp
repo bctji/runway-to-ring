@@ -32,6 +32,7 @@
 // TEST: hash_covers_the_guard
 // TEST: the_same_twice_and_resumed
 // TEST: a_long_climb_is_not_doubted_away
+// TEST: the_stick_held_back_off_the_runway
 
 #include "../core/orbit_core.h"
 #include "../core/orbit_guard.h"
@@ -1092,6 +1093,34 @@ void aLongClimbIsNotDoubtedAway() {
     CHECK(look > 40, "%.1f m", look);
 }
 
+// The first thing a newcomer does: off 17C with free hands, wheels up, the stick held at its stop in pitch, the power left full and
+// nothing else touched. The craft goes over and over on its drive at fifty to a hundred metres and the guard takes it again and
+// again. Once the upright way out no longer cleared, and a look took another way across on one reckoning that promised fifty to
+// sixty metres; with a twentieth more speed or less that way came to eighteen under the ground. The guard called seven such states
+// safe, took the craft when the promise fell to thirty short, and it met the ground 111 s after the wheels came up, at 24 m/s with 25 t
+// aboard. (The one held-key flight of 2,160 that wrecked it: an attack's find, 2026-12-25.) Another way than the first is now
+// counted with more speed and with less in every look, as it always was at the take.
+void theStickHeldBackOffTheRunway() {
+    oc_reset(32.8968, -97.0380, 180.0);
+    oc_guard(1);
+    oc_hands(OC_HANDS_FREE);
+    oc_auto(OC_AUTO_OFF);
+    oc_controls(0.6, 0, 0, 1, 0, 0, 0, 1, 0);
+    oc_step(50 * 28);
+    double least = 1e9, promised = 1e9;
+    int k = 0;
+    for (; k < 50 * 150 && !oc::g.crashed; ++k) {
+        oc_controls(1, 0, 0, 1, 0, 0, 0, 0, 0);
+        oc_step(1);
+        if (!oc::g.onGround) least = std::fmin(least, get(OC_ALT));
+        if (oc::g.guard.flying) promised = std::fmin(promised, guard(OC_GUARD_LOW_M));
+    }
+    std::printf("  the stick held back for %.0f s off the runway: taken %d times, never lower than %.0f m, and never promised less than %.1f m while the guard flew\n", k * OC_DT, oc::g.guard.saves, least, promised);
+    CHECK(!oc::g.crashed, "met the ground after %.1f s with %.0f kg aboard", k * OC_DT, oc::g.prop);
+    CHECK(least > 10, "%.1f m", least);
+    CHECK(promised > 0, "%.1f m", promised);
+}
+
 struct Test { const char* name; void (*fn)(); };
 const Test tests[] = {
     {"off_changes_nothing", offChangesNothing},
@@ -1122,6 +1151,7 @@ const Test tests[] = {
     {"hash_covers_the_guard", hashCoversTheGuard},
     {"the_same_twice_and_resumed", theSameTwiceAndResumed},
     {"a_long_climb_is_not_doubted_away", aLongClimbIsNotDoubtedAway},
+    {"the_stick_held_back_off_the_runway", theStickHeldBackOffTheRunway},
 };
 
 }   // namespace

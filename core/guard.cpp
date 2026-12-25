@@ -952,8 +952,11 @@ Verdict judgeAs(Ride b, Sky a, double floor, bool best) {   // best: not the fir
     int way = a.way, round = 0;
     // Choosing the way it will go, slow or tumbling, it counts what each would come to with a twentieth more speed too, and a twentieth
     // less: some rest on a hair. (One promised eighty metres, turned over into another in the middle of its own swing, and gave none.)
-    const auto firm = [&](Look o) {
-        if (!best || o.kind != SLOW) return o;
+    // Another way than the first is counted so in every look, and not only when the craft is taken: else a state is called safe on a way
+    // that is not there to be flown. (The stick held back off the runway, 2026-12-25: seven steps called safe with fifty metres on such a way,
+    // which came to eighteen under the ground a twentieth faster; taken, the craft met the ground.) The first way is counted as it was.
+    const auto firm = [&](Look o, bool other = true) {
+        if ((!best && !other) || o.kind != SLOW) return o;
         for (const double k : {0.95, 1.05}) {
             Ride c = b;
             c.v = b.v * k;
@@ -961,7 +964,7 @@ Verdict judgeAs(Ride b, Sky a, double floor, bool best) {   // best: not the fir
         }
         return o;
     };
-    l = firm(l);
+    l = firm(l, false);
     const auto tries = [&](int by, int side) {
         a.way = by;
         a.round = side;
