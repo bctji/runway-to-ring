@@ -218,8 +218,8 @@ it first has the craft until the navigation has it a metre higher again).
 | the way down through the deep air, solved as it is flown: from the hold point, orbit, the port, inside the wheel, over the deck, part way down, out of hand | done |
 | the readouts and `oc_autoland_way()`, by the names autoland-display has them; LEARNT_* left out (nothing is learnt) | done; the page is built on them and its tests are green |
 | wave-off by call, the way out, a person's cues, the director's shadow, the carrier's manner, in the deep air | done |
-| `test/test_autoland.cpp`, 45 tests | green natively, run whole on 25 December |
-| mutations: `.lane/autoland/mut_autoland.py`, 95 | run whole on 25 December, after G66's cure: 76 caught, 19 not (below, and `INVARIANTS.md` G65) |
+| `test/test_autoland.cpp`, 46 tests | green natively, run whole on 25 December |
+| mutations: `.lane/autoland/mut_autoland.py`, 98 | run whole on 25 December, after G66's cure: 79 caught, 19 not (below, and `INVARIANTS.md` G65) |
 | README ("The autoland into the open Ring", "The autoland on the page"), INVARIANTS.md (O26 to O29, O39, O40, G51 to G59, G65), RING_AIR_SPEC.md section 4, the header's words, the provenance row | written anew on 25 December from that run |
 | the WebAssembly build | built; the page's `autoland*`, `tour*`, `scenes`, `challenges` and `sound-listens` test files green on it; the autoland's own 40 tests and `scene.starts_in_balance` as WebAssembly (`ctest --test-dir build-wasm -R`), green on 25 December, 209 s four at a time |
 

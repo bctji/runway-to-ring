@@ -146,7 +146,25 @@ enum {
     OC_AL_TOUCH_C,
     OC_AL_TOUCH_SINK,    /* m/s */
     OC_AL_TOUCH_SPREAD,  /* m: OC_AL_TOUCH_BOUND_M, a bound and no sigma */
+    /* For a craft that turns with the Ring and is not the autoland's: which rule of place or speed would refuse a call now (OC_AL_HOW_*; 0: none of them, it
+       would be looked at further), and by how much it is past what that rule lets by, m or m/s. It is so now, whether or not it has been asked */
+    OC_AL_NO_HOW,
+    OC_AL_NO_BY,
     OC_AL_COUNT
+};
+/* A call from in the Ring's air is taken on the way in to a pad or over the deck. On the way in: from 40 m to 4,435 m of the floor's arc short of a pad, within 80 m of
+   its line, from 60 m under the glide path to 120 m over it and over 25 m up, no slower than the path's speed there less 25 m/s and no faster than the carrier's and
+   12.5. Over the deck: slower than 25 m/s. The first of those that it does not meet: */
+enum {
+    OC_AL_HOW_NONE = 0,
+    OC_AL_HOW_PAST = 1,       /* over the floor but on no pad's way in: beside the deck or past it */
+    OC_AL_HOW_FAR_OUT = 2,    /* further out than a way in begins, by so many m */
+    OC_AL_HOW_ASIDE = 3,      /* too far to a side of the pad's line, by m */
+    OC_AL_HOW_HIGH = 4,       /* too high over the glide path, by m */
+    OC_AL_HOW_LOW = 5,        /* too low: under the glide path, or under 25 m, by m */
+    OC_AL_HOW_FAST = 6,       /* too fast along the way in, by m/s */
+    OC_AL_HOW_SLOW = 7,       /* too slow, by m/s */
+    OC_AL_HOW_FAST_OVER = 8   /* over the deck, and faster than a craft is steadied from, by m/s */
 };
 enum { OC_AL_SV_NONE = 0, OC_AL_SV_SOLVED = 1, OC_AL_SV_HELD = 2 };   /* no way yet; as last solved; the last try found none that can be flown: the one before it is */
 

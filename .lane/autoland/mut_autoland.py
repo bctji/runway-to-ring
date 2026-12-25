@@ -93,6 +93,9 @@ MUTATIONS = [
  ('the first way that can be flown taken, a tenth dearer than the next', A, 'SEEK - k.seek >= SEEK_LEAST && k.way.cost > 0.995 * was.cost && wayFit(was, air, goalOf(k, x))', 'k.way.cost > 0.9 * was.cost && wayFit(was, air, goalOf(k, x))', T + 'keeps_the_reserve'),
  # what a player can do to it
  ('a plan looked at for room, and not for the air it dips into', A, 'if (0.5 * a[OC_AIR_RHO] * dot(v, v) > PLAN_AIR) return false;', '', T + 'taken_on_the_way_to_the_fix_and_called_again'),
+ ('too high said of a craft that is too low', A, 'else if (up >= JOIN_HIGH) is(OC_AL_HOW_HIGH, up - JOIN_HIGH);', 'else if (up >= JOIN_HIGH) is(OC_AL_HOW_LOW, up - JOIN_HIGH);', T + 'refused_it_says_what_to_change'),
+ ('what stands in the way of a call never read out', A, 'out[OC_AL_NO_HOW] = how;', 'out[OC_AL_NO_HOW] = 0;', T + 'refused_it_says_what_to_change'),
+ ('how much too fast said in the wrong measure', A, 'else if (-o.sd >= fastest) is(OC_AL_HOW_FAST, -o.sd - fastest);', 'else if (-o.sd >= fastest) is(OC_AL_HOW_FAST, -o.sd);', T + 'refused_it_says_what_to_change'),
  ('five seconds more than it takes', A, 'Left L{go, k.wayDv * go /', 'Left L{go + 5, k.wayDv * go /', T + 'what_it_says_comes_true'),
  ('the propellant of the way down left out', A, 'Left L{go, k.wayDv * go /', 'Left L{go, 0.8 * k.wayDv * go /', T + 'what_it_says_comes_true'),
  ('the way drawn from where it was solved, not from where the craft is', A, ') at[i] = from + (k.way.end - from) * (i - first)', ') at[i] = k.solvedAt + (k.way.end - from) * (i - first)', T + 'flies_the_way_it_solved'),
