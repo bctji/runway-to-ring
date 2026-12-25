@@ -52,7 +52,8 @@ export function rowOf(q, where) {
   for (const [k, of] of [['thumb', 'line'], ['hoverThumb', 'hover'], ['closeThumb', 'closeLine']]) if (q[k] !== undefined && !(q[of] && typeof q[k] === 'string' && q[k] && !namesKey(q[k]))) throw wrong(`${k}: the ${of} for a touch screen, which has no keys to name`);
   if (q.hover !== undefined && !(way[0] === 'must' && typeof q.hover === 'string' && q.hover)) throw wrong('hover: the line to fly it by once the hover holds the craft');
   if (q.close !== undefined && !(q.hover && q.at && q.close > 0 && q.closeLine)) throw wrong('close: m from its place within which, flying at it or past it, it is too late to ask for the hover, with a line that says so (closeLine)');
-  const known = new Set(['ask', 'line', 'words', 'mark', 'at', 'lost', 'tell', 'said', 'until', 'during', 'doing', 'hover', 'thumb', 'hoverThumb', 'air', 'close', 'closeLine', 'closeThumb', 'once', ...WAYS, ...ASKS[q.ask]]);
+  if (q.enough !== undefined && !(way[0] === 'must' && q.ask === 'crest' && q.enough > 0 && q.enoughLine && !namesKey(q.enoughLine))) throw wrong('enough: m over the deck from which the craft is high enough for the crest, with a line that says so and names no key (enoughLine)');
+  const known = new Set(['ask', 'line', 'words', 'mark', 'at', 'lost', 'tell', 'said', 'until', 'during', 'doing', 'hover', 'thumb', 'hoverThumb', 'air', 'close', 'closeLine', 'closeThumb', 'once', 'enough', 'enoughLine', ...WAYS, ...ASKS[q.ask]]);
   for (const k of Object.keys(q)) if (!known.has(k)) throw wrong(`"${q.ask}" has no "${k}"`);
   if (!q.words) throw wrong('no words for it');
   if (way[0] === 'must' && !q.line) throw wrong('no line to fly it by');
@@ -212,17 +213,18 @@ const standLine = (stand, own, mark, touch) => {
 // The line to fly by now: what comes next, how many of its kind are left, and the time where it runs out; and with all of it done, that it is. people: the job's, as they run; coming: the platform's
 // are, so long; eta: s until the great wave is there; hover: the hover holds the craft, or has set it down, and a thing to do that has a line for that has that one;
 // stand: on the way to a stand over the place it is to go to (standOf), and own: with the pilot's own foot on the pedals (noseHand); far: m to that place, and past: it lies behind
+// above: m the wheels are over the deck it left, for a crest that says how high is enough (enough);
 // the nose, for a thing to do that says how near the hover may still be asked for (close: nearer, or past it and within CLOSE_BY, it is too late); air: the wheels have left the ground, for a taking
 // off, whose line would else go on asking for it until the craft is as high as it asks; touch: a touch screen, which has the line that names no key.
 const CLOSE_BY = 3000;   // m: farther off than this, one that has flown past is coming round again
-export function lineOf(job, j, rows, { people = peopleOf(job), coming = 0, eta = 0, hover = false, stand = null, own = false, far = Infinity, past = false, air = false, touch = false } = {}) {
+export function lineOf(job, j, rows, { people = peopleOf(job), coming = 0, eta = 0, hover = false, stand = null, own = false, far = Infinity, past = false, above = 0, air = false, touch = false } = {}) {
   const next = Math.round(j.next);
   if (j.settled > 0) return `That is the job, in ${clock(j.t)}. Finish what you are at`;
   if (!(next > 0)) return '';
   const q = job.asks[next - 1], stage = job.asks.map((x, i) => [x, i]).filter(([x]) => x.must === q.must);
   const left = stage.filter(([, i]) => Math.round(rows[`stands${i}`]) === 0).length, limit = job.asks.find((x) => x.keep && x.ask === 'time' && !(x.until <= j.stage));
   const held = q.ask === 'hold' ? rows[`got${next - 1}`] : 0, way = stand && q.at && q.mark && q.hover && stand.is !== 'over' ? standLine(stand, own, q.mark, touch) : '';
-  const words = [(held > 0 || coming > 0) && q.doing ? q.doing : way || (hover && q.hover ? (touch && q.hoverThumb) || q.hover : air && q.air ? q.air : q.close && !stand && (far < q.close || (past && far < CLOSE_BY)) ? (touch && q.closeThumb) || q.closeLine : (touch && q.thumb) || q.line)];
+  const words = [(held > 0 || coming > 0) && q.doing ? q.doing : way || (q.enough && above >= q.enough ? q.enoughLine : hover && q.hover ? (touch && q.hoverThumb) || q.hover : air && q.air ? q.air : q.close && !stand && (far < q.close || (past && far < CLOSE_BY)) ? (touch && q.closeThumb) || q.closeLine : (touch && q.thumb) || q.line)];
   if (stage.length > 1) words.push(`${stage.length - left} of ${stage.length}`);
   if (held > 0) words.push(people ? `${people.aboard(held)} of ${job.people.many} aboard` : `${Math.ceil(q.secs - held)} s more`);
   if (q.ask === 'stones' && job.stones) words.push(`${Math.round(rows[`got${next - 1}`])} of ${job.stones.many}`);
