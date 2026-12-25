@@ -14,8 +14,8 @@ import { EDGE, openSkyWindow, walkLights } from './ground-light.js';
 import { NEAR_TIERS, NearWorld } from './ground-near.js';
 import { LowLand } from './ground-low.js';
 import { OpenSolids } from './ground-solid.js';
-import { DIAL_GLSL, GLASS_WAY, HALL, HALL_GLSL, HALL_PAINT_GLSL, REACH_COLOURS, WELLS, WELL_HALF, hallSkyBoxes } from './walk-hub-plan.js';
-import { HallFolk, furnishHall } from './walk-hub.js';
+import { DIAL_GLSL, GLASS_WAY, HALL, HALL_GLSL, HALL_PAINT_GLSL, LINING_GLSL, REACH_COLOURS, WELLS, WELL_HALF, hallSkyBoxes } from './walk-hub-plan.js';
+import { HallFolk, PORT_BOARD, drawPortBoard, furnishHall } from './walk-hub.js';
 import { BULKHEADS, DECK_LEN, DECK_MID, HALF, RF, RIM_R, ROOF_R, SEALED, SECTOR, STREET, WALK_TIERS, fromDeck, outward, spinward } from './walk-math.js';
 
 const SECTORS = WALK.streets;         // the floor in sixty parts, each centred on its cross street
@@ -328,6 +328,7 @@ const BOX_FRAGMENT = /* glsl */ `
   varying vec3 vColour;
   ${HALL_PAINT_GLSL}
   ${DIAL_GLSL}
+  ${LINING_GLSL}
   void main() {
     vec3 n = normalize(vNormal);
     vec3 p = vWorld;
@@ -412,6 +413,12 @@ const BOX_FRAGMENT = /* glsl */ `
       emit += vec3(${REACH_COLOURS[0].map((x) => f(x * 0.45)).join(', ')}) * out_;
     } else if (kind == 6) {         // the lobby's end walls: rings and rays
       albedo = hallWall(p, th, r, emit);
+    } else if (kind == 9) {         // a well's lining: polished, and mirrors what is outside (at low, plain plate)
+  #if DETAIL > 0
+      vec3 mirrored;
+      albedo = hallLining(albedo, p, n, mirrored);
+      emit += mirrored;
+  #endif
     } else if (kind == 8) {         // the hall's dial: a screen, its own light
       albedo = vec3(0.01);
       emit = hallDial(p);
@@ -586,7 +593,7 @@ function placeAt(obj, th, r) {
 }
 
 const BLOCK_COLOURS = [[0.50, 0.48, 0.45], [0.58, 0.56, 0.51], [0.46, 0.48, 0.51], [0.62, 0.58, 0.52], [0.54, 0.52, 0.56], [0.42, 0.42, 0.40]];
-const KIND = { plain: 0, block: 1, wall: 2, spoke: 3, lamp: 4, lobbyFloor: 5, lobbyWall: 6, bulkhead: 7, dial: 8 };
+const KIND = { plain: 0, block: 1, wall: 2, spoke: 3, lamp: 4, lobbyFloor: 5, lobbyWall: 6, bulkhead: 7, dial: 8, lining: 9 };
 
 // ---- the band: floor, canal, blocks, walls, roof, sector by sector -------------------------------
 
@@ -943,6 +950,17 @@ function buildLobby(boxes, mats) {
     placed.add(sign(`TO THE FLOOR  \u00b7  ${(RF - RL).toLocaleString('en-US')} m  \u00b7  ${Math.floor(LIFT_S / 60)}\u00bd MIN  \u00b7  ONE g THERE`, B, k * SECTOR * RL, CC + SHAFT + 0.07, HOUSING + 0.58, 4.3));
   }
   for (const plate of signs) placed.add(plate);
+  // the port's board beside the hatch: drawn again when what is at the port changes (WalkWorld.update)
+  const canvas = document.createElement('canvas');
+  canvas.width = 512; canvas.height = 320;
+  const map = new THREE.CanvasTexture(canvas);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.anisotropy = 4;
+  const board = new THREE.Mesh(new THREE.PlaneGeometry(PORT_BOARD.w, PORT_BOARD.tall), new THREE.MeshBasicMaterial({ map }));
+  board.position.set(...B.at(PORT_BOARD.s, WALK.lobbyC0 + 0.09, PORT_BOARD.h));
+  board.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(...B.spin(PORT_BOARD.s)), new THREE.Vector3(...B.up(PORT_BOARD.s)), new THREE.Vector3(0, 1, 0)));
+  placed.add(board);
+  group.userData.port = { canvas, map, docked: null };
   group.userData.fine = new THREE.Mesh(fine.geometry(), mats.box);   // rails and posts: not at the lowest tier
   placed.add(group.userData.fine);
   group.add(new THREE.Mesh(floor.geometry(), mats.box), new THREE.Mesh(walls.geometry(), mats.box), placed);
@@ -962,14 +980,14 @@ function buildWells(m, B) {
     const n = Math.round((s1 - s0) / HALL.pane), across = Math.round((c1 - c0) / HALL.pane);
     for (let i = 0; i < n; i++) {
       const u = i / n, w = (i + 1) / n, a = s0 + (s1 - s0) * u, b = s0 + (s1 - s0) * w, A = S0 + (S1 - S0) * u, Bb = S0 + (S1 - S0) * w, up = B.up((a + b) / 2);
-      m.quad(B.at(a, c0, 0), B.at(b, c0, 0), B.at(Bb, C0, deep), B.at(A, C0, deep), facing([0, -1, 0], HALL.splayC0, up), lining, KIND.plain);
-      m.quad(B.at(a, c1, 0), B.at(b, c1, 0), B.at(Bb, C1, deep), B.at(A, C1, deep), facing([0, 1, 0], HALL.splayC1, up), lining, KIND.plain);
+      m.quad(B.at(a, c0, 0), B.at(b, c0, 0), B.at(Bb, C0, deep), B.at(A, C0, deep), facing([0, -1, 0], HALL.splayC0, up), lining, KIND.lining);
+      m.quad(B.at(a, c1, 0), B.at(b, c1, 0), B.at(Bb, C1, deep), B.at(A, C1, deep), facing([0, 1, 0], HALL.splayC1, up), lining, KIND.lining);
       glass.quad(B.at(a, c0, -0.03), B.at(b, c0, -0.03), B.at(b, c1, -0.03), B.at(a, c1, -0.03), up);
       if (i > 0) bentBox(m, B, a - 0.11, a + 0.11, c0, c1, -0.3, 0, bar, KIND.plain);                      // the frame, across
     }
     const sa = B.spin(s0), sb = B.spin(s1);
-    m.quad(B.at(s0, c0, 0), B.at(s0, c1, 0), B.at(S0, C1, deep), B.at(S0, C0, deep), facing(sa.map((x) => -x), HALL.splayS, B.up(s0)), lining, KIND.plain);
-    m.quad(B.at(s1, c0, 0), B.at(s1, c1, 0), B.at(S1, C1, deep), B.at(S1, C0, deep), facing(sb, HALL.splayS, B.up(s1)), lining, KIND.plain);
+    m.quad(B.at(s0, c0, 0), B.at(s0, c1, 0), B.at(S0, C1, deep), B.at(S0, C0, deep), facing(sa.map((x) => -x), HALL.splayS, B.up(s0)), lining, KIND.lining);
+    m.quad(B.at(s1, c0, 0), B.at(s1, c1, 0), B.at(S1, C1, deep), B.at(S1, C0, deep), facing(sb, HALL.splayS, B.up(s1)), lining, KIND.lining);
     for (let j = 1; j < across; j++) bentBox(m, B, s0, s1, c0 + j * HALL.pane - 0.11, c0 + j * HALL.pane + 0.11, -0.3, 0, bar, KIND.plain, false);
     // a heavier frame in the mouth
     for (let i = 1; i < 4; i++) { const s = S0 + ((S1 - S0) * i) / 4; bentBox(m, B, s - 0.3, s + 0.3, C0, C1, deep, deep + 0.6, bar, KIND.plain); }
@@ -1170,7 +1188,13 @@ export class WalkWorld {
   // where in the picture the sky is seen: over the walls, and through the windows in them, which may be anywhere
   skyWindow(eye, axes, fov, aspect) { return this.near && this.near.walls.windows ? { x0: 0, x1: 1, y0: 0, y1: 1 } : openSkyWindow(eye, axes, fov, aspect); }
   // in the hub's hall: where in the picture its wells are, and the sky with them, as boxes; none when no well is in it
-  hallSky(eye, axes, fov, aspect) { return hallSkyBoxes(eye, axes, fov, aspect); }
+  // (and with no well in it nothing outside the hall is drawn at all, for this frame: update() has it back for the next)
+  hallSky(eye, axes, fov, aspect) {
+    const boxes = hallSkyBoxes(eye, axes, fov, aspect), seen = boxes.length > 0;
+    this.band.visible = this.outside.visible = seen;
+    if (this.far && this.ctx.ring.group.parent === this.scene) this.ctx.ring.group.visible = seen;
+    return boxes;
+  }
   get far() { return this.open && this.ctx.ring ? this.ctx.ring.open : null; }            // the land seen from the air, and its light
 
   dispose() {   // for good: the other world is to be walked in, and this one with it
@@ -1230,11 +1254,18 @@ export class WalkWorld {
     }
     const where = Math.round(o.where);
     this.lobby.visible = where === WHERE.hub || (where === WHERE.lift && o.liftR < RL + 400);
+    const port = this.lobby.userData.port, docked = Boolean(this.ctx.core && this.ctx.core.dock && this.ctx.core.dock.docked > 0.5);
+    if (port.docked !== docked) {   // what is at the port: drawn when it changes
+      drawPortBoard(port.canvas.getContext('2d'), docked);
+      port.docked = docked;
+      port.map.needsUpdate = true;
+    }
     if (this.lobby.visible && this.hallFolk && eye) {
       const L = this.light;
       this.hallFolk.update(o.t, eye, { sun: L.uSun.value.toArray(), sunLight: L.uSunLight.value.toArray(), lamp: L.uLobbyLight.value.toArray() });
     }
-    // (the band and the spokes are drawn from the hall too: they are seen through the wells in its floor)
+    // (the band and the spokes are drawn from the hall too: they are seen through the wells in its floor, when one is in the picture)
+    this.band.visible = this.outside.visible = true;
     for (let k = 0; k < RING.spokes; k++) {
       const car = this.cars[k], r = o[`carR${k}`], th = k * SECTOR;
       const up = outward(th).map((v) => -v), sp = spinward(th);
