@@ -239,10 +239,12 @@ is seen climbing the wave; it never came nearer to those flights than 95 m.
 
 **Stones** begins in the chase, not in the port's cockpit, and its stones are the core's (`core/stones.cpp`, `orbit_stones.h`; `game-stones.js` draws them, with the snow the plume beats off one). The mark stands on the
 next of them, and under the job's line a second one says what to do about it now, by where the craft is with it (`stoneHint`, `stones-shape.js`): the keys it begins with, Z and X for the drive, whose lever stays where it
-is put, 4 and 3 for the nose and the bells; or no key, and then hands off. It is the way the core's own test flies it: on to a speed the way left allows, about, the drive in its face from where
-that just stops the craft, and kept on past the stop. With the bells at a stone nearer than 500 m the eye goes beyond the craft from it and looks back over the craft, for from behind the
-tail the stone is behind the eye (`stoneEyeOf`). It is not an easy job, and not yet a fair one to a slow hand: the core's test pilot does three stones in six lots of ten natively and four as WebAssembly, which is what the page flies, and one who follows the line alone in three of ten; the job's own
-three (seed 4) both do, the second with a hand up to 0.2 s late. At 0.3 s late the third stone gets through; at 0.4 s the craft comes at the first faster than it can turn about for, and strikes it after 24 s.
+is put, 4 and 3 for the nose and the bells; or no key, and then hands off. It is the way the core's own test flies it: the nose where its hold has it, the drive until the craft's way in lacks nothing, about, the drive in the stone's face from where
+that stops the craft some forty metres off, and kept on until the stone is off its way. With the bells at a stone nearer than 500 m the eye goes beyond the craft from it and looks back over the craft, for from behind the
+tail the stone is behind the eye (`stoneEyeOf`). It was not fair to a slow hand, and is fairer (`handoff/STONES_LANE.md` has why, and the table): the drive is 20 m/s2, so that a key 0.4 s late is 8 m/s, and every call of the line comes early by that; the hold that
+points the nose points it the way the drive has to push, so that the craft does not slide by the next stone; and the stones come slower and are lighter (1.5 m/s, 60 kg/m3), so that a stop forty metres off moves one. The core's test pilot does
+three stones in twenty lots of twenty in both arithmetics; one who follows the line alone with whole keys, looking twice a second and 0.4 s late, in twenty of twenty-one lots, the job's own (seed 4) among them (`web/tools/stones-fair.mjs` flies 504 such tries: 439 done, where it was 28).
+A hand that looks once a second and is half a second late besides is still wrecked on half the lots.
 
 **Once Round** (`?job=once-round`; the start point `floor`) is a lap against the clock and against oneself. Against the spin, because that way the craft is light: it weighs
 (ωr − u)²/r, a fifth of a g at the 120 m/s it begins with, nothing at all at 221 m/s, and more again past that; and the Ring's air is all on the floor and gone at 300 m, so that a
