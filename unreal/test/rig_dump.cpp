@@ -2,6 +2,7 @@
 // each of them, with the readouts they were worked out from, for test/rig.test.mjs to put the page's beside. MIT.
 
 #include "Bridge/Desk.h"
+#include "Bridge/Cameras.h"
 #include "Bridge/Rig.h"
 
 #include <cstdio>
@@ -50,6 +51,32 @@ void say(const char* flight) {
 void fly(const char* name, int tenths) { for (int i = 0; i < tenths && oc_out()[OC_CRASHED] == 0; ++i) { oc_step(5); say(name); } }
 void begin(int scene) { oc_reset(32.91569901, -97.02600098, 180.3); oc_world(OC_WORLD_ROOFED); if (scene) oc_scene(scene); ++flights; }
 
+// The eye that follows free hands, over a loop, a roll, half a loop with a roll out of it, and level flight, at uneven frames; and the
+// buffet. What it was given and what it made of it, for the page's own to be given the same.
+void eyes() {
+    std::mt19937 r(9);
+    std::uniform_real_distribution<double> frame(0.004, 0.05);
+    Follow f;
+    const Vec3 up = unit(Vec3{0.02, -0.03, 1}), ahead = unit(cross(cross(up, Vec3{0.6, -0.8, 0}), up)), side = cross(ahead, up);
+    double t = 0, pitch = 0, roll = 0;
+    const auto three = [](const char* n, Vec3 v) { std::printf("\"%s\":[%.17g,%.17g,%.17g],", n, v.x, v.y, v.z); };
+    while (t < 60) {
+        const double dt = frame(r);
+        t += dt;
+        const double bends = t < 5 ? 0 : t < 17 ? 0.55 : t < 25 ? 0 : t < 31 ? 0.5236 : t < 40 ? 0 : t < 52 ? -0.4 : 0, rolls = t > 18 && t < 21 ? 2.1 : t > 31 && t < 33 ? 1.57 : 0;
+        pitch += bends * dt;
+        roll += rolls * dt;
+        const Vec3 to = unit(ahead * std::cos(pitch) + up * std::sin(pitch)), over = up * std::cos(pitch) - ahead * std::sin(pitch), skin = unit(over * std::cos(roll) + side * std::sin(roll));
+        const bool fresh = !f.going();
+        f.step(to, skin, up, dt, ahead);
+        double across, lift;
+        buffet(t, 0.5 + 0.5 * std::sin(t), &across, &lift);
+        std::printf("{\"eye\":{");
+        three("to", to); three("skin", skin); three("up", up); three("heading", ahead); three("dir", f.dir()); three("top", f.up());
+        std::printf("\"dt\":%.17g,\"t\":%.17g,\"fresh\":%d,\"level\":%d,\"buffet\":[%.17g,%.17g]}}\n", dt, t, fresh ? 1 : 0, f.level(ahead, up) ? 1 : 0, across, lift);
+    }
+}
+
 }   // namespace
 
 int main() {
@@ -76,5 +103,6 @@ int main() {
     begin(OC_SCENE_FINAL);   // down on the runway, braked and steered
     oc_auto(OC_AUTO_RETURN);
     fly("the landing", 2200);
+    eyes();
     return 0;
 }

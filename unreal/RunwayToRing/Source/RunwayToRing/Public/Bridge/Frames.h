@@ -102,6 +102,15 @@ inline double heightOf(Vec3 site) { return length(site - EARTH_CENTRE) - EARTH_M
 inline Vec3 verticalAt(Vec3 site) { return unit(site - EARTH_CENTRE); }
 inline Vec3 groundUnder(Vec3 site) { return EARTH_CENTRE + verticalAt(site) * EARTH_M; }
 
+// Where a site place is on the core's sphere, and the ways east, north and up there, in site axes. lat0, lon0: the start point's.
+struct Where {
+    double lat = 0, lon = 0, height = 0;   // degrees; m over the sphere
+    Vec3 east{1, 0, 0}, north{0, 1, 0}, up{0, 0, 1};
+};
+RTR_API Where whereIs(Vec3 site, double lat0, double lon0);
+// The level frame there in the engine's world: X east, Y south, Z up. What a host puts on its own Earth, everything drawn follows.
+RTR_API Pose levelAt(const Where& w, Vec3 site, Vec3 zero = {});
+
 // Whether the straight line from a to b clears the Earth, with `margin` m to spare (less, for what grazes it).
 RTR_API bool inSight(Vec3 a, Vec3 b, double margin = 50);
 
