@@ -123,7 +123,7 @@ test('one key, and it stands; the stick moves it, and let go it stands where the
   for (const [name, scene] of [['at 3 km', SCENE.aerobatics], ['over the sea', SCENE.gulf], ['in the mountains', SCENE.range]]) {
     const p = await sit(scene), { h, s, input } = p;
     // In the mountains with the guard on, as the game flies there: flying away, the hover looks 60 m and four seconds ahead, and the valley's side, which rises faster than
-    // it climbs, it meets at 70 m/s (INVARIANTS, HV8). The guard takes it over that, which costs it some seconds.
+    // it climbs, it meets at 70 m/s (INVARIANTS, GHV1). The guard takes it over that, which costs it some seconds.
     const steep = scene === SCENE.range;
     if (steep) p.core.m._oc_guard(1);
     p.fly(1);
