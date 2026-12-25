@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { AL_PH } from '../src/autoland-hud.js';
-import { FADE_S, Foretold, HELD_EVERY_S, HeldBy, WAY, WAY_NODES, Ways, along, held, heldText, on, readWay, slowed, story } from '../src/autoland-way.js';
+import { FADE_S, Foretold, HELD_EVERY_S, HeldBy, WAY, WAY_NODES, Ways, along, held, heldText, on, readWay, slowed, solvedTimes, story } from '../src/autoland-way.js';
 
 const near = (a, b, e, what = '') => assert.ok(Math.abs(a - b) <= e, `${what} ${a} is not within ${e} of ${b}`);
 // Slowing evenly to a stand over the pad in T seconds from 60 m/s, down from 90 m: where that is at t, and the way on from there.
@@ -101,4 +101,8 @@ test('the autoland is held to the first touch it foresaw, and to a new one where
   f.see(al({ phase: AL_PH.descend, toGo: 0, touchT: 13, solveN: 70 }), 1053);
   r = f.result(al(), d, by);
   assert.deepEqual([r.first.in, r.came.in, r.n], [13, 13, 70]);
+});
+
+test('how often the way was solved is said as a count, not as a bare number', () => {
+  assert.deepEqual([4, 275.6].map(solvedTimes), ['4×', '276×']);
 });

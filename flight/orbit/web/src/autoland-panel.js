@@ -11,7 +11,7 @@
 import { AL_PH, DOT, STEPS, fmtTime, phaseLabel, stepOf } from './autoland-hud.js';
 import { DECIDE_OUT, FIX_OUT, GATE, arcOf, gateList, pathHeight, wheelView } from './autoland-math.js';
 import { goText, readings, through } from './autoland-score.js';
-import { SV, along, held, heldText, slowed } from './autoland-way.js';
+import { SV, along, held, heldText, slowed, solvedTimes } from './autoland-way.js';
 import { DECK } from './deck-hud.js';
 
 const INK = '#eef3f8', DIM = '#bccad8', LINE = 'rgba(170, 200, 230, 0.16)';
@@ -495,7 +495,7 @@ export class Panel {
     const who = (r) => drawHeld(g, r, more.heldBy.at, now, t, t + (al.time || 4 + (2 * Math.max(0, al.toGo)) / Math.max(al.speed, 10)), R.felt);
     const touch = () => {   // the touch as it is foreseen, and how it is come by
       if (!solves || !(al.touchT > 0)) return null;   // waved off, it is going to a hover first
-      return [`${fmtTime(al.touchT)}, ${Math.hypot(al.touchS, al.touchC).toFixed(1)} m off, ${al.touchSink.toFixed(2)} m/s`, `${Math.round(al.solveN)}`];
+      return [`${fmtTime(al.touchT)}, ${Math.hypot(al.touchS, al.touchC).toFixed(1)} m off, ${al.touchSink.toFixed(2)} m/s`, solvedTimes(al.solveN)];
     };
     if (wide) {
       const nw = Math.min(160, w * 0.235), cw = Math.min(150, w * 0.215), top = 52, ph = h - top - 42, wx = 86, ww = w - wx - 14 - cw - 14 - nw - 14, cx = wx + ww + 14, nx = w - 14 - nw, base = top + ph + 15;
