@@ -241,7 +241,7 @@ is seen climbing the wave; it never came nearer to those flights than 95 m.
 next of them, and under the job's line a second one says what to do about it now, by where the craft is with it (`stoneHint`, `stones-shape.js`): the keys it begins with, Z and X for the drive, whose lever stays where it
 is put, 4 and 3 for the nose and the bells; or no key, and then hands off. It is the way the core's own test flies it: on to a speed the way left allows, about, the drive in its face from where
 that just stops the craft, and kept on past the stop. With the bells at a stone nearer than 500 m the eye goes beyond the craft from it and looks back over the craft, for from behind the
-tail the stone is behind the eye (`stoneEyeOf`). It is not an easy job, and not yet a fair one to a slow hand: the core's test pilot does three stones in six lots of ten, and one who follows the line alone in three of ten; the job's own
+tail the stone is behind the eye (`stoneEyeOf`). It is not an easy job, and not yet a fair one to a slow hand: the core's test pilot does three stones in six lots of ten natively and four as WebAssembly, which is what the page flies, and one who follows the line alone in three of ten; the job's own
 three (seed 4) both do, the second with a hand up to 0.2 s late. At 0.3 s late the third stone gets through; at 0.4 s the craft comes at the first faster than it can turn about for, and strikes it after 24 s.
 
 **Once Round** (`?job=once-round`; the start point `floor`) is a lap against the clock and against oneself. Against the spin, because that way the craft is light: it weighs
@@ -3271,8 +3271,8 @@ the key was struck at the middle; thrown about first, 40 of 40, in 44 s at the m
 wind changes; the guard sleeps only while that copy has come to its stand clear of everything.
 
 **Held,** W A S D ask for a way over the ground in the nose's axes: a tap of half a second is 0.6 to 0.7 m; held four seconds,
-8.5 m/s; let go, it stands 5.5 to 6.2 s later, 26 or 27 m on, where the ring on the ground said it would (within 2.9 m, let go at
-anything up to 20 m/s). Held at its stop the stick asks for more, up to 40 m/s. Q and E turn the nose on the spot: 115 degrees in
+8.5 m/s; let go, it stands 5.5 to 6.2 s later, 26 or 27 m on, where the ring on the ground said it would (within 0.1 m, let go at
+anything up to 20 m/s, natively and as WebAssembly). Held at its stop the stick asks for more, up to 40 m/s. Q and E turn the nose on the spot: 115 degrees in
 four seconds, within 0.07 m of it. = and − are height, 8 m/s at the lever's stops (5.5 down, full: no faster than it can stop);
 let go, the lever goes back to its middle and the height is kept. In up to 31 m/s of wind it stays within 0.10 m of its place and
 0.03 m of its height, leaning three degrees.
