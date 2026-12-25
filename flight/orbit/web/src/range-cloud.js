@@ -45,7 +45,6 @@ const VERTEX = /* glsl */ `
 const FRAGMENT = /* glsl */ `
   precision highp float;
   precision highp int;
-  precision highp isampler2D;
   varying vec3 vRel;
   varying vec2 vMap;
   varying float vHigh;
@@ -55,16 +54,11 @@ const FRAGMENT = /* glsl */ `
   varying float vSeed;
   uniform float uClock;
   uniform vec2 uCut;
-  uniform isampler2D uTable;
+  uniform sampler2D uTall;
   ${PLACED}
   ${LIT_PLACED}
   ${STUFF}
-  float tableAt(vec2 m) {
-    vec2 q = m / ${f(RANGE.cell)} + ${f(RANGE.table / 2)}, i = floor(q), r = q - i;
-    ivec2 c = clamp(ivec2(i), ivec2(0), ivec2(${RANGE.table - 2}));
-    vec4 v = vec4(texelFetch(uTable, c, 0).r, texelFetch(uTable, c + ivec2(1, 0), 0).r, texelFetch(uTable, c + ivec2(0, 1), 0).r, texelFetch(uTable, c + ivec2(1, 1), 0).r);
-    return mix(mix(v.x, v.y, r.x), mix(v.z, v.w, r.x), r.y) * ${f(1 / RANGE.units)};
-  }
+  float tableAt(vec2 m) { return textureLod(uTall, (m / ${f(RANGE.cell)} + ${f(RANGE.table / 2 + 0.5)}) / ${f(RANGE.table)}, 0.0).r; }
   void main() {
     float far = length(vRel), r2 = dot(vAt, vAt);
     if (far < uCut.x || far > uCut.y || r2 > 1.0) discard;

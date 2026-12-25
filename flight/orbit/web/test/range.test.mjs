@@ -10,6 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { Core, START } from '../src/core.js';
 import { RE, latLonOf } from '../src/frames.js';
 import { RANGE, RangeLand, SQUARES, WAY, WIDE, choose, mapFrom, sizeOf } from '../src/range-land.js';
+import { BUILT, KINDS, TRAIN, archOf, builtFrom, shapeOf, sitesOf, trainAt } from '../src/range-shape.js';
 
 const here = dirname(fileURLToPath(import.meta.url)), core_ = join(here, '..', '..', 'core');
 const built = resolve(process.env.ORBIT_CORE || join(here, '..', '..', 'build-wasm', 'orbit_core.js'));
@@ -108,4 +109,45 @@ test('the Way as the page has it is a loop on the ground', { skip }, async () =>
   for (let i = 0; i < n; i += 7) assert.ok(Math.abs(L.rough(L.way[i].x, L.way[i].y) - L.way[i].z) < (L.way[i].along > 33300 ? 9 : 3), `${L.rough(L.way[i].x, L.way[i].y)} against ${L.way[i].z}`);
   assert.ok(Math.hypot(L.way[0].x - L.way[n - 1].x, L.way[0].y - L.way[n - 1].y) < 60);
   assert.equal(RE, 6371000);
+});
+
+test('what is built there is drawn round the boxes that are solid, and nothing of it out in the air', { skip }, async () => {
+  const h = readFileSync(join(core_, 'orbit_range.h'), 'utf8'), names = (from) => [...h.slice(h.indexOf(`OC_BUILT_${from} = 0`)).matchAll(/OC_BUILT_([A-Z]+)/g)].map((m) => m[1].toLowerCase());
+  assert.deepEqual(KINDS, names('DECK').slice(0, KINDS.length));
+  assert.deepEqual(BUILT, names('X').slice(0, names('X').indexOf('fields')));
+  const L = await land(), sites = sitesOf(builtFrom(L.m));
+  assert.equal(sites.length, 4);
+  for (const s of sites) {
+    const deck = s.boxes.find((b) => b.kind === 'deck'), g = shapeOf(s, deck ? [-224, 224] : null), stray = { n: 0, by: 0 };
+    assert.ok(g.idx.length > 60 && g.pos.every(Number.isFinite) && g.way.every(Number.isFinite), 'a shape with a hole in its numbers');
+    for (let k = 0; k < g.pos.length; k += 3) {   // how far each corner is out of the nearest box
+      const x = g.pos[k] + s.x, y = g.pos[k + 1] + s.y, z = g.pos[k + 2];
+      let off = 1e9;
+      for (const b of s.boxes) { const a = Math.abs((x - b.x) * b.hx + (y - b.y) * b.hy) - b.long / 2, c = Math.abs((y - b.y) * b.hx - (x - b.x) * b.hy) - b.wide / 2; off = Math.min(off, Math.max(a, c, z - b.top, b.low - z)); }
+      if (off > 1.3) stray.n++;
+      stray.by = Math.max(stray.by, off);
+    }
+    // eaves are within a metre and a bit; what is further out is a flag, a tunnel's mouth, or the arch's round line between its boxes
+    assert.ok((s.boxes.length < 5 || stray.n < g.pos.length / 3 * 0.12) && stray.by < 12, `${s.boxes[0].kind}: ${stray.n} of ${g.pos.length / 3} corners out of the boxes, by up to ${stray.by.toFixed(1)} m`);
+  }
+  const { line } = archOf(sites.find((s) => s.boxes.some((b) => b.kind === 'arch')));
+  for (let i = 1; i < line.length; i++) assert.ok(line[i][0] > line[i - 1][0] && Math.abs(line[i][1] - line[i - 1][1]) < 17, 'the arch has a break in it');
+  assert.ok(Math.abs(line[0][1] - line[line.length - 1][1]) < 1 && Math.max(...line.map((p) => p[1])) - line[0][1] > 100);
+  // the train comes out of the mountain, goes over, and is gone in it again, one way and then the other
+  assert.equal(trainAt(TRAIN.every - 1, 477), null);
+  assert.ok(trainAt(0.1, 477) < -270 && trainAt(TRAIN.every + 0.1, 477) > 270 && Math.abs(trainAt((477 + TRAIN.long) / 2 / TRAIN.speed, 477)) < 1e-9);
+});
+
+test('the falls come off a lip that is there and fall as far as the wall does', { skip }, async () => {
+  const L = await land(), { horseshoe, thinFalls } = await import('../src/range-lips.js'), shoe = horseshoe(L.way), thin = thinFalls(L);
+  for (const p of shoe.lip.filter((q) => Math.abs(q.along) < 0.7 * shoe.lip[0].along * -1)) {   // (its ends are in the walls)
+    assert.ok(Math.abs(L.ground(p.x + 6 * -p.out[0], p.y + 6 * -p.out[1]) - 700) < 6, `behind the lip the ground is at ${L.ground(p.x - 6 * p.out[0], p.y - 6 * p.out[1]).toFixed(1)}`);
+    assert.ok(L.ground(p.x + 30 * p.out[0], p.y + 30 * p.out[1]) < 660, 'the water falls onto a floor that is as high as its lip');
+  }
+  assert.ok(thin.length >= 5, `${thin.length} thin falls`);
+  for (const t of thin) {
+    const at = (d) => L.ground(t.x + t.out[0] * d, t.y + t.out[1] * d);
+    assert.ok(Math.abs(at(0) - t.z) < 1 && t.drop > 120 && t.drop < 420, `${t.drop.toFixed(0)} m`);
+    assert.ok(t.z - t.drop > Math.min(at(24), at(30), at(36)) - 6 && at(36) < t.z - 0.8 * t.drop, 'its foot hangs in the air, or its lip leans back');
+  }
 });

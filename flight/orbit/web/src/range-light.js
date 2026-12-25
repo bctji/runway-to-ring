@@ -44,6 +44,15 @@ const NEXT = /* glsl */ `
     gl_FragColor = vec4(h > here.x ? vec2(h, there.y + uFar * 0.001) : here, 0.0, 1.0);   // and how far off what throws it is, km
   }
 `;
+// The heights once more, as numbers the card can read between, with smaller copies: for whatever marches through them.
+const TALL = /* glsl */ `
+  precision highp float;
+  precision highp int;
+  precision highp isampler2D;
+  varying vec2 vUv;
+  ${TABLE}
+  void main() { gl_FragColor = vec4(h(vUv * ${f(RANGE.table)} - 0.5 + 0.001), 0.0, 0.0, 1.0); }
+`;
 const OPEN = /* glsl */ `
   precision highp float;
   precision highp int;
@@ -78,16 +87,19 @@ export class RangeLight {
     const s = Math.min(side, 1024);
     this.openness = new THREE.WebGLRenderTarget(s, s, { type: THREE.UnsignedByteType, format: THREE.RGBAFormat, depthBuffer: false, stencilBuffer: false, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: true });
     this.openness.texture.name = 'orbit.range.open';
+    this.tall = new THREE.WebGLRenderTarget(RANGE.table, RANGE.table, { ...half, format: THREE.RedFormat, minFilter: THREE.LinearMipmapLinearFilter, generateMipmaps: true });
+    this.tall.texture.name = 'orbit.range.tall';
     const of = (fragmentShader, uniforms) => new THREE.ShaderMaterial({ vertexShader: VERTEX, fragmentShader, uniforms, depthTest: false, depthWrite: false, blending: THREE.NoBlending, toneMapped: false });
     this.first = of(FIRST, { uTable: { value: table }, uWay: { value: new THREE.Vector2(1, 0) }, uFar: { value: 1.5 * (2 * RANGE.half) / side }, uClimb: { value: 0.3 } });
     this.next = of(NEXT, { uFrom: { value: null }, uWay: { value: new THREE.Vector2(1, 0) }, uFar: { value: 32 }, uClimb: { value: 0.3 } });
     this.open = of(OPEN, { uTable: { value: table } });
+    this.high = of(TALL, { uTable: { value: table } });
     this.scene = new THREE.Scene();
     this.mesh = new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3)), this.first);
     this.mesh.frustumCulled = false;
     this.scene.add(this.mesh);
     this.camera = new THREE.Camera();
-    this.reads = { uShade: { value: this.targets[0].texture }, uOpen: { value: this.openness.texture } };
+    this.reads = { uShade: { value: this.targets[0].texture }, uOpen: { value: this.openness.texture }, uTall: { value: this.tall.texture } };
     this.front = 0;          // the target that is read; the other two are worked in
     this.at = -1;            // the pass that is next, or -1
     this.sun = null;
@@ -107,7 +119,7 @@ export class RangeLight {
 
   // Each frame: the way to the Sun on the Range's own axes. all: the whole of it now, for a picture that has none yet.
   update(renderer, sun, all = false) {
-    if (!this.opened) { this.opened = true; this.pass(renderer, this.open, this.openness); }
+    if (!this.opened) { this.opened = true; this.pass(renderer, this.open, this.openness); this.pass(renderer, this.high, this.tall); }
     const moved = this.sun ? Math.acos(Math.min(1, sun[0] * this.sun[0] + sun[1] * this.sun[1] + sun[2] * this.sun[2])) : 9;
     if (this.at < 0 && moved > 0.0022) { this.sun = sun.slice(); this.at = 0; }   // an eighth of a degree: half a minute
     let n = all || moved > 0.03 ? 99 : 1;
@@ -133,6 +145,6 @@ export class RangeLight {
     }
   }
 
-  bytes() { return this.side ** 2 * 12 + this.openness.width ** 2 * 5.4; }
-  dispose() { for (const t of [...this.targets, this.openness]) t.dispose(); this.mesh.geometry.dispose(); for (const m of [this.first, this.next, this.open]) m.dispose(); }
+  bytes() { return this.side ** 2 * 12 + this.openness.width ** 2 * 5.4 + RANGE.table ** 2 * 2.7; }
+  dispose() { for (const t of [...this.targets, this.openness, this.tall]) t.dispose(); this.mesh.geometry.dispose(); for (const m of [this.first, this.next, this.open, this.high]) m.dispose(); }
 }

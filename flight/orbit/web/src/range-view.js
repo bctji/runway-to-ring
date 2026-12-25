@@ -135,8 +135,8 @@ export class RangeView {
     this.land = land;
     this.quality = quality;
     this.tier = {
-      low: { side: 1024, near: 1.4, water: 1, wood: 0, relief: 2048, slant: 1 }, medium: { side: 2048, near: 2, water: 2, wood: 1000, relief: 4096, slant: 2 },
-      high: { side: 2048, near: 2.6, water: 2, wood: 1500, relief: 4096, slant: 4 }, ultra: { side: 2048, near: 3.2, water: 2, wood: 1800, relief: 4096, slant: 8 },
+      low: { side: 1024, near: 0.9, water: 1, wood: 0, relief: 2048, slant: 1 }, medium: { side: 2048, near: 1, water: 2, wood: 1000, relief: 4096, slant: 1 },
+      high: { side: 2048, near: 1.8, water: 3, wood: 1500, relief: 4096, slant: 4 }, ultra: { side: 2048, near: 2.6, water: 3, wood: 1800, relief: 4096, slant: 8 },
     }[quality];
     const n = RANGE.table, a = land.table, slopes = land.slopes;
     const table = new THREE.DataTexture(a, n, n, THREE.RedIntegerFormat, THREE.ShortType);
@@ -156,9 +156,14 @@ export class RangeView {
       uCraftAt: { value: new THREE.Vector3() }, uCraftAxes: { value: new THREE.Matrix3() }, uPlan: { value: null }, uCraftOn: { value: 0 }, ...this.light.reads, ...this.relief.reads,
     };
     this.far = new THREE.Scene();
-    // three lists of pieces: the far ones, the near, and those that reach over the line between the two; and each twice, for a piece with no water in it is drawn
-    // by a shader that knows nothing of water, which is the half of it
-    [this.under, this.close, this.over] = ['far', 'near', 'between'].map((name, k) => { const dry = this.piece(`orbit.range.${name}`, k === 2 ? 1 : 0), wet = this.piece(`orbit.range.${name}.wet`, k === 2 ? 1 : 0, 0, this.tier.water); dry.add(wet); dry.userData.wet = wet; return dry; });
+    // three lists of pieces: the far ones, the near, and those that reach over the line between the two; and each three times, for a piece with no water in it
+    // is drawn by a shader that knows nothing of water, and one that is all water by one that knows of nothing else
+    [this.under, this.close, this.over] = ['far', 'near', 'between'].map((name, k) => {
+      const cut = k === 2 ? 1 : 0, [dry, wet, sea] = [['', 0, 1], ['.wet', this.tier.water, 1], ['.water', this.tier.water, 0]].map(([more, water, land_]) => this.piece(`orbit.range.${name}${more}`, cut, 0, water, land_));
+      dry.add(wet, sea);
+      dry.userData.also = [wet, sea];
+      return dry;
+    });
     this.close.add(this.over);
     // what they will hide is not worked out: the globe behind all of it, and the far part behind the near
     this.mask = this.piece('orbit.range.mask', 0, 1e9);
@@ -182,7 +187,7 @@ export class RangeView {
     this.count = { pieces: 0, triangles: 0, made: 0 };
   }
 
-  piece(name, cut, mask = 0, water = 0) {   // cut: 1 where it is to end at SPLIT; mask: for the depth buffer alone, to so many m ahead
+  piece(name, cut, mask = 0, water = 0, dry = 1) {   // cut: 1 where it is to end at SPLIT; mask: for the depth buffer alone, to so many m ahead
     const { pos, idx } = this.shape || (this.shape = square()), g = new THREE.InstancedBufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     g.setIndex(new THREE.BufferAttribute(idx, 1));
@@ -191,7 +196,7 @@ export class RangeView {
     g.setAttribute('node', node);
     g.instanceCount = 0;
     const m = mask ? new THREE.ShaderMaterial({ vertexShader: MASK_VERTEX, fragmentShader: MASK_FRAGMENT, uniforms: { ...this.shared, uCut: { value: new THREE.Vector2(0, mask) } }, colorWrite: false }) : new THREE.ShaderMaterial({
-      vertexShader: RANGE_VERTEX, fragmentShader: RANGE_FRAGMENT, uniforms: { ...this.shared, uCut: { value: new THREE.Vector2(0, SPLIT) } }, side: THREE.FrontSide, defines: { WATER: water, FINE: this.tier.water > 1 ? 1 : 0, CUT: cut },
+      vertexShader: RANGE_VERTEX, fragmentShader: RANGE_FRAGMENT, uniforms: { ...this.shared, uCut: { value: new THREE.Vector2(0, SPLIT) } }, side: THREE.FrontSide, defines: { WATER: water, DRY: dry, FINE: this.tier.water - 1, NEAR: name.includes('far') ? 0 : 1, CUT: cut },
       transparent: true, depthWrite: true, blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
     });
     const mesh = new THREE.Mesh(g, m);
@@ -241,14 +246,14 @@ export class RangeView {
       all.push([off, x, y, level, ahead.dot(s.center), s.radius]);
     });
     all.sort((p, q) => p[0] - q[0]);   // the nearest first, so that what they hide costs nothing
-    const lists = [this.under, this.close, this.over, this.under.userData.wet, this.close.userData.wet, this.over.userData.wet, this.mask, this.screen].map((m) => ({ mesh: m, array: m.geometry.attributes.node.array, n: 0 }));
+    const lists = [this.under, this.close, this.over, ...[0, 1].flatMap((k) => [this.under, this.close, this.over].map((m) => m.userData.also[k])), this.mask, this.screen].map((m) => ({ mesh: m, array: m.geometry.attributes.node.array, n: 0 }));
     const put = (l, [, x, y, level]) => { if (l.n < MOST) { l.array[4 * l.n] = x; l.array[4 * l.n + 1] = y; l.array[4 * l.n + 2] = RANGE.net * 2 ** level; l.array[4 * l.n + 3] = level; l.n++; } };
     for (const p of all) {
       const depth = p[4], r = p[5];   // how far ahead its middle is, and how far it reaches about that
-      const wet = this.land.watered(p[1], p[2], p[3]) ? 3 : 0;
+      const wet = [0, 3, 3, 6][this.land.watered(p[1], p[2], p[3])];
       if (depth + r > SPLIT * 0.95) put(lists[wet], p);
-      if (depth - r < SPLIT) { put(lists[wet + (depth + r < SPLIT ? 1 : 2)], p); put(lists[7], p); }
-      put(lists[6], p);
+      if (depth - r < SPLIT) { put(lists[wet + (depth + r < SPLIT ? 1 : 2)], p); put(lists[10], p); }
+      put(lists[9], p);
     }
     for (const { mesh, n: k } of lists) {
       mesh.geometry.instanceCount = k;
@@ -257,7 +262,7 @@ export class RangeView {
       node.addUpdateRange(0, Math.max(1, k) * 4);
       node.needsUpdate = true;
     }
-    const na = lists[0].n + lists[3].n, nb = lists[7].n;
+    const na = lists[0].n + lists[3].n + lists[6].n, nb = lists[10].n;
     if (this.wood) this.wood.update(eye, this.land, seen);
     this.falls.update(eye);
     this.built.update(eye, whole, this.shared.uClock.value);
@@ -270,7 +275,7 @@ export class RangeView {
   bytes() { return RANGE.table ** 2 * (2 + 4 * 4 / 3) + WINDOW ** 2 * 21 + this.light.bytes() + this.relief.bytes(); }
 
   dispose() {
-    for (const m of [this.over, this.under, this.close, this.mask, this.screen].flatMap((m) => (m.userData.wet ? [m, m.userData.wet] : [m]))) { m.parent?.remove(m); m.geometry.dispose(); m.material.dispose(); }
+    for (const m of [this.over, this.under, this.close, this.mask, this.screen].flatMap((m) => [m, ...(m.userData.also || [])])) { m.parent?.remove(m); m.geometry.dispose(); m.material.dispose(); }
     for (const t of Object.values(this.textures)) t.dispose();
     this.light.dispose();
     this.relief.dispose();

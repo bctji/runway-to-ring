@@ -37,14 +37,15 @@ function make(ms = Infinity) {
   return false;
 }
 
-// Down among the mountains nothing is seen of the globe but the sky and the plain in the distance: there it is worked out at half the size each way, which
+// Down among the mountains nothing is seen of the globe but the sky and the plain in the distance: there it is worked out at under half the size each way, which
 // looks the same (web/test/earth-half.test.mjs), and what that saves the mountains spend. Not at the tiers that have it to spare.
+const EASE = 0.4;
 let globe = null;   // the size it had, and at which tier
 function easier(c, among) {
   const tier = c.quality.name;
   if (globe && globe.tier !== tier) globe = null;   // another tier has set its own since
-  if (among && tier === 'medium' && c.earth.resolution > 0.5) { globe = { tier, was: c.earth.resolution }; c.earth.setResolution(0.5); }
-  if (!among && globe) { if (c.earth.resolution === 0.5) c.earth.setResolution(globe.was); globe = null; }
+  if (among && tier === 'medium' && c.earth.resolution > EASE) { globe = { tier, was: c.earth.resolution }; c.earth.setResolution(EASE); }
+  if (!among && globe) { if (c.earth.resolution === EASE) c.earth.setResolution(globe.was); globe = null; }
 }
 
 // Whether an eye at a place has the Sun: the way to it followed over the coarse table.
@@ -138,7 +139,7 @@ export const range = {
     view.light.update(c.renderer, [way(map.E), way(map.N), way(map.U)], view.lit);
     for (const k of ['uShade', 'uOpen']) view.shared[k].value = view.light.reads[k].value;
     view.relief.update(c.renderer, map.of(c.cam), view.lit ? 99 : 1);
-    if (!view.far.children.some((m) => m.geometry && (m.geometry.instanceCount || (m.userData.wet && m.userData.wet.geometry.instanceCount)))) return;
+    if (!view.far.children.some((m) => m.geometry && m.geometry.instanceCount) && !view.under.userData.also.some((m) => m.geometry.instanceCount)) return;
     const cam = c.camera, was = [cam.near, cam.far];
     c.renderer.clearDepth();
     cam.near = SPLIT * 0.95;
