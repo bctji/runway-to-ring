@@ -88,11 +88,7 @@ test('Night Shift on the page: the Ring in the Earth\'s shadow, the floods out, 
   try {
     const { errors, run, seat, ended, text, see } = await open(browser, '?q=low&job=night-shift');
     const floods = () => see(() => window.orbitSketch.ring.deck.deck.uPad.value.toArray());
-    await seat(`const d = o.core.deck, clamp = (v, a, b) => Math.min(b, Math.max(a, v)), to = d.sectorS, far = Math.abs(to), v = -d.along * Math.sign(to), want = Math.min(95, Math.sqrt(2 * Math.max(0, far - 8)));
-      h.pitch = far > 60 ? (v < want - 1.5 ? -1 : 0) : -clamp((0.3 * to) / 10, -0.85, 0.85);
-      h.roll = clamp(d.c * 0.03, -0.5, 0.5);
-      const over = far < 4 && Math.abs(d.along) < 1.5, sink = over ? -8 : clamp(0.4 * (Math.min(200, 22 + 0.06 * far) - d.height), -8, 3);
-      h.throttle = 0.5 + (Math.abs(sink) < 0.05 ? 0 : Math.sign(sink) * (0.12 + (0.88 * Math.min(8, Math.abs(sink))) / 8)) / 2;`);
+    await seat('holdHand(o.core.deck, h);');
     await run(12);
     const dark = await see(() => { const o = window.orbitSketch, s = o.core.s, sun = [s.sunE, s.sunN, s.sunU], r = [s.ringE, s.ringN, s.ringU + 6371000], along = r[0] * sun[0] + r[1] * sun[1] + r[2] * sun[2]; return { auto: s.auto, sas: s.sas, behind: -along, off: Math.sqrt(r[0] ** 2 + r[1] ** 2 + r[2] ** 2 - along * along), way: o.ctx.autoland.path.group.visible, panel: getComputedStyle(document.getElementById('autoland-panel')).display }; });
     assert.ok(dark.auto === 0 && dark.sas === 5, 'not in the pilot\'s deck hold');

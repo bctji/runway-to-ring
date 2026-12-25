@@ -72,3 +72,15 @@ export function floorHand(d, ra, h, m, { high = 40, speed = 200, fine = false } 
   const nose = clamp(m.trim + knows + ((0.15 * off - 0.6 * d.vertical) * 57.3) / v, -6, 8), lean = clamp(0.08 * d.c + 0.45 * d.across, -20, 20);
   m.next = { pitch: coarse((nose - ra.pitch) / 8), roll: coarse((lean - ra.bank) / 20), yaw: 0, throttle: clamp(0.3 + 0.03 * (speed + d.along), 0, 1), gear: false };
 }
+
+// A person's hand in the deck's hold, from the autoland's fix down to a pad (the stick is a speed over the deck, which the hold keeps while the stick is held
+// right over and runs down when it is let go; the lever's middle keeps the height): the stick forward while the craft should go faster than it does, which
+// is the speed it can still stop from, and let go to slow; down a slope to twenty metres over the pad; the last of the way on a little stick; and the lever
+// down once it stands over the cross. brakes: m/s2 it reckons to stop with (the hold has 2); short: m before the pad it makes for. d: the deck's readouts.
+export function holdHand(d, h, { brakes = 1, short = 0 } = {}) {
+  const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v)), to = d.sectorS - short, far = Math.abs(to), v = -d.along * Math.sign(to), want = Math.min(95, Math.sqrt(2 * brakes * Math.max(0, far - 8)));
+  h.pitch = far > 60 ? (v < want - 1.5 ? -1 : 0) : -clamp((0.3 * to) / 10, -0.85, 0.85);
+  h.roll = clamp(d.c * 0.03, -0.5, 0.5);
+  const over = far < 4 && Math.abs(d.along) < 1.5, sink = over ? -8 : clamp(0.4 * (Math.min(200, 22 + 0.06 * far) - d.height), -8, 3);
+  h.throttle = 0.5 + (Math.abs(sink) < 0.05 ? 0 : Math.sign(sink) * (0.12 + (0.88 * Math.min(8, Math.abs(sink))) / 8)) / 2;   // the lever: its middle holds the height
+}
