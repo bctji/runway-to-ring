@@ -121,6 +121,15 @@ export const game = {
     this.place(ctx);
   },
 
+  // Where the dispatcher's words stand while they are said (game-log.js), for the numbers to keep clear of as they do of a mark: on a phone they are
+  // put over the picture, where the numbers may be.
+  said() {
+    const e = this.radio ||= document.getElementById('radio');
+    if (!e || !e.classList.contains('shown')) return [];
+    const r = e.getBoundingClientRect();
+    return r.width > 0 ? [[r.left, r.top, r.right, r.bottom]] : [];
+  },
+
   called(e) {
     if (this.ctx.now < (this.until || 0)) { this.until = 0; this.gone.className = 'over'; }
     const p = el('p', { className: e.nth > 1 ? 'again' : '' }, actWords(e), el('i', { textContent: `+${points(e.worth)}` }));
@@ -153,11 +162,11 @@ export const game = {
     if (ahead.z > -1) return;
     v.project(camera);
     const x = ((v.x + 1) / 2) * w, y = ((1 - v.y) / 2) * h, tip = (WIDE / far) * (h / 2) / Math.tan((camera.fov * Math.PI) / 360), box = this.box.offsetWidth || 230;
-    const inside = ctx.VIEWS[ctx.state.view] === 'cockpit', { classList: on } = document.body, side = on.contains('clear') || on.contains('alone') ? 16 : 236;   // the buttons' panels stand at the right
+    const inside = ctx.VIEWS[ctx.state.view] === 'cockpit', { classList: on } = document.body, side = !this.keys || on.contains('clear') || on.contains('alone') ? 16 : 236;   // the buttons' panels stand at the right, where there is a mouse for them: a phone has none there, and the box hung half off its left edge
     const off = Math.max(tip, 84) + OFF, right = Math.min(x + off, w - side - box), left = x - off - box;
     const afar = tip < SMALL && this.keys && !inside;   // seen from the ground, or from the Ring
     const want = inside ? [w * 0.62, h * 0.3] : afar ? [w - side - box, h - CORNER] : [right < x + off - OFF && left > 12 ? left : right, Math.min(h - 210, Math.max(70, y - 62)) + (ctx.core.guard && ctx.core.guard.flying > 0.5 ? UNDER : 0)];
-    const size = [box, this.box.offsetHeight || 74], marks = markBoxes(), room = [70, h - 110], to = clearOf(want, size, marks, room);
+    const size = [box, this.box.offsetHeight || 74], marks = [...markBoxes(), ...this.said()], room = [70, h - 110], to = clearOf(want, size, marks, room);
     const k = this.at ? 1 - Math.exp(-Math.min(0.1, ctx.dt) / 0.09) : 1;
     this.at = clearOf(this.at && !ctx.state.cut ? this.at.map((p, i) => p + (to[i] - p) * k) : to, size, marks, room);   // and on its way there it goes round a mark, not through it
     this.box.style.transform = `translate(${this.at[0].toFixed(1)}px, ${this.at[1].toFixed(1)}px)`;
