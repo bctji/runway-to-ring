@@ -6,6 +6,7 @@
 // TEST: off_changes_nothing
 // TEST: the_crew_flies_on
 // TEST: the_model_is_the_core
+// TEST: on_its_side_the_short_way_round
 // TEST: never_more_height_than_that
 // TEST: nobody_can_fly_it_into_the_ground
 // TEST: low_and_supersonic
@@ -288,6 +289,33 @@ void theModelIsTheCore() {
     std::printf("  %d of %d recoveries came lower than the look said by more than it keeps for that\n", broken, flown);
     CHECK(over < 5 && short_ > -5, "%.1f %% of the height lost at a quarter of them, %.1f at 99 of a hundred", short_, over);
     CHECK(broken * 100 <= flown, "%d of %d", broken, flown);
+}
+
+// On its side, a degree or two past the right angle and rolling back, the lift is upright again by a quarter turn; the other way round is three quarters. The look
+// tries the other way too, and its long steps, in which the roll the craft has carries it back over the right angle, flew the short way under the long way's name
+// and found it a hair better; the core, in its short ones, then flew the long way for good. (An attack's find, 2026-12-25: at 288 m/s and 19 m, promised 3.4 m.)
+void onItsSideTheShortWayRound() {
+    Dice d(77);
+    int flown = 0, struck = 0, broken = 0;
+    double worst = 0;
+    for (int i = 0; i < 1200; ++i) {
+        const double side = i % 2 ? 1 : -1, speed = d(200, 300), path = d(-6, -2) * D2R, bank = side * d(90.05, 90.7) * D2R, turns = -side * d(0.6, 1.6), prop = d(3000, 20000);
+        const Where high{5000, speed, path, bank, d(-6, 1) * D2R, -side * d(3, 12) * D2R, {turns, 0, side * d(0, 0.2)}, prop, 0.5, 0};   // the nose under its way, as a stick held forward leaves it
+        put(high);
+        const double takes = clearance(oc::g) - oc::guardLook(oc::g);
+        Where low = high;
+        low.h = takes + (5000 - clearance(oc::g)) + d(4, 14);   // so that the look promises some metres over the ground
+        put(low);
+        const double said = oc::guardLook(oc::g);
+        if (said < 3 || said > 30) continue;
+        const double came = recover(oc::g);
+        ++flown;
+        struck += came < 0;
+        broken += said - came > 3 + 0.03 * takes;
+        worst = std::fmax(worst, said - came);
+    }
+    std::printf("  %d recoveries from on its side, rolling back: %d met the ground, %d came lower than the look said by more than it keeps; %.1f m at the worst\n", flown, struck, broken, worst);
+    CHECK(flown > 600 && struck == 0 && broken == 0, "%d struck, %d broken of %d", struck, broken, flown);
 }
 
 // Above the height the guard calls out of reach, no recovery comes down to the ground, whatever the attitude and the speed.
@@ -1069,6 +1097,7 @@ const Test tests[] = {
     {"off_changes_nothing", offChangesNothing},
     {"the_crew_flies_on", theCrewFliesOn},
     {"the_model_is_the_core", theModelIsTheCore},
+    {"on_its_side_the_short_way_round", onItsSideTheShortWayRound},
     {"never_more_height_than_that", neverMoreHeightThanThat},
     {"nobody_can_fly_it_into_the_ground", nobodyCanFlyItIntoTheGround},
     {"low_and_supersonic", lowAndSupersonic},

@@ -57,6 +57,7 @@ const double SINK_EASE = 0.35, TOUCH = 0.45; // 1/s and m/s: the sink let down t
 const double GEAR_OUT = 25;                  // m over the ground: under it the wheels come out
 const double KEEPS_WALL = 4.0, KEEPS_GROUND = 2.5;   // m from a wall, and from a slope or a cliff
 const double FLIES = 1.35, FLIES_AT = 16 * D2R;      // g of lift at this attack: then the wing has it
+const double STAYS_V = 12.0;                   // m/s: slower than this, level and up or down, a craft the guard sends back from its way out is holding still
 const double AWAY_A = 7.0, AWAY_CLIMB = 4.0;  // m/s2 ahead and m/s up, flying away
 const double RISES_MOST = 4;                 // m/s: what is under it is followed no faster than this, for at the edge of a deck it jumps
 const double KEEPS_WATER = 5;                // m over a sea, at the least: it bears no wheels
@@ -650,6 +651,19 @@ void hoverLetGo(State& s, int why) {
     s.hover.why = why;
     s.atmoLaw = 0;     // whoever has it next takes the craft as it is
     s.holdValid = 0;
+}
+
+// Back into the hold from the way out of it, as a second touch would take it: for the guard (guard.cpp), where flying away from here leaves no way out.
+void hoverStays(State& s, const Local& L) {
+    HoverState& k = s.hover;
+    if (!k.on || k.phase != OC_HOVER_AWAY) return;
+    const Here h = hereOf(s, L);
+    if (std::hypot(h.ve, h.vn) < STAYS_V && std::fabs(h.vu) < STAYS_V) { begins(s, OC_HOVER_HOLD); return; }   // it has hardly left: it holds on as it did, with all it knew
+    k.lever = hands.throttle;
+    k.leverSeen = 0;
+    k.kept = k.keptAlt = 0;
+    keeps(s, h);
+    begins(s, L, h);
 }
 
 // A person's step while it is on; false once the craft is theirs again.

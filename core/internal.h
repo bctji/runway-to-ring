@@ -386,6 +386,7 @@ void autolandHash(const State& s, unsigned& h);    // folds nothing in until it 
 // waits while tvBack, true as long as it flies, brings it to level flight.
 bool hoverPilot(State& s, const Local& L, double* throttle);   // hover.cpp: a person's step while the hover has the craft
 void hoverLetGo(State& s, int why);
+void hoverStays(State& s, const Local& L);   // from its way out back into the hold: the guard's, where there is no flying away
 bool hoverKeepsClear(const State& s);   // slow, carried by the drive, and minding the ground and the walls itself
 void hoverReset(State& s);
 extern long long hoverFlown;            // steps flown on copies ahead of the flight, so far: for tests
