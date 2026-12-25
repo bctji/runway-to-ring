@@ -245,7 +245,7 @@ Seen from the stars the craft is in one long turn about the Ring's axis, 1.4° a
 0.30 g to 1 g as it slows. Five times a second the rest of the way is solved again from where the craft is, in the air and
 the wind it has.
 
-*Built* in the sketch's core (`core/autoland.cpp`, `core/autoland_way.cpp`, `core/deck_plan.cpp`'s `planRamped`; 45 tests in
+*Built* in the sketch's core (`core/autoland.cpp`, `core/autoland_way.cpp`, `core/deck_plan.cpp`'s `planRamped`; 46 tests in
 `test/test_autoland.cpp`, RA8 to RA13 and RA15 among them). This section says what was built. It was built twice. On
 2026-12-23, for the air of fifty metres, it was a glide path flown by a schedule through a vacuum to a conversion over the
 air: 4.9 keeps the reasons of that. On 2026-12-24 and 25, for the deep air (`DEEP_AIR.md`), it became what is here. Of the
