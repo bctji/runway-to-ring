@@ -17,6 +17,7 @@
 // TEST: let_go_low_over_a_slope
 // TEST: any_keys_among_towers
 // TEST: any_keys_in_the_mountains
+// TEST: blown_at_a_wall
 // TEST: over_the_sea
 // TEST: over_the_great_wave
 // TEST: onto_the_platform
@@ -41,6 +42,8 @@
 #include "../core/orbit_wind.h"
 #include "../core/sea.h"
 #include "../core/skyline.h"
+#include "../core/orbit_range.h"
+#include "../core/range.h"
 
 #include <algorithm>
 #include <cmath>
@@ -545,6 +548,35 @@ void anyKeysInTheMountains() {
     CHECK(near > 200, "held back in %d steps: the test asks nothing", near);
 }
 
+// In the gorge in a gale: the hover keeps off a wall in the wind it can hold against, and in more it is blown or walked into one. There the guard watches it as it
+// watches a pilot, and takes the craft up and away. (An attack's find, 2026-12-25: held, the stick over, 35 m/s of air, into the gorge's wall with the guard silent.)
+void blownAtAWall() {
+    int flights = 0, crashed = 0, taken = 0;
+    for (int i = 0; flights < 30 && i < 200; ++i) {
+        Dice d(9100 + i);
+        oc_reset(LAT, LON, HDG);
+        if (!oc_scene(OC_SCENE_RANGE)) { CHECK(false, "there are no mountains"); return; }
+        const double* w = oc_range_way_out() + (int)(d(0, 1) * (oc_range_way_out_len() / OC_WAY_FIELDS)) * OC_WAY_FIELDS;
+        const V3 there = oc::rangePlace(w[OC_WAY_X] + d(-60, 60), w[OC_WAY_Y] + d(-60, 60));
+        const V3 east = oc::unit(oc::cross(V3{0, 0, 1}, there)), north = oc::cross(there, east);   // Earth-fixed; put() wants the start point's own
+        (void)east; (void)north;
+        const double t = oc::timeOf(g), c = std::cos(oc::WE * t), n = std::sin(oc::WE * t);
+        const V3 core{c * there.x - n * there.y, n * there.x + c * there.y, there.z};
+        put(oc::dot(core, oc::site.e) * oc::RE, oc::dot(core, oc::site.n) * oc::RE, d(40, 120), d(0, 25), d(0, 2 * PI), d(8000, 28000), false);
+        if (oc::guardLook(g) < 25) continue;
+        ++flights;
+        oc_wind(i, 3);
+        oc_hover(1);
+        const int before = g.guard.saves;
+        anyKeys(d, 75, [] {});
+        crashed += g.crashed != 0;
+        taken += g.guard.saves > before;
+        if (g.crashed) std::printf("  flight %d struck the mountain at %.0f s, part %.0f\n", i, oc::timeOf(g), hover(OC_HOVER_PHASE));
+    }
+    std::printf("  in the gorge in the strongest wind there is, %d flights of 75 s of any keys on the hover: %d crashed; the guard took it in %d\n", flights, crashed, taken);
+    CHECK(flights >= 20 && crashed == 0, "%d of %d crashed", crashed, flights);
+}
+
 // Water bears no wheels: with the lever down it comes low and stays over the waves.
 void overTheSea() {
     oc_reset(LAT, LON, HDG);
@@ -812,6 +844,7 @@ const Test tests[] = {
     {"let_go_low_over_a_slope", letGoLowOverASlope},
     {"any_keys_among_towers", anyKeysAmongTowers},
     {"any_keys_in_the_mountains", anyKeysInTheMountains},
+    {"blown_at_a_wall", blownAtAWall},
     {"over_the_sea", overTheSea},
     {"over_the_great_wave", overTheGreatWave},
     {"onto_the_platform", ontoThePlatform},

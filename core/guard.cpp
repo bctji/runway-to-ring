@@ -118,6 +118,8 @@ const double KEEP_WIND = 0.15, KEEP_WIND_OF_LOST = 0.004;   // and more of both 
 const double LEVEL_LEAN = 0.6;                   // the cosine of the lean a crew is handed the craft at, or better
 const int EDGE = 8;                              // steps: how far along the pilot's own path it looks for a fork
 const int ALONE_MOST = 30;                       // steps: the longest it goes without a look within reach of the ground, and the longest usedUp was measured over
+const double HOVER_NEAR = 40, HOVER_STEP = 8, HOVER_UNDER = 8;   // m: how near ground must stand beside a hover, how much higher than what is under it, and reaching to within so much under the craft's middle,
+const double HOVER_BLOWN = 20;                   // and m/s of air over a craft that hovers, for the guard to watch the hover too: in less the hover keeps off a wall by itself (test_hover.cpp, beside_a_cliff)
 const double TOP = 45000;                        // m: above it there is no air to pull on, and nothing near to hit; but for a craft that falls
 const double TOP_SINK = 1000, TOP_LEAD = 14, TOP_MOST = 85000;   // faster than this, m/s, it looks so many seconds of the rest of that higher, and no higher than this
 double topFor(double sink) { return std::fmin(TOP_MOST, TOP + TOP_LEAD * std::fmax(0.0, sink - TOP_SINK)); }
@@ -1069,11 +1071,30 @@ bool tailHasRoom(const State& s, const Local& L) {
 
 // ---- who flies ----------------------------------------------------------------------------------
 
+// Whether ground stands beside a craft that hovers, near enough and high enough to be walked or blown into: any of it within HOVER_NEAR m that is higher than the
+// ground under the craft by HOVER_STEP and reaches the craft's own height. The hover keeps off walls by itself (hover.cpp), and in still air it does; in the Range's
+// wind, 35 m/s and gusting behind a ridge, a stick held over walked it into the gorge's wall with the guard silent (an attack's find, 2026-12-25). So in air
+// that fast, beside such ground, the hover is watched as a pilot is: taken at the last moment at which the guard's own way out, up and away, still misses.
+bool wallBeside(const State& s, const Local& L) {
+    const double t = timeOf(s);
+    const V3 place = earthFixed(s.r, t);
+    if (!groundUneven(place, 2 * HOVER_NEAR)) return false;
+    const V3 up = unit(place), east = unit(cross(V3{0, 0, 1}, up)), north = cross(up, east);
+    const double under = groundHeight(place, t);
+    for (int ring = 1; ring <= 2; ++ring)
+        for (int i = 0; i < 8; ++i) {
+            const double a = i * PI / 4, far = HOVER_NEAR * ring / 2;
+            const double high = groundHeight(place + (east * std::cos(a) + north * std::sin(a)) * far, t);
+            if (high > under + HOVER_STEP && high > L.alt - HOVER_UNDER) return true;
+        }
+    return false;
+}
+
 int silentFor(const State& s, const Local& L) {
     if (s.crashed || s.dock.held) return OC_GUARD_NO_WRECK;
     if (s.autoMode != OC_AUTO_OFF && !s.guard.minds) return OC_GUARD_NO_CREW;
     if (s.onGround || s.deck.onDeck) return OC_GUARD_NO_GROUND;
-    if ((s.sas == OC_SAS_DECK && s.deck.armed) || hoverKeepsClear(s)) return OC_GUARD_NO_DECK;
+    if ((s.sas == OC_SAS_DECK && s.deck.armed) || (hoverKeepsClear(s) && !(L.tas > HOVER_BLOWN && wallBeside(s, L)))) return OC_GUARD_NO_DECK;
     if (L.alt > topFor(-L.vs)) return OC_GUARD_NO_HIGH;
     return OC_GUARD_NO_NONE;
 }
