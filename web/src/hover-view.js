@@ -96,6 +96,7 @@ export const hover = {
       input.throttleBy = null;
     }
     this.was = now;
+    ctx.heightOver = now.on && phase >= HOVER.settle && phase !== HOVER.away ? Math.max(0, h.height) : null;   // HEIGHT among the readouts is the hover's while it has the craft (hud.js, few)
     const lamp = String(now.on && phase !== HOVER.away);
     if (this.button && this.button.getAttribute('aria-pressed') !== lamp) this.button.setAttribute('aria-pressed', lamp);
     this.marks(ctx, now.on && phase >= HOVER.settle && phase !== HOVER.down && phase !== HOVER.away && s.crashed < 0.5);
