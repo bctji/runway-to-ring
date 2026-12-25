@@ -158,10 +158,11 @@ export function gotWords(q, got, ret = null) {
 // from where it was asked for and with the nose any way round (README, "The hover"); a newcomer was left there twice, and stopped playing. So once it holds, the
 // page turns the nose to the place by the pedals, and keeps it there (noseHand), until the pilot's own foot is on them or the craft is nearly there: the place
 // is ahead and in the picture, and forward is toward it. Flying there stays the pilot's.
-// on: m, level, from the place's middle: the ring that near is on it, and a craft that near stands over it; slow: m/s, and no faster; turned: degrees off the
+// on: m, level, from the place's middle: the ring that near is on it; over: and a craft that near stands over it, which is a little more, for the craft stands a
+// little off its ring and would else wait for ever at the edge of it; slow: m/s, and no faster; turned: degrees off the
 // nose within which forward is toward it; eases: m, level: nearer than this the nose is left alone, for the bearing swings as one passes over;
 // leads: s: the ring is called on it so long before it is, by how fast it goes, for a hand lets go that much after it is told to.
-export const STAND = { on: 12, slow: 3, turned: 30, eases: 120, leads: 1 };
+export const STAND = { on: 7, over: 9, slow: 3, turned: 30, eases: 120, leads: 1 };
 // What is to be done next on the way to a stand over the place `at` (site frame, m), or null where the hover has not the craft in the air. H: the hover's
 // readouts; P: the craft, site frame. is: 'stops' while it comes to a stand by itself; then 'over' (it stands over the place), 'blocked' (something solid has
 // held it back), 'left' and 'right' (the place lies so far off the nose), 'on' (the ring is on it: let go), 'short' and 'past' (the ring is, along the
@@ -172,7 +173,9 @@ export function standOf(at, H, P, lat = START.lat) {
   if (phase < HOVER.hold) return { is: 'stops', far: Infinity, off: 0 };
   const up = unit([P[0], P[1], P[2] + RE]), nose = headed(H, up, lat), right = cross(nose, up), to = sub(at, P), ring = sub(at, [H.spotE, H.spotN, H.spotU]);
   const ahead = dot(to, nose), aside = dot(to, right), far = Math.hypot(ahead, aside), off = (Math.atan2(aside, ahead) * 180) / Math.PI, a = dot(ring, nose), b = dot(ring, right);
-  const is = far < STAND.on && going(H) < STAND.slow ? 'over' : H.near > 0.5 ? 'blocked' : far > STAND.eases && Math.abs(off) > STAND.turned ? (off < 0 ? 'left' : 'right')
+  // over it, and something solid has stopped it going down (a wall beside the place that its tail would touch): the way to the place's middle, which is where it can
+  if (far < STAND.over && going(H) < STAND.slow && H.near > 0.5 && far > 1) return { is: Math.abs(ahead) >= Math.abs(aside) ? (ahead > 0 ? 'short' : 'past') : aside < 0 ? 'leftward' : 'rightward', far, off };
+  const is = far < STAND.over && going(H) < STAND.slow ? 'over' : H.near > 0.5 ? 'blocked' : far > STAND.eases && Math.abs(off) > STAND.turned ? (off < 0 ? 'left' : 'right')
     : Math.hypot(a, b) < STAND.on || (Math.abs(b) < STAND.on && a > 0 && a < STAND.on + STAND.leads * H.forward) ? 'on' : Math.abs(a) >= Math.abs(b) ? (a > 0 ? 'short' : 'past') : b < 0 ? 'leftward' : 'rightward';
   return { is, far, off };
 }

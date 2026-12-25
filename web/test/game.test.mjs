@@ -327,7 +327,13 @@ test('to a stand over a place: what is to be done next goes by the ring on the g
   assert.equal(is([0, 500, 40], { spotN: 460, forward: 35 }), 'on');
   assert.equal(is([0, 500, 40], { near: 1 }), 'blocked');
   assert.equal(is([0, 8, 40]), 'over');
-  assert.equal(is([0, 8, 40], { forward: 6 }), 'on', 'over it, and not standing yet');
+  assert.equal(is([0, 6, 40], { forward: 6 }), 'on', 'over it, and not standing yet');
+  // the craft stands a little off its ring: where the ring is on the place the craft is over it, and never waits between the two
+  assert.ok(STAND.over > STAND.on + 1);
+  assert.equal(is([0, STAND.on + 1, 40], { spotN: 1.5 }), 'over');
+  // over it, and something solid has stopped it going down, as the quarters' wall does a tail: not "down" for ever, but the key toward the place's middle
+  assert.equal(is([0, 6, 40], { near: 1 }), 'short');
+  assert.equal(is([-6, 0, 40], { near: 1 }), 'leftward');
   assert.equal(is([60, 60, 40]), 'short', 'close by, the nose is left alone, and the ring\'s keys say the way');
   // the foot: the page's turns toward the place, slower as it comes onto it, and lets the pedals be within half a degree; the pilot's has them from its first touch
   const m = {};
@@ -690,7 +696,8 @@ test('Stones by one who does only what stands under the line: the keys it begins
 // Somebody who has not flown it: the hover asked for where the line says, or sooner or later than that; then the keys held by the ring on the deck, coarse and late; − down;
 // and = when all are in, a second and a half after the dispatcher has said so. up: s before the crest at which the lever goes up, if that is later.
 const stranger = ({ at = 1000, lag = 0.4, looks = 0.5, up = 1e9 } = {}) => ({ c, s, h, m }) => {
-  const H = c.hover, r = c.rig, toShore = 320 * D, e = -(r.along * Math.sin(toShore) + r.aside * Math.cos(toShore)), n = -(r.along * Math.cos(toShore) - r.aside * Math.sin(toShore)), far = Math.hypot(e, n);
+  // (to the job's mark, which stands 6 m seaward of the deck's middle: a craft set down 10 m shoreward of that middle with its tail to the quarters is stopped 12 m up by their wall)
+  const H = c.hover, r = c.rig, toShore = 320 * D, along = r.along + 6, e = -(along * Math.sin(toShore) + r.aside * Math.cos(toShore)), n = -(along * Math.cos(toShore) - r.aside * Math.sin(toShore)), far = Math.hypot(e, n);
   m.ship = Math.min(m.ship ?? 1e9, Math.hypot(r.along + RIG.along - c.ship.along, r.aside - c.ship.aside));   // level, m, to the ship's middle
   if (!m.hover) {
     player(s, h, m, { at: [s.siteE + e, s.siteN + n, 50], speed: 200 });
@@ -720,13 +727,14 @@ test('Twenty Seconds by somebody who has not flown it: a coarse hand, late, the 
 
 // One who knows nothing but the line: flies on as the job begins, hands off; asks for the hover when the mark's distance is under what the line says (or twice that, or
 // less), and from then on holds the key the line names for as long as it names it, whole, looked at every `looks` s and done `lag` s later.
-const byTheLine = ({ at = 1000, lag = 0.4, looks = 0.5 } = {}) => ({ c, s, h, m, line }) => {
+const byTheLine = ({ at = 1000, lag = 0.4, looks = 0.5, lean = 0 } = {}) => ({ c, s, h, m, line }) => {
   const q = jobOf('twenty-seconds').asks[0], far = Math.hypot(q.at[0] - s.siteE, q.at[1] - s.siteN, q.at[2] - s.siteU), H = c.hover;
   const looked = lineHand(line, s, h, m, { lag, looks, hover: H.on > 0.5 });
+  if (!m.asks && far < at + 500 && !(H.on > 0.5)) h.roll = lean;   // a hand that leans a little on the stick as it comes: the hover turns the way the craft banks, and stands on the other side of the platform
   if (looked && !m.asks && /^6 to hover/.test(line) && far < at) m.asks = s.t + lag;
-  if (m.asks > 0 && s.t >= m.asks - 1e-6) { m.asks = -1; m.asked = far; c.controls(h); assert.equal(c.m._oc_hover(1), 1, 'the hover'); c.read(); }
+  if (m.asks > 0 && s.t >= m.asks - 1e-6) { m.asks = -1; m.asked = far; h.roll = 0; c.controls(h); assert.equal(c.m._oc_hover(1), 1, 'the hover'); c.read(); }
   if (!m.held && Math.round(H.phase) === HOVER.hold) { m.held = c.job.t; m.stood = Math.hypot(c.rig.along, c.rig.aside); }
-  if (!m.down && c.rig.onDeck > 0.5) m.down = c.job.t;
+  if (!m.down && c.rig.onDeck > 0.5) { m.down = c.job.t; m.at = [c.rig.along, c.rig.aside]; }
   if (!m.in && c.rows.stands0 > 0) { m.in = c.job.t; m.inEta = c.sea.waveEta; }
   m.words = (m.words || new Set()).add(line.split(' · ')[0]);
   if ((m.seq ??= []).at(-1) !== line.split(' · ')[0]) m.seq.push(line.split(' · ')[0]);
@@ -734,9 +742,11 @@ const byTheLine = ({ at = 1000, lag = 0.4, looks = 0.5 } = {}) => ({ c, s, h, m,
 
 test('Twenty Seconds by one who knows nothing but the line, late and coarse, from the job\'s own start: all nine aboard well before the crest in every try, and never told that the deck is behind', { skip: noCore }, async (t) => {
   const job = jobOf('twenty-seconds');
-  for (const [at, lag, looks] of [[1000, 0.4, 0.5], [1000, 0.8, 1], [2000, 0.4, 0.5], [2000, 0.8, 1], [1500, 0.8, 1], [700, 0.4, 0.5]]) {
-    const c = await core(), m = {}, r = await flyJob(c, job, (x) => { byTheLine({ at, lag, looks })(x); Object.assign(m, x.m); });
-    t.diagnostic(`6 at ${at} m, ${lag} s late, every ${looks} s: ${saidOf(job, r.j)}; asked for ${m.asked.toFixed(0)} m out; holding after ${m.held.toFixed(0)} s, ${m.stood.toFixed(0)} m off; on the deck after ${m.down.toFixed(0)} s; all in after ${m.in.toFixed(0)} s, ${m.inEta.toFixed(0)} s before the crest, which went ${r.got[1].toFixed(0)} m under; saved ${r.saved}`);
+  // late and coarse; and at once and fine, which stops nearest the edge of what counts as over the deck; and leaning, which stands seaward of the platform and comes in with the nose to the quarters
+  for (const [at, lag, looks, lean = 0] of [[1000, 0.4, 0.5], [1000, 0.8, 1], [2000, 0.4, 0.5], [2000, 0.8, 1], [1500, 0.8, 1], [700, 0.4, 0.5], [1000, 0, 0.1], [800, 0, 0.1], [1000, 0, 0.1, -0.3], [1000, 0.4, 0.5, -0.3], [1800, 0.4, 0.5, -0.3]]) {
+    const c = await core(), m = {}, r = await flyJob(c, job, (x) => { byTheLine({ at, lag, looks, lean })(x); Object.assign(m, x.m); });
+    assert.ok(m.down > 0, `6 at ${at} m, ${lag} s late${lean ? ', leaning' : ''}: never on the deck; ${[...m.words].slice(-3).join(' | ')}`);
+    t.diagnostic(`6 at ${at} m, ${lag} s late, every ${looks} s${lean ? ', leaning' : ''}: ${saidOf(job, r.j)}; asked for ${m.asked.toFixed(0)} m out; holding after ${m.held.toFixed(0)} s, ${m.stood.toFixed(0)} m off; on the deck after ${m.down.toFixed(0)} s, ${m.at[0].toFixed(0)} m shoreward of its middle; all in after ${m.in.toFixed(0)} s, ${m.inEta.toFixed(0)} s before the crest, which went ${r.got[1].toFixed(0)} m under; saved ${r.saved}`);
     assert.equal(r.now, JOB.done, `6 at ${at} m, ${lag} s late: ${saidOf(job, r.j)}`);
     assert.ok(m.inEta > 40, `6 at ${at} m, ${lag} s late: the last was in ${m.inEta.toFixed(1)} s before the crest`);
     assert.ok(r.got[1] > 40 && r.got[1] < 140, `and the crest goes by where it is seen, ${r.got[1].toFixed(0)} m under one who stops going up when the line says it is enough`);
