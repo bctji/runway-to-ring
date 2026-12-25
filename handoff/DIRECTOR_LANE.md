@@ -21,13 +21,25 @@ the propellant aboard; (d) cues made for a hand; (e) on the page; (f) a page for
 - **Docked or wrecked the core does not step a law**, so the director is not asked there: the leg is worked out as the
   readouts are written.
 
+- **Near the Ring the cue names a hold** (`OC_FDO_HOLD`) and leaves the attitude to it, as the crew's docking by hand
+  always has (`test_dock`'s hand): the hands fly translation. The attitude it aims at is read out too, in the craft's
+  axes, for whoever wants to turn it by hand.
+- **The laws say what they wanted through a scratch** (`drift`, beside `aim`): two lines in `approach`, `dockCrew` and
+  `depart`. No flight changes; without it the director would have had to copy each law's arithmetic.
+- **The made-up hand on the keys taps**: as long as makes up what it saw wanting, then waits until it has seen what
+  the tap did. Held keys with a bang-bang rule ring at 0.5 m/s2 times the delay, 0.15 m/s at 0.3 s, which is outside
+  the catch; nobody flies thrusters so.
+
 ## Where it stands
 
 (a) is done: `oc_fd_goal`, `legFor`, five `goal_*` tests, the Unreal bridge's `director-goal` and `Snapshot::fd`.
 The hash is 7b2cae00 and the fingerprint is what it was.
 
+(b), first part, is done: the docking from anywhere within reach (`shadowDock`), the flight home's way out, the
+thrusters' cue (`OC_FDO_HOLD` on), `docked_by_the_cues` and `leaves_the_ring_by_the_cues`.
+
 ## Next
 
-(b): shadows of the approach, the docking, the deck's landing and take-off, the autoland from the hold point, and the
-flight home's way out, with the small thrusters' part of the cue (which way to push, how fast to be closing) as readouts.
-Then (c) to (f). The rendezvous lane's law, when it stands, is the leg `OC_FD_LEG_RENDEZVOUS`.
+(b), second part: the pad. In the open Ring: to the hold point by the approach's law, the autoland's plan from there
+(`autolandEngage` on a copy), its capture and the path by place, which `shadowLand` has. Roofed: the deck's landing.
+And up from a pad. Then (c) to (f). The rendezvous lane's law, when it stands, is the leg `OC_FD_LEG_RENDEZVOUS`.
