@@ -38,6 +38,7 @@ export const deckView = {
     this.earth = new THREE.Vector3();
     this.t = null;
     this.floods = PADS.map(() => 0.3);
+    this.out = false;                           // the pads' floods put out, by whoever has a reason (game-log.js: a job flown by the craft's own lights)
     this.hot = [0, 0];
     this.pad = -1;
     this.looked = 0;
@@ -64,7 +65,7 @@ export const deckView = {
     const lived = jumped ? 1e9 : dt;
     this.looked = toward(this.looked, mine.looked, lived, 1.2);
     this.down = toward(this.down, mine.down, lived, 1.6);
-    for (let k = 0; k < PADS.length; k++) this.floods[k] = toward(this.floods[k], k === mine.pad ? 1 : 0.24, lived, 1.8);
+    for (let k = 0; k < PADS.length; k++) this.floods[k] = toward(this.floods[k], this.out ? 0 : k === mine.pad ? 1 : 0.24, lived, 1.8);
 
     // the drive's fire: two lights along the plumes, where the swivel has them, and what comes back off the plating
     const [sc, cc, h] = onDeck(c.at.toArray()), thrust = s.throttle, nz = d.nozzle * D2R, fire = [];
