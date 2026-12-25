@@ -53,6 +53,58 @@ enum {
     OC_FD_PH_AL_DESCEND  /* over the pad, and down */
 };
 
+/* The goal: what the person flying has said they mean to reach. From then on the director follows whichever of the
+   crews' laws leads there from where the craft is, whoever flew it there and however: it is asked afresh at every
+   step, from the craft's own state, and is never a path laid down earlier. Changing the goal in mid-flight is the
+   same thing: from here, to there. */
+enum {
+    OC_FD_GOAL_CREW = 0, /* none said: as it has always been, what the crew would do if handed the craft (to orbit,
+                            or home if a flight home is under way). At oc_reset */
+    OC_FD_GOAL_NONE,     /* only playing: nothing is asked of the pilot, and nothing is shown */
+    OC_FD_GOAL_ORBIT,    /* a round orbit at the Ring's height */
+    OC_FD_GOAL_DOCK,     /* docked at the hub's port */
+    OC_FD_GOAL_PAD,      /* down on a pad inside the Ring */
+    OC_FD_GOAL_HOME,     /* stopped on runway 17C */
+    OC_FD_GOAL_COUNT
+};
+/* Say the goal; any other number is refused and changes nothing. Returns the goal there is. Kept in the state like
+   oc_fd's switch, until oc_reset. */
+int oc_fd_goal(int goal);
+
+/* the leg: which stretch of the way to the goal the craft is on, and so whose law the cues are */
+enum {
+    OC_FD_LEG_NONE = 0,   /* no goal said (OC_FD_GOAL_CREW: OC_FD_PHASE says what is followed), or only playing */
+    OC_FD_LEG_CLIMB,      /* from a runway or the air to orbit: the crew to orbit's */
+    OC_FD_LEG_RENDEZVOUS, /* in orbit, out of the approach's reach of the Ring: to it */
+    OC_FD_LEG_DOCK,       /* within reach: to the hold point, onto the axis, into phase with the port, and in */
+    OC_FD_LEG_WAY_IN,     /* within reach, the Ring open: out into the wheel, to the fix, down the path to the pad */
+    OC_FD_LEG_DECK,       /* within reach, the Ring roofed: to a pad of its flight deck */
+    OC_FD_LEG_LET_GO,     /* docked, and the goal is elsewhere: let go of the port */
+    OC_FD_LEG_LIFT,       /* on a pad, and the goal is elsewhere: up and out to the hold point */
+    OC_FD_LEG_HOME,       /* the flight home: away from the Ring, the wait, the burn, the entry, the approach, the stop */
+    OC_FD_LEG_ARRIVED     /* the goal is reached */
+};
+
+/* why there is no cue on this leg (OC_FD_VALID 0), so that the page can say so: silence is never the answer */
+enum {
+    OC_FD_NO_NONE = 0,
+    OC_FD_NO_WAY_YET,     /* no law flies this stretch yet: from an orbit out of the approach's reach to the Ring */
+    OC_FD_NO_CUE_YET,     /* a crew can fly this stretch, and the director does not shadow it yet */
+    OC_FD_NO_CRASHED,
+    OC_FD_NO_ACT          /* nothing to fly: one thing to do, which the leg names (let go of the port) */
+};
+
+/* indices into oc_fd_out(): the goal's readouts (the cues themselves are oc_out's OC_FD_*) */
+enum {
+    OC_FDO_GOAL = 0,      /* OC_FD_GOAL_* */
+    OC_FDO_LEG,           /* OC_FD_LEG_* */
+    OC_FDO_NO,            /* OC_FD_NO_* */
+    OC_FDO_ARRIVED,       /* 1 once the goal is reached, while it stays so */
+    OC_FDO_COUNT
+};
+const double* oc_fd_out(void);
+int oc_fd_out_len(void);
+
 /* Switch the director on (1) or off (0); on at oc_reset. Off, nothing runs in the shadow and OC_FD_VALID
    reads 0. Like oc_sas, a choice of the pilot's, kept in the state. */
 void oc_fd(int on);
