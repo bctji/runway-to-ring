@@ -8,7 +8,7 @@
 // A stone is solid. A craft that touches one at more than OC_STONE_BUMP_MPS is a wreck, and at less is pushed off it, and it off the craft. The guard knows nothing of them.
 //
 // While there are any, the holds that point the craft point it by the next of them to see to: OC_SAS_TARGET its nose at the stone, OC_SAS_RETROGRADE its bells, which is how one
-// brakes there, and OC_SAS_PROGRADE its nose again; each leaning by as much as the drive then takes out what the craft slides past it by. Chosen: the stones, their snow, and the cone. MIT.
+// brakes there, and OC_SAS_PROGRADE its nose again. OC_SAS_TARGET holds the nose the way the drive has to push for the craft to come at the stone at OC_STONES_COME and slide past it by nothing: at the stone, from rest beside it. Chosen: the stones, their snow, and the cone. MIT.
 #pragma once
 
 #ifdef __cplusplus
@@ -29,6 +29,10 @@ enum {
     OC_STONES_STRUCK,      /* how many have hit the hub */
     OC_STONES_NEXT,        /* the one to see to, counted from 1: of those that will strike or all but strike, the nearest to the hub, and that one until it is done with; 0 with none left */
     OC_STONES_TOUCHED,     /* how often the craft has touched one */
+    OC_STONES_NOSE_OFF,    /* degrees from the nose to where OC_SAS_TARGET holds it by the next stone: small, and that hold has come round */
+    OC_STONES_BELLS_OFF,   /* the same for OC_SAS_RETROGRADE, which turns the bells the way the craft comes at it */
+    OC_STONES_COME,        /* m/s: how fast to come at the next stone from here, so that there is time to turn about and to stop */
+    OC_STONES_LACKS,       /* m/s: what the craft's way lacks to be the way in to it at that speed, which is what the drive has to give with OC_SAS_TARGET holding the nose */
     OC_STONES_HEAD
 };
 enum {
