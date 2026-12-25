@@ -816,8 +816,8 @@ From the autoland into the open Ring, 2026-12-23, and from its way down as it is
 - **G51.** A plan to the fix is looked at as it is planned, not as it is flown: up to 10 m and 2 m/s off its plan before the plan
   is made again, the craft is that much nearer to things than was asked. The 30 m is for that, too.
 - **G52.** The pools fly in still air, and the windy days with the drive, the mass and the navigation as the crew takes them.
-  The two together are flown for the carrier's way in and for the way out (`onto_a_carrier_with_everything_wrong`,
-  `departs_with_everything_wrong`); for the airliner's way in no test flies them.
+  The two together are held by tests for the carrier's way in and for the way out (`onto_a_carrier_with_everything_wrong`,
+  `departs_with_everything_wrong`). For the airliner's way in they were flown once (G57), and no test holds them.
 - **G53.** Nothing else flies in the Ring. `OC_AL_WO_PAD` is there for a pad that is not clear, and only a person says so. It is
   the one reason there is now: the autoland no longer waves itself off, and `OC_AL_WO_PATH`, `LINE` and `SPEED` are never given.
 - **G54.** The last metre is flown on the velocity alone, and a craft that slides there at over 0.8 m/s, or is 3 m from the
@@ -835,10 +835,12 @@ From the autoland into the open Ring, 2026-12-23, and from its way down as it is
   and the legs, no higher than 270 m where a yoke crosses), and of the walls, 500 m to either side, it knows nothing but the price
   of being off the pad's line. In both pools it kept within 0.9 m of that line, and on every windy day flown within 2.0.
 - **G57.** The pool called held out, draws 40,001 to 40,100, was held out from the schedule's law of 23 December. From the way
-  as it is solved now it was not: the lane flew it while it worked, and on 25 December the law was mended for what one of its
-  draws showed (the last metre handed to and fro as the navigation's height swung). All hundred land now, as the first hundred do. A
-  pool nobody has flown, draws 50,001 to 50,100, is still to be flown once, in still air and in a wind, and reported as it comes
-  (`handoff/AUTOLAND_LANE.md`, 6).
+  as it is solved now it is not: the lane flew it while it worked, and on 25 December the law was mended on its draw 40,061 (the
+  last metre handed to and fro as the navigation's height swung). So a pool nobody had flown, draws 50,001 to 50,100, was flown once
+  on the mended law, by a scratch copy of the test, and is in no test, so that no bound is tuned on it. In still air 100 of 100
+  land: 677 kg on the mean and 784 at the most, the touch at 0.44 m/s and 1.25 m off at the worst, foreseen to 1.96 m and 5.2 s,
+  1.67 m/s³. With a wind of any strength to the strongest on each draw, 100 of 100: 789 kg at the most, 0.40 m/s, foreseen to 2.21 m
+  and 7.4 s, 5.6 m/s³. It is spent now: a law changed after this wants another.
 - **G58.** The solver goes downhill from a guess: it finds a way near the one it starts from, and nothing says that is the best
   of all. A first way comes from one of three guesses by simple rules; from 150 places drawn all over the way in the solver alone
   finds one from all 150 (the test holds nine in ten), and where it finds none the craft is held, or the call refused. The prices
@@ -849,6 +851,14 @@ From the autoland into the open Ring, 2026-12-23, and from its way down as it is
   the fix to the pad 0.09 and 0.10 ms on the mean, 0.9 and 1.1 the longest; the step in which a craft shoved 18 m on its wings finds
   another way 16 and 20 ms; a call joined part way down, which is one step, 21 to 83 and 25 to 94 ms. A step is 20 ms of the
   flight: the last two are a frame or five in which the picture stands still. A slower machine has not been tried.
+- **G66.** Open. A first way can jam. Joined on the path 2.6 km out and further, the way found for some masses sticks well above
+  what its neighbours come to (258 to 322 m/s of the drive's against about 205: the mending session's count, at 19 of 295 masses
+  tried), going over it betters it by next to nothing, and it is reckoned as it stands: the craft is refused with more than it then
+  needs. Flown again here, 46 masses at each place: taken with as little as it will take it lands with 1,572 kg from 2,600 m out,
+  1,543 from 3,000 and 1,588 from 3,400, where the reserve is 1,500 and from 1,200 and 2,200 m it is 1,548 and 1,539. Flown, such a way
+  comes unstuck in under a second (the mending session's finding), so it costs only the refusal. `keeps_the_reserve` asks at 1,200
+  and 2,200 m and no further. The five goes that are waited for (`LULL`) and the metre that the last metre's law keeps the craft
+  for (`KEPT`) are chosen, not derived.
 - **G65.** Of 91 ways of breaking the law on purpose (`.lane/autoland/mut_autoland.py`), its tests catch 71. The 20 they do not, by
   what it would take. *A bound that is wider than the flight, and should be drawn in:* the drive's share reckoned with the swivel
   straight down (the shares come to the acceleration to 0.23 m/s², flown 0.05, held 0.35); spun, and flown as if it were not (48 m up
