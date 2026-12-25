@@ -340,7 +340,7 @@ bool seaTakes(const State& s) {
     if (high - level(x, y, t) > 3 * HULL_OUT) return false;   // no water here is so steep that the wing could be in it
     const auto under = [&](V3 p, double by) {
         const V3 at = earthFixed(s.r + rot(s.q, p), t);
-        return norm(at) - RE < seaHeight(at, t) - by && !shoreDry(at, t);   // what stands out of the water is the ground's to answer for
+        return norm(at) - RE < seaHeight(at, t) - by;
     };
     if (s.gear) for (const V3& w : GEAR) if (under(w, 0)) return true;
     for (const V3& h : HULL) if (under(h, DIP)) return true;
