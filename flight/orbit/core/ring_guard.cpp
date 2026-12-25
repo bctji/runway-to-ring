@@ -45,6 +45,7 @@ const double FAR_S = 300;                   // s: and one that could no longer s
 const double STAND_M = 22;                  // m over the floor it climbs to before it stands
 const double WALL_M = 1.0, FLOOR_M = 0.5;   // m: how near it lets its own path come to what stands, and to the floor
 const double FEET_M = 0.25;                 // m: and its feet to a floor that would not bear them
+const double FEET_FINE = 1.0;               // m: the lowest foot over the floor from where a look steps as finely as the flight does there, for the legs
 const double GAIN = 10;                     // 1/s: the rates after what is asked (guard.cpp's)
 const double QUICK = 1.6, STOPS = 0.65;     // rad/s: how fast it turns the craft at most; and the share of what each axis can do that it counts on to stop that
 const double WIDE = 45;                     // m: how much room about that ball it can tell
@@ -63,6 +64,10 @@ const int EVERY = 10;                       // steps between the moments at whic
 const int AGAIN = 5;                        // steps between the looks at a recovery as it is flown
 const int TRUST = 25;                       // steps of the pilot's own hands, as they are, that must be safe before they have the craft back
 const int LAND_EVERY = 50, LAND_STEPS = 2500;   // steps between the looks at a landing all the way down, from a way out; and how long such a look lasts at most: 50 s
+const int WORK_MOST = 7000;                 // pieces of steps flown ahead in one step of the core, all its looks together: a look that would go over is broken off
+                                            // and counts as having found nothing, and the looking goes on in the next step. (A step near the floor with the
+                                            // wheels down is ten pieces, orbit_core.cpp's integrate, and one look of 600 such steps is 6,000: the most one step
+                                            // had been seen to fly was 12,724, some 100 ms of this machine; nothing set a most.)
 
 double all(const State& s) { return s.prop > 0 ? T_MAX / (M_DRY + s.prop) : 0; }   // m/s2: the whole drive
 
@@ -325,6 +330,11 @@ void roll(State& s, const Local& L, const Frame& f, const Over& o, double* throt
     s.rcs = {a > b ? RCS_ACC : -RCS_ACC, 0, 0};
 }
 
+// A way down that stands on its wheels is over but for stopping, and what stops it there is its brakes: in the looks and in the flight alike. (Flown on as
+// the way down, which has none and keeps the drive lit, it rolled on at what it had arrived with: 17 m in 7.7 s from 8 m/s, where the brakes take 8 m and
+// 1.9 s; and no look at it ended before its 600 steps were up, ten pieces each on the floor. GK13's slide.)
+Way rolls(const State& s, const Way& w) { return w.kind == SETTLE && s.deck.onDeck && s.gear ? Way{ROLL, {0, 0, 0}, 0} : w; }
+
 // A step of a way: the commands; and how far the craft lies from the attitude it wants, rad.
 double fly(State& s, const Local& L, const Frame& f, const Over& o, const Way& w, double* throttle) {
     switch (w.kind) {
@@ -408,7 +418,8 @@ bool heldUp(const State& s, const Over& o) {
 }
 
 
-struct Look { bool safe, clear; double low, room; int off; int steps; };   // safe: over, or as good as; clear: at least nothing struck for as long as it was followed; low: the least height of any part of it over the floor; room: how clear the ball about it stays of the rest, WIDE at most
+int work = 0;   // pieces of steps flown ahead since the step of the core began (ringGuardPilot): not kept from one step to the next, and so not in the state
+struct Look { bool safe, clear; double low, room; int off; int steps; bool cut; };   // safe: over, or as good as; clear: at least nothing struck for as long as it was followed; cut: broken off for the step's work (WORK_MOST), which says nothing of the way; low: the least height of any part of it over the floor; room: how clear the ball about it stays of the rest, WIDE at most
 
 // Whether the craft flies over the floor on its wing, against the spin, where it is light, with the swivel no further down than this.
 bool winging(const State& s, const Local& L, const Over& o, double swivel, double least = 0) {
@@ -497,7 +508,7 @@ bool cruises(const State& s, const Local& L, const Over& o) {
 // as else, for having struck nothing in the twelve seconds a look lasts.
 const double LEFT = 30;   // kg: as much as toLand keeps over its sum
 Look ahead(State s, const Way& w, bool fresh, double bare, bool chosen, int landed = 0) {
-    Look l{false, false, 1e9, WIDE, OC_DOCK_HIT_NONE, 0};
+    Look l{false, false, 1e9, WIDE, OC_DOCK_HIT_NONE, 0, false};
     const double ease = chosen ? 0.5 : 1, ball = ROOM - (chosen ? EASE : 0), keepFloor = clampd(bare, 0.05, FLOOR_M * ease);
     double keepWall = WALL_M * ease, askew = 1;
     const int most = landed ? landed : w.kind == ROLL ? ROLLS : MOST;
@@ -545,7 +556,11 @@ Look ahead(State s, const Way& w, bool fresh, double bare, bool chosen, int land
         s.rcs = {0, 0, 0};
         s.nozzleCmd = 0;
         if (o.h > 8) s.deck.near = 0;   // the legs are far from the floor: no need to step finely for them
-        askew = fly(s, L, f, o, w, &throttle);
+        else if (s.deck.near && !s.deck.onDeck && band) { bool borne; if (feet(s, f, o, &borne) > FEET_FINE) s.deck.near = 0; }   // nor, lower, until a foot is within a metre of it
+        const int pieces = s.gear && s.deck.near ? 10 : 1;
+        if (work + pieces > WORK_MOST) { l.cut = true; return l; }   // broken off: nothing found, nothing said to be clear, and nothing said against the way either
+        work += pieces;
+        askew = fly(s, L, f, o, rolls(s, w), &throttle);
         driveFollows(s, throttle);
         integrate(s);
         ++s.n;
@@ -674,6 +689,7 @@ bool findWay(const State& s, bool fresh, double bare, bool chosen, int tries, in
     const auto better = [&](const Way& w) {
         const Look l = ahead(s, w, fresh, bare, false);
         spent += l.steps;
+        if (l.cut) return false;   // not looked at to its end: the way it has is not given up for it
         if (l.safe || (l.clear && !best.clear) || (l.clear == best.clear && l.steps > best.steps)) { best = l; *way = w; }
         return l.safe;
     };
@@ -682,7 +698,7 @@ bool findWay(const State& s, bool fresh, double bare, bool chosen, int tries, in
         Way list[WAYS];
         const Frame f = frameAt(timeOf(s));
         const int n = waysFrom(s, f, overOf(s.r, s.v, f), list);
-        for (int i = 0; i < tries && i < n && !good && (spent < BUDGET || i < 1); ++i) good = better(list[(*turn)++ % n]);
+        for (int i = 0; i < tries && i < n && !good && (spent < BUDGET || i < 1) && work < WORK_MOST - 10; ++i) good = better(list[(*turn)++ % n]);
     }
     *look = best;
     return good;
@@ -810,7 +826,7 @@ bool flyOn(State& s, const Local& L, double* throttle) {
         const Way hover{STAND, {0, 0, 0}, 0.35};
         if (waits && w.kind == WING && ahead(s, hover, false, bareOf(s), false).safe) w = hover;
         const bool good = findWay(s, false, bareOf(s), true, TRIES, &r.looked, &w, &l);
-        k.hopeless = !l.clear;
+        k.hopeless = !l.clear && !l.cut;
         k.low = std::fmin(l.low, 999);
         keep(r, w);
         // over, and safe in the pilot's hands as they are for half a second?
@@ -839,7 +855,7 @@ bool flyOn(State& s, const Local& L, double* throttle) {
     }
     k.doing = doingOf(w);
     s.gear = s.gear || o.h < 8 ? s.gear : s.gear;
-    r.askew = fly(s, L, f, o, w, throttle);
+    r.askew = fly(s, L, f, o, rolls(s, w), throttle);
     k.load = std::fmax(k.load, s.thr * all(s) / G0);
     return false;
 }
@@ -859,6 +875,7 @@ bool ringGuardHas(const State& s) {
 bool ringGuardHolds(const State& s) { return s.guard.on && s.guard.minds == 1 && !s.crashed && !s.dock.held && ringGuardHas(s) && !orderly(s); }
 
 void ringGuardPilot(State& s, const Local& L, double* throttle) {
+    work = 0;
     GuardState& k = s.guard;
     RingGuardState& r = s.ringGuard;
     const bool ends = s.crashed || s.dock.held;
@@ -907,7 +924,7 @@ void ringGuardPilot(State& s, const Local& L, double* throttle) {
     integrate(then);
     ++then.n;
     Way w = held(s);
-    Look l{false, false, 1e9, WIDE, OC_DOCK_HIT_NONE, 0};
+    Look l{false, false, 1e9, WIDE, OC_DOCK_HIT_NONE, 0, false};
     const Frame f = frameAt(timeOf(then));
     const Over o = overOf(then.r, then.v, f);
     if (!waits && findWay(then, true, bareOf(was), false, TRIES, &r.looked, &w, &l) && (w.kind == WING || !dry(then, o))) {
@@ -935,7 +952,7 @@ void ringGuardPilot(State& s, const Local& L, double* throttle) {
     if (!r.off) r.off = overBand(s, overOf(s.r, s.v, frameAt(timeOf(s)))) ? OC_DOCK_HIT_DECK : OC_DOCK_HIT_NONE;
     w = held(s);
     findWay(s, false, bareOf(s), true, WAYS, &r.looked, &w, &l);
-    k.hopeless = !l.clear;
+    k.hopeless = !l.clear && !l.cut;
     keep(r, w);
     k.low = std::fmin(l.low, 999);
     k.flying = 1;
@@ -1010,6 +1027,7 @@ int ringGuardTry(State& s, int kind, V3 to, double turn, int steps, bool on) {
 
 // for tests: whether a recovery serves from here, and which
 int ringGuardLook(const State& s, double* low, int* off, int* steps) {
+    work = -1000000;   // a test's look is not rationed
     Way w = kept(s.ringGuard);
     Look l;
     int turn = 0;
@@ -1019,5 +1037,8 @@ int ringGuardLook(const State& s, double* low, int* off, int* steps) {
     if (steps) *steps = l.steps;
     return good ? w.kind + 1 : 0;
 }
+
+// for tests: the pieces of steps flown ahead in the last step of the core that the Ring's guard had; and the most a step may fly
+int ringGuardWork(int* most) { if (most) *most = WORK_MOST; return work; }
 
 }   // namespace oc

@@ -1,7 +1,7 @@
 G = 'core/ring_guard.cpp'
 T = 'test_ring_guard '
 FIVE = T + 'a_reviewers_five'
-# All but two of these are caught (the last nine were added with the mends for the floor at speed, 2026-12-25, and each was seen to turn its test red). Two survive, 'the swing still to come' and 'the port's own rules': rules no flight here has needed, kept all the same.
+# All but two of these are caught (the last thirteen were added by the ring-guard lane, 2026-12-25, and each was seen to turn its test red). Two survive, 'the swing still to come' and 'the port's own rules': rules no flight here has needed, kept all the same.
 MUTATIONS = [
  ('every step of the hands let stand', G, 'if (!waits && findWay(then, true, bareOf(was), false, TRIES, &r.looked, &w, &l) && (w.kind == WING || !dry(then, o))) {', 'if (!waits && (findWay(then, true, bareOf(was), false, TRIES, &r.looked, &w, &l), true)) {', T + 'off_the_floor_and_back'),
  ('the tank not looked at over the floor', G, ('bool dry(const State& s, const Over& o) { return !s.deck.onDeck &&', 'return s.prop > 0.8 * toLand(s, o);\n}'), ('bool dry(const State& s, const Over& o) { return false && !s.deck.onDeck &&', 'return true;\n}'), T + 'it_lands_before_the_tank_is_dry'),
@@ -31,4 +31,8 @@ MUTATIONS = [
  ('with the spin the wing\'s way slowed to what it is flown at against it', G, '(o.us > 0 ? WING_WITH_MS : WING_MS)', 'WING_MS', T + 'with_the_spin_on_the_wing'),
  ('a craft on the wing stood on the drive for want of what a landing takes', G, ('        if (w.kind == WING) {}\n        else if (ringOpen(s) && overBand(s, o) && std::fabs(o.us) > 55 && ahead(s, on, false, bareOf(s), false).safe) { w = on; keep(r, w); }\n        else if (out ?', '(w.kind == WING || !dry(then, o))) {'), ('        if (out ?', '!dry(then, o)) {'), T + 'little_left_on_the_wing'),
  ('flying at a wall judged by four seconds of the speed across', G, 'std::fmax(4.0, 1 + std::fabs(o.cd) / 8) * o.cd', '4 * o.cd', T + 'at_a_wall_at_speed'),
+ ('no most to what one step flies ahead', G, 'if (work + pieces > WORK_MOST) {', 'if (work + pieces > 100 * WORK_MOST) {', T + 'the_work_of_a_step_has_a_most'),
+ ('a way down on its wheels left without brakes', G, 'return w.kind == SETTLE && s.deck.onDeck && s.gear ? Way{ROLL, {0, 0, 0}, 0} : w; }', 'return false && w.kind == SETTLE && s.deck.onDeck && s.gear ? Way{ROLL, {0, 0, 0}, 0} : w; }', T + 'down_and_braked'),
+ ('a look stepping in tenths from eight metres up', G, 'if (feet(s, f, o, &borne) > FEET_FINE) s.deck.near = 0;', 'if (feet(s, f, o, &borne) > 1e9) s.deck.near = 0;', T + 'down_and_braked'),
+ ('a look broken off for the step\'s work taken for a way that fails', G, '{ l.cut = true; return l; }', '{ return l; }', T + 'random_hands_under_the_roof'),
 ]

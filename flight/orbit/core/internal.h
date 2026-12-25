@@ -443,6 +443,7 @@ void ringGuardWriteOut(const State& s, double* out);                 // oc_guard
 void ringGuardHash(const State& s, unsigned& h);
 int ringGuardTry(State& s, int kind, V3 to, double turn, int steps, bool on);   // for tests: a way flown, until it is over or on: steps, -1 struck, -2 not over
 int ringGuardLook(const State& s, double* low, int* off, int* steps);   // for tests: the recovery that serves from here, counted from 1; 0 none
+int ringGuardWork(int* most);   // for tests: the pieces of steps its looks flew ahead in the last step of the core, and the most they may
 
 // stones.cpp: stones that drift toward the hub, and the drive's plume that blows them aside (orbit_stones.h). None until oc_stones lets some come.
 void stonesReset(State& s);

@@ -25,7 +25,8 @@
 //              over the floor (on the wing, to a hover, down onto it), flown from the step before, stays in for 30 s
 //   FALSE      as falsetakes.cpp has it on the Earth: at each take the state of the step before is flown on by the same hand with the guard off for
 //              ALONE_S; FALSE if it stays KEEP_M from everything, near if it comes nearer and touches nothing, true if it wrecks
-//   step       the longest a step of the core took, ms on this machine, and in which flight
+//   step       the longest a step of the core took, ms on this machine, and in which flight; ahead: the most pieces of steps the guard's looks flew in
+//              one step of the core (a step near the floor with the wheels down is ten pieces), which is what its cost goes by
 //
 // In the environment: GUARD=0 the same flights with the guard off (what the hands do by themselves); CALM=1 the calm law, not the free hands the page
 // asks for; JOBS=<n> so many at once (4); BUDGET=<s> of the clock on the wall, then it stops and says what it has.
@@ -143,9 +144,9 @@ void act(Hand& m, double t) {   // ten times a second
 // ---- the count ---------------------------------------------------------------------------------------------------------------------------
 const char* WAYS_IN[] = {"fix", "waved", "pad", "floor", "wall", "yokes", "hover", "job"};
 enum { FIX, WAVED, PAD, FLOOR, WALL, YOKES, HOVER, JOB, WAYS };
-struct Count { int flown = 0, wet = 0, dry = 0, crew = 0, takes = 0, over9 = 0, thrown = 0, needless = 0, falses = 0, nears = 0, trues = 0; double mins = 0, held = 0, most = 0, worst = 0; long long worstN = -1; int worstStep = 0; double ms = 0; long long steps = 0; };
+struct Count { int flown = 0, wet = 0, dry = 0, crew = 0, takes = 0, over9 = 0, thrown = 0, needless = 0, falses = 0, nears = 0, trues = 0; double mins = 0, held = 0, most = 0, worst = 0; long long worstN = -1; int worstStep = 0; double ms = 0; long long steps = 0; int work = 0; long long workN = -1; };
 void add(Count& a, const Count& c) { a.flown += c.flown; a.wet += c.wet; a.dry += c.dry; a.crew += c.crew; a.takes += c.takes; a.over9 += c.over9; a.thrown += c.thrown; a.needless += c.needless; a.falses += c.falses; a.nears += c.nears; a.trues += c.trues; a.mins += c.mins; a.held += c.held;
-    a.most = std::fmax(a.most, c.most); if (c.worst > a.worst) { a.worst = c.worst; a.worstN = c.worstN; a.worstStep = c.worstStep; } a.ms += c.ms; a.steps += c.steps; }
+    a.most = std::fmax(a.most, c.most); if (c.worst > a.worst) { a.worst = c.worst; a.worstN = c.worstN; a.worstStep = c.worstStep; } a.ms += c.ms; a.steps += c.steps; if (c.work > a.work) { a.work = c.work; a.workN = c.workN; } }
 bool SHOW = false; int TRACE = 0, traceBy = 25;
 
 // The same hand flown on from a state with the guard off: 0 it misses everything by the margin, 1 it comes nearer, 2 it wrecks. *stays: and never leaves the wheel.
@@ -253,7 +254,7 @@ void flight(const std::string& kind, unsigned long long n, Count& c) {
         if (hopeless) { if (SHOW) printf("      %s #%llu %s: hopeless from the start; %s\n", kind.c_str(), n, WAYS_IN[way], note.c_str()); return; }
     }
     int saves = 0, verdict = 0, takes = 0, over9 = 0, thrown = 0, needless = 0, falses = 0, nears = 0, trues = 0; bool flying = false, tookIn = false, left = false, aloneStays = false; double g9 = 0, held = 0, most = 0, worst = 0; int worstStep = 0;
-    State before0; long k = 0; std::string events;
+    State before0; long k = 0; std::string events; int work = 0;
     for (; k < (long)(secs * 50) && !wrecked(oc::g); ++k) {
         if (k == waveAt) { oc_auto(OC_AUTO_OFF); m.h = asItIs(); if (!job) m.h.gear = gear || oc::g.gear; }
         const bool crew = oc::g.autoMode != OC_AUTO_OFF;
@@ -261,6 +262,7 @@ void flight(const std::string& kind, unsigned long long n, Count& c) {
         const State before = oc::g; const oc::Controls handsBefore = oc::hands; const Hand hand = m;
         const auto c0 = std::chrono::steady_clock::now(); oc_step(1); const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - c0).count();
         c.ms += ms; ++c.steps; if (ms > worst) { worst = ms; worstStep = (int)k; }
+        if (GUARD) work = std::max(work, oc::ringGuardWork(nullptr));
         const double feels = oc_out()[OC_G]; const bool fl = oc::g.guard.flying, in = inside(oc::g), dead = wrecked(oc::g);
         if (TRACE && k % traceBy == 0) trace(k);
         if (oc::g.guard.saves > saves) {
@@ -282,14 +284,14 @@ void flight(const std::string& kind, unsigned long long n, Count& c) {
     if (flying) { over9 += g9 > 9; if (left) { ++thrown; needless += (verdict == 0 && aloneStays) || couldStay(before0); } }
     const bool dead = wrecked(oc::g), wet = dead && oc::g.prop > 0, byCrew = dead && oc::g.autoMode != OC_AUTO_OFF;
     Count f; f.flown = 1; f.wet = wet && !byCrew; f.dry = dead && !wet && !byCrew; f.crew = byCrew; f.takes = takes; f.over9 = over9; f.thrown = thrown; f.needless = needless; f.falses = falses; f.nears = nears; f.trues = trues; f.mins = k * OC_DT / 60; f.held = held / 60; f.most = most;
-    f.worst = worst; f.worstN = (long long)n; f.worstStep = worstStep;
+    f.worst = worst; f.worstN = (long long)n; f.worstStep = worstStep; f.work = work; f.workN = (long long)n;
     add(c, f);
     if (SHOW || dead || over9 || needless || falses) {
         const dk::Over o = over(oc::g);
-        printf("%s %s #%llu %s: %s%s%s%s wind %d, prop %.0f -> %.0f; %s; t %.1f, takes %d (FALSE %d, near %d), over 9 g %d (most %.1f), thrown out %d (needless %d); ends h %.0f c %+.0f along %.0f, %s; worst step %.1f ms at %.1f s%s\n",
+        printf("%s %s #%llu %s: %s%s%s%s wind %d, prop %.0f -> %.0f; %s; t %.1f, takes %d (FALSE %d, near %d), over 9 g %d (most %.1f), thrown out %d (needless %d); ends h %.0f c %+.0f along %.0f, %s; worst step %.1f ms at %.1f s, most flown ahead in a step %d%s\n",
                dead ? (wet ? "WRECK" : "wreck (dry)") : falses || over9 || needless ? "     " : "ok   ", kind.c_str(), n, WAYS_IN[way], gear && !job ? "wheels down, " : "", tv && !job ? "TV, " : "", hover && !job ? "hover called, " : "", waveAt >= 0 ? ("waved off at " + std::to_string(waveAt / 50) + " s,").c_str() : "",
                (int)oc_ring_air_out()[OC_RA_WIND], prop0, oc::g.prop, note.c_str(), k * OC_DT, takes, falses, nears, over9, most, thrown, needless, o.h, o.c, o.us,
-               dead ? (byCrew ? "a CREW flying" : oc::g.guard.flying ? "the GUARD flying" : "the PILOT flying") : oc::g.deck.onDeck ? "on its wheels" : "flying", worst, worstStep * OC_DT, events.c_str());
+               dead ? (byCrew ? "a CREW flying" : oc::g.guard.flying ? "the GUARD flying" : "the PILOT flying") : oc::g.deck.onDeck ? "on its wheels" : "flying", worst, worstStep * OC_DT, work, events.c_str());
         fflush(stdout);
     }
 }
@@ -321,13 +323,13 @@ int main(int argc, char** argv) {
     }
     for (const int p : pipes) { Count theirs[WAYS]; size_t got = 0; while (got < sizeof theirs) { const ssize_t r = read(p, (char*)theirs + got, sizeof theirs - got); if (r <= 0) break; got += r; } if (got == sizeof theirs) for (int w = 0; w < WAYS; ++w) add(by[w], theirs[w]); else puts("a part of the flights was lost: its process ended early"); close(p); }
     while (wait(nullptr) > 0) {}
-    printf("%s%s, numbers %llu to %llu, %s hands\n  %-6s %6s %6s %6s %6s %6s %7s %7s %9s %6s %5s %5s %7s %7s %9s\n", kind.c_str(), GUARD ? "" : " (the guard OFF)", from, to, CALM ? "calm" : "free", "way in", "flown", "WRECK", "dry", "crew's", "takes", "over 9g", "thrown", "needless", "FALSE", "near", "true", "held %", "most g", "worst ms");
+    printf("%s%s, numbers %llu to %llu, %s hands\n  %-6s %6s %6s %6s %6s %6s %7s %7s %9s %6s %5s %5s %7s %7s %9s %6s\n", kind.c_str(), GUARD ? "" : " (the guard OFF)", from, to, CALM ? "calm" : "free", "way in", "flown", "WRECK", "dry", "crew's", "takes", "over 9g", "thrown", "needless", "FALSE", "near", "true", "held %", "most g", "worst ms", "ahead");
     Count all;
     for (int w = 0; w <= WAYS; ++w) {
         const Count& c = w < WAYS ? by[w] : all;
         if (w < WAYS) add(all, c);
-        if (c.flown) printf("  %-6s %6d %6d %6d %6d %6d %7d %7d %9d %6d %5d %5d %7.1f %7.1f %9.1f\n", w < WAYS ? WAYS_IN[w] : "ALL", c.flown, c.wet, c.dry, c.crew, c.takes, c.over9, c.thrown, c.needless, c.falses, c.nears, c.trues, 100 * c.held / std::fmax(c.mins, 1e-9), c.most, c.worst);
+        if (c.flown) printf("  %-6s %6d %6d %6d %6d %6d %7d %7d %9d %6d %5d %5d %7.1f %7.1f %9.1f %6d\n", w < WAYS ? WAYS_IN[w] : "ALL", c.flown, c.wet, c.dry, c.crew, c.takes, c.over9, c.thrown, c.needless, c.falses, c.nears, c.trues, 100 * c.held / std::fmax(c.mins, 1e-9), c.most, c.worst, c.work);
     }
-    printf("  %.0f minutes flown; a step %.3f ms on the mean; the longest %.1f ms, in #%lld at %.1f s (%d at once: time one alone before it is quoted)\n", all.mins, all.ms / std::fmax(1.0, (double)all.steps), all.worst, all.worstN, all.worstStep * OC_DT, jobs);
+    printf("  %.0f minutes flown; a step %.3f ms on the mean; the longest %.1f ms, in #%lld at %.1f s (%d at once: time one alone before it is quoted); the most flown ahead in one step %d pieces of steps, in #%lld\n", all.mins, all.ms / std::fmax(1.0, (double)all.steps), all.worst, all.worstN, all.worstStep * OC_DT, jobs, all.work, all.workN);
     return 0;
 }
