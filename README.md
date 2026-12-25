@@ -3372,6 +3372,22 @@ the dock's, 503.0 × 500.0 km and 36.1 km from the Ring (as first written the le
 9,000 steps of controls give the same flight at every step; and 400 s flown by the cues to orbit are the same
 flight, to the bit, as with no goal said.
 
+**Within reach, or not** (`OC_FDO_REACH`, `OC_FDO_MARGIN_KG`, `OC_FDO_ORBIT_KG`, `OC_FDO_INSTEAD`), at every step
+with a goal said. The small thrusters use no propellant, so it is the drive's that decides. What the craft will have
+in orbit is what the rocket equation leaves of what it has after the speed the orbit still asks for and the
+climb's losses from this height, which are the crew's own climb's, read off it every ten seconds (from the
+runway 3,691 m/s beyond the orbit's speed; 1,356 at 100 km; 187 at 414 km). A pad takes the autoland's reserve,
+1,500 kg, and what its way in used, 700; home from orbit 500 kg, the autoland's own figure for it. Home from the
+air is not reckoned (-1): where the entry ends is its own predictor's to say. When the goal cannot be reached the
+line says so before anything else, with about how much is wanting, and home is offered instead while the craft is
+in orbit with home's propellant. From `says_when_out_of_reach`: beside the crew the reckoning is within 190 kg of
+the 4,388 kg it arrives with (worst 38 s in, at the rotation) and within 6 kg from 300 s on; for a person flying
+by the cues within 175 kg and 7 kg of their 4,376. With 12,000 kg at 300 s, where the crew has 20,482, it says
+1,391 kg wanting, and the crew handed that craft runs dry on 500 × -2,893 km; with 17,500 kg it says 2,356 kg to
+spare and the crew arrives with 2,341. (As first written it used the insertion's own plan where there was one,
+whose burn is all the propellant there is when there is too little: 12,000 kg read as just enough.) In orbit with
+2,000 kg a pad is 200 kg short and home is offered; with 400 kg nothing is.
+
 **On the page** (`web/src/fd-view.js`; the numbers in `fd-hud.js`).
 
 - **The primary flight display**, at the foot of the screen: the attitude ball, a magenta pitch bar and
@@ -4009,11 +4025,15 @@ whether a change moved anything (`INVARIANTS.md`, O16).
 `web/data/land.js` is made by `node flight/orbit/web/tools/land.mjs <ne_50m_land.geojson> <ne_50m_lakes.geojson>`.
 
 To play a change before handing it over, on a machine that draws a frame a second: `tools/play.mjs` opens the built page and
-holds its clock, so that a key held for a second is a second of flight (`web/test/play-tool.test.mjs`). It answers on a port,
-or hands the keys, the mouse, a thumb and the pictures to a script; its head says how.
+holds its clock, so that a key held for a second is a second of flight (`web/test/play-tool.test.mjs`): fifty frames, each
+one step of the flight and counted in whole milliseconds, so that the same keys give the same flight to the last bit on any
+machine, and a frame the page stands waiting in is not counted. It answers on a port, or hands the keys, the mouse, a thumb
+and the pictures to a script; its head says how.
 
 The core is deterministic: the same inputs give the same state, and the tests check it by a hash of the
-state. Native and WebAssembly runs agree to the digits printed above, not bit for bit.
+state. Native and WebAssembly runs agree to the digits printed above, not bit for bit. A test that draws its tries from a
+seed makes each draw in a statement of its own: two draws among one call's arguments are made in the compiler's own order, and
+the two builds then fly different tries (`handoff/KNOWN_REDS_LANE.md`, section 2).
 
 The guide, a PDF for whoever comes to the sketch cold (`guide/`): `node flight/orbit/guide/build-guide.mjs`
 opens the built page in Chrome, Chromium or Edge over the DevTools protocol, takes its screenshots there
