@@ -282,8 +282,8 @@ prints what it does at febed09 (20 s): the deck crew's flights to the bit. The m
 
 The deep air's flight is done, merged, and written up. What is left:
 
-1. A pool nobody has flown (50001 to 50100), once, on the final law, in still air and in a wind, reported as it comes (G57). The two
-   pools there are fly in still air only; the windy days (`lands_in_a_wind`) fly with nothing wrong.
+1. The pool nobody had flown (50001 to 50100) is flown, once, in still air and in a wind, 100 of 100 each way (README's table; G57),
+   and is spent. A first way that jams far out on the path, and refuses the craft with up to 88 kg too many, is not cured (G66).
 2. Tests for the mutations that want one (section 4's table): the yoke, the frame that does not turn and the wind left out of the way
    are the three that are about what the law promises; four more are bounds to draw in.
 3. The solving's time on a slow machine, in a browser (G59): a call from part way down is one step of up to 94 ms here.
