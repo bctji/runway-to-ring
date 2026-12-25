@@ -12,6 +12,10 @@ const CSS = `
   .sky-mark.off span { left: 0; top: 14px; transform: translateX(-50%); }
 `;
 let styled = false;
+const shown = new Set();   // those on the screen now
+// Where each mark on the screen stands with its words, [left, top, right, bottom] in CSS px, by its place and the length of what it says (11 px of the
+// page's mono is 6.7 wide): for whoever else writes into the picture, so as not to write through one (game-view.js). No layout is asked of the page for it.
+export const markBoxes = () => [...shown].map((m) => { const wide = m.said.length * 6.7; return m.off ? [m.x - wide / 2 - 2, m.y - 12, m.x + wide / 2 + 2, m.y + 30] : [m.x - 13, m.y - 13, m.x + 17 + wide, m.y + 13]; });
 
 export class SkyMark {
   constructor(root, id = '') {
@@ -22,7 +26,7 @@ export class SkyMark {
     root.append(this.box);
   }
 
-  hide() { this.box.style.display = 'none'; }
+  hide() { this.box.style.display = 'none'; shown.delete(this); }
 
   // at: the place, site frame, m; words: what stands before the distance, which is the craft's from it and not the eye's.
   show(ctx, at, words = '') {
@@ -32,11 +36,13 @@ export class SkyMark {
     let x = (v.x * k) / z, y = (-v.y * k) / z;
     const far = Math.max(Math.abs(x) / (w / 2 - 88), Math.abs(y) / (h / 2 - 70)), off = v.z > -1 || far > 1;
     if (off) { const f = Math.max(far, 1e-6); x /= f; y /= f; }
+    const said = `${words ? `${words} · ` : ''}${fmtDistance(ctx.P ? Math.hypot(ctx.P[0] - at[0], ctx.P[1] - at[1], ctx.P[2] - at[2]) : d)}`;
     this.box.style.display = 'block';
     this.box.classList.toggle('off', off);
     if (off) this.box.style.setProperty('--turn', `${(Math.atan2(y, x) * 180) / Math.PI}deg`);
     this.box.style.transform = `translate(${(w / 2 + x).toFixed(1)}px, ${(h / 2 + y).toFixed(1)}px)`;
-    const said = `${words ? `${words} · ` : ''}${fmtDistance(ctx.P ? Math.hypot(ctx.P[0] - at[0], ctx.P[1] - at[1], ctx.P[2] - at[2]) : d)}`;
+    Object.assign(this, { x: w / 2 + x, y: h / 2 + y, off, said });
+    shown.add(this);
     if (this.far.textContent !== said) this.far.textContent = said;
   }
 }
