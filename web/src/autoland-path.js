@@ -1,9 +1,9 @@
-// autoland-path.js — the autoland's path as it stands in the sky: a gate every 200 m down the glide path, each a dot of
+// autoland-path.js — the glide path a person flies into the open Ring, as it stands in the sky: a gate every 200 m down it, each a dot of
 // deviation wide and high, two rails along their feet that show how the path curves with the wheel, a mark at the hover
 // point with a line down from it, a ring round the pad, and lights on the deck that run toward it. All of it stands still in
 // the Ring's turning frame (the group is hung on what turns), over whichever pad the approach is for. A gate lights as the
 // craft goes through it, green within its dot and amber outside, and is gone behind. The geometry is autoland-math.js's;
-// three draws in all. MIT.
+// three draws in all. The autoland flies a way of its own (autoland-solved.js): for it only what is on the deck is shown. MIT.
 
 import * as THREE from 'three';
 import { DECIDE_OUT, FIX_OUT, GATE, gateCorners, gateList, overPad, padAngle, pathHeight, waysAt } from './autoland-math.js';
@@ -17,7 +17,7 @@ const D = RING.deck;
 const KIND = { gate: 0, rail: 1, mark: 2 };
 // What is guidance is magenta on this page, as in a cockpit: the path to follow, the director's cues.
 const COLOURS = { gate: [1.0, 0.24, 0.76], decide: [1.0, 0.66, 0.24], fix: [0.45, 0.74, 1.0], rail: [1.0, 0.30, 0.80], mark: [1.0, 0.50, 0.88] };
-const THROUGH = [0.26, 1.0, 0.45], WIDE = [1.0, 0.66, 0.28];
+const THROUGH = [0.26, 1.0, 0.45], WIDE = [1.0, 0.66, 0.28], SOLVED = [0.24, 0.98, 0.80];   // and what the autoland has solved is a pale green-blue (autoland-solved.js)
 
 // ---- strokes: lines with a width in metres, never thinner on the screen than a pixel and a half -------------------
 // Each is a ribbon turned to the eye, bright along its middle and soft at its sides, so that it reads as a tube of light
@@ -30,7 +30,7 @@ const STROKE_VERTEX = /* glsl */ `
   uniform float uAt;         // the craft's own metres of floor to the pad
   uniform float uPixel;      // a pixel's size at a metre from the eye, m
   uniform float uShown;
-  uniform float uLines;      // how much of the gates and the rails: none while somebody only watches
+  uniform float uLines;      // how much of the gates, the rails and the hover's mark: none while the autoland flies, which flies its own way, or somebody only watches
   uniform float uClose;      // m from the eye within which a stroke goes: by a long lens, further
   varying vec3 vColour;
   varying float vAcross;
@@ -72,6 +72,13 @@ const STROKE_FRAGMENT = /* glsl */ `
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
   }`;
+
+const LIGHT = { transparent: true, depthWrite: false, blending: THREE.AdditiveBlending };
+const strokeMaterial = (uniforms) => new THREE.ShaderMaterial({ ...LIGHT, side: THREE.DoubleSide, vertexShader: STROKE_VERTEX, fragmentShader: STROKE_FRAGMENT, uniforms });
+// A CSS pixel's size at a metre from the eye, m; and how near the eye a stroke goes, the same on the screen by any lens (half: the tangent
+// of half its field).
+export const pixelAt = (ctx) => ((2 * Math.tan((ctx.camera.fov * Math.PI) / 360)) / Math.max(1, ctx.renderer.domElement.height)) * ctx.renderer.getPixelRatio();
+const closeBy = (half) => (22 * Math.tan(Math.PI / 6)) / half;
 
 function strokes(list) {
   const n = list.length, f = (k) => new Float32Array(n * 4 * k);
@@ -163,11 +170,12 @@ const PAD_FRAGMENT = /* glsl */ `
   uniform float uTime;
   uniform float uShown;
   uniform float uNear;       // 1 when the craft is over it: the wave stops, the touchdown's circle comes up
+  uniform float uCrew;       // 1 where the autoland brings it down
   float line(float r, float at, float w) { float f = max(fwidth(r), 1e-3); return 1.0 - smoothstep(max(w, 0.5 * f), max(w, 0.5 * f) + f + 0.10, abs(r - at)); }
   void main() {
     float r = length(vAt), w = fract(uTime * 0.55), wave = line(r, mix(${(D.padRadius + 2).toFixed(1)}, ${(D.padRadius + 15).toFixed(1)}, w), 0.22) * (1.0 - w) * (1.0 - uNear);
     float a = atan(vAt.y, vAt.x), dash = step(0.5, fract(a * 24.0 / 6.2831853));
-    vec3 c = vec3(${COLOURS.gate.map((v) => v.toFixed(2)).join(', ')}) * (0.85 * line(r, ${(D.padRadius + 2).toFixed(1)}, 0.14) + 0.7 * wave)
+    vec3 c = mix(vec3(${COLOURS.gate.map((v) => v.toFixed(2)).join(', ')}), vec3(${SOLVED.map((v) => v.toFixed(2)).join(', ')}), uCrew) * (0.85 * line(r, ${(D.padRadius + 2).toFixed(1)}, 0.14) + 0.7 * wave)
       + vec3(0.42, 1.0, 0.58) * line(r, ${DECK.tolOff.toFixed(1)}, 0.16) * (0.25 + 0.9 * uNear) * mix(1.0, dash, 0.7);
     gl_FragColor = vec4(c * uShown, 1.0);
     #include <tonemapping_fragment>
@@ -183,14 +191,13 @@ export class SkyPath {
     this.gates = gateList();
     const { list, of } = pathStrokes(this.gates);
     this.of = of;
-    const light = { transparent: true, depthWrite: false, blending: THREE.AdditiveBlending };
-    this.uniforms = { uAt: { value: 1e6 }, uPixel: { value: 0.001 }, uShown: { value: 0 }, uLines: { value: 1 }, uTime: { value: 0 }, uClose: { value: 20 }, uGain: { value: 1.3 }, uNear: { value: 0 }, uHalf: { value: PAD_HALF } };
+    this.uniforms = { uAt: { value: 1e6 }, uPixel: { value: 0.001 }, uShown: { value: 0 }, uTime: { value: 0 }, uClose: { value: 20 }, uGain: { value: 1.3 }, uLines: { value: 1 }, uNear: { value: 0 }, uCrew: { value: 0 }, uHalf: { value: PAD_HALF } };
     const U = this.uniforms, pick = (...names) => Object.fromEntries(names.map((n) => [n, U[n]]));
-    this.lines = new THREE.Mesh(strokes(list), new THREE.ShaderMaterial({ ...light, side: THREE.DoubleSide, vertexShader: STROKE_VERTEX, fragmentShader: STROKE_FRAGMENT, uniforms: pick('uAt', 'uPixel', 'uShown', 'uLines', 'uClose', 'uGain') }));
+    this.lines = new THREE.Mesh(strokes(list), strokeMaterial(pick('uAt', 'uPixel', 'uShown', 'uClose', 'uLines', 'uGain')));
     this.lamps = new Lamps([], RUN);
     const w = waysAt(overPad(LAID, 0, 0)), plane = new THREE.PlaneGeometry(2 * PAD_HALF, 2 * PAD_HALF);
     plane.applyMatrix4(new THREE.Matrix4().makeBasis(new THREE.Vector3(...scale(w.axis, -1)), new THREE.Vector3(...w.spin), new THREE.Vector3(...w.up)).setPosition(...overPad(LAID, 0, 0.55)));
-    this.pad = new THREE.Mesh(plane, new THREE.ShaderMaterial({ ...light, side: THREE.DoubleSide, vertexShader: PAD_VERTEX, fragmentShader: PAD_FRAGMENT, uniforms: pick('uTime', 'uShown', 'uNear', 'uHalf') }));
+    this.pad = new THREE.Mesh(plane, new THREE.ShaderMaterial({ ...LIGHT, side: THREE.DoubleSide, vertexShader: PAD_VERTEX, fragmentShader: PAD_FRAGMENT, uniforms: pick('uTime', 'uShown', 'uNear', 'uCrew', 'uHalf') }));
     for (const m of [this.lines, this.pad]) { m.frustumCulled = false; m.renderOrder = 3; }
     this.turned = new THREE.Group();   // the path and the pad's ring turn to the pad asked for; the lamps are laid for each
     this.turned.add(this.lines, this.pad);
@@ -219,13 +226,14 @@ export class SkyPath {
 
   // ctx: main.js's; at: the craft's metres of floor to the pad; shown: 0 to 1; near: 1 when the craft is over the pad; gain: how
   // bright the tier draws it.
-  update(ctx, { at, shown, near = 0, gain = 1.3, lines = 1 }) {
+  update(ctx, { at, shown, near = 0, gain = 1.3, lines = 1, crew = false }) {
     this.group.visible = shown > 0.01;
     if (!this.group.visible) return;
     const U = this.uniforms, t = ctx.now / 1000, half = Math.tan((ctx.camera.fov * Math.PI) / 360);
-    U.uAt.value = at; U.uShown.value = shown; U.uLines.value = lines; U.uTime.value = t; U.uNear.value = near; U.uGain.value = gain;
-    U.uPixel.value = ((2 * half) / Math.max(1, ctx.renderer.domElement.height)) * ctx.renderer.getPixelRatio();   // a CSS pixel's size at a metre from the eye
-    U.uClose.value = (22 * Math.tan(Math.PI / 6)) / half;   // m from the eye within which a stroke goes: the same on the screen by any lens
+    U.uAt.value = at; U.uShown.value = shown; U.uTime.value = t; U.uNear.value = near; U.uGain.value = gain; U.uLines.value = lines; U.uCrew.value = crew ? 1 : 0;
+    Object.assign(U.uPixel, { value: pixelAt(ctx) });
+    U.uClose.value = closeBy(half);
+    this.lines.visible = lines > 0.004;   // none of them to be seen, none of them sent
     this.lamps.update(ctx, t, shown);
   }
 }

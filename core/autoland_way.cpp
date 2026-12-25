@@ -229,6 +229,23 @@ void wayAt(const WayDown& w, double t, const WayAir& air, double* x, double* u) 
     }
 }
 
+void wayAlong(const WayDown& w, const WayAir& air, const double* t, int n, double at[][WAY_X]) {
+    double x[WAY_X], y[WAY_X], begins = w.t0;
+    std::memcpy(x, w.from, sizeof x);
+    int i = w.n - 1;
+    for (int j = 0; j < n; ++j) {
+        for (; i >= 0; --i) {
+            const double dt = lengthOf(w.n, i, w.end - w.t0);
+            if (t[j] < begins + dt) break;
+            step(x, w.u[i], dt, air, y, nullptr);
+            std::memcpy(x, y, sizeof x);
+            begins += dt;
+        }
+        if (i >= 0 && t[j] > begins) step(x, w.u[i], t[j] - begins, air, at[j], nullptr);
+        else std::memcpy(at[j], x, sizeof x);
+    }
+}
+
 int wayFault(const WayDown& w, const WayAir& air, const WayGoal& goal) {
     double x[WAY_X], y[WAY_X], rates[WAY_X];
     std::memcpy(x, w.from, sizeof x);
