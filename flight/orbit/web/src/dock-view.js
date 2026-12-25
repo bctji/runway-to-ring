@@ -7,6 +7,7 @@
 
 import * as THREE from 'three';
 import { AUTO, HUB_PORT_M, SAS } from './core.js';
+import { thrusterCue } from './fd-goal.js';
 import { add, scale } from './frames.js';
 import { deckHoldMakesSense } from './deck-hud.js';
 import {
@@ -103,7 +104,8 @@ function probe() {
 const GREEN = '#6fe08a', AMBER = '#ffb35c', INK = 'rgba(232, 238, 244, 0.85)', FAINT = 'rgba(232, 238, 244, 0.28)', CYAN = '#7cc7ff';
 
 // beside: the numbers to its right, over the window: under it, where a phone has them, they lay on the cockpit's own instrument.
-function drawReticle(g, cx, cy, R, d, beside = false) {
+// cue: the flight director's for the small thrusters (fd-goal.js, thrusterCue), drawn into it: which way to push.
+function drawReticle(g, cx, cy, R, d, beside = false, cue = null) {
   const L = reticle(d, R);
   const line = (x0, y0, x1, y1) => { g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke(); };
   const circle = (x, y, r) => { g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.stroke(); };
@@ -149,12 +151,24 @@ function drawReticle(g, cx, cy, R, d, beside = false) {
     g.lineWidth = 4;
     g.beginPath(); g.arc(0, 0, R + 9, -Math.PI / 2, -Math.PI / 2 + L.spin, L.spin < 0); g.stroke();
   }
+  // the flight director's push: an arrow from the middle the way to push across the craft; a small ring when on it
+  if (cue) {
+    const [ax, ay] = cue.arrow, len = Math.hypot(ax, ay), M = '#ff6ad5';
+    if (len > 4) {
+      const ux = ax / len, uy = ay / len;
+      g.strokeStyle = 'rgba(0, 0, 0, 0.55)'; g.lineWidth = 7; line(ux * 12, uy * 12, ax, ay);
+      g.strokeStyle = M; g.lineWidth = 3.5; line(ux * 12, uy * 12, ax, ay);
+      g.fillStyle = M;
+      g.beginPath(); g.moveTo(ax + ux * 10, ay + uy * 10); g.lineTo(ax - uy * 7, ay + ux * 7); g.lineTo(ax + uy * 7, ay - ux * 7); g.closePath(); g.fill();
+    } else { g.strokeStyle = GREEN; g.lineWidth = 2.5; circle(0, 0, 12); }
+  }
   // the numbers, on the HUD's glass, each row amber while one of its errors is outside the capture's tolerance
   const rows = [
     [`${fmtNear(d.range)}   ${fmtWay(d.closing)}`, L.ok.closing],
     [`off ${L.offset.toFixed(2)} m   axis ${d.angle.toFixed(1)}°`, L.ok.offset && L.ok.angle],
     [`key ${fmtSigned(d.roll, 1)}°   spin ${fmtSigned(d.rollRate, 2)}°/s`, L.ok.roll && L.ok.rollRate],
   ];
+  if (cue) rows.push([`FD ${cue.ahead > 0.02 ? 'ahead' : cue.ahead < -0.02 ? 'back' : 'hold'} ${Math.abs(cue.ahead).toFixed(2)}   across ${cue.across.toFixed(2)} m/s`, cue.onIt]);
   g.font = '600 13px ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace';
   const wide = Math.max(...rows.map(([t]) => g.measureText(t).width)) + 18, tall = rows.length * 18 + 10, top = beside ? -tall / 2 : R + 16, mid = beside ? R + 26 + wide / 2 : 0;
   g.shadowBlur = 0;
@@ -243,7 +257,8 @@ export const dock = {
     const onScreen = ahead.z < -1 && Math.abs(aim.x) < 0.75 && Math.abs(aim.y) < 0.75;
     const cx = onScreen ? ((aim.x + 1) / 2) * w : w / 2, cy = onScreen ? ((1 - aim.y) / 2) * h : h * 0.45;
     const R = Math.max(70, Math.min(170, Math.min(w, h) * 0.2));
-    drawReticle(this.g, cx, cy, R, d, cx + R + 270 < w - (this.touch ? 0 : 214));   // 214: the buttons down the side
+    const fdo = ctx.core.fdo, cue = fdo && Math.round(s.auto) === AUTO.off ? thrusterCue(s, fdo, R) : null;
+    drawReticle(this.g, cx, cy, R, d, cx + R + 270 < w - (this.touch ? 0 : 214), cue);   // 214: the buttons down the side
     this.drawn = true;
   },
 
