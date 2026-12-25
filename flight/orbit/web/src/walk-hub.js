@@ -163,6 +163,6 @@ export function drawPortBoard(g, docked, W = 512, H = 320) {
     g.fillStyle = '#0b1118'; g.fillRect(40, y + 28, 150, 4);
   }
   g.fillStyle = docked ? ok : idle; g.textAlign = 'left'; g.font = '600 26px system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif';
-  g.fillText(docked ? 'ZERO-ONE  \u00b7  DOCKED  \u00b7  HATCH SEALED' : 'PORT CLEAR  \u00b7  NOTHING DOCKED', 18, H - 30);
+  g.fillText(docked ? 'ZERO-ONE  \u00b7  DOCKED  \u00b7  SEALED' : 'PORT CLEAR  \u00b7  NOTHING DOCKED', 18, H - 30);
   g.beginPath(); g.arc(W - 30, H - 30, 9, 0, TAU); g.fill();
 }

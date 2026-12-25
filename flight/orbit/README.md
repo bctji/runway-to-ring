@@ -1123,7 +1123,8 @@ glass, and the words on coming aboard say so.
 
 The sky (the flight's far scene) is drawn only in boxes round the wells that are in the picture, wells that lie apart
 getting a box each; looking at a wall, none of it is drawn. The Ring itself was drawn behind the hall's walls before there
-were wells (the walk borrows the open Ring whole): what the wells cost is the sky. At the lowest tier the rails and their
+were wells (the walk borrows the open Ring whole): what the wells cost is the sky; and now, looking at a wall, the Ring
+is not drawn either. At the lowest tier the rails and their
 posts are left out.
 
 Timed in SwiftShader (software, so relative only), a 1280 × 720 frame from five standpoints (`tools/walk_shots.mjs --set
@@ -1146,7 +1147,18 @@ at each quarter. So: out of the hub with the Earth through the door and the hub'
 one; the land coming up through the floor; the walls' town and its terraces through the door as the weight comes to its
 mark. `, .` run the time faster, as before.
 
-Not in the hall: the way from the port to the hatch (350 m of the hub's inside), so the craft cannot be seen from it;
+**What one flew** is 350 m back along the axis, at the port, and cannot be seen from the hall. Beside the hatch a board
+shows it: the port's cone from the side with the craft's nose in it and its probe home, or the cone empty, as the core
+says (`dock.docked`); drawn again when that changes. It is a drawing and says so by being one; a camera's picture of the
+port would want a second view of the Ring drawn for it.
+
+In the roofed Ring the hall is the same, over that world's own land. There the lobby drew nothing outside itself before,
+so the hall costs more than in the open one: by the hatch, along the belt, down a well, up at the far wall and at a sunlit
+well, 0.21, 0.20, 0.18, 0.21, 0.20 s before and 0.44, 0.38, 0.58, 0.42, 0.66 s now at high; along the belt and down a well
+0.07 and 0.07 s before, 0.20 and 0.26 s at low. In either world, when no well is in the picture nothing outside the hall
+is drawn at all.
+
+Not in the hall: the way from the port to the hatch (350 m of the hub's inside), so the craft itself cannot be seen from it;
 anything solid but the lifts' housings (one walks through the desk); the wells' mouths in the hub as it is drawn from
 outside, where the barrel still has its painted belt of windows; shadows of the hall's own things in the Sun's patches.
 

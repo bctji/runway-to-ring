@@ -50,8 +50,10 @@ test('from the hub\'s hall the wheel is seen through the floor, at low on a phon
         out.line = document.getElementById('statusline').textContent;
         stand(39.27, 75, 90, -80);   // on the first well's glass, looking down
         out.well = { ...seen(), sky: v.skyWindow };
+        out.well.outside = v.world.far ? o.ctx.ring.group.visible : v.world.band.visible;
         stand(20, 22, -90, 5);       // by the hatch, looking back at its wall
         out.wall = { ...seen(), sky: v.skyWindow };
+        out.wall.outside = v.world.far ? o.ctx.ring.group.visible : v.world.band.visible;   // what is outside the hall, in this frame
         stand(20, 22, 90, -80);      // and down at the floor there
         out.floor = { ...seen(), sky: v.skyWindow };
         out.exposure = o.renderer.toneMappingExposure;
@@ -74,6 +76,7 @@ test('from the hub\'s hall the wheel is seen through the floor, at low on a phon
       assert.deepEqual(r.well.sky, { x0: 0, x1: 1, y0: 0, y1: 1 }, `${q}: on the glass the sky is drawn over the whole picture`);
       assert.ok(r.well.spread > 25, `${q}: through the glass, ${(100 * r.well.dark).toFixed(0)} % of the picture is space and its brightness is spread ${r.well.spread.toFixed(0)}`);
       assert.equal(r.wall.sky, null, `${q}: no sky is drawn for a wall`);
+      assert.deepEqual([r.well.outside, r.wall.outside], [true, false], `${q}: the Ring is drawn when a well is in the picture, and not for a wall`);
       assert.equal(r.floor.sky, null, `${q}: nor for the floor by the hatch`);
       assert.ok(r.floor.dark < 0.02 && r.floor.spread < r.well.spread / 2, `${q}: the floor by the hatch: ${(100 * r.floor.dark).toFixed(0)} % dark, spread ${r.floor.spread.toFixed(0)} (through the glass ${r.well.spread.toFixed(0)})`);
       console.log(`${q}: through the glass ${(100 * r.well.dark).toFixed(0)} % space, spread ${r.well.spread.toFixed(0)}; the floor ${(100 * r.floor.dark).toFixed(0)} %, ${r.floor.spread.toFixed(0)}`);
