@@ -1,15 +1,86 @@
-# Runway to Ring — the orbit sketch
+# Runway to Ring
 
-A sketch, made on the operator's word of 2026-11-12 and outside `ROADMAP.md`'s phases: a spaceplane
-that takes off from KDFW 17C like an aeroplane, keeps climbing, reaches a 500 km orbit and closes on a
-ring station there, over an Earth drawn round. Nothing is furnished and nothing is finished. It is here
-to show that the airframe has the power and the aerodynamics for the trip, and to be flown.
+![The spaceplane on the runway at dawn under the game's title](docs/pictures/title.jpg)
 
-It stands apart from the A320. `flight/orbit` has its own small core (`core/`), links nothing from
-A32NX or JSBSim, and changes no file of the Airbus product. Its page reads four of `flight/web`'s
-modules, the KDFW drawing, without changing them. It is MIT (`LICENSE`), unlike the rest of `flight/`:
-its owner relicensed it on 2026-11-21, and `NOTICE.md` says what in a built page is others'. It is not
-a simulation of any real vehicle and is fit for nothing but a look.
+**You fly Zero-One, the one spaceplane of a town inside a wheel in orbit. It turns like a fighter, stands in the air
+like a hummingbird, and will not let you crash: fly at things.**
+
+Off a runway in Texas like an aeroplane, on up through the sound barrier to a 500 km orbit in twelve and a half
+minutes, across to a ring ten kilometres wide that turns once in two minutes and twenty-two seconds, in through its hub
+or down onto the land inside it, and home again. Or none of that: thirteen places to begin, ten jobs to fly, mountains,
+a city, a sea with a great wave on it, and a guard that takes the stick at the last moment and gives it straight back.
+
+It is **one HTML file**. No install, no server, no internet: a C++17 flight core compiled to WebAssembly, drawn with
+three.js, every texture painted by code.
+
+**[Play it: `play/runway-to-ring.html`](play/runway-to-ring.html)**: download that one file and open it (Chrome or
+Edge, with a real graphics card if there is one). **H** shows every key, **9** if it is slow, **8** says where you are
+going and gives you a flight director to chase.
+
+<table>
+<tr>
+<td width="50%"><img src="docs/pictures/in-orbit.jpg" alt="The spaceplane in orbit, the ring station ahead over the Earth"></td>
+<td width="50%"><img src="docs/pictures/gliding-in.jpg" alt="Gliding down inside the rotating ring toward a pad"></td>
+</tr>
+<tr>
+<td>Twelve minutes from the runway: the Ring 25 km ahead, and the flight director saying which way to push.</td>
+<td>Inside the wheel, gliding down to a pad on land that curves up ahead.</td>
+</tr>
+<tr>
+<td width="50%"><img src="docs/pictures/docking.jpg" alt="The port at the hub seen from the cockpit"></td>
+<td width="50%"><img src="docs/pictures/on-its-jets.jpg" alt="The craft standing on its jets over the deck"></td>
+</tr>
+<tr>
+<td>The port at the hub, from the cockpit, 282 m to go.</td>
+<td>Standing on its jets over the deck: the drive swivels.</td>
+</tr>
+<tr>
+<td width="50%"><img src="docs/pictures/mach-1.jpg" alt="A vapour cone round the craft at Mach 1"></td>
+<td width="50%"><img src="docs/pictures/the-gorge.jpg" alt="Low up a river gorge between rock walls"></td>
+</tr>
+<tr>
+<td>Through the sound barrier.</td>
+<td>Up the gorge, as low as you dare: the guard sees to the rock.</td>
+</tr>
+<tr>
+<td width="50%"><img src="docs/pictures/the-wave.jpg" alt="A great wave crossing the open sea"></td>
+<td width="50%"><img src="docs/pictures/the-island.jpg" alt="A low sand island with surf on its shoal and a lighthouse"></td>
+</tr>
+<tr>
+<td>The great wave over the Gulf: 111 metres of water.</td>
+<td>The island it comes to, six kilometres from the platform.</td>
+</tr>
+<tr>
+<td width="50%"><img src="docs/pictures/dallas.jpg" alt="Dallas at dusk from three kilometres up"></td>
+<td width="50%"><img src="docs/pictures/places-to-begin.jpg" alt="The menu of thirteen places to begin a free flight"></td>
+</tr>
+<tr>
+<td>Over Dallas at dusk.</td>
+<td>Thirteen places to begin.</td>
+</tr>
+</table>
+
+**In short**
+
+- **The whole trip, by hand or by a crew.** Every leg has an autopilot, called with a key and taken over from at any
+  moment: the climb, the way to the Ring from any orbit, the docking, the landing inside the wheel, the way home.
+- **A fighter's free stick and a drive that swivels.** Loops, stalls, standing on its jets, backing onto a deck.
+- **The guard.** It lets you fly at the ground, a tower or a mountain, takes the craft at the last moment from which a
+  recovery still clears, and gives it back. It can still be beaten in a few known ways; `CONTINUE.md` lists them.
+- **A flight director with a goal.** Say where you are going (orbit, the dock, a pad, home) and it is worked out again
+  at every step from wherever you are: there is no path to go back to.
+- **Ten jobs** with a dispatcher on the radio, and a log that keeps your nerve.
+- **For Unreal Engine 5.8**: the same flight core as a plugin, and the craft as glTF with its 43 moving parts
+  (`unreal/`; no engine has compiled it yet).
+- **Tested by flying it**: some seven hundred tests of the core and 128 files of tests of the page.
+
+**Where it stands, plainly.** It was made and tested on machines with no graphics card and no loudspeaker: nobody has
+yet seen it at speed or heard it. `CONTINUE.md` says what is open and what comes next. A sketch for fun, not a model of
+any real vehicle. MIT.
+
+The rest of this page is the long description: [Open it](#open-it) · [What it does, by the numbers](#what-it-does-by-the-numbers) ·
+[What is in it](#what-is-in-it) · [The parts](#the-parts-and-what-is-coming) · [Handoff to Unreal](#handoff-to-unreal) ·
+[Build and test](#build-and-test) · [Where it came from](#where-it-came-from)
 
 ## Open it
 
@@ -4122,3 +4193,11 @@ and prints `guide/guide.html` to `guide/out/Runway-to-Ring-guide.pdf`; a quarter
 software GL. `--list` names the screenshots, `--only` retakes some, `--skip-shots` only prints. `guide/out/`
 is not committed. `node --test flight/orbit/guide/build-guide.test.mjs` holds the guide's figures and the
 tool's screenshots to each other.
+
+## Where it came from
+
+Runway to Ring began on 2026-11-12 as an aside in an A320 fly-by-wire trainer for the browser: the same runway, another
+craft, and the question of what would happen if it kept climbing. It has a flight core of its own, which links nothing
+of that trainer's, and reuses one thing of it unchanged: the drawing of the airport it leaves from (four modules of
+`flight/web`). In the trainer's repository it lives in `flight/orbit` and changes no file of the trainer's. Since
+2026-11-21 it is MIT (`LICENSE`); `NOTICE.md` says what in a built page is others'.
