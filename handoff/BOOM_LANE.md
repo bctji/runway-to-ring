@@ -327,6 +327,9 @@ station that is off; make the tables again as that test reckons them, then measu
   a place). `free` and `guard` fail with the same numbers built from the main line without this lane; the lane's whole difference in the core is the boom's six files.
   On the merge with 531f0b9c: the boom's own natively and in WebAssembly, `orbit_run 10 760` at 7b2cae00, and all 101 page files: green but `earth-half` and `ring-far`, known
   red (CONTINUE.md). (`play` ran out of time once with two browsers' queues side by side, and passes by itself.)
+- 00:45: merged 98405849 (the plugin, people, the package). `test_boom`'s `heard_at_home` had never been on the list ctest reads (`// TEST:`), and had only ever been run by hand:
+  it is now, 31 of 31 in both builds. The test of the step of Mach 1 begins 19 s before it and not 4: a page slow to start was through already. On this head: the
+  boom's own both ways, `unreal.words` and `unreal.readouts` green again, the hash, every page file that needs no browser, `boom-page`, `boom-sound`, `alive`.
 - The film was `.lane/boom/film.mp4` at 5151a1c0: `git show 5151a1c0:.lane/boom/film.mp4`. It is off the branch.
 - **Next**: nothing. The brief is done, and says to stop. What could be better, for whoever comes after: no stranger has seen the last version's opened disc; the
   low tier's half second after Mach 1 takes up to three and a half times as long a frame in software drawing, and no real graphics card has been asked; a speckle at the
