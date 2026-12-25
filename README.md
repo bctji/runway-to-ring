@@ -3946,11 +3946,15 @@ whether a change moved anything (`INVARIANTS.md`, O16).
 `web/data/land.js` is made by `node flight/orbit/web/tools/land.mjs <ne_50m_land.geojson> <ne_50m_lakes.geojson>`.
 
 To play a change before handing it over, on a machine that draws a frame a second: `tools/play.mjs` opens the built page and
-holds its clock, so that a key held for a second is a second of flight (`web/test/play-tool.test.mjs`). It answers on a port,
-or hands the keys, the mouse, a thumb and the pictures to a script; its head says how.
+holds its clock, so that a key held for a second is a second of flight (`web/test/play-tool.test.mjs`): fifty frames, each
+one step of the flight and counted in whole milliseconds, so that the same keys give the same flight to the last bit on any
+machine, and a frame the page stands waiting in is not counted. It answers on a port, or hands the keys, the mouse, a thumb
+and the pictures to a script; its head says how.
 
 The core is deterministic: the same inputs give the same state, and the tests check it by a hash of the
-state. Native and WebAssembly runs agree to the digits printed above, not bit for bit.
+state. Native and WebAssembly runs agree to the digits printed above, not bit for bit. A test that draws its tries from a
+seed makes each draw in a statement of its own: two draws among one call's arguments are made in the compiler's own order, and
+the two builds then fly different tries (`handoff/KNOWN_REDS_LANE.md`, section 2).
 
 The guide, a PDF for whoever comes to the sketch cold (`guide/`): `node flight/orbit/guide/build-guide.mjs`
 opens the built page in Chrome, Chromium or Edge over the DevTools protocol, takes its screenshots there
