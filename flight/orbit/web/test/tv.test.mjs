@@ -44,9 +44,10 @@ test('the line and the hint say what the mode is doing, and what to do next', ()
     assert.match(st.line, /TV WAITS: \w/, name);
     assert.ok(st.hint.length > 10, `${name}: ${st.hint}`);
   }
-  assert.match(tvStatus(T({ why: TV_NO.thrust }), S()).hint, /over 25% throttle/);
+  assert.match(tvStatus(T({ why: TV_NO.thrust }), S()).hint, /^Z: full power, and it wakes/);   // the key to press, not the law's threshold
+  assert.match(tvStatus(T({ why: TV_NO.thrust }), S(), true).hint, /^THR up, over 25%: it wakes/);
   assert.match(tvStatus(T({ flying: 1 }), S({ tas: 150 })).hint, /^S: pull/);
-  assert.match(tvStatus(T({ flying: 1 }), S({ tas: 40 })).hint, /throttle at 62%: it stands/, 'slow: how to stand on it');
+  assert.match(tvStatus(T({ flying: 1 }), S({ tas: 40 })).hint, /^to hang in the air: the nose straight up, the throttle at 62% · `: level flight again$/, 'slow: how to stand on it, and how to get out of it');
   assert.match(tvStatus(T({ flying: 1, hang: 1 }), S({ tas: 1 })).line, /STANDING ON THE THRUST/);
   assert.match(tvStatus(T({ flying: 1, hang: 1 }), S({ tas: 90 })).line, /COMING TO A STAND/);
   const back = tvStatus(T({ flying: 1, back: 1, why: TV_NO.thrust }), S());

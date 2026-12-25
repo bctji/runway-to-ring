@@ -17,8 +17,7 @@ import { validateAirport } from '../../../web/src/airport-layout.js';
 import KDFW from '../../../web/data/kdfw.json' with { type: 'json' };
 import { AUTO } from './core.js';
 import {
-  FD_MODES, FD_MODE_WORDS, FD_PH, directionAt, fdCues, fdLabel, fdLines, fdShown, fmtBank, fmtHdg, glidePathGates, ilsDeviation, ilsGeometry, ilsShown,
-} from './fd-hud.js';
+  FD_MODES, FD_MODE_WORDS, FD_PH, directionAt, fdCues, fdLabel, fdLines, fdShown, fmtBank, fmtHdg, glidePathGates, ilsDeviation, ilsGeometry, ilsShown, stunt, CALM_S } from './fd-hud.js';
 import { add, cross, scale, three } from './frames.js';
 import { fixed } from './hud.js';
 
@@ -246,14 +245,18 @@ export const fd = {
   update(ctx) {
     this.sync(ctx);
     const s = ctx.s;
-    const vectoring = ctx.core.tv && ctx.core.tv.flying > 0.5;   // its own instrument stands there, and the crew's guidance is for another law
-    const shown = fdShown(s, this.mode) && !vectoring && !ctx.onApproach;   // on the way into the Ring the autoland's instrument has the cues (autoland-view.js)
+    const v = ctx.core.tv, vectoring = v && v.flying > 0.5 && !(v.free > 0.5 && !(ctx.past > 0));   // its own instrument stands there, and the crew's guidance is for another law; free hands on their wing can follow it
+    if (stunt(s)) this.stunt = s.t;
+    const playing = this.mode !== 'always' && s.t >= this.stunt && s.t - this.stunt < CALM_S;   // by the flight's clock: a flight begun again has done none
+    const shown = fdShown(s, this.mode) && !playing && !vectoring && !ctx.onApproach && !(ctx.range && ctx.range.among) && !ctx.atSea;   // on the way into the Ring the autoland's instrument has the cues (autoland-view.js); and among mountains or low over the Gulf nobody wants the way to orbit
     const dev = ilsDeviation(this.geometry, ctx.P, s.alt);
     const flying = Math.round(s.auto) === AUTO.off || (Math.round(s.auto) === AUTO.return && s.alt < 8000) || this.mode === 'always';
     const ils = this.mode !== 'off' && flying && !vectoring && ilsShown(s, dev, this.geometry) ? dev : null;
     this.state = { shown, ils };
     // the path in the world, placed from the eye like the field (main.js)
-    this.gates.visible = !!ils;
+    const lit = 1 - (ctx.quiet || 0);   // for who flies by them, or might: not over the picture of somebody who only watches
+    this.gates.visible = !!ils && lit > 0.02;
+    this.gates.material.opacity = 0.9 * lit;
     if (ils) this.gates.position.set(...ctx.rel([0, 0, 0]));
     const w = window.innerWidth, h = window.innerHeight, dpr = Math.min(window.devicePixelRatio || 1, 2);
     if (!shown && !ils) {

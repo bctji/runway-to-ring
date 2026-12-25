@@ -17,7 +17,7 @@ def same(a, b):
     return os.path.exists(b) and open(a, 'rb').read() == open(b, 'rb').read()
 def sync(d):   # only what differs is written, so that a build stays incremental
     want = {'CMakeLists.txt'}
-    for sub in ('core', 'test', 'tools'):
+    for sub in ('core', 'test', 'tools', 'unreal'):
         for root, _, names in os.walk(os.path.join(orbit, sub)):
             want |= {os.path.relpath(os.path.join(root, n), orbit) for n in names}
     for f in want:

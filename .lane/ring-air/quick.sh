@@ -8,7 +8,7 @@ mkdir -p "$q"
 python3 - "$orbit" "$q" <<'P'
 import os, shutil, sys
 a, b = sys.argv[1:]
-want = ['CMakeLists.txt'] + [os.path.relpath(os.path.join(r, n), a) for d in ('core', 'test', 'tools') for r, _, ns in os.walk(os.path.join(a, d)) for n in ns]
+want = ['CMakeLists.txt'] + [os.path.relpath(os.path.join(r, n), a) for d in ('core', 'test', 'tools', 'unreal') for r, _, ns in os.walk(os.path.join(a, d)) for n in ns]
 for f in want:
     s, t = os.path.join(a, f), os.path.join(b, f)
     if not (os.path.exists(t) and open(s, 'rb').read() == open(t, 'rb').read()):

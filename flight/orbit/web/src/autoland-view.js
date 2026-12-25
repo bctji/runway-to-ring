@@ -6,6 +6,7 @@
 
 import * as THREE from 'three';
 import { AUTO, RING } from './core.js';
+import { landedLook } from './crew-shots.js';
 import { AL_PH, AUTOLAND_OUT, aboutTheDeck, autolandCommand, autolandLines, autolandStatus, byHand, engagedText, onApproach, padText, phaseOf, refusedText, wavedText } from './autoland-hud.js';
 import { FIX_OUT, approachEye, aside, behindYoke, cockpitLook, overPad, ringFrame, smooth, standEye, velocityOver, waysAt } from './autoland-math.js';
 import { Film } from './autoland-film.js';
@@ -180,7 +181,7 @@ export const autoland = {
     this.shown = step(this.shown, flying && phase !== AL_PH.waveoff ? 1 : 0, dt / 1.5);
     this.path.aim(pad);
     const over = phase >= AL_PH.hover && phase <= AL_PH.landed;
-    this.path.update(ctx, { at: al.toGo, shown: this.shown, near: over ? Math.max(0.4, 1 - smooth(DECK.gate, DECK.hover, al.height)) : 0 });
+    this.path.update(ctx, { at: al.toGo, shown: this.shown, lines: 1 - (ctx.quiet || 0), near: over ? Math.max(0.4, 1 - smooth(DECK.gate, DECK.hover, al.height)) : 0 });
     this.mark(ctx, { F, place, velocity, pad, flying, hand: hand && !aboutTheDeck(s, al) });
     // the instrument; but not on a phone whose pilot flies about the deck: the eye is behind the craft then, and the box stood on it
     if ((flying || watching || this.score) && s.crashed === 0 && !(this.touch && aboutTheDeck(s, al))) {
@@ -207,6 +208,7 @@ export const autoland = {
 
   // How the approach is flown, by place; and once down, its score.
   judge(ctx, { flying, hand }) {
+    if (ctx.replay && ctx.replay.playing) return;   // seen again is not flown again
     const s = ctx.s, al = this.o, d = ctx.core.deck, phase = Math.round(al.phase);
     const fresh = flying && !this.seen.flying && al.toGo > 200;
     if (fresh) { this.flown.fresh(); this.path.fresh(); }
@@ -251,7 +253,8 @@ export const autoland = {
   // before it places the scene, so that the Ring's detail and the slices of its depth are worked out for this eye, and what
   // comes after draws from it. It goes over from the page's own, and back, in GLIDE_S.
   pose(ctx, base, { axes, P }) {
-    const s = ctx.s, al = this.o, view = ctx.VIEWS[ctx.state.view], look = ctx.input.look;
+    const s = ctx.s, al = this.o, view = ctx.VIEWS[ctx.state.view], down = ctx.core.deck, landed = down && down.onDeck > 0.5 && Math.round(al.phase) === AL_PH.landed && s.t >= down.tdT;
+    const look = landed ? landedLook(ctx.input.look, s.t - down.tdT, Boolean(ctx.opening) && ctx.opening.turned(ctx.input.look)) : ctx.input.look;   // and once down, closer (crew-shots.js)
     if (this.film.on) { const e = this.film.pose(ringFrame(s), P, axes, ctx.camera.aspect); this.lens = e.fov; return e; }
     const F = ringFrame(s), place = F.place(P), pad = al.pad >= 0 ? Math.round(al.pad) : 1, velocity = velocityOver(place, ctx.core.deck);
     this.where = { F, place, velocity, pad };

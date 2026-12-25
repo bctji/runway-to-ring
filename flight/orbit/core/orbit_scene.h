@@ -20,9 +20,21 @@ enum {
     OC_SCENE_DECK = 8,        /* on a pad */
     OC_SCENE_ENTRY = 9,       /* coming home: the edge of the air, tail burnt, belly down */
     OC_SCENE_GLIDE = 10,      /* in line with 17C, high, the tank dry: a glide, and one try */
+    OC_SCENE_RANGE = 11,      /* in the mouth of the Range's broad valley (orbit_range.h), low over its river, flying in */
+    OC_SCENE_GULF = 12,       /* low over the Gulf in late light, the platform ahead */
     OC_SCENE_COUNT
 };
 int oc_scene(int scene);   /* 1 when the craft is there; 0, and nothing changed, for a scene there is not (yet) */
+
+/* A flight begun anywhere, for a host with an Earth of its own: the flight starts again with its start point under the craft, at a
+   latitude and a longitude, and its nose along a heading, degrees; by hand, prop kilograms in the tank (at most 30,000, a full one),
+   the clock at nought. With a speed, m/s through the still air, it is in the air at height, m over the sea, flying level, the gear
+   up and the drive giving what keeps the speed if it can; over 60 km, where no air holds it, it goes as it is thrown. With none it
+   stands on its wheels on the ground there, whatever the height, the brakes on. This Earth's towers and trees (orbit_skyline.h) are
+   left out, and so is the Ring, with every part of the core that knows it, until the next oc_reset: a host has its own, and tells
+   of its hills by oc_ground_by, before it asks this. 1 when the craft is there; 0, and nothing changed, for a number that is none, a
+   height within 20 m of the ground, or a speed too low to hold it up there. */
+int oc_begin(double lat_deg, double lon_deg, double heading_deg, double height_m, double speed, double prop_kg);
 
 #ifdef __cplusplus
 }

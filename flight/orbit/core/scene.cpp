@@ -13,8 +13,14 @@
 
 #include "autoland_internal.h"
 #include "internal.h"
+#include "orbit_fd.h"
+#include "range.h"
+#include "range_plan.h"
+#include "sea.h"
+#include "skyline.h"
 
 #include <cmath>
+#include <initializer_list>
 
 namespace oc {
 
@@ -35,6 +41,12 @@ const double FINAL_T = 9300, FINAL_RANGE = 14900, FINAL_SPEED = 125, FINAL_PATH 
 // farthest for its height, 5.8 m to the metre (README.md, "Start points"). That is a quarter more height than the straight
 // way in wants, for the pilot to be rid of. The gear is up, and the flight director off: what it shows wants a drive.
 const double GLIDE_T = 9500, GLIDE_RANGE = 12000, GLIDE_ALT = 2700, GLIDE_SPEED = 122;
+
+// In the Range, 930 km from the runway: over the river in the mouth of its broad valley, 200 m up, flying in, where the Way through the
+// mountains begins 5 km on (range_plan.h). Half a tank, as over Dallas.
+const double RANGE_T = 900, RANGE_UP = 200, RANGE_SPEED = 200, RANGE_PROP = 15000;
+// Low over the Gulf, the platform ahead and the last of the afternoon's Sun behind it and to the right: the swell goes by from the left.
+const double GULF_T = 12600, GULF_COURSE = 226 * D2R, GULF_RANGE = 8000, GULF_ALT = 50, GULF_SPEED = 200, GULF_PROP = 15000;
 
 const double EDGE_ALT = 100000;   // m: the crew's climb, stopped here, where space is commonly said to begin
 const double ORBIT_SETTLE = 40;   // s after the engine stops: its thrust run down and the nose come round to the Ring
@@ -59,6 +71,10 @@ const int APPROACH_PAD = 1;
 const double ENTRY_T = 4780, ENTRY_BEARING = -77.603603 * D2R, ENTRY_RANGE = 11015153, ENTRY_ALT = 115360;
 const double ENTRY_COURSE = 55.618117 * D2R, ENTRY_SPEED = 7542.50, ENTRY_CLIMB = -174.98, ENTRY_PROP = 4166;
 const double ENTRY_ATTACK = 40 * D2R;   // belly down, the nose this far over the way it goes: the entry's (return.cpp)
+
+// A flight begun anywhere (oc_begin): this much over the ground, at an attack that leaves the pilot some of the wing; and over
+// this height it is not held up by the air at all, but thrown.
+const double BEGIN_CLEAR = 20, BEGIN_ATTACK = 20 * D2R, BEGIN_AIR = 60000;
 
 // ---- the clock, and who flies ------------------------------------------------------------------------------------
 
@@ -197,6 +213,24 @@ void gliding() {
     oc_fd(0);
 }
 
+void intoTheRange() {
+    startAt(RANGE_T, OC_AUTO_OFF, OC_SAS_HOLD, OC_PH_ORBIT, RANGE_PROP);
+    const V3 here = rangePlace(RANGE_START_X, RANGE_START_Y), r = fromEarth(here, RANGE_T) * (RE + rangeGround(RANGE_START_X, RANGE_START_Y) + RANGE_UP);
+    const V3 up = unit(r), to = fromEarth(rangePlace(RANGE_AHEAD_X, RANGE_AHEAD_Y), RANGE_T);
+    flyLevel(r, unit(to - up * dot(to, up)), RANGE_SPEED);
+    handsAt(g.thr, 0, 0);
+    oc_fd(0);   // it would show the way to orbit
+}
+
+void overTheGulf() {
+    startAt(GULF_T, OC_AUTO_OFF, OC_SAS_HOLD, OC_PH_ORBIT, GULF_PROP);
+    const V3 r = fromEarth(seaPlace(-std::sin(GULF_COURSE) * GULF_RANGE, -std::cos(GULF_COURSE) * GULF_RANGE), GULF_T) * (RE + GULF_ALT);
+    flyLevel(r, alongCourse(r, GULF_COURSE), GULF_SPEED);
+    handsAt(g.thr, 0, 0);
+    homeward();
+    oc_fd(0);   // there is nowhere it should show the way to
+}
+
 // The crew's own climb, as far as done says: from the runway, where startFlight leaves the craft. False if it did not
 // get there.
 bool climb(bool (*done)(), double settle) {
@@ -268,6 +302,57 @@ void entry() {   // the crew flying it home
 
 }   // namespace oc
 
+// See orbit_scene.h. What is asked for is tried, and what cannot be is put back as it was.
+extern "C" int oc_begin(double lat_deg, double lon_deg, double heading_deg, double height_m, double speed, double prop_kg) {
+    using namespace oc;
+    for (double x : {lat_deg, lon_deg, heading_deg, height_m, speed, prop_kg}) if (!std::isfinite(x)) return 0;
+    if (std::fabs(lat_deg) > 90 || speed < 0 || prop_kg < 0 || prop_kg > M_PROP0) return 0;
+    const State was = g;
+    const Controls handsWere = hands;
+    const Site siteWas = site;
+    const Ring ringWas = ring;
+    const bool own = skylineOwn();
+    oc_reset(lat_deg, lon_deg, heading_deg);
+    skylineNone();     // the towers, the trees, the mountains and the sea here are this Earth's own
+    ring.valid = 0;    // and so is the Ring: every part of the core that knows it sleeps
+    const double hill = groundHeight(site.p0, 0);
+    const V3 way = site.e * std::sin(site.hdg) + site.n * std::cos(site.hdg);
+    bool there = std::isfinite(hill);
+    if (speed == 0) {   // on its wheels
+        g.prop = prop_kg;
+        g.autoMode = g.dock.autoBefore = g.deck.autoBefore = OC_AUTO_OFF;
+        g.r = site.u * (RE + hill + 2.9);
+        g.v = spinEarth(g.r);
+    } else {
+        startAt(0, OC_AUTO_OFF, OC_SAS_HOLD, OC_PH_ORBIT, prop_kg);
+        const V3 r = site.u * (RE + height_m);
+        there = there && height_m > hill + BEGIN_CLEAR;
+        if (height_m < BEGIN_AIR) {
+            flyLevel(r, way, speed);
+            const V3 through = irot(g.q, way);
+            there = there && std::atan2(through.z, through.x) < BEGIN_ATTACK;
+        } else {   // over the air nothing holds it: it goes as it is thrown, the nose along its way
+            const V3 v = way * speed;
+            g.r = r;
+            g.v = v + spinEarth(r);
+            g.q = fromAxes(way, cross(site.u * -1.0, way), site.u * -1.0);
+            g.w = irot(g.q, V3{0, 0, WE} + cross(site.u, v) * (1 / norm(r)));
+        }
+        handsAt(g.thr, 0, 0);
+    }
+    oc_fd(0);          // the director shows the way to a runway that is not there
+    if (!there) {
+        site = siteWas;
+        ring = ringWas;
+        skylineReset(site);
+        if (!own) skylineNone();   // the flight that goes on was begun here too
+        g = was;
+        hands = handsWere;
+    }
+    if (ring.normal.x != 0 || ring.normal.y != 0 || ring.normal.z != 0) writeOut();
+    return there ? 1 : 0;
+}
+
 extern "C" int oc_scene(int scene) {
     using namespace oc;
     if (scene < 0 || scene >= OC_SCENE_COUNT) return 0;   // no such scene
@@ -287,7 +372,10 @@ extern "C" int oc_scene(int scene) {
     case OC_SCENE_DECK: onTheDeck(); break;
     case OC_SCENE_ENTRY: entry(); break;
     case OC_SCENE_GLIDE: gliding(); break;
-    default: break;   // the runway: as every flight starts
+    case OC_SCENE_RANGE: intoTheRange(); break;
+    case OC_SCENE_GULF: overTheGulf(); break;
+    case OC_SCENE_RUNWAY: break;   // as every flight starts
+    default: there = false;        // not built yet
     }
     if (!there) { g = was; hands = handsWere; }   // the crew did not make the climb from this start point: nothing changed
     writeOut();

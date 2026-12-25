@@ -81,13 +81,14 @@ const TOWER_VERTEX = /* glsl */ `
   varying vec3 vPlace;         // along the face, up it, m; the seed
   const float RE = ${RE.toFixed(1)};
   void main() {
-    vec3 s = vec3(position.x * tower.x, (position.y + 0.5) * tower.z, position.z * tower.y) * vec3(2.0, 1.0, 2.0);
+    vec3 box = position * vec3(1.0, 1.0, -1.0), out_ = normal * vec3(1.0, 1.0, -1.0);   // north is the picture's -z: turned about here and again below, for once would show the boxes' insides
+    vec3 s = vec3(box.x * tower.x, (box.y + 0.5) * tower.z, box.z * tower.y) * vec3(2.0, 1.0, 2.0);
     vec2 q = vec2(s.x * stand.z - s.z * stand.w, s.x * stand.w + s.z * stand.z);
     vec3 at = vec3(stand.x + q.x, s.y - dot(stand.xy, stand.xy) / (2.0 * RE), -(stand.y + q.y));
-    vNormal = vec3(normal.x * stand.z - normal.z * stand.w, normal.y, -(normal.x * stand.w + normal.z * stand.z));
+    vNormal = vec3(out_.x * stand.z - out_.z * stand.w, out_.y, -(out_.x * stand.w + out_.z * stand.z));
     vec4 w = modelMatrix * vec4(at, 1.0);
     vWorld = w.xyz;
-    vPlace = vec3(abs(normal.x) > 0.5 ? s.z : s.x, s.y, tower.w);
+    vPlace = vec3(abs(out_.x) > 0.5 ? s.z : s.x, s.y, tower.w);
     gl_Position = projectionMatrix * viewMatrix * w;
   }
 `;
@@ -318,7 +319,7 @@ export class Night {
     this.near.position.set(start[0], start[1], start[2]);
     const near = Math.hypot(...start) < 2.6e5 && alt < 1.6e5;
     this.near.visible = near;
-    for (const c of this.near.children) if (c.name === 'home') c.visible = dark > 0.01;
+    for (const c of this.near.children) if (c.name === 'home') c.visible = dark > 0.01 && (alt > 40 || this.share >= 0.5);   // from the ground they stand behind the trees: a phone need not send them
     // nothing is sent to be drawn that cannot show: the lamps and the storms with no night in sight, the curtains with neither
     // pole's oval over the horizon
     const dip = Math.acos(Math.min(1, RE / (RE + Math.max(0, alt)))), e = this.uniforms, up = e.uEarthC.value.clone().normalize().negate();

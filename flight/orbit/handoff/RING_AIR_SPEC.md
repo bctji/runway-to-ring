@@ -42,8 +42,8 @@ D1, and §8's A1, A2 and A4, are in the sketch's core; the README's "The open Ri
 - the damping is against the air's own turn, and the hand-flying law in the air flies by the floor's horizon and the
   pull there, which this text does not mention;
 - the crew takes off from anywhere on the open floor, not from the pads only;
-- D3 has a consequence it does not name: a field that acts on the air alone leaves whatever else is in the skin to the pressure's
-  fall there, 7 to 9 g upward on the craft. The core leaves that out: its field bears up what stands in the air's place
+- D3 has a consequence it does not name: a field that acts on the air alone leaves whatever else is in it to the pressure's
+  fall there, on the floor 1.2 to 1.6 g upward on the craft. The core leaves that out: its field bears up what stands in the air's place
   (`INVARIANTS.md`, G90).
 
 And it has two things this text does not: where the drive's jet strikes the floor and how hard, as readouts
