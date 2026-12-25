@@ -74,7 +74,8 @@ test('the wind comes out of nothing: next to none under the top of the air, a th
   let last = 0;
   for (let h = 299; h >= 60; h -= 1) { const w = at(h, 80).wind; assert.ok(w > last && (last < 0.01 || w < 1.13 * last), `at ${h} m`); last = w; }   // at 4 m/s down: never faster than 4 dB a second
   const loud = (h, v) => db(at(h, v).wind / LEVEL.wind);
-  assert.ok(loud(290, 80) < -36 && loud(200, 80) > -16 && loud(75, 55) > loud(200, 80) + 4, `${loud(290, 80).toFixed(0)}, ${loud(200, 80).toFixed(0)}, ${loud(75, 55).toFixed(0)} dB`);
+  // (at the speeds of the way down as it is solved now: 94 m/s at the fix, 66 where the rush is greatest, 68 m up)
+  assert.ok(loud(290, 94) < -36 && loud(200, 94) > -16 && loud(200, 94) < -12 && loud(68, 66) > loud(200, 94) + 4, `${loud(290, 94).toFixed(1)}, ${loud(200, 94).toFixed(1)}, ${loud(68, 66).toFixed(1)} dB`);
   for (const v of [20, 40, 80]) near(at(100, v).edgeHz, (0.2 * v) / 0.012, 1e-9);
   assert.equal(at(100, 80, { open: 0 }).edge, 0, 'over the Earth it is lost in the rest');
 });
