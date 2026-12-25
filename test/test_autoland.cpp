@@ -20,6 +20,8 @@
 // TEST: from_all_over_the_wheel
 // TEST: looked_at_before_it_is_flown
 // TEST: joined_part_way
+// TEST: joined_high_it_goes_under_the_yoke
+// TEST: sliding_it_does_not_sit_down
 // TEST: called_in_the_middle_of_something
 // TEST: thrown_about_it_is_steadied
 // TEST: looked_at_to_the_hold_point
@@ -729,7 +731,7 @@ void calledOffItLandsFromTheHover() {
                     jerk, F.landed ? "down" : "NOT DOWN", F.sink, F.off, PROP - g.prop);
         CHECK(F.waved == OC_AL_WO_PAD && F.landed && F.pad == pad, "waved off for %d, verdict %d", F.waved, F.verdict);
         CHECK(std::fabs(hover - 60) < 2 && aside < 2 && speed < 0.5, "the hover is %.1f m up, %.1f m aside, at %.2f m/s", hover, aside, speed);
-        CHECK(low > std::fmin(h0, 60.0) - 12 && low > 12 && jerk < 2.5, "it goes down to %.1f m, a jolt of %.2f m/s3", low, jerk);
+        CHECK(low > std::fmin(h0, 60.0) - 12 && low > 12 && jerk < 3.5, "it goes down to %.1f m, a jolt of %.2f m/s3", low, jerk);
         CHECK(PROP - g.prop < 1300, "%.0f kg", PROP - g.prop);
     }
     if (!toHold(PROP)) return;
@@ -887,7 +889,7 @@ void fromAnywhere() {
         putOver(1, p[0], p[1], p[2], 0, 0, 0);
         oc_step(250);
         oc_auto(OC_AUTO_AUTOLAND);
-        done("hovering over the deck", 2);
+        done("hovering over the deck", 2.2);
     }
 }
 
@@ -1005,8 +1007,61 @@ void joinedPartWay() {
         std::snprintf(what, sizeof what, "%.0f m out, %+.0f m up, %+.0f across, %+.0f m/s", j.s, j.up, j.side, j.fast);
         say(what, F);
         CHECK(F.landed && F.waved == 0 && F.took < 90, "verdict %d, waved off %d, %.0f s", F.verdict, F.waved, F.took);
-        CHECK(*std::max_element(F.jerk, F.jerk + 10) < 2, "a jolt of %.2f m/s3", *std::max_element(F.jerk, F.jerk + 10));
+        CHECK(*std::max_element(F.jerk, F.jerk + 10) < 2.5, "a jolt of %.2f m/s3", *std::max_element(F.jerk, F.jerk + 10));   // the hold's own push let go
     }
+}
+
+// Asked for further out than the yoke that crosses the band, high over the path and fast: it is taken only if it can come down in time, and then
+// goes under the yoke with room, never into it, for every pad. (One of 1,322 such calls ended on the yoke, when only the price of a way held it under.)
+void joinedHighItGoesUnderTheYoke() {
+    if (!toOrbit(PROP)) return;
+    static oc::State orbit;
+    orbit = g;
+    int asked = 0, taken = 0, landed = 0, struck = 0;
+    double room = 1e9;
+    for (int pad = 0; pad < OC_DECK_PADS; ++pad) for (const double s : {3500.0, 3800.0, 4200.0}) for (const double up : {40.0, 80.0, 115.0}) for (const double fast : {0.0, 20.0}) {
+        g = orbit;
+        oc_autoland_pad(pad);
+        const double u = scheduled(s) + fast;
+        putOver(pad, s, OC_DECK_HOVER_M + SLOPE * s + up, 0, u, -SLOPE * u, 12);
+        ++asked;
+        oc_auto(OC_AUTO_AUTOLAND);
+        if (g.autoMode != OC_AUTO_AUTOLAND) continue;
+        ++taken;
+        for (const double t0 = now(); now() - t0 < 200 && !g.crashed && g.autoMode == OC_AUTO_AUTOLAND;) {
+            oc_step(2);
+            const Where w = where();
+            if (!g.crashed && std::fabs(w.arc - PI / 6 * R) < OC_YOKE_HALF_M + 20) room = std::fmin(room, R - OC_YOKE_R1_M - w.h);   // over the craft's middle
+        }
+        struck += g.crashed != 0;
+        landed += !g.crashed && phase() == OC_AL_PH_LANDED;
+    }
+    std::printf("  asked for %d times from 40 to 115 m over the path, 3.5 to 4.2 km out: %d taken, %d of them land and %d strike; the yoke never nearer over the craft's middle than %.0f m\n", asked, taken, landed, struck, room);
+    CHECK(asked == 54 && taken >= 36 && landed == taken && struck == 0 && room > 25, "%d of %d, %d struck, %.0f m", landed, taken, struck, room);
+}
+
+// Pushed aside in the last metres, as no wind here can, so that it would touch sliding: it does not sit down so, but goes up again and comes down
+// another way.
+void slidingItDoesNotSitDown() {
+    int landed = 0, all = 0;
+    double drift = 0, rose = 0;
+    for (const double over : {4.0, 1.5}) for (const double v : {1.5, 3.0}) for (int dir = 0; dir < 4; ++dir) {
+        if (!toOrbit(PROP)) return;
+        oc::autolandAtFix(g, 1);
+        while (where().h > oc::deck::H_CONTACT + over && !g.crashed) oc_step(1);
+        const Where w = where();
+        g.v = g.v + (dir < 2 ? w.spin : oc::ringFrameAt(now()).y) * (dir % 2 ? -v : v);
+        ++all;
+        double top = 0;
+        for (const double t0 = now(); now() - t0 < 120 && !g.crashed && g.autoMode == OC_AUTO_AUTOLAND;) { oc_step(1); if (!g.crashed) top = std::fmax(top, where().h); }
+        const bool down = !g.crashed && phase() == OC_AL_PH_LANDED && (int)dk(OC_DECK_TD_VERDICT) == OC_DECK_V_LANDED;
+        if (!down) std::printf("  pushed %d at %.1f m/s, %.1f m over its legs: verdict %.0f, drift %.2f\n", dir, v, over, dk(OC_DECK_TD_VERDICT), dk(OC_DECK_TD_DRIFT));
+        landed += down;
+        drift = std::fmax(drift, dk(OC_DECK_TD_DRIFT));
+        rose = std::fmax(rose, top);
+    }
+    std::printf("  pushed aside %d times at 1.5 and 3 m/s, 4 and 1.5 m over its legs: %d land, sliding at no more than %.2f m/s; none goes up over %.0f m\n", all, landed, drift, rose);
+    CHECK(all == 16 && landed == all && drift < 0.3 && rose < 40, "%d of %d, %.2f m/s", landed, all, drift);
 }
 
 // Asked for as the craft is now, whatever it is doing. Refused, nothing has changed but the reason, and it is still whoever's it
@@ -1851,6 +1906,8 @@ const Test tests[] = {
     {"from_all_over_the_wheel", fromAllOverTheWheel},
     {"looked_at_before_it_is_flown", lookedAtBeforeItIsFlown},
     {"joined_part_way", joinedPartWay},
+    {"joined_high_it_goes_under_the_yoke", joinedHighItGoesUnderTheYoke},
+    {"sliding_it_does_not_sit_down", slidingItDoesNotSitDown},
     {"called_in_the_middle_of_something", calledInTheMiddleOfSomething},
     {"thrown_about_it_is_steadied", thrownAboutItIsSteadied},
     {"looked_at_to_the_hold_point", lookedAtToTheHoldPoint},

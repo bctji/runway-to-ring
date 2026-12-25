@@ -277,15 +277,15 @@ void the_glide_path_by_its_own_equation() {
     const double t0 = oc::timeOf(g);
     const Wheel A = wheelAt(t0);
     const double stars = norm(g.v - A.cv);
-    double tD = 0, vD = 0;
+    double vD = 0;   // what a person flying the line by hand would be asked for at the decision point (the autoland flies a way of its own, near it)
     for (int i = 0; i < 6000 && al[OC_AL_PHASE] != OC_AL_PH_LANDED; ++i) {
         oc_step(1);
-        if (tD == 0 && al[OC_AL_PHASE] == OC_AL_PH_CONVERT) { tD = oc::timeOf(g) - t0; vD = al[OC_AL_SPEED]; }
+        if (vD == 0 && al[OC_AL_TO_GO] <= 763) vD = al[OC_AL_SPEED_REF];
     }
     const double* d = oc_deck_out();
-    std::printf("  the core: %.2f m/s among the stars at the fix; %.2f m/s at the decision point after %.1f s; down at %.2f m/s\n", stars, vD, tD, d[OC_DECK_TD_SINK]);
-    CHECK(std::fabs(stars - std::hypot(W * 4800 - 80 * std::cos(3 * PI / 180), 80 * std::sin(3 * PI / 180))) < 0.1, "%.2f m/s among the stars at the fix", stars);   // the floor there goes round at 212.6
-    CHECK(std::fabs(vD - at763) < 0.15 && std::fabs(tD - t763) < 0.5, "decision point: %.2f m/s after %.2f s", vD, tD);
+    std::printf("  the core: %.2f m/s among the stars at the fix; at the decision point it asks a person for %.2f m/s; down at %.2f m/s\n", stars, vD, d[OC_DECK_TD_SINK]);
+    CHECK(std::fabs(stars - std::hypot(W * 4800 - OC_AL_FIX_FAST * std::cos(3 * PI / 180), OC_AL_FIX_FAST * std::sin(3 * PI / 180))) < 0.1, "%.2f m/s among the stars at the fix", stars);   // the floor there goes round at 212.6
+    CHECK(std::fabs(vD - at763) < 0.15, "at the decision point: %.2f m/s", vD);
     CHECK(d[OC_DECK_TD_VERDICT] == OC_DECK_V_LANDED, "verdict %.0f", d[OC_DECK_TD_VERDICT]);
 }
 
