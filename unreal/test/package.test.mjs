@@ -195,6 +195,9 @@ function wave(b, name) {
   return { rate, bits: 8 * bytes, x: Array.from({ length: channels }, (_, c) => Float64Array.from({ length: n }, (_, i) => b.readIntLE(44 + bytes * (i * channels + c), bytes) / 2 ** (8 * bytes - 1))) };
 }
 const first = (x, over) => x.findIndex((v) => Math.abs(v) > over);
+// Cut off at the top: more than eight samples one after another at the very limit, a sixth of a millisecond. A wave that only comes up to it is there for one or two; a roll
+// brought to a finer rate stood 0.2 % over for three, which nobody hears; 30 Hz a thousandth too loud is flat for twenty.
+const flat = (x) => { let most = 0, run = 0; for (const v of x) { run = Math.abs(v) > 1 - 3e-7 ? run + 1 : 0; most = Math.max(most, run); } return most > 8; };
 
 test('the boom is in it as things that can be played, and its page says of them what they are; or its place is kept, and says so', { skip }, async (t) => {
   const has = existsSync(join(box, 'Boom', 'sounds', 'sounds.json')), page = read('Boom/README.md');
@@ -207,7 +210,7 @@ test('the boom is in it as things that can be played, and its page says of them 
       const w = wave(readFileSync(join(box, 'Boom', 'sounds', f.file)), f.file), bang = f.bang_at_s ?? f.bangs_at_s?.[0], top = Math.max(...w.x.map((x) => x.reduce((m, v) => Math.max(m, Math.abs(v)), 0)));
       assert.deepEqual([w.rate, w.bits, w.x.length], [s.rate, s.bits, f.channels], f.file);
       assert.ok(Math.abs(w.x[0].length / w.rate - f.seconds) < 0.002, `${f.file} is ${w.x[0].length / w.rate} s long`);
-      assert.ok(top > 0.05 && w.x.every((x) => x.filter((v) => Math.abs(v) > 0.999).length < 8), `${f.file} is silent or cut off at the top: ${top}`);
+      assert.ok(top > 0.05 && !w.x.some(flat), `${f.file} is silent, or cut off at the top: ${top}`);
       // its bang is where it is said to be: before it next to nothing, and at it at once a good deal
       if (bang !== undefined) assert.ok(Math.abs(first(w.x[0], 0.25 * top) / w.rate - bang) < 0.006, `${f.file}: the bang is said to be at ${bang} s, and is at ${first(w.x[0], 0.25 * top) / w.rate}`);
       assert.ok(page.includes(`\`sounds/${f.file}\``), f.file);
@@ -222,6 +225,8 @@ test('the boom is in it as things that can be played, and its page says of them 
     for (const e of line.events) assert.ok(page.includes(`| ${e.at_s} | ${e.what} |`), e.what);
     t.diagnostic(`${s.files.length} sounds, ${line.events.length} moments`);
   }
+  const hum = (k) => Float64Array.from({ length: 4800 }, (_, i) => Math.max(-1, Math.min(1, k * Math.sin((2 * Math.PI * 30 * i) / 48000))));
+  assert.deepEqual([flat(hum(1)), flat(hum(1.001))], [false, true]);
   // and whatever tool it comes from, a show that names what it does not bring is refused, and so is a film that is none
   const made = join(empty, 'show'), say = (n, data) => { mkdirSync(dirname(join(made, n)), { recursive: true }); writeFileSync(join(made, n), data); };
   say('curves/timeline.json', JSON.stringify({ before: { cloud_from_mach: 0.9 }, events: [{ at_s: 0, what: 'a | b', sound: 'bang' }] }));
