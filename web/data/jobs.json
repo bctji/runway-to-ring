@@ -77,7 +77,8 @@
       "eye": [243199.4, -455487.1, -20914.6],
       "left": [[110, "It is the line on the horizon that is a little too thick."], [60, "A minute. It is standing up now."], [30, "Half a minute, and the lamps in the mess are swinging."]],
       "done": ["Nine people and a cat. The platform sends its regards; it is mostly legs now.", "They are all talking at once. The cat has the right-hand seat.", "One of them has asked whether you do this for birthdays."],
-      "gone": "All nine are dry, and riding over it in an orange boat, and not speaking to you."
+      "gone": "All nine are dry, and riding over it in an orange boat, and not speaking to you.",
+      "goneWith": "% with you, the rest riding over it in an orange boat, and none of them speaking to you."
     },
     {
       "id": "house-call", "no": 7, "name": "House Call", "where": "17C to the hub, in one go", "minutes": 9,

@@ -111,7 +111,7 @@ test('jobs.json is whole, its words are few, and a job that asks for what there 
     for (const k of keys) assert.ok(HELP.some((w) => w.split(/[ ,·]+/).includes(k)), `${j.name}: ${k} is on no page of the help`);
     assert.ok(j.touch === null || /^[A-Z].*[.]$/.test(j.touch), j.name);
     // the dispatcher's words: a sentence or two, short enough for a glance, and none said for two things
-    const heard = [...j.asks.map((q) => q.said).filter(Boolean), ...(j.count || []), ...(j.left || []).map((x) => x[1]), ...(j.after || []).map((x) => x[1]), ...j.done, ...(j.gone ? [j.gone] : [])];
+    const heard = [...j.asks.map((q) => q.said).filter(Boolean), ...(j.count || []), ...(j.left || []).map((x) => x[1]), ...(j.after || []).map((x) => x[1]), ...j.done, ...(j.gone ? [j.gone] : []), ...(j.goneWith ? [j.goneWith.replace('%', 'Seven')] : [])];
     for (const w of heard) assert.ok(w.length <= 92 && /^[A-Z].*[.!?]$/.test(w), `${j.name}: "${w}"`);
     assert.equal(new Set(heard).size, heard.length, j.name);
   }
@@ -757,6 +757,10 @@ test('Twenty Seconds is lost fairly: who hovers from the start is too late, and 
   const gone = await flyJob(c, { ...job, wave: wave - 4 }, stranger());
   assert.equal(gone.now, JOB.lost);
   assert.match(saidOf(job, gone.j), /^Too late/);
+  // and what the dispatcher says last is so: with some aboard, not that all nine are in the boat
+  assert.match(Radio.last(job, RADIO, { done: false, mark: 0, why: Math.round(gone.j.why), aboard: c.rig.aboard }), new RegExp(`^${['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight'][c.rig.aboard]} with you, the rest riding over it in an orange boat`));
+  assert.match(Radio.last(job, RADIO, { done: false, mark: 0, why: 1, aboard: 0 }), /^All nine are dry/);
+  assert.match(Radio.last(job, RADIO, { done: false, mark: 0, why: 1 }), /^All nine are dry/);
   assert.ok(c.rig.aboard >= 5 && c.rig.aboard < 9 && c.rig.aboard + c.rig.boat === 9 && c.s.crashed === 0, `${c.rig.aboard} aboard, ${c.rig.boat} in the boat`);
 });
 
