@@ -13,7 +13,7 @@ import { bodyAxes } from '../src/frames.js';
 import { DECK_OUT } from '../src/deck-hud.js';
 import { DOCK_OUT } from '../src/dock-hud.js';
 import { clearOf, ACT, ACTS, CALLS_OUT, DONE_OUT, END, NERVE, NERVE_NO, NERVE_OUT, NerveNews, actWords, keepBest, loadBest, points } from '../src/game-nerve.js';
-import { ASKS, FIELDS, JOB, JOBS, JOB_OUT, JOB_ROWS_OUT, KEPT, MARKS, RADIO, ROWS, STONES_MOST, WAYS, aheadWords, beginJob, gotWords, jobOf, keepDone, lapClock, lineOf, loadLog, namesKey, nerveOf, numberOf, nextJob, readLog, rowOf, saidOf } from '../src/game-jobs.js';
+import { ASKS, FIELDS, JOB, JOBS, JOB_OUT, JOB_ROWS_OUT, KEPT, MARKS, RADIO, ROWS, STONES_MOST, WAYS, aheadWords, beginJob, clock, gotWords, jobOf, keepDone, lapClock, lineOf, loadLog, namesKey, nerveOf, numberOf, nextJob, readLog, rowOf, saidOf } from '../src/game-jobs.js';
 import { EVERY, Lap, ahead, keepGhost, keyOf, loadGhost, packed, poseOf, unpacked } from '../src/game-ghost.js';
 import { Radio } from '../src/game-radio.js';
 import { STONE_EYE, WAVE_EYE, moments, reelOf, stoneEyeOf, waveEyeOf } from '../src/game-reel.js';
@@ -641,6 +641,17 @@ test('Once Round, three ways: high over the thick air, done; low, done well; low
   assert.ok(told.high.got[2] < 0.2, `${told.high.got[2]} of the way round under 60 m, by one who flew at 85`);
   assert.ok(told.bold.t < 90 && told.low.t > 120, `${told.bold.t.toFixed(1)} s and ${told.low.t.toFixed(1)} s`);
   assert.equal(told.bold.saved + told.low.saved + told.high.saved, 0, 'the guard had it');
+  // nothing touched, it goes round at the 120 m/s it begins with, and is too slow: lost, by the clock; the power opened and nothing else, it is light, climbs out of
+  // its air and over the walls, and that is lost three seconds on, with what to say of each
+  const idle = await flyJob(await core(), job, () => {});
+  assert.equal(idle.now, JOB.lost);
+  assert.match(saidOf(job, idle.j), /^Three and a half minutes/);
+  assert.ok(Math.abs(idle.t - 210) < 0.05 && idle.got[0] > 0.7 && idle.got[0] < 0.95, `${idle.t} s, ${idle.got[0]} of the way round`);
+  const gone = await flyJob(await core(), job, ({ h }) => { h.throttle = 1; });
+  assert.equal(gone.now, JOB.lost);
+  assert.match(saidOf(job, gone.j), /^Out of the wheel/);
+  assert.ok(gone.t < 60, `${gone.t} s`);
+  t.diagnostic(`nothing touched: lost at ${clock(idle.t)}, ${(idle.got[0] * 31.416).toFixed(1)} km round; the power alone: out of the wheel and lost at ${clock(gone.t)}`);
   // nerve counts about the Ring here: nothing for flying high; on one's shadow or not, a little for being low; and through the sound barrier low, the most
   const acts = (r) => r.acts.map((e) => ACTS[e.act].id);
   t.diagnostic(`nerve: high ${points(told.high.nerve)}; low ${points(told.low.nerve)} (${acts(told.low)}); bold ${points(told.bold.nerve)} (${acts(told.bold)})`);

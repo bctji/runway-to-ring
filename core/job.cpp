@@ -164,6 +164,14 @@ void watch(const State& s, JobRow& r) {
         done(r.got >= a - 1e-9);
         break;
     }
+    case OC_ASK_INSIDE: {
+        const deck::Over o = deck::overOf(s.r, s.v, deck::frameAt(t));
+        const bool in = o.h > -5 && o.h < OC_RING_FLOOR_M - OC_RING_RIM_M && std::fabs(o.c) <= OC_RING_WIDTH_M / 2;
+        r.from = in ? 0 : r.from + OC_DT;
+        r.got = std::fmax(r.got, r.from);
+        holds(r.from <= a);
+        break;
+    }
     case OC_ASK_STONES: {
         int struck = 0;
         r.got = stonesPast(s, a, &struck);
@@ -325,7 +333,7 @@ int oc_job(int rows) {
         }
         const int what = whole(r, OC_JOB_ROW_WHAT), way = whole(r, OC_JOB_ROW_WAY), stage = whole(r, OC_JOB_ROW_STAGE);
         if (what <= OC_ASK_NONE || what >= OC_ASK_COUNT || way < OC_JOB_MUST || way > OC_JOB_KEPT || stage < 0 || stage > OC_JOB_ROWS) return 0;
-        const bool rule = what == OC_ASK_TIME || what == OC_ASK_LOAD || what == OC_ASK_HAND || what == OC_ASK_UNSAVED || what == OC_ASK_LEFT || what == OC_ASK_BELOW;
+        const bool rule = what == OC_ASK_TIME || what == OC_ASK_LOAD || what == OC_ASK_HAND || what == OC_ASK_UNSAVED || what == OC_ASK_LEFT || what == OC_ASK_INSIDE || what == OC_ASK_BELOW;
         if (rule != holding(r)) return 0;   // a thing to be done cannot be kept, nor a thing to be kept done
         if (what == OC_ASK_ACT && (r.is[OC_JOB_ROW_A] < 1 || r.is[OC_JOB_ROW_A] >= OC_ACT_COUNT)) return 0;
         must = must || way == OC_JOB_MUST;

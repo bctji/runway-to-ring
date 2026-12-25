@@ -58,7 +58,7 @@ test('Once Round on the page: through the sound barrier with the eye behind the 
     assert.equal(await see(() => window.localStorage.getItem('runway-to-ring.ghost.once-round')), null);
     await seat('floorHand(o.core.deck, o.core.ringAir, h, m, { high: 35, speed: window.lapSpeed || 400, fine: true }); window.fastest = Math.max(window.fastest || 0, o.core.s.mach); window.flank = window.flank || Boolean(o.ctx.boom.eye); window.rings = Math.max(window.rings || 0, (o.ctx.boomRings || []).length); window.kicks = Math.max(window.kicks || 0, o.ctx.boom.blows.length); window.said = (window.said || \'\') + \'|\' + document.getElementById(\'say\').textContent.slice(0, 14); window.drawn = Math.max(window.drawn || 0, ...o.ring.open.ground.craft.uBoomK.value);');
     await run(8);
-    assert.match(await text('#statusline'), /^Once round, against the spin.* · \d\d\.\d km to go$/);
+    assert.match(await text('#statusline'), /^Once round, against the spin.* · \d\d\.\d km to go · 3:\d\d left$/);
     assert.equal(await see(() => window.orbitSketch.core.nerve.on), 2, 'nerve is not asked for about the Ring');
     assert.match(await text('#hint'), /^\d+ m over the floor · \d+ m\/s/);
     assert.equal(await see(() => window.orbitSketch.ctx.near.getObjectByName('ghost').visible || window.orbitSketch.ctx.near.getObjectByName('ghost-thread').visible || getComputedStyle(document.getElementById('ghost-gap')).display !== 'none'), false, 'a ghost, and no lap flown yet');
@@ -134,7 +134,7 @@ test('both on a phone, on its side and upright: the name clear of the line, the 
       assert.ok(named.card && (!named.short || named.top === '0'), `${device}: ${JSON.stringify(named)}`);
       await seat('floorHand(o.core.deck, o.core.ringAir, h, m, { high: 35, speed: window.lapSpeed || 400, fine: true });');
       await run(8);
-      assert.match(await text('#statusline'), /^Once round, against the spin: THR is power, and keep it low · \d\d\.\d km to go$/, device);
+      assert.match(await text('#statusline'), /^Once round, against the spin: THR is power, and keep it low · \d\d\.\d km to go · 3:\d\d left$/, device);
       assert.ok(await ended(140), `${device}: the lap is not over`);
       await run(0.5);
       assert.deepEqual(await past(see, '#ending'), [], `${device}: the ending past the screen's edge`);
