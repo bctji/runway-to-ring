@@ -216,17 +216,29 @@ test('the places the jobs name are where the towers are: beside the tallest\'s t
   assert.ok(towers.filter((t) => Math.hypot(t[0] - over.e, t[1] - over.n) < over.within).length > 15, 'nothing much to fly over');
 });
 
-test('the Milk Run goes along the Way: into the gorge, round its bends, over the lake, and to a hut on level ground', { skip: noCore }, async () => {
+test('the Milk Run is the place\'s own: under the bridge that is built, round the gorge\'s bends, over the lake past the village, to the hut that stands at the pass', { skip: noCore }, async () => {
   const c = await core(), land = new RangeLand(c), map = mapFrom(START.lat, START.lon), job = jobOf('the-milk-run');
+  const at = c.m._oc_range_built_out() / 8, n = c.m._oc_range_built_out_len() / 9, KIND = { deck: 0, arch: 1, house: 3, church: 5, hut: 10 };   // orbit_range.h's boxes: x, y, hx, hy, long, wide, low, top, kind
+  const boxes = Array.from({ length: n }, (_, i) => { const [x, y, , , , , low, top, kind] = c.m.HEAPF64.subarray(at + 9 * i, at + 9 * i + 9); return { x, y, low, top, kind }; }), one = (kind) => boxes.filter((b) => b.kind === kind);
   const told = job.asks.filter((q) => q.ask === 'pass').map((q) => {
     const [x, y, h] = map.of([q.e, q.n, q.u]), w = land.way.reduce((a, b) => (Math.hypot(b.x - x, b.y - y) < Math.hypot(a.x - x, a.y - y) ? b : a));
-    return { along: w.along, off: Math.hypot(w.x - x, w.y - y), over: h - w.z, w, q };
+    return { x, y, h, along: w.along, off: Math.hypot(w.x - x, w.y - y), over: h - w.z, w, q, from: (b) => Math.hypot(b.x - x, b.y - y) };
   });
   for (let i = 1; i < told.length; i++) assert.ok(told[i].along > told[i - 1].along + 2000, 'in their order');
-  const [gorge, bends, lake, hut] = told;
-  for (const t of [gorge, bends]) assert.ok(t.w.rim > 500 && t.off < 5 && t.over > 80 && t.over < 200 && t.q.within < t.w.rim, `${t.q.words}: ${t.off.toFixed(0)} m off, ${t.over.toFixed(0)} up, walls of ${t.w.rim.toFixed(0)}`);
-  assert.ok(lake.off < 5 && land.way.some((w) => w.along > lake.along && w.along < lake.along + 3000 && w.floor > 500), 'no lake there');
-  assert.ok(hut.off > 60 && hut.off < hut.w.floor && hut.over > 20 && hut.over < 60, `the hut ${hut.off.toFixed(0)} m off the Way, on a floor ${hut.w.floor.toFixed(0)} m to a side`);
+  const [bridge, gorge, village, hut] = told, deck = one(KIND.deck)[0];
+  // under the bridge and nowhere else: all of its place is under the arch where that is highest, and over the water
+  assert.ok(bridge.from(deck) < 3 && bridge.off < 5, `${bridge.from(deck).toFixed(1)} m from the middle of the deck`);
+  const room = Math.min(...[deck, ...one(KIND.arch)].filter((b) => bridge.from(b) < bridge.q.within).map((b) => b.low - bridge.h - Math.sqrt(bridge.q.within ** 2 - bridge.from(b) ** 2)));   // m from the top of its round place up to each piece over it
+  assert.ok(room > 0 && room < 15 && bridge.h - bridge.q.within > bridge.w.z && bridge.q.within >= 90, `its place reaches from ${(bridge.h - bridge.q.within).toFixed(0)} m, over the water at ${bridge.w.z.toFixed(0)}, to ${room.toFixed(1)} m under the arch`);
+  assert.ok(gorge.w.rim > 500 && gorge.off < 5 && gorge.over > 80 && gorge.over < 200 && gorge.q.within < gorge.w.rim, `${gorge.q.words}: ${gorge.off.toFixed(0)} m off, ${gorge.over.toFixed(0)} up, walls of ${gorge.w.rim.toFixed(0)}`);
+  // over the lake, beyond the falls, with the village's church in sight to the left
+  const falls = land.way.find((w, i) => i && w.z - land.way[i - 1].z > 20), church = one(KIND.church)[0];
+  assert.ok(falls && village.along > falls.along + 3000 && village.off < 5 && Math.abs(village.w.z - 700) < 0.5 && village.over > 60 && village.over < 150, `${village.along.toFixed(0)} m along, the falls at ${falls?.along.toFixed(0)}`);
+  assert.ok(village.from(church) < 700 && one(KIND.house).filter((b) => village.from(b) < 800).length > 20, `the church ${village.from(church).toFixed(0)} m off`);
+  // and the hut is the one that is built, at the pass: by its door, a little over its roof
+  const built = one(KIND.hut)[0], pass = land.way.reduce((a, b) => (b.z > a.z ? b : a));
+  assert.ok(one(KIND.hut).length === 1 && hut.from(built) < 3 && hut.h > built.top && hut.h < built.top + 15, `${hut.from(built).toFixed(1)} m from the hut, ${(hut.h - built.top).toFixed(1)} m over its roof`);
+  assert.ok(Math.abs(hut.along - pass.along) < 600 && hut.off < hut.q.within && hut.q.fast < 0, `${(hut.along - pass.along).toFixed(0)} m along from the pass, ${hut.off.toFixed(0)} m off the Way`);
 });
 
 // Made-up players, one for each job: from what is on the screen, ten times a second.
@@ -246,14 +258,18 @@ const PLAYERS = {
     if (m.stage === 1 && (a.along > 1750 || (a.along > 1000 && Math.abs(a.off) > 90))) { m.stage = 0; for (let k = 0; k < 3; k++) { m.i = (m.i + 1) % 3; if (!(stands[[2, 1, 0][m.i]] > 0)) break; } }
     player(s, h, m, { at: a.at, speed: m.stage === 0 ? 160 : 140 });
   },
-  // up the valley and through the gorge, low along the river, over the lake, and slower for the hut
-  'the-milk-run': ({ s, h, m, c }) => {
+  // up the valley 60 m over the river; from the narrows a hundred over it and slower, under the bridge and round the gorge's bends; over the falls, which are seen
+  // from afar; fast down the lake; up the glacier, and slowly at the hut. (bold: higher under the arch, where there is less air over it, and faster through the gorge)
+  'the-milk-run': ({ s, h, m, c, bold = false }) => {
     const land = (m.land ??= new RangeLand(c)), map = (m.map ??= mapFrom(START.lat, START.lon)), way = land.way, [x, y] = map.of([s.siteE, s.siteN, s.siteU]);
     m.at ??= 0;
     const ahead = (w) => (w.x - x) * w.hx + (w.y - y) * w.hy;
-    while (m.at < 1400 && ahead(way[m.at]) < 2.5 * s.tas && Math.hypot(way[m.at].x - x, way[m.at].y - y) < 9000) m.at++;
-    const w = way[m.at], hut = w.along > 29000, up = hut ? Math.min(885, w.z + 34) : w.z + 26, at = map.at(hut ? -5038 : w.x, hut ? 6674 : w.y, up);   // so far from the runway its up is not theirs
-    player(s, h, m, { at: [at[0], at[1], up], speed: w.along > 23500 ? 145 : 235 });
+    while (m.at < 1700 && ahead(way[m.at]) < 2.5 * s.tas && Math.hypot(way[m.at].x - x, way[m.at].y - y) < 9000) m.at++;
+    const w = way[m.at], k = w.along / 1000, hut = k > 38, over = bold ? 130 : 100;
+    let top = w.z;
+    for (let i = m.at; k < 30 && way[i].along < w.along + 5 * s.tas; i++) top = Math.max(top, way[i].z);
+    const up = hut ? 2350 : top + (k < 8 ? 60 : k > 10.5 ? over : 60 + ((over - 60) * (k - 8)) / 2.5), at = map.at(hut ? -5530 : w.x, hut ? -390 : w.y, up);   // so far from the runway its up is not theirs
+    player(s, h, m, { at: [at[0], at[1], up], speed: k < 10.5 ? 235 : k < 23.6 ? (bold ? 200 : 165) : k < 30 ? 220 : k < 36.5 ? 190 : 135 });
   },
   // the crew has it from the start, and docks it: that much anybody can do
   'house-call': ({ c, s, stands }) => {
@@ -342,6 +358,16 @@ for (const job of JOBS) {
     assert.deepEqual([again.t, again.mark, again.nerve, again.acts.length], [r.t, r.mark, r.nerve, r.acts.length]);
   });
 }
+
+test('the Milk Run flown steadily is done without a word from the guard, under the bridge once; and boldly, beautifully', { skip: noCore }, async (t) => {
+  const c = await core(), job = jobOf('the-milk-run'), under = (r) => r.acts.filter((a) => a.act === ACT.under);
+  const r = await flyJob(c, job, PLAYERS['the-milk-run']), b = await flyJob(c, job, (x) => PLAYERS['the-milk-run']({ ...x, bold: true }));
+  for (const [who, f] of [['steadily', r], ['boldly', b]]) t.diagnostic(`${who}: ${saidOf(job, f.j)}; ${under(f).map(actWords).join(', ')}; at the most ${f.got[4].toFixed(0)} m over the ground; nerve ${points(f.nerve)}, saved ${f.saved}`);
+  assert.deepEqual([r.now, r.mark, r.saved, under(r).length], [JOB.done, 1, 0, 1], saidOf(job, r.j));
+  assert.ok(under(r)[0].size > 50 && under(r)[0].size < 110 && r.got[4] < 450, `${under(r)[0].size} m of air; ${r.got[4]} m over the ground`);
+  assert.deepEqual([b.now, b.mark, under(b).length], [JOB.done, 3, 1], saidOf(job, b.j));
+  assert.ok(under(b)[0].size < 50 && b.t < 225 && b.t < r.t - 5, `${under(b)[0].size} m of air, in ${b.t.toFixed(0)} s`);
+});
 
 test('Twenty Seconds beautifully: down soon, and up only as the wave is there', { skip: noCore }, async (t) => {
   const c = await core(), job = jobOf('twenty-seconds'), r = await flyJob(c, job, (x) => PLAYERS['twenty-seconds']({ ...x, bold: true }));
