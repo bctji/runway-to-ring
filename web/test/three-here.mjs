@@ -5,7 +5,7 @@ import { register } from 'node:module';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-const three = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', 'web', 'node_modules', 'three');
+const three = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'node_modules', 'three');
 export const why = !existsSync(join(three, 'build', 'three.module.js')) && `three.js is not at ${three}: npm ci in flight/web`;
 if (!why) {
   const main = pathToFileURL(join(three, 'build', 'three.module.js')).href, addons = pathToFileURL(join(three, 'examples', 'jsm')).href;

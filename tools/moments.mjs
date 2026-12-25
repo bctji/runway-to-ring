@@ -17,7 +17,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
-import { Browser } from '../../../app/tools/chrome.mjs';
+import { Browser } from './chrome.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const orbit = resolve(here, '..');

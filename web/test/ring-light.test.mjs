@@ -12,7 +12,7 @@ import { AIR_TOP_M } from '../src/ring-air.js';
 import { EDGE, sunOver } from '../src/ring-sun.js';
 
 const here = dirname(fileURLToPath(import.meta.url)), require = createRequire(import.meta.url);
-const three = join(here, '..', '..', '..', 'web', 'node_modules', 'three');
+const three = join(here, '..', '..', 'node_modules', 'three');
 const why = !existsSync(join(three, 'build', 'three.module.js')) && `three.js is not at ${three}: npm ci in flight/web`;
 let light = null, chromium = null;
 if (!why) {

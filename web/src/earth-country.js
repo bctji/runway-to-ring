@@ -13,9 +13,9 @@
 
 import * as THREE from 'three';
 import { LAKES, RIVERS, ROADS, TOWNS, UNIT } from '../data/country.js';
-import KDFW from '../../../web/data/kdfw.json' with { type: 'json' };
-import { layoutBuildings, layoutRunway, runwayFrame, validateAirport } from '../../../web/src/airport-layout.js';
-import { origin } from '../../../web/src/scene-math.js';
+import KDFW from '../../vendor/flight-web/data/kdfw.json' with { type: 'json' };
+import { layoutBuildings, layoutRunway, runwayFrame, validateAirport } from '../../vendor/flight-web/src/airport-layout.js';
+import { origin } from '../../vendor/flight-web/src/scene-math.js';
 import { DOWNTOWNS, towers } from './earth-lights.js';   // (it takes linesOf from here: each uses the other's only when called)
 import { RE } from './frames.js';
 import { decodePoints } from './land.js';

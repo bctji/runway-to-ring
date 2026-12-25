@@ -11,7 +11,7 @@ import { lowY, topY, EYE, NOSE } from '../src/craft-shape.js';
 import { DISPLAYS, WINDOWS } from '../src/craft-parts.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const three = [join(here, '..', '..', '..', 'web', 'node_modules', 'three', 'build', 'three.module.js'), join(here, '..', 'node_modules', 'three', 'build', 'three.module.js')].find(existsSync);
+const three = [join(here, '..', '..', 'node_modules', 'three', 'build', 'three.module.js'), join(here, '..', 'node_modules', 'three', 'build', 'three.module.js')].find(existsSync);
 let readings = null;
 if (three) {
   registerHooks({ resolve: (name, ctx, next) => (name === 'three' ? { url: pathToFileURL(three).href, shortCircuit: true } : next(name, ctx)) });

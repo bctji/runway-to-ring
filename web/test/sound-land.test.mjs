@@ -6,7 +6,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { validateAirport } from '../../../web/src/airport-layout.js';
+import { validateAirport } from '../../vendor/flight-web/src/airport-layout.js';
 import { AUTO, Core, START } from '../src/core.js';
 import { ilsDeviation, ilsGeometry } from '../src/fd-hud.js';
 import { SCENE } from '../src/scenes-cards.js';

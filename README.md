@@ -84,7 +84,7 @@ The rest of this page is the long description: [Open it](#open-it) · [What it d
 
 ## Open it
 
-Build it (below) and open `flight/orbit/build-web/index.html`. It runs from `file://` and fetches
+Build it (below) and open `build-web/index.html`. It runs from `file://` and fetches
 nothing. It opens on a title with three ways in: **the log** (Enter: the first job at once, and once that is done the
 book of them all; "The log, and nerve", below), **free flight** (`\`: thirteen places to begin: the runway, the Ring, the
 mountains and the sea), or **the tour** (0: the whole loop flown by the crew and told). Space takes the controls where the craft stands:
@@ -1973,7 +1973,7 @@ on a pass 1,020 km off the plane; with the factor within 1.2, 73 of 73 landed, a
 within 700 km of the plane and 18 of 30 where it lay 1,000 km off.) The plan now takes a pass only with
 the reach left at lift over drag 20 % below the model's, which a model 25 to 33 % optimistic outruns.
 
-Run it: `flight/orbit/build/test_return monte_carlo <first> <count> <pool> [density wave coefficients]`
+Run it: `build/test_return monte_carlo <first> <count> <pool> [density wave coefficients]`
 prints a line for each run and the rate with a 95 % Wilson interval; shard a pool across processes by
 `first`.
 
@@ -2078,8 +2078,8 @@ lunar eclipse and the Moon's on the Earth in a solar one; the Moon's physical li
 the craters' wear and the rays' directions are this project's; the maria's outlines and the craters'
 places are the Gazetteer's.
 
-`web/data/moon.js` is made by `node flight/orbit/web/tools/moon.mjs <MOON_nomenclature_center_pts.dbf> <pages>`,
-and `web/data/stars.js` by `node flight/orbit/web/tools/stars.mjs <slice.csv> ...`; each tool says where its
+`web/data/moon.js` is made by `node web/tools/moon.mjs <MOON_nomenclature_center_pts.dbf> <pages>`,
+and `web/data/stars.js` by `node web/tools/stars.mjs <slice.csv> ...`; each tool says where its
 inputs come from.
 
 ### Graphics, from a phone to a big card
@@ -2414,7 +2414,7 @@ light on the ground they stand on, and no darker where two cross. What is worn u
 again for their shadows, which low does not draw. In software (SwiftShader, four cores, 960×540, the middle of thirteen frames each way) low went from 86 to 93 ms a frame with them, and medium,
 shadows and all, from 457 to 441, which is to say that they are lost in its noise; working out their poses is 0.6 ms of the processor. On a graphics card it has not been timed.
 
-**To look at them**: `node flight/orbit/tools/folk.mjs --out <folder>`, nine running to the eye across the platform's deck with the great wave behind them, four at five metres, and some about the
+**To look at them**: `node tools/folk.mjs --out <folder>`, nine running to the eye across the platform's deck with the great wave behind them, four at five metres, and some about the
 craft with two on its ladder; it is also the call, made three times.
 
 **What is not here.** They walk through one another and through things: whoever puts them says where they go. A foot does not feel a slope or a step. Their
@@ -2858,7 +2858,7 @@ of five frames, `tools/walk_shots.mjs --time`: draws / thousands of triangles, e
 since as well, and is in every column. Software spends its time on corners and texture reads that a card has parts for, so
 the triangles are the better guide to a card, and the milliseconds to a machine without one.
 
-`node flight/orbit/tools/walk_shots.mjs` photographs the walk from any place at any hour of the Ring's turn, in either world,
+`node tools/walk_shots.mjs` photographs the walk from any place at any hour of the Ring's turn, in either world,
 at any tier.
 
 ### The map and the sound
@@ -4133,7 +4133,7 @@ what was measured. `INVARIANTS.md` has its promises (U1 to U15) and its gaps (UG
 Its tests are `ctest -R unreal`; `-DORBIT_UNREAL=OFF` leaves them out. `node
 flight/orbit/unreal/tools/export-shapes.mjs` writes this page's craft and Ring as glTF files for it.
 
-**The craft alone, for another project.** `node flight/orbit/unreal/tools/package-craft.mjs` makes one zip of it: the shape with its paint baked and its pictures, the core with what
+**The craft alone, for another project.** `node unreal/tools/package-craft.mjs` makes one zip of it: the shape with its paint baked and its pictures, the core with what
 proves it, a second plugin that is a guest in a project not its own, the ideas in plain words with their numbers, recorded flights to hold a port against, the airport, and the
 sonic boom's sounds and curves where the tool that writes them is in the tree. `handoff/CRAFT_PACKAGE.md`
 says what for, `unreal/README.md` how it is made and what has been checked; `ctest -R unreal.package` unpacks it in an empty folder, builds it and flies it.
@@ -4143,17 +4143,17 @@ says what for, `unreal/README.md` how it is made and what has been checked; `cte
 The core and its tests, natively:
 
 ```
-cmake -S flight/orbit -B flight/orbit/build
-cmake --build flight/orbit/build
-ctest --test-dir flight/orbit/build --output-on-failure
+cmake -S flight/orbit -B build
+cmake --build build
+ctest --test-dir build --output-on-failure
 ```
 
 The same as WebAssembly, with Emscripten 6.0.12 (`docs/provenance.md`, 2b), and its tests under node:
 
 ```
-emcmake cmake -S flight/orbit -B flight/orbit/build-wasm
-cmake --build flight/orbit/build-wasm
-ctest --test-dir flight/orbit/build-wasm --output-on-failure
+emcmake cmake -S flight/orbit -B build-wasm
+cmake --build build-wasm
+ctest --test-dir build-wasm --output-on-failure
 ```
 
 That build also makes `orbit_core_plain.js`, the core as plain JavaScript, which the page runs and says
@@ -4162,19 +4162,19 @@ so where a host will not run WebAssembly. Emscripten marks that mode (`-sWASM=0`
 The page, which uses `flight/web`'s three.js and esbuild (`npm ci` in `flight/web` first), and its tests:
 
 ```
-node flight/orbit/web/tools/build.mjs --core flight/orbit/build-wasm/orbit_core.js --core-js flight/orbit/build-wasm/orbit_core_plain.js
-node --test flight/orbit/web/test/*.test.mjs
+node web/tools/build.mjs --core build-wasm/orbit_core.js --core-js build-wasm/orbit_core_plain.js
+node --test web/test/*.test.mjs
 ```
 
 `build-web/index.html` is the whole page in one file, about 2 MB; `build-web/page.html` is the same
 without the document's skeleton, for a host that wraps a page in its own.
 
 Each part's tests are `test/test_<part>.cpp`, and ctest runs each test by the name it declares in a line
-reading `// TEST: <name>` (`ctest -R dock` runs docking's). `flight/orbit/build/orbit_run 10 900` prints
-the crew's flight every 10 s for 900 s. `flight/orbit/build/orbit_fingerprint` prints the state's hash and
+reading `// TEST: <name>` (`ctest -R dock` runs docking's). `build/orbit_run 10 900` prints
+the crew's flight every 10 s for 900 s. `build/orbit_fingerprint` prints the state's hash and
 every readout block's digest at 3,756 marks along twelve flights: built at two commits and diffed, it shows
 whether a change moved anything (`INVARIANTS.md`, O16).
-`web/data/land.js` is made by `node flight/orbit/web/tools/land.mjs <ne_50m_land.geojson> <ne_50m_lakes.geojson>`.
+`web/data/land.js` is made by `node web/tools/land.mjs <ne_50m_land.geojson> <ne_50m_lakes.geojson>`.
 
 To play a change before handing it over, on a machine that draws a frame a second: `tools/play.mjs` opens the built page and
 holds its clock, so that a key held for a second is a second of flight (`web/test/play-tool.test.mjs`): fifty frames, each
@@ -4187,11 +4187,11 @@ state. Native and WebAssembly runs agree to the digits printed above, not bit fo
 seed makes each draw in a statement of its own: two draws among one call's arguments are made in the compiler's own order, and
 the two builds then fly different tries (`handoff/KNOWN_REDS_LANE.md`, section 2).
 
-The guide, a PDF for whoever comes to the sketch cold (`guide/`): `node flight/orbit/guide/build-guide.mjs`
+The guide, a PDF for whoever comes to the sketch cold (`guide/`): `node guide/build-guide.mjs`
 opens the built page in Chrome, Chromium or Edge over the DevTools protocol, takes its screenshots there
 and prints `guide/guide.html` to `guide/out/Runway-to-Ring-guide.pdf`; a quarter to half an hour in
 software GL. `--list` names the screenshots, `--only` retakes some, `--skip-shots` only prints. `guide/out/`
-is not committed. `node --test flight/orbit/guide/build-guide.test.mjs` holds the guide's figures and the
+is not committed. `node --test guide/build-guide.test.mjs` holds the guide's figures and the
 tool's screenshots to each other.
 
 ## Where it came from
@@ -4201,3 +4201,5 @@ craft, and the question of what would happen if it kept climbing. It has a fligh
 of that trainer's, and reuses one thing of it unchanged: the drawing of the airport it leaves from (four modules of
 `flight/web`). In the trainer's repository it lives in `flight/orbit` and changes no file of the trainer's. Since
 2026-11-21 it is MIT (`LICENSE`); `NOTICE.md` says what in a built page is others'.
+
+> Split from a32x-cbt's `flight/orbit` at 61de542a, with its history (9b276cd is the last commit of it). MIT (`LICENSE`; others' code in a built page: `NOTICE.md`). `vendor/flight-web` is a32x-cbt's KDFW drawing, which the page reuses; `tools/zip.mjs` and `tools/chrome.mjs` are a32x-cbt's own. Build and test: `CLAUDE.md`.

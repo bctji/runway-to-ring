@@ -18,7 +18,7 @@ import { SCENE } from '../src/scenes-cards.js';
 
 const here = dirname(fileURLToPath(import.meta.url)), require = createRequire(import.meta.url);
 const built = resolve(process.env.ORBIT_CORE || join(here, '..', '..', 'build-wasm', 'orbit_core.js'));
-const threePath = join(here, '..', '..', '..', 'web', 'node_modules', 'three', 'build', 'three.module.js');
+const threePath = join(here, '..', '..', 'node_modules', 'three', 'build', 'three.module.js');
 const noCore = !existsSync(built) && `no module at ${built}: build it first`;
 const noThree = !existsSync(threePath) && `three.js is not at ${threePath}: npm ci in flight/web`;
 let ret = {};

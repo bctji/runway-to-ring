@@ -5,8 +5,8 @@
 // of the page ctx.sound, through which another part plays a moment of its own. The sound only listens: it reads the
 // readouts and writes nothing back. MIT.
 
-import KDFW from '../../../web/data/kdfw.json' with { type: 'json' };
-import { validateAirport } from '../../../web/src/airport-layout.js';
+import KDFW from '../../vendor/flight-web/data/kdfw.json' with { type: 'json' };
+import { validateAirport } from '../../vendor/flight-web/src/airport-layout.js';
 import { RING } from './core.js';
 import { ilsGeometry } from './fd-hud.js';
 import { heightOf } from './frames.js';

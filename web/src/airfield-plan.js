@@ -5,9 +5,9 @@
 // runway and its shoulders, chevrons 30 m apart in bands of a yard, a board every thousand feet with the thousands left. No
 // three.js here: airfield-view.js draws it, the tests read it. MIT.
 
-import KDFW from '../../../web/data/kdfw.json' with { type: 'json' };
-import { layoutRunway, runwayExtent, runwayFrame, validateAirport } from '../../../web/src/airport-layout.js';
-import { origin } from '../../../web/src/scene-math.js';
+import KDFW from '../../vendor/flight-web/data/kdfw.json' with { type: 'json' };
+import { layoutRunway, runwayExtent, runwayFrame, validateAirport } from '../../vendor/flight-web/src/airport-layout.js';
+import { origin } from '../../vendor/flight-web/src/scene-math.js';
 
 const D = Math.PI / 180, FT = 0.3048;
 export const OVERRUN = { long: 121.9, beside: 7.5, chevrons: 30.48, band: 0.91 };

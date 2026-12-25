@@ -23,7 +23,7 @@ import { STATION, buildStation, stationSolids } from '../src/ground-station.js';
 import { solidsOf, TILE_S } from '../src/walk-land.js';
 import { WALK } from '../src/walk-core.js';
 
-const here = dirname(fileURLToPath(import.meta.url)), three = join(here, '..', '..', '..', 'web', 'node_modules', 'three', 'build', 'three.module.js');
+const here = dirname(fileURLToPath(import.meta.url)), three = join(here, '..', '..', 'node_modules', 'three', 'build', 'three.module.js');
 const why = !existsSync(three) && 'three.js is not installed: npm ci in flight/web';
 let light = null, near = null;
 if (!why) {
