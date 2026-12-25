@@ -11,7 +11,7 @@ import {
 } from '../src/ring-land.js';
 import { LandMaps, lamps } from '../src/ring-land-paint.js';
 import { CELL, CELLS, STRIDE, plant, treesIn } from '../src/ring-wood.js';
-import { gardens } from '../src/ring-garden-plan.js';
+import { gardenAt, gardens } from '../src/ring-garden-plan.js';
 import { boats, flocks, onTramway, sheep, trams } from '../src/ring-moves.js';
 import { EDGE, HALF, YOKE, frameShade, sunOver, wayOut } from '../src/ring-sun.js';
 
@@ -147,6 +147,8 @@ test('a tree stands in one place whoever asks for it and in whatever order: on d
     assert.ok(at.kind !== 'house' && at.kind !== 'path', `a tree on a ${at.kind} at ${where}`);
     kinds.add(at.kind);
   }
+  // and none in anybody's garden: every one of them asked
+  for (let i = 0; i < trees.count; i++) assert.ok(!gardenAt(trees.data[i * STRIDE], trees.data[i * STRIDE + 1]), `a tree in somebody's garden at ${trees.data[i * STRIDE].toFixed(1)}, ${trees.data[i * STRIDE + 1].toFixed(1)}`);
   for (const k of ['wood', 'park', 'meadow', 'heath', 'town', 'orchard', 'terrace']) assert.ok(kinds.has(k), `there are trees in the ${k}`);
 });
 

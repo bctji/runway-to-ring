@@ -81,8 +81,8 @@ test('from over it the land is green, its lakes blue, its night dark but not bla
     let S = 0;
     while (S < ROUND && !(grass(S, 330) && grass(S, -330))) S += 20;
     assert.ok(S < ROUND, 'grass on both sides somewhere');
-    // the three largest gardens that have open grass beyond their far hedge, and a place 6 m out on it; with no tree over either,
-    // for trees are planted without a thought for the gardens, and a crown is not a lawn
+    // the three largest gardens that have open grass beyond their far hedge, and a place 6 m out on it; with no tree near either,
+    // for a crown beside a garden hangs over it, and a crown is not a lawn
     const beyond = (g) => [g.s - Math.sin(g.a) * g.back * (g.d / 2 + 6), g.c + Math.cos(g.a) * g.back * (g.d / 2 + 6)];
     const open_ = (s, c) => [-4, 0, 4].every((x) => [-4, 0, 4].every((y) => ['meadow', 'park'].includes(placeAt(s + x, c + y).kind)));
     const wood = plant(), bare = (s, c) => { for (let i = 0; i < wood.count; i++) if (Math.hypot(wood.data[i * STRIDE] - s, wood.data[i * STRIDE + 1] - c) < 14) return false; return true; };
@@ -130,11 +130,12 @@ test('from over it the land is green, its lakes blue, its night dark but not bla
       const shade = await look(S, side * 330, 0.42), sunlit = await look(S, -side * 330, 0.42);
       assert.ok(sum(shade) < 0.75 * sum(sunlit), `${tier}: under the Sun's wall ${shade.rgb.map((v) => v.toFixed(0))}, across from it ${sunlit.rgb.map((v) => v.toFixed(0))}`);
       // By night a garden takes the night as the land about it does: seen from 40 m over its middle (6 m of it) and over the grass
-      // 6 m beyond its far hedge, it is no stronger in colour and not much brighter.
-      const strong = (v) => (Math.max(...v.rgb) - Math.min(...v.rgb)) / Math.max(...v.rgb);
+      // 6 m beyond its far hedge, the two differ by under a quarter of the grass's own light, taking the three colours together
+      // (a plot is nearer its house's lamp than the grass is, and keeps its beds as lighter and darker).
       for (const [g, out] of plots) {
         const plot = await look(g.s, g.c, -0.8, 40), land = await look(...out, -0.8, 40);
-        assert.ok(strong(plot) < strong(land) + 0.1 && sum(plot) < 1.35 * sum(land), `${tier}: a garden by night ${plot.rgb.map((v) => v.toFixed(0))}, the grass beyond its hedge ${land.rgb.map((v) => v.toFixed(0))}`);
+        const apart = plot.rgb.reduce((t, v, k) => t + Math.abs(v - land.rgb[k]), 0) / sum(land);
+        assert.ok(apart < 0.25, `${tier}: a garden by night ${plot.rgb.map((v) => v.toFixed(0))}, the grass beyond its hedge ${land.rgb.map((v) => v.toFixed(0))}: ${apart.toFixed(2)} apart`);
       }
       assert.deepEqual(errors, []);
       await p.close();
