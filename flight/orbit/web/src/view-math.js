@@ -52,3 +52,12 @@ export function eyeFromRing(R, axis, up, port) {
   const top = [s[1] * axis[2] - s[2] * axis[1], s[2] * axis[0] - s[0] * axis[2], s[0] * axis[1] - s[1] * axis[0]];
   return R.map((x, i) => x - axis[i] * (port + FROM_RING.ahead) + s[i] * FROM_RING.aside + top[i] * FROM_RING.above);
 }
+
+// Whether a picture has only sky in it: every corner of it looks above the level. down: the way to the ground in the eye's own axes (x right, y up,
+// z toward the eye), a unit vector; tanX, tanY: the tangents of half the lens's angle across and up. A loop seen from behind the tail is such a
+// picture for a third of its round, and nothing in it says which way is up (ground-mark.js). A small margin: a sliver of ground in a corner is none.
+export const SKY_MARGIN = 0.03;
+export function skyOnly(down, tanX, tanY) {
+  for (const x of [-tanX, tanX]) for (const y of [-tanY, tanY]) if ((x * down[0] + y * down[1] - down[2]) / Math.hypot(x, y, 1) > -SKY_MARGIN) return false;
+  return true;
+}
