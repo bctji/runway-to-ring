@@ -9,14 +9,15 @@ import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { AUTO, Core, SAS, START } from '../src/core.js';
-import { bodyAxes } from '../src/frames.js';
+import { bodyAxes, cross, dot, sub, unit } from '../src/frames.js';
 import { DECK_OUT } from '../src/deck-hud.js';
 import { DOCK_OUT } from '../src/dock-hud.js';
 import { clearOf, ACT, ACTS, CALLS_OUT, DONE_OUT, END, NERVE, NERVE_NO, NERVE_OUT, NerveNews, actWords, keepBest, loadBest, points } from '../src/game-nerve.js';
 import { ASKS, FIELDS, JOB, JOBS, JOB_OUT, JOB_ROWS_OUT, KEPT, MARKS, RADIO, ROWS, STONES_MOST, WAYS, aheadWords, beginJob, gotWords, jobOf, keepDone, lapClock, lineOf, loadLog, namesKey, nerveOf, noseHand, numberOf, nextJob, placeFrom, readLog, rowOf, saidOf, standOf, STAND, STAND_LINES } from '../src/game-jobs.js';
 import { EVERY, Lap, ahead, keepGhost, keyOf, loadGhost, packed, poseOf, unpacked } from '../src/game-ghost.js';
 import { Radio } from '../src/game-radio.js';
-import { STONE_EYE, WAVE_EYE, moments, reelOf, stoneEyeOf, waveEyeOf } from '../src/game-reel.js';
+import { STAND_EYE, STONE_EYE, WAVE_EYE, moments, reelCamera, reelOf, setUp, standEyeOf, stoneEyeOf, waveEyeOf } from '../src/game-reel.js';
+import { clearOfPanels } from '../src/hud.js';
 import { JOB_HOURS, hourOf, jobHour } from '../src/hours.js';
 import { HOVER, HOVER_OUT } from '../src/hover-hud.js';
 import { HELP_PAGES } from '../src/input.js';
@@ -333,6 +334,41 @@ test('to a stand over a place: what is to be done next goes by the ring on the g
   // how far a place is, and that it is behind the nose
   const s = { siteE: 0, siteN: 0, siteU: 50, hdg: 0 };
   assert.deepEqual([Math.round(placeFrom([0, 900, 50], s, 0).far), placeFrom([0, 900, 50], s, 0).past, placeFrom([0, -900, 50], s, 0).past], [900, false, true]);
+});
+
+test('on the way to a stand the eye is lifted until the ring on the ground is seen before the craft; and what is seen again of a craft that stood in the air is not its underside', () => {
+  // the chase's eye 40 m behind a craft 90 m up and 8 over it, the nose north; the ring 200 m ahead on the water, as at 40 m/s
+  const P = [0, 0, 90], up = [0, 0, 1], base = { eye: [0, -40, 98], target: [0, 0, 92], up }, spot = [0, 200, 0], seen = standEyeOf(base, P, up, spot);
+  // where a place stands in the picture, degrees right of its middle and over it
+  const on = (cam, at) => { const f = unit(sub(cam.target, cam.eye)), r = unit(cross(f, cam.up)), u = cross(r, f), v = sub(at, cam.eye), z = dot(v, f); return [Math.atan2(dot(v, r), z) * 180 / Math.PI, Math.atan2(dot(v, u), z) * 180 / Math.PI]; };
+  const hull = [[0, 18, 90], [0, 9, 90], P, [0, -9, 89], [0, -18, 88]], apart = (cam, at) => Math.min(...hull.map((b) => Math.hypot(on(cam, at)[0] - on(cam, b)[0], on(cam, at)[1] - on(cam, b)[1])));
+  // from the chase the ring is behind the craft's tail in the picture, within two degrees of it
+  assert.ok(apart(base, spot) < 2.5, `the chase: ${apart(base, spot).toFixed(1)} degrees from the hull`);
+  // lifted and to a side it is clear of the hull, and both are in the picture: at 40 m/s, slower, close to a stand, standing, and over a deck 40 m up
+  for (const ring of [spot, [0, 100, 0], [0, 30, 0], [0, 0, 0], [0, 0, 40], [0, 60, 40]]) {
+    const cam = standEyeOf(base, P, up, ring);
+    assert.ok(apart(cam, ring) > 6, `the ring at ${ring}: ${apart(cam, ring).toFixed(1)} degrees from the hull`);
+    for (const at of [ring, ...hull]) assert.ok(Math.abs(on(cam, at)[0]) < 30 && Math.abs(on(cam, at)[1]) < 24, `the ring at ${ring}: ${at} stands at ${on(cam, at).map((v) => v.toFixed(0))} degrees`);
+  }
+  assert.ok(seen.eye[2] > 110 && Math.hypot(seen.eye[0], seen.eye[1]) > 30 && Math.abs(seen.eye[0]) > 20, `${seen.eye}`);
+  assert.deepEqual(standEyeOf(base, P, up, spot, 0).eye.map((v) => Math.round(v * 1e6) / 1e6), base.eye);
+  assert.ok(STAND_EYE.turns > 0.5 && STAND_EYE.turns < 3);
+  // the tape of a craft that stands still 90 m up, nose north; and of one that goes by at 150 m/s
+  const tape = (v) => ({ from: 0, to: 20, at(t, into) { into.s = { siteE: 0, siteN: v * t, siteU: 90, qw: 1, qx: 0, qy: 0, qz: 0, t }; return into; } }), shot = { cam: 'by', at: 10, from: 8, to: 12 };
+  const stood = setUp(shot, tape(0), { s: {} }), went = setUp(shot, tape(150), { s: {} }), there = tape(0).at(9.3, { s: {} }).s;
+  assert.ok(stood.eye[2] > there.siteU + 5 && Math.hypot(stood.eye[0] - there.siteE, stood.eye[1] - there.siteN) > 30, `standing, the eye at ${stood.eye}`);
+  assert.ok(went.eye[2] < 90 - 5, `going by, under its way: ${went.eye}`);
+  const cam = reelCamera(shot, stood, there, 9.3);
+  assert.ok(cam.eye[2] > cam.target[2], 'and looks down at it');
+});
+
+test('an arrow at the picture\'s edge is moved clear of the panels: up over one in the lower half, down under one in the upper', () => {
+  const readouts = [12, 598, 428, 708], top = [12, 10, 606, 60], radio = [393, 652, 890, 694], h = 720;
+  assert.equal(clearOfPanels(88, 650, 120, [readouts, top], h), 598 - 34);   // "the deck · 1.09 km", as a stranger saw it across the readouts
+  assert.equal(clearOfPanels(640, 650, 100, [readouts, top, radio], h), 652 - 34);
+  assert.equal(clearOfPanels(100, 70, 120, [readouts, top], h), 60 + 16);
+  assert.equal(clearOfPanels(640, 650, 100, [readouts, top], h), 650, 'beside them, where it was');
+  assert.equal(clearOfPanels(640, 360, 100, [readouts, top, radio], h), 360);
 });
 
 test('the stones\' readouts are orbit_stones.h\'s, and the hint under the line goes by where the craft is with the next of them', () => {

@@ -752,11 +752,16 @@ From thrust vectoring (V1 to V8):
   whole way out flown on a copy first, as the way in is.
 - **GHV2.** Open. Asked for at speed with something standing close ahead, its only clear way to a stand is straight up, and that is a long way: 468 m over a street of
   Dallas from 160 m/s, a kilometre over the Gulf platform's deck from 200 m/s struck 200 to 300 m out. Nothing is touched, and the way down again is 8 m/s. Twenty
-  Seconds therefore says "a kilometre before the platform" (`web/data/jobs.json`).
+  Seconds therefore says "a kilometre before the platform" (`web/data/jobs.json`). Measured every 50 m on the job's own run-in: asked for 290 to 350 m out it holds 690 to 960 m
+  up, which is too late for the nine; from 385 m out it holds 91 m up; nearer than 250 m the guard has the craft first, and it holds 130 to 310 m up. The job's line
+  says too near from 380 m (`close`), and names the key that begins again.
 - **GHV3.** It stands where its stop ends, not where it was asked: 434 m on at the middle, and after the hard turn from 200 m/s 850 m and more from what one flew at.
   There is no mark, before the key, of where that will be.
 - **GHV4.** Nothing turns the nose but the pedals. After the turn it points wherever the stop left it, and the place one came for may lie behind the eye, which is behind
-  the tail: the job's line says so (`behind`, `web/src/game-log.js`), and no more is done about it.
+  the tail. A job that has the craft stand over a place turns the nose to it by the pedals once the hover holds, until the pilot's own foot is on them
+  (`noseHand`, `web/src/game-jobs.js`; `steer`, `game-log.js`), and names the key that brings the ring on the ground onto the place (`standOf`): a hand that knows
+  nothing but that line, 0.4 or 0.8 s late, has Twenty Seconds' nine aboard 48 to 63 s before the crest in six tries of six (`game.test.mjs`, "by one who knows
+  nothing but the line"; without the foot the first of them never stands on the deck). The hover itself is as it was, anywhere else.
 - **GHV5.** From a deck 40 m up, a lift-off later than some ten seconds before a crest of 110 m is not over it: the climb is 8 m/s, 11 with water coming. Measured on
   Twenty Seconds: the lever up 11 s before, and the crest passes 13 m under; 10 s before, a wreck at 94 m. So the platform's nine wait until 13 s and no longer
   (`OC_RIG_LAST_S`).

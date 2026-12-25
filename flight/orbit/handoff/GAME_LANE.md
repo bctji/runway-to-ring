@@ -30,6 +30,31 @@ Branch `lane/game`, begun from `integration/wip` on 2026-12-24. The brief is `TH
 - **Next for Stones**: a hint that knows how far the craft slides past a stone and says so (it comes in again, and a pass that misses costs twenty seconds); the guard, which knows nothing of stones and
   stops the craft short of the hub in the middle of a pass at the third; a stone seen from further off than a speck (a glint, or the mark's ring growing).
 
+## In hand (2026-12-25, later still: lane/twenty-first-minute, another session's)
+
+A stranger ranked Twenty Seconds eleventh of fourteen, "best idea, worst first minute", and stopped at its second failed approach. Flown cold on the built page by the line alone:
+6 at 1.07 km as told; 7.5 g to the right; holding after 55 s, 1.07 km off on the shore side, 92 m up, nose away, nothing but sea in the picture; "the deck is behind you: Q or E" lets go with
+the deck still 100 degrees off the nose; W held then flies past it at 40 m/s, never nearer than 674 m.
+
+- **Causes.** The hover turns the way the craft already banks (`hover.cpp`, "as it banks already"): level, that is to the right, and from this start to the shore side, with the quarters and
+  the 93 m derrick between the craft and the deck (the stranger's NO NEARER at 92 m). Nothing said which way the deck was. Nothing taught the ring: W let go over the deck stands 200 m past it.
+  The guard had no part in it.
+- **Chosen.** The start, the run-in and the hover are as they were. Once the hover holds, the page's foot turns the nose to the deck and keeps it there (`noseHand`: until the pilot's own is on
+  the pedals, or within 120 m); the line names one key at a time by the ring (`standOf`, `STAND_LINES`); the eye goes to a side and up so that the ring is seen (`standEyeOf`). Flying there
+  is the pilot's, and the marks are what they were.
+- **Tried and dropped.** A start nearer and slower: a new start point in the core, and a hundred seconds of waiting for the wave, whose hour the job's tests hold. A ring before the key showing
+  where the stop would end: a twenty-second flight on a copy several times a second. The craft flown over the deck for the pilot: nothing left of the hover to learn. "6 once you are past it",
+  for one who is too near: at 48 m the guard pulls up over the platform first, and the hover asked for in that climb stands 900 m up.
+- **The band that loses it.** Asked for 290 to 350 m before the platform at 200 m/s the hover stands up at once and holds 690 to 960 m over the deck, and 8 m/s down is too slow from there
+  (GHV2; measured every 50 m from 150 to 1000). Nearer the guard has it first and it stands 130 to 310 m up, which is still in time. From 385 m out it stands 91 m up. The line says too near
+  from 380 m. A hand 0.4 s late that asks at "500 m" asks in that band.
+- **Small ones.** A thing one may counts from a stage of its own (`once`; `core/job.cpp`, `early`); an arrow at the picture's edge is kept off the readouts, the top line and the radio
+  (`hud.js`, `clearOfPanels`); HEIGHT among the readouts is the hover's measure while the hover has the craft (92 beside 102 were the centre of mass over the still sea and the wheels over a
+  sea drawn down before the wave); what is seen again of a craft that stood in the air is seen from behind its wing and above, not from under its way (`game-reel.js`, `STANDS`).
+- **Not mended.** The platform in the Sun's glare at the start: the Sun stands some 14 degrees right of the course and 10 up at that hour, its glitter beside the platform; another hour does not
+  take it out of the picture before noon, and the wave's light is tuned to this one. A beacon on the derrick, or the flare lit, would find it (the sea's lane). The line's "= up, and over it"
+  comes and goes each second while the craft climbs past what stopped it.
+
 ## What was decided, and why
 
 - **What a chain is worth is points times the number of different acts**, and not times the acts: so the way to more is to do something else next, and not the same again. Another wall is as good as new, for a street is a run of walls; the same one again is worth half, for else one flies round one tower.
