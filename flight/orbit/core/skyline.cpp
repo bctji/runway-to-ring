@@ -6,6 +6,7 @@
 #include "range_built.h"
 #include "rig.h"
 #include "sea.h"
+#include "shore.h"
 #include "orbit_skyline.h"
 
 #include <cmath>
@@ -365,27 +366,27 @@ double clearOfHills(V3 place, double high, V3 x, V3 y, V3 z, double t, double be
 // On a host's Earth with no hills told of, all is flat: neither these mountains nor this sea is there.
 double groundHeight(V3 place, double t) {
     if (!hostHeight && !ownEarth) return 0;
-    if (!hostHeight) return !seaThere(place) ? rangeHeight(place) : rigDeck(place, t) ? OC_RIG_DECK_M : seaHeight(place, t);   // a trough lies under the sphere, and there are no mountains in the sea
+    if (!hostHeight) return !seaThere(place) ? rangeHeight(place) : rigDeck(place, t) ? OC_RIG_DECK_M : std::fmax(seaHeight(place, t), shoreHeight(place));   // a trough lies under the sphere, and there are no mountains in the sea; but an island, where it stands out of the water (shore.cpp)
     return hostHeight(std::asin(clampd(place.z / std::fmax(norm(place), 1.0), -1, 1)) / D2R, std::atan2(place.y, place.x) / D2R, hostWho);
 }
 bool valleyAlong(V3 place, V3 v, double* turn, double* rise, double* sure) { return groundRocky(place, 0) && rangeAlong(place, v, turn, rise, sure); }
 bool groundRocky(V3 place, double within) { return !hostHeight && ownEarth && rangeNear(place, within); }
-bool groundUneven(V3 place, double within) { return hostHeight != nullptr || (ownEarth && (rangeNear(place, within) || seaNear(place, within))); }
+bool groundUneven(V3 place, double within) { return hostHeight != nullptr || (ownEarth && (rangeNear(place, within) || seaNear(place, within) || shoreNear(place, within))); }
 double groundMost(V3 place, double within) {
     if (hostHeight || !ownEarth) return hostMost;
-    return std::fmax(rangeNear(place, within) ? rangeMost() : 0, seaNear(place, within) ? std::fmax(seaMost(), OC_RIG_DECK_M) : 0);
+    return std::fmax(rangeNear(place, within) ? rangeMost() : 0, std::fmax(seaNear(place, within) ? std::fmax(seaMost(), OC_RIG_DECK_M) : 0, shoreNear(place, within) ? shoreMost() : 0));
 }
 double groundOff(V3 place, double clear) { return groundRocky(place, 0) ? rangeOff(place, clear) : clear; }
 double groundSteep(V3 place, double within) { return groundRocky(place, 0) ? rangeSteep(place, within) : 0; }
-bool groundHilly(V3 place, double within, double t) { return hostHeight != nullptr || (ownEarth && (rangeNear(place, within) || seaRises(place, within, t) || rigNear(place, within, t))); }
+bool groundHilly(V3 place, double within, double t) { return hostHeight != nullptr || (ownEarth && (rangeNear(place, within) || seaRises(place, within, t) || rigNear(place, within, t) || shoreNear(place, within))); }
 double groundLevel(V3 place, double within) { return hostHeight ? 0 : seaKept(place, within); }
-double groundKept(V3 place, double t) { return !hostHeight && seaThere(place) && !rigDeck(place, t) ? seaKeptAt(place, t) : groundHeight(place, t); }
-bool groundWater(V3 place, double t) { return !hostHeight && seaThere(place) && !rigDeck(place, t); }
+double groundKept(V3 place, double t) { return !hostHeight && seaThere(place) && !rigDeck(place, t) ? std::fmax(seaKeptAt(place, t), shoreHeight(place)) : groundHeight(place, t); }
+bool groundWater(V3 place, double t) { return !hostHeight && seaThere(place) && !rigDeck(place, t) && !shoreDry(place, t); }
 
 double groundHighest(V3 from, V3 to, double t, double over) {
     if (hostHeight) return std::fmax(groundHeight((from + to) * 0.5, t), groundHeight(to, t));   // asked no oftener than it must be: a host's is a grid of its own
     if (!ownEarth) return 0;
-    const auto water = [&](V3 p) { return seaThere(p) ? seaKeptAt(p, t) : 0.0; };   // the great wave as the guard has it (groundKept), for it is what stands in the way
+    const auto water = [&](V3 p) { return seaThere(p) ? std::fmax(seaKeptAt(p, t), shoreHeight(p)) : 0.0; };   // the great wave as the guard has it (groundKept), for it is what stands in the way
     return std::fmax(rangeHighest(from, to, over), std::fmax(water((from + to) * 0.5), water(to)));
 }
 
