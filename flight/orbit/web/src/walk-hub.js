@@ -75,6 +75,8 @@ export function furnishHall(m, fine, B, { bentBox, KIND, sign, add }) {
   // the port's arch round the hatch, and its light
   arch(m, B, 0, C0, 1, 1.25, 2.35, 0.5, 0.4, -0.35, Math.PI + 0.35, STEEL, K);
   arch(m, B, 0, C0, 1, 1.25, 2.02, 0.07, 0.42, -0.35, Math.PI + 0.35, PORT, L);
+  // the frame of the port's board, beside the hatch (walk-world.js hangs the board in it)
+  bentBox(m, B, PORT_BOARD.s - PORT_BOARD.w / 2 - 0.08, PORT_BOARD.s + PORT_BOARD.w / 2 + 0.08, C0, C0 + 0.07, PORT_BOARD.h - PORT_BOARD.tall / 2 - 0.08, PORT_BOARD.h + PORT_BOARD.tall / 2 + 0.08, [0.12, 0.125, 0.135], K);
   // lockers, spinward of the hatch; a desk before them
   for (let i = 0; i < 20; i++) bentBox(m, B, 4.02 + i * 0.6, 4.58 + i * 0.6, C0, C0 + 0.55, 0.06, 2.0, i % 5 === 2 ? [0.5, 0.3, 0.1] : [0.07 + 0.02 * (i % 3), 0.2, 0.22], K);
   bentBox(m, B, 4, 16, C0, C0 + 0.5, 0, 0.06, STEEL, K);
@@ -132,4 +134,35 @@ export class HallFolk {
     return people.length;
   }
   dispose() { this.folk.dispose(); }
+}
+
+// ---- the port's board -----------------------------------------------------------------------------------------------------
+
+// Beside the hatch: what is at the port, 350 m back along the axis, which cannot be seen from the hall. One has just docked
+// there: the board shows the port's cone from the side with the craft's nose in it, or the cone empty. A drawing, not a camera.
+export const PORT_BOARD = { s: -3.8, h: 1.75, w: 2.0, tall: 1.25 };
+export function drawPortBoard(g, docked, W = 512, H = 320) {
+  const ok = '#7fe0a0', idle = '#ffd36b', line = '#9fb4c8';
+  g.fillStyle = '#0b1118'; g.fillRect(0, 0, W, H);
+  g.strokeStyle = '#22303c'; g.lineWidth = 1;
+  for (let x = 32; x < W; x += 32) { g.beginPath(); g.moveTo(x, 54); g.lineTo(x, H - 58); g.stroke(); }
+  g.font = '600 26px system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif'; g.textBaseline = 'middle'; g.textAlign = 'left';
+  g.fillStyle = line; g.fillText('THE PORT', 18, 28);
+  g.textAlign = 'right'; g.font = '500 18px system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif'; g.fillText(`${RING.port} m ALONG THE AXIS`, W - 18, 29);
+  // the hub's face and the port's cone, from the side: the axis runs across the board, the hub is to the right
+  const y = 158, face = 330;
+  g.strokeStyle = line; g.lineWidth = 3;
+  g.beginPath(); g.moveTo(face, 62); g.lineTo(face, y - 46); g.lineTo(face + 70, y - 9); g.lineTo(face + 96, y - 9); g.moveTo(face, H - 66); g.lineTo(face, y + 46); g.lineTo(face + 70, y + 9); g.lineTo(face + 96, y + 9); g.stroke();
+  g.fillStyle = '#16212b'; g.fillRect(face + 2, 62, W - face - 2, y - 46 - 62); g.fillRect(face + 2, y + 46, W - face - 2, H - 66 - y - 46);
+  g.setLineDash([6, 8]); g.lineWidth = 1; g.beginPath(); g.moveTo(20, y); g.lineTo(W - 20, y); g.stroke(); g.setLineDash([]);
+  if (docked) {   // the craft's nose in the cone, its probe home in the socket
+    g.fillStyle = '#d8dde2'; g.strokeStyle = '#d8dde2';
+    g.beginPath(); g.moveTo(40, y - 40); g.lineTo(200, y - 36); g.quadraticCurveTo(300, y - 22, face + 44, y - 5); g.lineTo(face + 44, y + 5); g.quadraticCurveTo(300, y + 26, 200, y + 40); g.lineTo(40, y + 46); g.closePath(); g.fill();
+    g.fillRect(face + 44, y - 3, 46, 6);
+    g.fillStyle = '#1b2a38'; g.beginPath(); g.moveTo(206, y - 33); g.lineTo(262, y - 24); g.lineTo(250, y - 16); g.lineTo(204, y - 20); g.closePath(); g.fill();
+    g.fillStyle = '#0b1118'; g.fillRect(40, y + 28, 150, 4);
+  }
+  g.fillStyle = docked ? ok : idle; g.textAlign = 'left'; g.font = '600 26px system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif';
+  g.fillText(docked ? 'ZERO-ONE  \u00b7  DOCKED  \u00b7  SEALED' : 'PORT CLEAR  \u00b7  NOTHING DOCKED', 18, H - 30);
+  g.beginPath(); g.arc(W - 30, H - 30, 9, 0, TAU); g.fill();
 }

@@ -21,7 +21,7 @@ test('from the hub\'s hall the wheel is seen through the floor, at low on a phon
     for (const [q, size] of [['q=low', { width: 390, height: 664 }], ['q=high', { width: 640, height: 360 }]]) {
       const p = await browser.newPage({ viewport: size }), errors = [];
       p.on('pageerror', (e) => errors.push(e.message));
-      p.on('console', (m) => { if (m.type() === 'error' || (m.type() === 'warning' && !/ReadPixels|GPU stall/.test(m.text()))) errors.push(m.text().slice(0, 300)); });
+      p.on('console', (m) => { if (m.type() === 'error' || (m.type() === 'warning' && !/ReadPixels|GPU stall|willReadFrequently/.test(m.text()))) errors.push(m.text().slice(0, 300)); });   // (the last is this test's own reading of the port's board)
       await p.goto(`${page.href}?res=fixed&${q}&walk`);
       await p.waitForFunction(() => window.orbitSketch || /^Failed/.test((document.querySelector('#status') || {}).textContent || ''), null, { timeout: 240000 });
       assert.equal(await p.evaluate(() => Boolean(window.orbitSketch)), true, await p.evaluate(() => document.querySelector('#status').textContent));
@@ -50,11 +50,21 @@ test('from the hub\'s hall the wheel is seen through the floor, at low on a phon
         out.line = document.getElementById('statusline').textContent;
         stand(39.27, 75, 90, -80);   // on the first well's glass, looking down
         out.well = { ...seen(), sky: v.skyWindow };
+        out.well.outside = v.world.far ? o.ctx.ring.group.visible : v.world.band.visible;
         stand(20, 22, -90, 5);       // by the hatch, looking back at its wall
         out.wall = { ...seen(), sky: v.skyWindow };
+        out.wall.outside = v.world.far ? o.ctx.ring.group.visible : v.world.band.visible;   // what is outside the hall, in this frame
         stand(20, 22, 90, -80);      // and down at the floor there
         out.floor = { ...seen(), sky: v.skyWindow };
         out.exposure = o.renderer.toneMappingExposure;
+        // the port's board: nothing is docked (the walk was asked for from the address), and then something is
+        const port = v.world.lobby.userData.port, ink = () => { const d = port.canvas.getContext('2d').getImageData(40, 110, 280, 100).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] > 180 && d[i + 1] > 180) n++; return n; };
+        out.port = { docked: port.docked, craft: ink() };
+        const dock = o.ctx.core.dock || (o.ctx.core.dock = {}), was = dock.docked;
+        dock.docked = 1; frames(1);
+        out.portDocked = { docked: port.docked, craft: ink() };
+        dock.docked = was; frames(1);
+        out.portAfter = port.docked;
         out.people = v.world.hallFolk.folk.n;
         out.rails = v.world.lobby.userData.fine.visible;
         return out;
@@ -66,11 +76,14 @@ test('from the hub\'s hall the wheel is seen through the floor, at low on a phon
       assert.deepEqual(r.well.sky, { x0: 0, x1: 1, y0: 0, y1: 1 }, `${q}: on the glass the sky is drawn over the whole picture`);
       assert.ok(r.well.spread > 25, `${q}: through the glass, ${(100 * r.well.dark).toFixed(0)} % of the picture is space and its brightness is spread ${r.well.spread.toFixed(0)}`);
       assert.equal(r.wall.sky, null, `${q}: no sky is drawn for a wall`);
+      assert.deepEqual([r.well.outside, r.wall.outside], [true, false], `${q}: the Ring is drawn when a well is in the picture, and not for a wall`);
       assert.equal(r.floor.sky, null, `${q}: nor for the floor by the hatch`);
       assert.ok(r.floor.dark < 0.02 && r.floor.spread < r.well.spread / 2, `${q}: the floor by the hatch: ${(100 * r.floor.dark).toFixed(0)} % dark, spread ${r.floor.spread.toFixed(0)} (through the glass ${r.well.spread.toFixed(0)})`);
       console.log(`${q}: through the glass ${(100 * r.well.dark).toFixed(0)} % space, spread ${r.well.spread.toFixed(0)}; the floor ${(100 * r.floor.dark).toFixed(0)} %, ${r.floor.spread.toFixed(0)}`);
       assert.ok(Math.abs(r.exposure - 1.4) < 1e-6, `${q}: the hall's exposure is its own, ${r.exposure}`);
       assert.equal(r.people, q === 'q=low' ? 5 : 18, `${q}: people in the hall`);
+      assert.deepEqual([r.port.docked, r.portDocked.docked, r.portAfter], [false, true, false], `${q}: the port's board says what the core says is at the port`);
+      assert.ok(r.port.craft < 50 && r.portDocked.craft > 3000, `${q}: the craft's nose is drawn in the port when it is there, and not when it is not (${r.port.craft}, ${r.portDocked.craft} pale dots)`);
       assert.equal(r.rails, q !== 'q=low', `${q}: the rails and their posts are left out at the lowest tier, and nowhere else`);
       await p.close();
     }

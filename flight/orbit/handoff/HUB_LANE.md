@@ -56,6 +56,34 @@ along; the spokes, 70 m square, on the middle plane.
   and somebody points. Moving the hatch to the far wall, beside the belt, would do it truly: that is `walk.cpp`'s
   `OC_WALK_LOBBY_C0_M` and the hatch's place, with its tests, for whoever has the core.
 
+- **The craft at the port is a drawing on a board**, not a window and not a camera. A window cannot be: the port is
+  350 m of hub away. A camera's picture would be a second view of the whole Ring and the craft drawn into a target, with the
+  craft's shaders made for another scene: a frame's worth of work and shaders that somebody would wait for. The board is
+  a canvas drawn when `dock.docked` changes.
+- **The wells' lining is polished** and mirrors the outside by arithmetic (`hallOutside`), plain at low.
+- **Nothing outside is drawn without a well in the picture** (`hallSky`), which the roofed world needed (its lobby drew
+  nothing outside before) and the open one gains by.
+
+## What the hall wants of `ring.js` (another lane's file): the twelve mouths, seen from outside
+
+The hub's barrel is `cylinder({ r: RING.hub, y0: -HUB_PORT_M, y1: HUB_PORT_M })` with `paintHubOpen`'s skin, which tiles
+8 times round and 4 along: twelve mouths do not fit a tile, so they are shapes, not paint. Wanted, in the Ring's frame
+(y the axis, spoke k at 60 k degrees, as `ring.js` has it):
+
+- **Where**: twelve, at 15 + 30 j degrees round the axis (j = 0 to 11: a quarter and three quarters of the way from each
+  spoke to the next), each 12.99 degrees to either side of its middle (0.2267 rad: 72.5 m of the barrel's 160 m radius),
+  and from y = +60 to y = +94 m along the axis (the side the radiators are on; the collar ends at 60, the first hoop is
+  at 100). `HALL`, `WELLS`, `WELL_HALF` in `walk-hub-plan.js` are these numbers; `wellAt(th, c, blur, 1)` is the mouth.
+- **How deep**: 10 m, narrowing to the glass at 150 m from the axis: 10.70 degrees to either side (56 m of arc at 150 m),
+  y = 62 to 88.
+- **What is seen in it from outside**: a dark polished lining (linear 0.085, 0.09, 0.10); at its bottom glass in a frame of
+  panes (7 round by 3 along, 8 m by 8.7: bars 0.22 m), lit from inside by the hall's
+  lamps, warm and low (about 0.33, 0.27, 0.20 linear, steady, day and night); a line of small amber lamps under the lip
+  all round (1, 0.72, 0.4); in the mouth a heavier frame, three bars across and one along, 0.6 m.
+- **Cheapest that would read from the craft on its way in**: twelve quads a hand above the barrel, a dark frame round a
+  grid of warm panes, with the barrel's own light on the frame. From 300 m off the port they are behind the hub's face;
+  they are seen from the land, from a lift, and flying along the axis on the far side.
+
 ## The files
 
 | file | is |

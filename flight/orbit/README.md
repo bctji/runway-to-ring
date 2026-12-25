@@ -1175,7 +1175,9 @@ the land 4,850 m below, the land turning with one, a radiator's edge on the othe
 stars past it. The hub turns with the wheel, so each well looks at one country for good, and the hall says which: its
 colour on the floor beside the well, its name on the wall over it. The belt lies where the hub leaves the view free: past
 the collar (which reaches 60 m along the axis), short of the first hoop, each well between a spoke's line and the radiator
-midway to the next; through the shell a well widens to its mouth, so that one sees out of it from beside it too.
+midway to the next; through the shell a well widens to its mouth, so that one sees out of it from beside it too. Even so, 10 m of
+shell is as much lining as glass to whoever stands beside a well and not on it: the lining is polished plate, and mirrors
+the Earth where it stands and the band of the land, lit where the Sun is on it (worked out for each plate, not drawn twice).
 
 The Sun comes in through the wells and nowhere else. A place in the hall is in the Sun if the line from it to the Sun
 leaves through a well's glass and its mouth and then clears the Ring (`hallSun`, and the same arithmetic in the shader):
@@ -1204,7 +1206,8 @@ glass, and the words on coming aboard say so.
 
 The sky (the flight's far scene) is drawn only in boxes round the wells that are in the picture, wells that lie apart
 getting a box each; looking at a wall, none of it is drawn. The Ring itself was drawn behind the hall's walls before there
-were wells (the walk borrows the open Ring whole): what the wells cost is the sky. At the lowest tier the rails and their
+were wells (the walk borrows the open Ring whole): what the wells cost is the sky; and now, looking at a wall, the Ring
+is not drawn either. At the lowest tier the rails and their
 posts are left out.
 
 Timed in SwiftShader (software, so relative only), a 1280 × 720 frame from five standpoints (`tools/walk_shots.mjs --set
@@ -1227,7 +1230,18 @@ at each quarter. So: out of the hub with the Earth through the door and the hub'
 one; the land coming up through the floor; the walls' town and its terraces through the door as the weight comes to its
 mark. `, .` run the time faster, as before.
 
-Not in the hall: the way from the port to the hatch (350 m of the hub's inside), so the craft cannot be seen from it;
+**What one flew** is 350 m back along the axis, at the port, and cannot be seen from the hall. Beside the hatch a board
+shows it: the port's cone from the side with the craft's nose in it and its probe home, or the cone empty, as the core
+says (`dock.docked`); drawn again when that changes. It is a drawing and says so by being one; a camera's picture of the
+port would want a second view of the Ring drawn for it.
+
+In the roofed Ring the hall is the same, over that world's own land. There the lobby drew nothing outside itself before,
+so the hall costs more than in the open one: by the hatch, along the belt, down a well, up at the far wall and at a sunlit
+well, 0.21, 0.20, 0.18, 0.21, 0.20 s before and 0.44, 0.38, 0.58, 0.42, 0.66 s now at high; along the belt and down a well
+0.07 and 0.07 s before, 0.20 and 0.26 s at low. In either world, when no well is in the picture nothing outside the hall
+is drawn at all.
+
+Not in the hall: the way from the port to the hatch (350 m of the hub's inside), so the craft itself cannot be seen from it;
 anything solid but the lifts' housings (one walks through the desk); the wells' mouths in the hub as it is drawn from
 outside, where the barrel still has its painted belt of windows; shadows of the hall's own things in the Sun's patches.
 
