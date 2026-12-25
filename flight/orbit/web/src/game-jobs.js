@@ -132,7 +132,7 @@ export function gotWords(q, got, ret = null) {
     case 'bank': case 'chain': return got > 0 ? points(got) : '';
     case 'dock': return got > 0 ? `${got.toFixed(2)} m/s` : '';
     case 'land': return got === 0 ? '' : got < 0 ? `${points(-got)} m short of it` : `${Math.round(got)} m down it`;
-    case 'pad': return got > 0 ? `${got.toFixed(1)} m off its middle` : '';
+    case 'pad': return got > 0 ? `${got.toFixed(1)} m off` : '';
     case 'time': return clock(got);
     case 'load': return `${got.toFixed(1)} g`;
     case 'hold': return got > 0 ? `${got.toFixed(0)} s` : '';

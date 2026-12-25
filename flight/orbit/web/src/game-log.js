@@ -50,7 +50,10 @@ const CSS = `
   #ghost-gap b { display: block; font: 300 clamp(26px, 3vw, 40px)/1.05 var(--sans); letter-spacing: 0; text-transform: none; font-variant-numeric: tabular-nums; color: #fff; }
   #ghost-gap.ahead b { color: #9df0a6; } #ghost-gap.behind b { color: var(--target); } body.naming #ghost-gap, body.ended #ghost-gap { display: none !important; }
   #ghost-mark i { border-style: dashed; }
-  body.naming #autoland-panel { opacity: 0; } body.approach #radio { bottom: 214px; }
+  body.naming #autoland-panel { opacity: 0; }
+  @media (pointer: fine) { body.approach #radio { bottom: 214px; } }
+  @media (pointer: coarse) { #ghost-gap { top: calc(var(--edge-t, 10px) + 132px); } #ghost-gap b { font-size: 23px; } }
+  @media (pointer: coarse) and (max-height: 520px) { body.naming #top { opacity: 0; } #job p.how { display: none; } }
   body.naming #readouts { opacity: 0; } body.naming #say { visibility: hidden; } body.job-here #target { display: none !important; }
   #ending { position: fixed; inset: 0; z-index: 6; display: none; pointer-events: auto; color: #fff; }
   #ending.shown { display: block; }

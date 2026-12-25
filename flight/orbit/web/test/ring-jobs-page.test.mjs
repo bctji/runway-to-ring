@@ -10,15 +10,15 @@ import { fileURLToPath } from 'node:url';
 import { keyOf } from '../src/game-ghost.js';
 
 const page = new URL('../../build-web/index.html', import.meta.url), require = createRequire(import.meta.url);
-let chromium = null;
-try { ({ chromium } = require('playwright')); } catch { /* not installed here */ }
+let chromium = null, devices = {};
+try { ({ chromium, devices } = require('playwright')); } catch { /* not installed here */ }
 const skip = !existsSync(fileURLToPath(page)) ? 'no built page: run tools/build.mjs' : !chromium ? 'Playwright is not installed' : false;
 const ARGS = ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'];
 const PILOTS = readFileSync(new URL('./player.mjs', import.meta.url), 'utf8').replace(/^export /gm, '');
 
 // A page whose clock is the test's: run(s) is so many seconds of it, never drawn.
-async function open(browser, query) {
-  const c = await browser.newContext({ viewport: { width: 1366, height: 641 } }), p = await c.newPage(), errors = [];
+async function open(browser, query, device = null) {
+  const c = await browser.newContext(device ? { ...devices[device], deviceScaleFactor: 1 } : { viewport: { width: 1366, height: 641 } }), p = await c.newPage(), errors = [];
   p.on('pageerror', (e) => errors.push(e.message));
   await p.addInitScript(() => {
     let now = 0, id = 0;
@@ -113,8 +113,45 @@ test('Night Shift on the page: the Ring in the Earth\'s shadow, the floods out, 
     assert.equal(await see(() => window.orbitSketch.core.nerve.on), 1, 'a landing in the dark, and nerve asked for about the Ring');
     assert.ok(await ended(160), 'not down');
     assert.match(await text('#ending h2'), /^Done well, in 1:3\d$/);
-    assert.match(await text('#ending ul'), /Down on a pad, in the dark\s+0\.\d m off its middle\s+✓\s+On pad 2's cross, within three metres/);
+    assert.match(await text('#ending ul'), /Down on a pad, in the dark\s+0\.\d m off\s+✓\s+On pad 2's cross, within three metres/);
     assert.ok((await floods())[1] > 0.8, `down, and the floods at ${await floods()}`);
     assert.deepEqual(errors, []);
+  } finally { await browser.close(); }
+});
+
+test('both on a phone, on its side and upright: the name clear of the line, the line for thumbs, how far ahead clear of the numbers, the ending on the screen', { skip, timeout: 900000 }, async () => {
+  const browser = await chromium.launch({ args: ARGS });
+  try {
+    // two boxes of the page, and whether they lie on each other
+    const apart = (see, a, b) => see(([x, y]) => { const r = (q) => document.querySelector(q).getBoundingClientRect(), A = r(x), B = r(y); return A.width === 0 || B.width === 0 || A.right <= B.left || B.right <= A.left || A.bottom <= B.top || B.bottom <= A.top; }, [a, b]);
+    const past = (see, q) => see((sel) => [...document.querySelectorAll(`${sel} *`)].filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && (r.left < -0.5 || r.right > innerWidth + 0.5 || r.bottom > innerHeight + 0.5); }).map((e) => `${e.tagName} ${e.className}`), q);
+    for (const device of ['iPhone 13 landscape', 'iPhone 13']) {
+      const { p, errors, run, seat, ended, text, see } = await open(browser, '?q=low', device);
+      await see(() => window.orbitSketch.command('job-once-round'));
+      await run(1.5);
+      await new Promise((r) => setTimeout(r, 900));   // the line goes by the browser's own clock
+      const named = await see(() => ({ top: getComputedStyle(document.getElementById('top')).opacity, short: innerHeight <= 520, card: document.getElementById('job').classList.contains('shown') }));
+      assert.ok(named.card && (!named.short || named.top === '0'), `${device}: ${JSON.stringify(named)}`);
+      await seat('floorHand(o.core.deck, o.core.ringAir, h, m, { high: 35, speed: window.lapSpeed || 400, fine: true });');
+      await run(8);
+      assert.match(await text('#statusline'), /^Once round, against the spin: THR is power, and keep it low · \d\d\.\d km to go$/, device);
+      assert.ok(await ended(140), `${device}: the lap is not over`);
+      await run(0.5);
+      assert.deepEqual(await past(see, '#ending'), [], `${device}: the ending past the screen's edge`);
+      await see(() => { window.lapSpeed = 370; window.orbitSketch.command('reset'); });
+      await run(25);
+      assert.match(await text('#ghost-gap'), /^\d+\.\d s (ahead|behind)\s+YOUR BEST LAP$/i, device);
+      assert.ok(await apart(see, '#ghost-gap', '#readouts') && await apart(see, '#ghost-gap', '#top'), `${device}: how far ahead lies on the numbers or the line`);
+      await see(() => window.orbitSketch.command('job-night-shift'));
+      await seat('holdHand(o.core.deck, h);');
+      await run(10);
+      assert.match(await text('#statusline'), /^Down on a pad: stick forward to keep going, THR down sinks$/, device);
+      assert.ok(await ended(160), `${device}: not down`);
+      await run(0.5);
+      assert.deepEqual(await past(see, '#ending'), [], `${device}: the ending past the screen's edge`);
+      assert.match(await text('#ending h2'), /^Done( well| beautifully)?, in 1:\d\d$/, device);
+      assert.deepEqual(errors, [], device);
+      await p.context().close();
+    }
   } finally { await browser.close(); }
 });
