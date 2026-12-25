@@ -650,6 +650,7 @@ void Desk::notice(const Snapshot& was) {
     if (s.dock[OC_DOCK_C_T] != was.dock[OC_DOCK_C_T] && s.dock[OC_DOCK_C_T] > 0) say(contactText(s));
     if (s.out[OC_CRASHED] > 0 && !(was.out[OC_CRASHED] > 0)) say(crashText(s));
     if (s.deck[OC_DECK_TD_T] != was.deck[OC_DECK_TD_T] && s.deck[OC_DECK_TD_T] > 0 && whole(s.deck[OC_DECK_TD_VERDICT]) != OC_DECK_V_CRASHED) say(touchdownText(s));
+    if (s.ret[OC_RET_TD_T] != was.ret[OC_RET_TD_T] && s.ret[OC_RET_TD_T] > 0 && who == OC_AUTO_OFF && !landingText(s).empty()) say(landingText(s));
     if (before == OC_AUTO_TAKEOFF && who == OC_AUTO_APPROACH) say("At the hold point: the approach's crew holds the craft there. R flies home");
     if (phase != whole(was.deck[OC_DECK_PHASE])) {
         if (phase == OC_DECK_PH_LIFT && who == OC_AUTO_TAKEOFF) say("Lifting off: the drive straight down, the brakes off");
