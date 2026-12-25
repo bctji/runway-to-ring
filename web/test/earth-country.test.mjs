@@ -86,6 +86,21 @@ test('the world\'s lamps are where its people are, off the sea, more of them whe
   for (let i = 0; i < w.count; i += 97) assert.ok(Math.abs(Math.hypot(w.dir[i * 3], w.dir[i * 3 + 1], w.dir[i * 3 + 2]) - 1) < 1e-5);
 });
 
+test('of the world\'s lamps, those are sent that the horizon reaches: every one, and few beside', { skip: why }, () => {
+  const w = L.worldLights(placesOf(), 0.2), place = (lat, lon) => [Math.cos(lat * Math.PI / 180) * Math.cos(lon * Math.PI / 180), Math.cos(lat * Math.PI / 180) * Math.sin(lon * Math.PI / 180), Math.sin(lat * Math.PI / 180)];
+  assert.equal(w.from[w.from.length - 1], w.count, 'every lamp is in a cell');
+  const into = new Uint32Array(w.count);
+  let inReach = 0, sent = 0;
+  for (const alt of [100, 30000, 400000, 3e7]) for (const [lat, lon] of [[LAT, LON], [51.5, -0.1], [35, 179.9], [-37.8, 145], [68, 33], [89.5, 10]]) {
+    const up = place(lat, lon), reach = Math.acos(6371000 / (6371000 + alt)), got = L.lampsInSight(w.from, up, reach, into), there = new Uint8Array(w.count);
+    for (let k = 0; k < got; k++) { assert.ok(!there[into[k]], 'none twice'); there[into[k]] = 1; }
+    for (let i = 0; i < w.count; i++) if (w.dir[3 * i] * up[0] + w.dir[3 * i + 1] * up[1] + w.dir[3 * i + 2] * up[2] >= Math.cos(reach)) { inReach++; assert.ok(there[i], `the lamp ${i} from ${alt} m over ${lat}, ${lon}`); }
+    sent += got;
+    if (alt === 30000 && lat === LAT) assert.ok(got < 0.06 * w.count, `${got} of ${w.count} from 30 km over the field`);
+  }
+  assert.ok(sent < 1.5 * inReach, `${sent} sent for ${inReach}`);
+});
+
 test('the downtowns stand where they are, their tallest in the middle', { skip: why }, () => {
   for (const d of L.DOWNTOWNS) {
     const t = L.towers({ ...d, lat0: LAT, lon0: LON }), [x, y] = at(d.lat, d.lon);

@@ -21,7 +21,7 @@ const seaAt = (lat, lon) => {
 
 /**
  * The world's lights: { count, dir (3 a light, Earth-fixed unit vectors), light (2 a light: how bright, and its tint, 0
- * sodium's orange to 1 white) }. places: land.js's placesOf(); share: how many of them, 1 all.
+ * sodium's orange to 1 white), from (where each cell of the globe's begin) }. places: land.js's placesOf(); share: how many of them, 1 all.
  */
 export function worldLights(places, share = 1, seed = 1974) {
   const r = rand3(seed), dir = [], light = [];
@@ -77,7 +77,44 @@ export function worldLights(places, share = 1, seed = 1974) {
       put(la, lo, (0.2 + 0.8 * heart) * (0.35 + 1.1 * r(i, k, 25) ** 2) * Math.min(1.35, 0.5 + p.pop ** 0.25 / 48), Math.min(1, Math.max(0, own * 0.75 + 0.35 * (r(i, k, 26) - 0.3) + 0.25 * heart)));
     }
   });
-  return { count: light.length / 2, dir: Float32Array.from(dir), light: Float32Array.from(light) };
+  return inCells(dir, light);
+}
+
+// The globe in cells of CELL degrees, row upon row from the south pole: the world's lamps lie in the order of their cells, and `from` says
+// where each cell's begin, so that whoever draws them sends those the horizon reaches and no others (lampsInSight).
+const CELL = 3, ROWS = 180 / CELL, ROUND = 360 / CELL;
+function inCells(dir, light) {
+  const n = light.length / 2, cell = new Uint16Array(n), from = new Uint32Array(ROWS * ROUND + 1), to = new Float32Array(3 * n), lit = new Float32Array(2 * n);
+  for (let i = 0; i < n; i++) {
+    const row = Math.min(ROWS - 1, Math.floor((Math.asin(Math.max(-1, Math.min(1, dir[3 * i + 2]))) / D + 90) / CELL)), round = Math.min(ROUND - 1, Math.floor((Math.atan2(dir[3 * i + 1], dir[3 * i]) / D + 180) / CELL));
+    from[(cell[i] = row * ROUND + round) + 1]++;
+  }
+  for (let c = 0; c < ROWS * ROUND; c++) from[c + 1] += from[c];
+  const next = from.slice();
+  for (let i = 0; i < n; i++) {
+    const at = next[cell[i]]++;
+    for (let k = 0; k < 3; k++) to[3 * at + k] = dir[3 * i + k];
+    for (let k = 0; k < 2; k++) lit[2 * at + k] = light[2 * i + k];
+  }
+  return { count: n, dir: to, light: lit, from };
+}
+
+/**
+ * The world's lamps that stand no further round the globe than `reach` radians from the place `up` (an Earth-fixed unit vector), and some
+ * beside them: whole cells. Their numbers go into `into`, which has room for every lamp; how many they are.
+ */
+export function lampsInSight(from, up, reach, into) {
+  const least = Math.cos(Math.min(Math.PI, reach + CELL * D * 0.72));   // a cell's corner is 0.71 of its side from its middle, at most
+  let count = 0;
+  for (let row = 0; row < ROWS; row++) {
+    const la = ((row + 0.5) * CELL - 90) * D, high = up[2] * Math.sin(la), wide = Math.cos(la);
+    for (let round = 0; round < ROUND; round++) {
+      const c = row * ROUND + round, n = from[c + 1] - from[c], lo = ((round + 0.5) * CELL - 180) * D;
+      if (!n || high + wide * (up[0] * Math.cos(lo) + up[1] * Math.sin(lo)) < least) continue;
+      for (let i = from[c]; i < from[c + 1]; i++) into[count++] = i;
+    }
+  }
+  return count;
 }
 
 // Which of a square of cells the towns' outlines cover: side cells a side, half metres from the middle to an edge.
