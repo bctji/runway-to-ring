@@ -48,6 +48,10 @@ export function stoneShape(i, fine = 4) {
 /** How the i-th has turned by a time of the flight, s: { axis, angle }, angle in rad. */
 export const turned = (i, t) => ({ axis: unit([seeded(i, 101) - 0.5, seeded(i, 102) - 0.5, seeded(i, 103) - 0.5]), angle: (0.05 + 0.09 * seeded(i, 104)) * t });
 
+// How wide the mark's ring is, px (game-mark.js): round a thing so many metres in radius, at so many px a metre there, with six px of room; never under the eighteen a
+// bare place has, nor over most of the picture. So a stone that is near enough to see has the ring round it, and not over it.
+export const ringOf = (around, pxPerM, high) => Math.max(18, Math.min(0.6 * high, Math.round(2 * around * pxPerM + 12)));
+
 // ---- what is said of the next one ------------------------------------------------------------------------------------------
 
 // s to turn the craft about; m from the bells to the stone's skin as the craft stops, and s more of the way in at the speed it comes; and s that a hand is late by, which every call to press comes early by: at twenty metres
