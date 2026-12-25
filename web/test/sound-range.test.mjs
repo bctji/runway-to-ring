@@ -8,6 +8,8 @@ import { START } from '../src/core.js';
 import { SCENE } from '../src/scenes-cards.js';
 import { mix, newInputs, newMix } from '../src/sound-mix.js';
 import { Mountains, OPEN, RANGE_AT, Range, newValley } from '../src/sound-range.js';
+import { Conductor } from '../src/score-play.js';
+import { fakeAudio } from './fake-audio.mjs';
 import { viewMatrix } from './sound-camera.mjs';
 import { openLab, whyNot } from './sound-lab.mjs';
 import { skip, stand } from './sound-stand.mjs';
@@ -34,10 +36,11 @@ test('its place and its size are orbit_range.h\'s; and the core is not asked to 
   assert.deepEqual(RANGE_AT, { lat: number('OC_RANGE_LAT'), lon: number('OC_RANGE_LON'), half: number('OC_RANGE_OUT_M') });
   const L = await stand({ view: 'chase' }), m = L.core.m; let asked = 0;
   for (const f of ['_oc_range_way_out', '_oc_range_way_out_len', '_oc_range_height']) { const was = m[f]; m[f] = (...a) => { asked++; return was(...a); }; }
-  L.fly(0.5); assert.equal(asked, 0, 'on the runway');
+  const { ac } = fakeAudio(), music = new Conductor({ ac, over: ac.createGain() });
+  L.fly(0.5); music.frame(L.ctx, false, true); assert.equal(asked, 0, 'on the runway, by the sound or by the music');
   assert.equal(m._oc_scene(RANGE_SCENE), 1); L.core.read(); const s = L.core.s, far = Math.hypot(...new Mountains(START).middle.map((v, k) => v - [s.siteE, s.siteN, s.siteU][k]));
   assert.ok(far > 5000 && far < 40000, `the core's own start among them is ${far.toFixed(0)} m from their middle`);
-  L.fly(0.5); assert.ok(asked > 30, `in the valley's mouth ${asked} times`);
+  L.fly(0.5); assert.ok(asked > 30, `in the valley's mouth ${asked} times`); music.frame(L.ctx, false, true); assert.ok(music.nearing.at.pass.every(Number.isFinite), 'and the music knows where the pass is');
 });
 
 test('in the gorge there is rock to either side, just where the core has it, found within half a second and kept hold of in flight; on the hand it is on, whichever way one looks', { skip }, async () => {
