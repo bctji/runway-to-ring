@@ -96,3 +96,26 @@ test('houses and sheds stand round a low eye all the way to Dallas and past it, 
   assert.ok(sheds > 20, `${sheds} sheds in the tracts of works near Dallas`);
   assert.equal(st.tract(0, 4).sheds.n, 0, 'and none twice within the belt');
 });
+
+// The box's shader turns a thing by `turn` (BOX_VERTEX): its long side then runs (cos, -sin) east and north, and its front looks
+// (-sin, -cos). The painter's lots run (cos th, -sin th) along their street. Houses were turned by -th, askew to their own streets
+// by twice the tract's turn (up to 54 degrees).
+test('a house is square to its street and fronts it; its drive runs from the front to the kerb, its fence along the back', { skip: why }, () => {
+  const soft = S.smaller(blocks, 16), turned = of('homes').filter((t) => t.a > 0.8);
+  assert.ok(turned.length > 3, `${turned.length} tracts whose streets are turned`);
+  let n = 0, cars = 0, fences = 0;
+  for (const t of turned.slice(0, 4)) for (const b of S.homesOf(place, t, soft)) {
+    const th = (t.a - 0.72) * 1.7, along = [Math.cos(b.turn), -Math.sin(b.turn)], front = [-Math.sin(b.turn), -Math.cos(b.turn)], street = [Math.sin(th) * b.face, Math.cos(th) * b.face];
+    assert.ok(Math.abs(along[0] * Math.cos(th) - along[1] * Math.sin(th)) > 0.9999, 'its long side runs along the street');
+    assert.ok(front[0] * street[0] + front[1] * street[1] > 0.9999, 'its front looks to the street');
+    const yard = S.yardOf(b), drive = yard.find((y) => y.code === 3), toDrive = [drive.x - b.x, drive.y - b.y];
+    const out = toDrive[0] * street[0] + toDrive[1] * street[1];
+    assert.ok(out > b.d && out + drive.d < 14.6 && out - drive.d > b.d - 0.01, `the drive lies ${out.toFixed(1)} m out from the house's middle, between its wall and the kerb`);
+    for (const y of yard) {
+      if (y.code === 1) { cars++; assert.ok(Math.hypot(y.x - drive.x, y.y - drive.y) <= drive.d && y.h < 1.6, 'a car stands on the drive'); }
+      if (y.code === 2) { fences++; assert.ok(Math.abs((y.x - b.x) * street[0] + (y.y - b.y) * street[1] + 16.4) < 0.01, 'the fence is behind the house'); }
+    }
+    n++;
+  }
+  assert.ok(n > 800 && cars > 0.5 * n && cars < 0.75 * n && fences > 0.6 * n, `${n} houses, ${cars} cars, ${fences} fences`);
+});

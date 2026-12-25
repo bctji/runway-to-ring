@@ -40,6 +40,15 @@ points it at another page, which is how a number from before is had.
    houses and trees are kept in sixteen plots and only the plots the circle reaches go (`near()`, `PLOTS`); the picture is the same
    to the pixel count (`town-far`: 35,401 pixels of houses at 3 km, 35,443 before).
 
+9. **Houses in a tract whose streets are turned stood askew to them, by twice the turn (up to 54 degrees):** the layout gave the
+   box's shader `-th`, and that shader turns the other way. `turn: th`, and half a turn more for the row across the street, so that
+   every front (door, garage) looks to its street.
+10. **Trees were balls:** five spheres over the whole card. A trunk now, nine billows in a crown broader below than above, leaf
+    clumps that break its outline close to, dark hollows; five billows from far. No dearer (`--deep`: 11 ms at medium at 3 km, 10 before).
+11. **What makes a street:** by each house within 420 m of the eye (`YARDS`, `yardOf`) a drive, on six in ten a car, on seven in ten
+    a fence along the back: boxes in the houses' own shader (`vCode`). 7 ms a frame at medium and at high.
+    Still poor: a car is a box with a band of glass; the drive is not always at the garage's end; the lawn is the ground's blur.
+
 ## Cost
 
 `tools/speed.mjs` has the start point `streets`. In software `--time` swings by a seventh from run to run here; `--deep` is firmer.

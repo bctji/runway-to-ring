@@ -129,8 +129,26 @@ export function homesOf(place, tract, soft) {
     }
     if (x < x0 + 8 || x > x0 + HALF - 8 || y < y0 + 8 || y > y0 + HALF - 8 || !clearOfMiles(x, y, 24) || taken(x, y, 14)) continue;
     last = w;
-    out.push({ x, y, w: 5.6 + 1.6 * r, d: 5.4 + 2 * k, h: rnd(lot, id, 19) < 0.7 ? 3.1 : 5.8, turn: -th, tone: r < 0.4 ? [0.13, 0.115, 0.1] : r < 0.75 ? [0.19, 0.165, 0.135] : [0.085, 0.08, 0.078], seed: k });
+    out.push({ x, y, w: 5.6 + 1.6 * r, d: 5.4 + 2 * k, h: rnd(lot, id, 19) < 0.7 ? 3.1 : 5.8, turn: th + (side ? Math.PI : 0), th, face: side ? 1 : -1, tone: r < 0.4 ? [0.13, 0.115, 0.1] : r < 0.75 ? [0.19, 0.165, 0.135] : [0.085, 0.08, 0.078], seed: k });
   }
+  return out;
+}
+
+/**
+ * What makes a street of a row of houses, for those close enough to the eye to show it: a drive from the garage to the kerb, on
+ * most a car standing on it, and a fence along the back of the lot. Boxes as shedsOf gives them, with `code`: 1 a car, 2 a
+ * fence, 3 a drive. The lot's own ways: u along the street, v toward it.
+ */
+export function yardOf(house) {
+  const c = Math.cos(house.th), s = Math.sin(house.th), f = house.face, out = [], k = house.seed;
+  const at = (du, dv) => ({ x: house.x + c * du + s * dv, y: house.y - s * du + c * dv });
+  const g = (k * 7.31) % 1 < 0.5 ? 1 : -1, run = Math.max(2, (14.2 - house.d) / 2);   // the garage's end of the house; half the way from wall to kerb
+  out.push({ ...at(g * (house.w - 2.4), f * (house.d + run)), w: 1.7, d: run, h: 0.07, turn: house.turn, tone: [0.36, 0.35, 0.325], code: 3 });
+  if ((k * 13.7) % 1 < 0.62) {
+    const paint = [[0.42, 0.42, 0.43], [0.05, 0.05, 0.06], [0.26, 0.28, 0.31], [0.30, 0.05, 0.04], [0.06, 0.11, 0.25], [0.55, 0.53, 0.48]][Math.floor(((k * 29.3) % 1) * 6)];
+    out.push({ ...at(g * (house.w - 2.4), f * (house.d + 1.2 + 2.3 + ((k * 3.1) % 1) * Math.max(0, 2 * run - 6))), w: 0.92, d: 2.25, h: 1.3, turn: house.turn, tone: paint, code: 1 });
+  }
+  if ((k * 17.9) % 1 < 0.72) out.push({ ...at(0, -f * 16.4), w: 9.9, d: 0.07, h: 1.75, turn: house.turn, tone: (k * 5.3) % 1 < 0.6 ? [0.27, 0.215, 0.15] : [0.40, 0.39, 0.36], code: 2 });
   return out;
 }
 
@@ -196,24 +214,29 @@ const BOX_VERTEX = /* glsl */ `
   varying vec3 vTone;
   varying vec2 vWall;          // m along the face and up it
   varying vec3 vFace;          // half the face's length, m; how high its eaves; which face: 1 the front, 2 the back, 0 an end, under nought the roof
+  flat varying float vCode;    // nought a building; 1 a car, 2 a fence, 3 a drive
+  flat varying vec2 vOwn;      // the building's own two numbers, the same to the last bit over all of it: what is drawn by chance from them does not flicker
   void main() {
     float round_ = distance(stand.xy, uEyeAt.xy), keep = uKeep * (1.0 - smoothstep(0.8, 1.0, round_ / uEyeAt.z));
-    float ridge = position.y > 0.75 ? 1.0 : 0.0, eaves = box.z * keep, up = position.y <= 0.0 ? 0.0 : eaves + ridge * box.w * keep;
+    float pitch = max(box.w, 0.0), ridge = position.y > 0.75 ? 1.0 : 0.0, eaves = box.z * keep, up = position.y <= 0.0 ? 0.0 : eaves + ridge * pitch * keep;
     vec3 s = vec3(position.x * box.x, up, position.z * box.y);
     // a pitched roof comes out past its walls by half a metre, and down by what its slope makes of that
-    if (normal.y > 0.1 && box.w > 0.0) { s.x += sign(position.x) * 0.45; if (ridge < 0.5) { s.z += sign(position.z) * 0.5; s.y -= 0.5 * box.w / box.y * keep; } }
+    if (normal.y > 0.1 && pitch > 0.0) { s.x += sign(position.x) * 0.45; if (ridge < 0.5) { s.z += sign(position.z) * 0.5; s.y -= 0.5 * pitch / box.y * keep; } }
     vec2 q = vec2(s.x * stand.z - s.z * stand.w, s.x * stand.w + s.z * stand.z);
     vec3 at = vec3(stand.x + q.x, s.y - dot(stand.xy, stand.xy) / (2.0 * ${RE.toFixed(1)}), -(stand.y - q.y));
     vec3 n = normal;
-    if (normal.y > 0.1) n = normalize(vec3(0.0, box.y, sign(normal.z) * box.w));   // the two slopes of a roof, or a flat one
+    if (normal.y > 0.1) n = normalize(vec3(0.0, box.y, sign(normal.z) * pitch));   // the two slopes of a roof, or a flat one
     vNormal = vec3(n.x * stand.z - n.z * stand.w, n.y, n.x * stand.w + n.z * stand.z);
     vec4 w = modelMatrix * vec4(at, 1.0);
     vWorld = w.xyz;
     vTone = tone;
     vWall = vec2(abs(normal.x) > 0.5 ? s.z : s.x, normal.y > 0.1 ? -1.0 : s.y);
     vFace = vec3(abs(normal.x) > 0.5 ? box.y : box.x, box.z, normal.y > 0.1 ? -1.0 : abs(normal.x) > 0.5 ? 0.0 : normal.z > 0.0 ? 1.0 : 2.0);
-    if (normal.y > 0.1) vWall = vec2(s.x, abs(s.z) * sqrt(1.0 + box.w * box.w / (box.y * box.y)));   // along the ridge, and down the slope from it
+    if (normal.y > 0.1) vWall = vec2(s.x, abs(s.z) * sqrt(1.0 + pitch * pitch / (box.y * box.y)));   // along the ridge, and down the slope from it
     vFace.x = box.w > 0.0 ? vFace.x : -vFace.x;   // a shed's wall, under nought
+    vCode = -min(box.w, 0.0);
+    vOwn.x = fract(tone.r * 977.0 + tone.g * 311.0);
+    vOwn.y = fract(vOwn.x * 37.0 + box.z * 0.37 + box.x * 1.3 + box.y * 0.7);
     gl_Position = keep > 0.004 ? projectionMatrix * viewMatrix * w : vec4(2.0, 2.0, 2.0, 1.0);
   }
 `;
@@ -229,17 +252,25 @@ const BOX_FRAGMENT = /* glsl */ `
   varying vec3 vTone;
   varying vec2 vWall;
   varying vec3 vFace;
+  flat varying float vCode;
+  flat varying vec2 vOwn;
   // the share of a pixel w wide that lies within half_ of at
   float within(float x, float at, float half_, float w) { return clamp((half_ - abs(x - at)) / max(w, 1e-3) + 0.5, 0.0, 1.0); }
   void main() {
     // A house from the street: brick, siding or stone by the house, each its own shade; windows with their frames in every bay, a
     // door and a garage's in the front, the course it stands on; shingles in rows on the roof. A pixel that holds a whole window has
     // the wall's and the window's tones by their shares, so from a kilometre the same wall is only a little darker for its glass.
-    float kind = fract(vTone.r * 977.0 + vTone.g * 311.0), own = fract(kind * 37.0 + vFace.y * 0.37 + abs(vFace.x) * 1.3), w = max(fwidth(vWall.x), fwidth(vWall.y));
+    float kind = vOwn.x, own = vOwn.y, w = max(fwidth(vWall.x), fwidth(vWall.y));
     // From far, where a pixel is wider than a window, a wall is its own tone a little darkened and a roof its own: nothing else is
     // worked out. (A loop and not an if: drawn in software both sides of an if are worked out at every pixel, earth-ground.js.)
     vec3 tone = vFace.z < 0.0 ? vTone * 1.14 : vFace.x < 0.0 ? vec3(0.30, 0.29, 0.275) : (kind < 0.45 ? vec3(0.235, 0.152, 0.115) : kind < 0.75 ? vec3(0.34, 0.335, 0.31) : vec3(0.285, 0.252, 0.21)) * 0.88;
-    for (int once = 0; once < 1 && w < 1.2; once++) {
+    for (int once = 0; once < 1 && vCode > 0.5; once++) {
+      // what stands in a yard: a car is its paint with a band of dark glass and darker below the sills; a fence boards; a drive concrete
+      tone = vTone;
+      if (vCode < 1.5) tone = vFace.z < 0.0 ? vTone : mix(vTone, vec3(0.03, 0.035, 0.04), max(within(vWall.y, 1.0, 0.17, w) * (1.0 - within(abs(vWall.x), abs(vFace.x), 0.35, w)), within(vWall.y, 0.0, 0.2, w)));
+      else if (vCode < 2.5) tone *= 0.86 + 0.14 * within(fract(vWall.x / 0.16), 0.5, 0.42, w / 0.16) * (1.0 - smoothstep(0.03, 0.1, w));
+    }
+    for (int once = 0; once < 1 && w < 1.2 && vCode < 0.5; once++) {
     vec3 far_ = tone;
     if (vFace.z < 0.0) {
       // the roof: courses of shingles down the slope, close to; a darker cap along the ridge; flat roofs as they were
@@ -254,8 +285,8 @@ const BOX_FRAGMENT = /* glsl */ `
       float half_ = vFace.x, floors = vFace.y > 4.5 ? 2.0 : 1.0, high = vFace.y / floors, bays = max(2.0, floor(half_ * 2.0 / 3.3)), bay = 2.0 * half_ / bays;
       float x = vWall.x + half_, n = floor(x / bay), u = x - (n + 0.5) * bay, level = min(floor(vWall.y / high), floors - 1.0), v = vWall.y - level * high;
       // which bay has the door, and which the garage: in the front only, and on the ground
-      float door = vFace.z == 1.0 && level == 0.0 && n == floor(own * (bays - 1.0)) ? 1.0 : 0.0, garage = vFace.z == 1.0 && level == 0.0 && n == bays - 1.0 && door == 0.0 ? 1.0 : 0.0;
-      float blank = vFace.z == 0.0 ? step(0.45, fract(own * 7.0 + n * 0.37)) : 0.0;   // an end wall has fewer
+      float door = abs(vFace.z - 1.0) < 0.25 && level == 0.0 && n == floor(own * (bays - 1.0)) ? 1.0 : 0.0, garage = abs(vFace.z - 1.0) < 0.25 && level == 0.0 && n == bays - 1.0 && door == 0.0 ? 1.0 : 0.0;
+      float blank = abs(vFace.z) < 0.25 ? step(0.45, fract(own * 7.0 + n * 0.37)) : 0.0;   // an end wall has fewer
       float glass = within(u, 0.0, 0.55, w) * within(v, 1.55, 0.62, w) * (1.0 - door) * (1.0 - garage) * (1.0 - blank) * step(vWall.y, vFace.y);
       float frame = within(u, 0.0, 0.66, w) * within(v, 1.55, 0.73, w) * (1.0 - door) * (1.0 - garage) * (1.0 - blank) * step(vWall.y, vFace.y);
       float bars = max(within(u, 0.0, 0.035, w), within(v, 1.55, 0.035, w)) * (1.0 - smoothstep(0.05, 0.14, w));
@@ -289,7 +320,7 @@ const TREE_VERTEX = /* glsl */ `
   varying vec3 vOver;
   void main() {
     float round_ = distance(tree.xy, uEyeAt.xy), keep = uKeep * (1.0 - smoothstep(0.8, 1.0, round_ / uEyeAt.z));
-    vec4 w = modelMatrix * vec4(tree.x, tree.w * 0.56 * keep - dot(tree.xy, tree.xy) / (2.0 * ${RE.toFixed(1)}), -tree.y, 1.0);
+    vec4 w = modelMatrix * vec4(tree.x, tree.w * 0.5 * keep - dot(tree.xy, tree.xy) / (2.0 * ${RE.toFixed(1)}), -tree.y, 1.0);   // its foot on the ground
     vec3 right = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]), over = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);
     w.xyz += keep * (right * position.x * tree.z * 0.56 + over * position.y * tree.w * 0.5);
     vWorld = w.xyz;
@@ -313,21 +344,37 @@ const TREE_FRAGMENT = /* glsl */ `
   varying vec3 vRight;
   varying vec3 vOver;
   float h(float k) { return fract(sin(vSeed * 91.7 + k * 12.99) * 43758.5453); }
+  float leafy(vec2 c) { return fract(sin(dot(c, vec2(12.9898, 78.233)) + vSeed * 37.0) * 43758.5453); }
   void main() {
-    // a crown of five billows, each a ball that takes the light on its own
-    float best = -1.0;
+    // A tree from the street: a trunk under a crown of billows that is not a ball. The crown is broader below its middle than at its
+    // top, each billow takes the light on its own and the whole crown has a lit side besides; clumps of leaves break its outline and
+    // its shade, close to; the hollows between billows are dark. From far (a pixel a twentieth of the tree and more) it is five billows.
+    float w = fwidth(vAt.x), near_ = 1.0 - smoothstep(0.03, 0.09, w), best = -1.0;
+    vec2 at = vAt + near_ * 0.07 * (vec2(leafy(floor(vAt * 13.0)), leafy(floor(vAt * 13.0) + 7.0)) - 0.5);
     vec3 n = vec3(0.0, 0.0, 1.0);
-    for (int i = 0; i < 5; i++) {
-      float k = float(i), a = 6.2832 * (k * 0.2 + 0.13 * h(k)), far = i == 0 ? 0.0 : 0.42 + 0.12 * h(k + 9.0), r = 0.44 + 0.13 * h(k + 5.0);
-      vec2 q = (vAt - vec2(cos(a), sin(a)) * far) / r;
+    int count = w > 0.05 ? 5 : 9;
+    for (int i = 0; i < count; i++) {
+      float k = float(i), a = 6.2832 * (k * 0.618 + 0.13 * h(k)), far = i == 0 ? 0.0 : 0.30 + 0.24 * h(k + 9.0), r = i == 0 ? 0.46 : 0.24 + 0.14 * h(k + 5.0);
+      vec2 c = vec2(cos(a) * far * 0.92, 0.26 + sin(a) * far * 0.62 - 0.10 * abs(cos(a)));
+      vec2 q = (at - c) / r;
       float z = 1.0 - dot(q, q);
       if (z > 0.0) { float front = sqrt(z) * r + 0.1 * h(k + 3.0); if (front > best) { best = front; n = vec3(q, sqrt(z)); } }
     }
-    if (best < 0.0) discard;
-    vec3 toEye = cross(vRight, vOver), N = normalize(n.x * vRight + n.y * vOver + n.z * toEye);
-    // leaves let light through: a crown's far side from the Sun is never as dark as a wall's
-    vec3 tone = mix(vec3(0.080, 0.092, 0.036), vec3(0.150, 0.105, 0.045), h(21.0) * h(22.0)) * (0.75 + 0.5 * h(23.0));
-    gl_FragColor = vec4(seenIn(tone * lightOn(N, 0.24) / 3.14159265, vWorld), 1.0);
+    vec3 toEye = cross(vRight, vOver), tone;
+    if (best < 0.0) {
+      // the trunk, and a fork into the crown
+      float girth = 0.045 + 0.02 * h(31.0) - 0.012 * vAt.y;
+      if (abs(vAt.x - 0.03 * sin(vAt.y * 4.0 + vSeed * 9.0)) > girth || vAt.y > 0.2) discard;
+      vec3 bark = mix(vec3(0.085, 0.07, 0.055), vec3(0.14, 0.125, 0.105), h(33.0)) * (0.85 + 0.3 * leafy(floor(vAt * vec2(60.0, 9.0))) * near_);
+      gl_FragColor = vec4(seenIn(bark * lightOn(normalize(vRight * (vAt.x / girth) * 0.8 + toEye * 0.6), 0.1) / 3.14159265, vWorld), 1.0);
+    } else {
+      vec3 crown = normalize(vec3(vAt.x, (vAt.y - 0.26) * 1.2, 0.55)), m = normalize(mix(n, crown, 0.4));
+      vec3 N = normalize(m.x * vRight + m.y * vOver + m.z * toEye);
+      // leaves let light through: a crown's far side from the Sun is never as dark as a wall's
+      tone = mix(vec3(0.080, 0.092, 0.036), vec3(0.150, 0.105, 0.045), h(21.0) * h(22.0)) * (0.75 + 0.5 * h(23.0));
+      tone *= (0.62 + 0.38 * smoothstep(0.0, 0.3, best)) * (1.0 + near_ * 0.5 * (leafy(floor(vAt * 26.0) + 3.0) - 0.5));
+      gl_FragColor = vec4(seenIn(tone * lightOn(N, 0.24) / 3.14159265, vWorld), 1.0);
+    }
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
   }
@@ -349,7 +396,7 @@ function boxGeometry() {
 // What stands, as the numbers the card takes: kept by the tract, so that a picture's worth is only laid end to end.
 function boxesOf(all) {
   const n = all.length, box = new Float32Array(4 * n), stand = new Float32Array(4 * n), tone = new Float32Array(3 * n);
-  all.forEach((b, i) => { box.set([b.w, b.d, b.h, b.seed === undefined ? 0 : 1.6 + 1.2 * b.seed], 4 * i); stand.set([b.x, b.y, Math.cos(b.turn), Math.sin(b.turn)], 4 * i); tone.set(b.tone, 3 * i); });
+  all.forEach((b, i) => { box.set([b.w, b.d, b.h, b.code ? -b.code : b.seed === undefined ? 0 : 1.6 + 1.2 * b.seed], 4 * i); stand.set([b.x, b.y, Math.cos(b.turn), Math.sin(b.turn)], 4 * i); tone.set(b.tone, 3 * i); });
   return { n, box, stand, tone };
 }
 function crownsOf(all) {
@@ -370,6 +417,7 @@ function joined(g, parts, sizes) {
 
 const BELT = { reach: 9000, trees: 14000, seen: 22000 };   // m from the start: the sheds and the belt of trees always there; how many; from how far
 const TOWNS_REACH = 70000;   // m from the start: as far as the houses and trees round a low eye go with it (the towns' outlines are known to 80 km)
+const YARDS = 420;            // m round the eye: as far as a drive, a car and a fence stand by each house
 const PLOTS = 4;              // a tract's houses and trees are kept in this many plots a side
 const ROUND = { high: 900, gone: 1500 };     // m: as the eye climbs from one height to the next the houses and trees round it sink away
 
@@ -387,7 +435,8 @@ export class Standing {
     const of = (vertexShader, fragmentShader, own) => new THREE.ShaderMaterial({ vertexShader, fragmentShader, uniforms: { ...uniforms, ...own }, side: THREE.DoubleSide });
     this.belt = { uKeep: { value: 1 }, uEyeAt: { value: new THREE.Vector3(0, 0, 1e9) } };
     this.round = { uKeep: { value: 1 }, uEyeAt: { value: new THREE.Vector3(0, 0, 1) } };
-    this.materials = { sheds: of(BOX_VERTEX, BOX_FRAGMENT, this.belt), belt: of(TREE_VERTEX, TREE_FRAGMENT, this.belt), homes: of(BOX_VERTEX, BOX_FRAGMENT, this.round), trees: of(TREE_VERTEX, TREE_FRAGMENT, this.round) };
+    this.close = { uKeep: { value: 1 }, uEyeAt: { value: new THREE.Vector3(0, 0, 1) } };   // what makes a street of the nearest houses
+    this.materials = { yards: of(BOX_VERTEX, BOX_FRAGMENT, this.close), sheds: of(BOX_VERTEX, BOX_FRAGMENT, this.belt), belt: of(TREE_VERTEX, TREE_FRAGMENT, this.belt), homes: of(BOX_VERTEX, BOX_FRAGMENT, this.round), trees: of(TREE_VERTEX, TREE_FRAGMENT, this.round) };
   }
 
   // parts: lists of what is to stand, each as boxesOf or crownsOf has made numbers of it.
@@ -440,13 +489,14 @@ export class Standing {
       return;
     }
     this.at = at;
-    const homes = [], trees = [], far = [], ex = (I2 + 0.5) * S, ey = (J2 + 0.5) * S, reach = this.homes + 1.42 * S;
+    const homes = [], trees = [], yards = [], far = [], ex = (I2 + 0.5) * S, ey = (J2 + 0.5) * S, reach = this.homes + 1.42 * S;
     for (let i = I - n - 1; i <= I + n + 1; i++) for (let j = J - n - 1; j <= J + n + 1; j++) {
       if (Math.max(Math.abs(i - I), Math.abs(j - J)) > n) { if (!this.cache.has(`${i},${j}`)) far.push([i, j]); continue; }
       const c = this.tract(i, j);
       for (let g = 0; g < PLOTS * PLOTS; g++) {
         if (Math.hypot((i * PLOTS + (g % PLOTS) + 0.5) * S - ex, (j * PLOTS + Math.floor(g / PLOTS) + 0.5) * S - ey) > reach) continue;
         if (c.homes[g]) homes.push(c.homes[g]);
+        if (c.yards[g] && Math.hypot((i * PLOTS + (g % PLOTS) + 0.5) * S - ex, (j * PLOTS + Math.floor(g / PLOTS) + 0.5) * S - ey) <= YARDS + 1.42 * S) yards.push(c.yards[g]);
         if (c.trees[g]) trees.push(c.trees[g]);
       }
       if (c.sheds.n && Math.hypot((i + 0.5) * HALF - ex, (j + 0.5) * HALF - ey) < this.homes + HALF) homes.push(c.sheds);
@@ -454,6 +504,7 @@ export class Standing {
     const x = east / HALF - 0.5, y = north / HALF - 0.5;
     if (`${I},${J}` !== this.tractAt) { this.tractAt = `${I},${J}`; this.ahead = far.sort((a, b) => Math.hypot(b[0] - x, b[1] - y) - Math.hypot(a[0] - x, a[1] - y)); }   // the nearest last, for pop()
     this.boxes('homes', homes);
+    this.boxes('yards', yards);
     this.crowns('trees', trees);
   }
 
@@ -461,11 +512,11 @@ export class Standing {
     const key = `${i},${j}`;
     let c = this.cache.get(key);
     if (c) { this.cache.delete(key); this.cache.set(key, c); return c; }   // to the end of the line: the one longest unused goes first
-    const t = tractAt(this.place, i, j), S = HALF / PLOTS;
+    const t = tractAt(this.place, i, j), S = HALF / PLOTS, built = t.kind === 'homes' ? homesOf(this.place, t, this.softer) : [];
     const plots = (all, of) => { const by = Array.from({ length: PLOTS * PLOTS }, () => []); for (const b of all) by[Math.min(PLOTS - 1, Math.max(0, Math.floor((b.x - i * HALF) / S))) + PLOTS * Math.min(PLOTS - 1, Math.max(0, Math.floor((b.y - j * HALF) / S)))].push(b); return by.map((l) => (l.length ? of(l) : null)); };
     // past the belt round the field no shed stands for good: there the big roofs come up round the eye with the houses, or from low
     // over them a tract of works is grey slabs painted on the ground
-    c = { homes: plots(t.kind === 'homes' ? homesOf(this.place, t, this.softer) : [], boxesOf), sheds: boxesOf(t.kind === 'works' && Math.hypot(t.x, t.y) >= BELT.reach ? shedsOf(this.place, t) : []), trees: plots(t.kind === 'homes' || t.kind === 'open' ? treesOf(this.place, t, this.blocks, this.soft, Math.round(1500 * this.share)) : [], crownsOf) };
+    c = { homes: plots(built, boxesOf), yards: plots(built.flatMap(yardOf), boxesOf), sheds: boxesOf(t.kind === 'works' && Math.hypot(t.x, t.y) >= BELT.reach ? shedsOf(this.place, t) : []), trees: plots(t.kind === 'homes' || t.kind === 'open' ? treesOf(this.place, t, this.blocks, this.soft, Math.round(1500 * this.share)) : [], crownsOf) };
     this.cache.set(key, c);
     if (this.cache.size > 420) this.cache.delete(this.cache.keys().next().value);
     return c;
@@ -479,6 +530,8 @@ export class Standing {
     this.belt.uKeep.value = 1 - smooth(5000, 9000, alt);
     this.round.uKeep.value = 1 - smooth(ROUND.high, ROUND.gone, alt);
     this.round.uEyeAt.value.set(east, north, this.homes || 1);
+    this.close.uKeep.value = this.round.uKeep.value;
+    this.close.uEyeAt.value.set(east, north, YARDS);
     for (const c of this.group.children) c.visible = c.name === 'sheds' || c.name === 'belt' ? belt : round;
   }
 }
