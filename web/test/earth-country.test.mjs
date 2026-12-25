@@ -127,3 +127,21 @@ test('the country\'s maps are drawn one a frame while the old ones reach round t
   assert.ok(frame(x + 60000, 0, 300) > 1, 'somewhere else at once: all that no longer reach');
   assert.equal(frame(x + 60000, 0, 300), 0, 'and nothing is left to do');
 });
+
+test('a river bends: its sharpest corner is eased by a fifth and more of what the points give, its ends where they were, and it strays no more than its bed is wide', { skip: why }, () => {
+  const turn = (l) => { let most = 0; for (let i = 1; i + 1 < l.length; i++) { const a = Math.atan2(l[i][1] - l[i - 1][1], l[i][0] - l[i - 1][0]), b = Math.atan2(l[i + 1][1] - l[i][1], l[i + 1][0] - l[i][0]); most = Math.max(most, Math.abs(Math.atan2(Math.sin(b - a), Math.cos(b - a)))); } return most; };
+  const off = (l, [x, y]) => { let d = 1e9; for (let i = 0; i + 1 < l.length; i++) { const [ax, ay] = l[i], [bx, by] = l[i + 1], u = bx - ax, v = by - ay, t = Math.min(1, Math.max(0, ((x - ax) * u + (y - ay) * v) / (u * u + v * v || 1))); d = Math.min(d, Math.hypot(x - ax - u * t, y - ay - v * t)); } return d; };
+  let seen = 0;
+  for (const { line } of C.linesOf(DATA.RIVERS, LAT)) {
+    if (line.length < 4 || turn(line) < 0.5 || turn(line) > 2) continue;   // (a line that doubles back on itself is the data's slip, and stays one)
+    const e = C.eased(line);
+    seen++;
+    assert.deepEqual([e[0], e[e.length - 1]], [line[0], line[line.length - 1]]);
+    assert.ok(turn(e) < 0.8 * turn(line), `${turn(line).toFixed(2)} eased to ${turn(e).toFixed(2)}`);
+  }
+  assert.ok(seen > 5, `${seen} rivers with a corner`);
+  assert.deepEqual(C.eased([[0, 0], [10, 0]]), [[0, 0], [10, 0]]);
+  // a right angle with arms of a kilometre: cut no deeper than a third of an arm
+  const e = C.eased([[0, 0], [1000, 0], [1000, 1000]]);
+  assert.ok(Math.max(...e.map((p) => off([[0, 0], [1000, 0], [1000, 1000]], p))) < 180 && off(e, [1000, 0]) < 180 && off(e, [1000, 0]) > 50, `the corner is cut by ${off(e, [1000, 0]).toFixed(0)} m`);
+});
