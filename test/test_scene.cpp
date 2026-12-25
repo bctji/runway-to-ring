@@ -22,6 +22,7 @@
 #include "../core/orbit_dock.h"
 #include "../core/orbit_fd.h"
 #include "../core/orbit_return.h"
+#include "../core/orbit_ring_air.h"
 #include "../core/orbit_scene.h"
 #include "../core/orbit_wind.h"
 #include "../core/internal.h"
@@ -57,7 +58,7 @@ double dock(int i) { return oc_dock_out()[i]; }
 double deck(int i) { return oc_deck_out()[i]; }
 double ret(int i) { return oc_return_out()[i]; }
 
-const char* NAMES[OC_SCENE_COUNT] = {"the runway", "over Dallas", "long final", "the edge of space", "in orbit", "the port", "the approach", "the hover", "the deck", "the entry", "the glide", "the mountains", "over the Gulf", "the street"};
+const char* NAMES[OC_SCENE_COUNT] = {"the runway", "over Dallas", "long final", "the edge of space", "in orbit", "the port", "the approach", "the hover", "the deck", "the entry", "the glide", "the mountains", "over the Gulf", "the street", "the floor"};
 
 // Every scene there is; 11, the mountains', is not built yet.
 std::vector<int> scenes() {
@@ -206,6 +207,21 @@ void eachIsWhereItSays() {
     std::printf("  the street: %.1f m up, %.0f m/s, heading %.1f, %.1f t in the tank, thrust %.2f times its weight\n", get(OC_ALT), get(OC_TAS), get(OC_HDG_DEG), get(OC_PROP) / 1000, oc::T_MAX / (get(OC_MASS) * oc::G0));
     CHECK(std::fabs(get(OC_ALT) - 84) < 0.5 && std::fabs(get(OC_TAS) - 160) < 0.5 && get(OC_AUTO) == OC_AUTO_OFF && get(OC_GEAR) == 0 && oc::T_MAX / (get(OC_MASS) * oc::G0) > 1.6, "%.1f m up at %.1f m/s", get(OC_ALT), get(OC_TAS));
 
+    oc_scene(OC_SCENE_FLOOR);
+    {
+        const double* a = oc_ring_air_out();
+        std::printf("  the floor: in the open Ring, %.2f m over it, %.2f m/s against the spin, %.2f m from its middle, %.0f m round from the deck's, %.3f g, the air %.2f of sea level's, %.1f t in the tank\n", deck(OC_DECK_HEIGHT), -deck(OC_DECK_ALONG),
+                    deck(OC_DECK_C), deck(OC_DECK_SECTOR_S), get(OC_G), a[OC_RA_SIGMA], get(OC_PROP) / 1000);
+        CHECK(oc_world(OC_WORLD_OPEN) == OC_WORLD_OPEN && a[OC_RA_INSIDE] == 1 && get(OC_AUTO) == OC_AUTO_OFF && get(OC_SAS) == OC_SAS_HOLD && get(OC_GEAR) == 0, "flown by %.0f, holding %.0f, the gear %.0f", get(OC_AUTO), get(OC_SAS), get(OC_GEAR));
+        CHECK(std::fabs(deck(OC_DECK_HEIGHT) - 45) < 1e-6 && std::fabs(deck(OC_DECK_ALONG) + 120) < 1e-6 && std::fabs(deck(OC_DECK_C)) < 1e-6 && std::fabs(deck(OC_DECK_ACROSS)) < 1e-9 && std::fabs(deck(OC_DECK_VERTICAL)) < 1e-9,
+              "%.3f m up, %.3f m/s along, %.3f m from the middle", deck(OC_DECK_HEIGHT), deck(OC_DECK_ALONG), deck(OC_DECK_C));
+        // under a yoke: a spoke's foot is every sixth of the way round from the deck's middle less its 30 degrees
+        const double round = 2 * 3.14159265358979323846 * OC_RING_FLOOR_M, spoke = round / OC_RING_SPOKES, from = std::fmod(deck(OC_DECK_SECTOR_S) + OC_DECK_ANGLE_DEG * D2R * OC_RING_FLOOR_M + round, spoke);
+        CHECK(std::fmin(from, spoke - from) < 1, "%.1f m from the nearest spoke's foot", std::fmin(from, spoke - from));
+        oc_step(1);
+        CHECK(get(OC_AIR_LAW) == 1, "the air law has not taken it");
+    }
+
     oc_scene(OC_SCENE_EDGE);
     std::printf("  the edge of space: %.1f km up, climbing at %.0f m/s, the top of its path %.0f km\n", get(OC_ALT) / 1000, get(OC_VS), get(OC_APO) / 1000);
     CHECK(get(OC_ALT) >= 100000 && get(OC_ALT) < 100100 && get(OC_VS) > 100 && get(OC_AUTO) == OC_AUTO_CREW, "%.0f m up, %.0f m/s", get(OC_ALT), get(OC_VS));
@@ -287,6 +303,16 @@ void startsInBalance() {
         const double ratio = (from - ret(OC_RET_RANGE)) / (high - get(OC_ALT));
         std::printf("  the glide, 10 s hands off: %+.2f m/s, %.2f m along for each down (set for %.2f), %.4f g, never changing by more than %.1e in a step\n", get(OC_TAS) - v, ratio, 1 / std::tan(slope), get(OC_G), lurch);
         CHECK(std::fabs(get(OC_TAS) - v) < 1 && std::fabs(ratio * std::tan(slope) - 1) < 0.02 && lurch < 0.002, "%+.2f m/s, %.2f to 1, %.4f g in a step", get(OC_TAS) - v, ratio, lurch);
+    }
+
+    oc_scene(OC_SCENE_FLOOR);
+    {   // on its wings: its height, its speed and its place between the walls much as they were, and what it feels what it weighs there
+        double lo = 1e9, hi = 0;
+        for (int i = 0; i < 500; ++i) { oc_step(1); lo = std::fmin(lo, deck(OC_DECK_HEIGHT)); hi = std::fmax(hi, deck(OC_DECK_HEIGHT)); }
+        const double weighs = std::pow(oc::RING_SPIN * (OC_RING_FLOOR_M - deck(OC_DECK_HEIGHT)) + deck(OC_DECK_ALONG), 2) / (OC_RING_FLOOR_M - deck(OC_DECK_HEIGHT)) / oc::G0;
+        std::printf("  the floor, 10 s: %.2f to %.2f m up, %.2f m/s against the spin, %.2f m from the middle, %.3f g where it weighs %.3f\n", lo, hi, -deck(OC_DECK_ALONG), deck(OC_DECK_C), get(OC_G), weighs);
+        CHECK(lo > 44 && hi < 46 && std::fabs(deck(OC_DECK_ALONG) + 120) < 1 && std::fabs(deck(OC_DECK_C)) < 1 && get(OC_AIR_LAW) == 1 && get(OC_CRASHED) == 0, "%.2f to %.2f m up at %.2f m/s", lo, hi, -deck(OC_DECK_ALONG));
+        CHECK(std::fabs(get(OC_G) / weighs - 1) < 0.05, "it feels %.3f g and weighs %.3f", get(OC_G), weighs);
     }
 
     oc_scene(OC_SCENE_PORT);
