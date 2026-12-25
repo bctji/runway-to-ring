@@ -237,7 +237,7 @@ platform with the nose away from it. A stranger was left there twice and stopped
 pilot's own foot is on Q or E or the craft is within 120 m, so that the deck is ahead and in the picture and forward is toward it; and the line names the one key to hold, by the ring on the
 water, which is where the craft would stand were the stick let go now: "W to the deck: let go when the ring is on it", S when the ring is past it, A or D when it is beside it, hands off when
 it is on it (called a second early by how fast the craft goes), "= up, and over it" when something solid has stopped it short, and "− down onto the deck" only when it stands over it. The eye
-goes round to a side of the craft and up meanwhile (`standEyeOf`, `game-reel.js`): from the chase the craft itself covers the ring. Nearer than 380 m, flying, it is too late for a hover that
+is lifted behind the craft meanwhile, and looks ahead of it (`standEyeOf`, `game-reel.js`): from the chase the craft itself covers the ring. Nearer than 380 m, flying, it is too late for a hover that
 stops short (it would stand up at once, and be in the hold up to a kilometre over the deck: GHV2), and the line says so and names the key that begins again.
 A hand that knows nothing but the line, 0.4 s late with whole keys every half second, or 0.8 s late and every second, asking 0.5 to 1.8 km out, holds after 51 to 58 s, stands on the deck after
 117 to 129 s and has all nine in 138 to 153 s after the start, 48 to 63 s before the crest, with the mark for forty seconds to spare; by real keys on the built page the same hand had them in after 140 s (`game.test.mjs`,
