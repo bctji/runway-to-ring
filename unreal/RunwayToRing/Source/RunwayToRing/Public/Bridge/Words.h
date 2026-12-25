@@ -48,6 +48,7 @@ RTR_API std::vector<std::string> readouts(const Snapshot& s, const Seat& seat);
 RTR_API std::string contactText(const Snapshot& s);
 RTR_API std::string crashText(const Snapshot& s);
 RTR_API std::string touchdownText(const Snapshot& s);
+RTR_API std::string landingText(const Snapshot& s);     // of a touchdown on 17C, how it went; empty where there is none to speak of
 RTR_API std::string padName(double pad);
 
 // Why a crew refused, by its own number.

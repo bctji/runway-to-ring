@@ -101,6 +101,24 @@ Sound sound(const Snapshot& before, const Snapshot& now, bool aboard, double war
     return o;
 }
 
+Glow glowOf(const std::string& material, double throttle, double swivelRad, bool gearDown, double brakeHeat, double night) {
+    const double lit = std::pow(clamp(throttle, 0, 1), 0.75), jet = std::sin(swivelRad) * lit;
+    if (material == "glow_bells") return {7.5 * lit, {}};
+    if (material == "glow_lift_jet") return {5 * jet, {}};
+    if (material == "glow_roll_posts") return {4 * jet, {}};
+    if (material == "glow_landing_lamps") return {gearDown ? 9.0 : 0.0, {}};
+    if (material == "glow_cabin") return {1.5 - 0.6 * night, {}};
+    if (material == "screens") return {1.5 - 0.6 * night, {}};
+    if (material == "glow_strips") return {0.9 * night, {}};
+    if (material == "glow_brakes") {   // by Planck's law in three wavelengths, red at 1,500 K being 1 (web/src/fx-math.js, hotLight)
+        const double T = 300 + 900 * clamp(brakeHeat, 0, 1);
+        if (T < 700) return {0, {}};
+        const auto shines = [&](double um) { return 5.698e5 * std::pow(um, -5) * std::exp(-14388 / (um * T)); };
+        return {1, {shines(0.61), shines(0.55), shines(0.465)}};
+    }
+    return {0, {}};
+}
+
 const char* const* effectNames() {
     static const char* const names[] = {
         "PlumeThrottle", "PlumeVacuum", "PlumeLength", "PlumeRadius", "PlumeDiamonds", "PlumeSpacing", "PlumeSwivel", "PlumeRatio", "PlumeDust", "PlumeHeat",

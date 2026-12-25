@@ -84,7 +84,7 @@ export function check(name, text) {
       while (j < lines.length && !lines[j].trim()) ++j;
       const d = /^\s*(?:virtual\s+)?(\S+(?:<[^>]+>)?)\s+(\w+)\(([^)]*)\)/.exec(lines[j] || '');
       if (!d) say(j, 'a UFUNCTION that declares nothing on the line after it');
-      else for (const t of [d[1], ...d[3].split(',').map((p) => p.trim().replace(/^const\s+/, '').replace(/[&\s]+\w+$/, '').trim()).filter(Boolean)]) if (!KINDS.test(t)) say(j, `${d[2]} deals in ${t}, which a Blueprint cannot`);
+      else for (const t of [d[1], ...d[3].split(',').map((p) => p.trim().replace(/^const\s+/, '').replace(/[&\s]+\w+$/, '').trim()).filter(Boolean)]) if (!KINDS.test(t) && !/^[AU][A-Z]\w*\*$/.test(t)) say(j, `${d[2]} deals in ${t}, which a Blueprint cannot`);
       if (/Blueprint/.test(raw[i]) && !/Category\s*=/.test(raw[i])) say(i, 'a Blueprint\'s, and in no Category');
       if (access !== 'public') say(i, `a ${access} function for a Blueprint`);
     }

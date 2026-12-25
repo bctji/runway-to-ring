@@ -21,7 +21,7 @@ const Known KNOWN[] = {
     {"start", 5}, {"scene", 1}, {"controls", 9}, {"auto", 1}, {"sas", 1}, {"undock", 0}, {"director", 1}, {"vectoring", 1},
     {"wind", 2}, {"world", 1}, {"epoch", 1}, {"walk", 1}, {"walk-from", 1}, {"walk-put", 2}, {"walk-controls", 7}, {"walk-ball", 2},
     {"deck-disturb", 6}, {"return-disturb", 4}, {"return-model", 5},
-    {"autoland-pad", 1}, {"autoland-waveoff", 0}, {"ring-wind", 2}, {"guard", 1},
+    {"autoland-pad", 1}, {"autoland-waveoff", 0}, {"ring-wind", 2}, {"guard", 1}, {"hands", 1}, {"begin", 6},
 };
 static_assert(sizeof KNOWN / sizeof KNOWN[0] == (size_t)Call::Count, "every Call has a name");
 
@@ -40,6 +40,13 @@ int start(const double* a) {
     oc_reset(a[0], a[1], a[2]);
     oc_walk_reset(OC_WALK_AT_HATCH);   // the walk has a state of its own, which oc_reset does not touch
     return world && epoch;
+}
+
+// A guest's. The core keeps nothing of a flight that cannot be; the walk's state is its own, and is begun as for any.
+int begin(const double* a) {
+    if (!oc_begin(a[0], a[1], a[2], a[3], a[4], a[5])) return 0;
+    oc_walk_reset(OC_WALK_AT_HATCH);
+    return 1;
 }
 
 }   // namespace
@@ -68,7 +75,7 @@ int give(const Command& c) {
     case Call::WalkControls: ok = fits(a[4]) && fits(a[5]) && fits(a[6]); break;
     case Call::DeckDisturb: ok = fitsUnsigned(a[5]); break;
     case Call::ReturnDisturb: ok = fitsUnsigned(a[2]); break;
-    case Call::Scene: case Call::Auto: case Call::Sas: case Call::Director: case Call::Vectoring: case Call::World: case Call::WalkFrom: case Call::AutolandPad: case Call::Guard: ok = fits(a[0]); break;
+    case Call::Scene: case Call::Auto: case Call::Sas: case Call::Director: case Call::Vectoring: case Call::World: case Call::WalkFrom: case Call::AutolandPad: case Call::Guard: case Call::Hands: ok = fits(a[0]); break;
     default: break;
     }
     if (!ok) return 0;
@@ -103,6 +110,8 @@ int give(const Command& c) {
     case Call::AutolandPad: return oc_autoland_pad((int)a[0]) == (int)a[0];
     case Call::Waveoff: return oc_autoland_waveoff();
     case Call::Guard: oc_guard((int)a[0]); return 1;
+    case Call::Hands: oc_hands((int)a[0]); return 1;
+    case Call::Begin: return begin(a);
     case Call::RingWind: oc_ring_wind((unsigned)a[0], a[1]); return a[1] >= 0 && a[1] <= OC_RING_WIND_MAX;
     case Call::Count: break;
     }
