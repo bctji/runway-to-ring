@@ -88,6 +88,8 @@ const double RESERVE = 15;                           // s of full thrust: the la
 const double SPENT = 10;                             // g: with nothing to burn and the wing giving less than this, a landing is all that is left
 const double LOW_OVER = 12, DOWN_LEAST = 0.8;        // m under the wheels, and m/s: lower than that a landing it has begun goes on down
 const double SOFTLY = 1.0;                           // s: and in its last metres the sink falls with the height, a metre a second for each metre over this
+const double LAND_BRAKES = 2.5, LAND_COMES = 5, LAND_ROOM = 200;   // m/s2, s, m: how far ahead the ground must be fit to land on: what the brakes take, the way down to it, and a little
+const double LAND_LEVEL = 0.03, LAND_ROUGH = 1.0;    // and fit is no steeper than this, rise over run, nor rougher than that, m
 const double DIVES = 1.0, GLIDE_FLARE = 8.0;         // rad of path steeper for all of that speed that is missing; and the flare's m/s2 with only the speed to pay for it
 
 const double TAIL_MOST = -2.7, TAIL_LATE = 0.06;     // m, and s: how low the bells may swing under a craft just off the ground before it has stopped its nose, begun so late; at three metres under it is a wreck
@@ -565,6 +567,24 @@ Ask recovery(const Ride& b, Sky& a, const Feel& f, double over, double time) {  
 // What a recovery from here would be after. With the wheels down, shallow, upright, slow enough and pointing about where it
 // goes, the craft is landing and is let down; else it is a dive, wheels or no wheels.
 bool wetUnder(const Ride& b, const Sky& a, double later) { return a.water && groundWater(spotOf(a, b.at), a.t + later); }
+// Whether what lies ahead is ground to land on: level, or nearly, for as far as the craft comes down and rolls, with nothing standing on it. A mountainside is not,
+// nor the end of a street: with the wheels down the guard let the craft down onto both, as onto a runway, and what the wheels met there was a slope
+// or a wall. (Of 1,622 flights thrown about the town and the Range with the wheels down or up, 18 with propellant ended so: the attack of 2026-12-25.)
+bool landsOn(const Ride& b, const Sky& a) {
+    if (a.town < 0 && !a.hills) return true;
+    const V3 nose = rot(b.q, {1, 0, 0});
+    const double fast = std::hypot(b.v.x, b.v.y), run = fast * fast / (2 * LAND_BRAKES) + LAND_COMES * fast + LAND_ROOM;
+    const V3 ahead = fast > 5 ? V3{b.v.x, b.v.y, 0} * (1 / fast) : unit(V3{nose.x, nose.y, 0}), aside{-ahead.y, ahead.x, 0};
+    const double under = a.hills ? hillUnder(a, b.at, 0) : a.level;
+    if (a.town >= 0 && overRoofs(a.town, placeOf(a, V3{b.at.x, b.at.y, under + 1}), wayOf(a, ahead), run, SIDE, OVER) > 0) return false;
+    if (a.hills)
+        for (int i = 1; i <= 16; ++i)
+            for (const double off : {0.0, -WINGS, WINGS}) {
+                const double far = run * i / 16;
+                if (std::fabs(hillUnder(a, V3{b.at.x, b.at.y, 0} + ahead * far + aside * off, 0) - under) > LAND_LEVEL * far + LAND_ROUGH) return false;
+            }
+    return true;
+}
 int planFor(const Ride& b, const Feel& f, int gear, bool water) {
     if (b.left <= 0 && f.wing < SPENT) return GLIDE;
     if (!gear || water || f.tas > LAND_SPEED || f.wing < 1.2 || -f.up.z < LAND_LEAN || dot(f.up, f.through) < LAND_PATH) return OUT;
@@ -870,6 +890,7 @@ Verdict judgeAs(Ride b, Sky a, double floor, bool best) {   // best: not the fir
     const double over = b.at.z - groundUnder(b, a);
     const Feel f = feel(b, a);
     a.plan = planFor(b, f, a.gear, wetUnder(b, a, 0));
+    if (a.plan == LAND && !landsOn(b, a)) a.plan = OUT;   // wheels or no wheels, that is a dive
     if (a.plan != OUT) {   // onto the wheels: good, and with this much height to spare, if it still is from that much lower
         // With nothing to burn it puts them down itself, whatever the lever says, while there is room under the craft to.
         const bool room = a.gear || over + wheels(f.up) > ROOM;
@@ -932,7 +953,7 @@ Verdict judge(const Ride& b, const Sky& a, double floor, bool best = false) {
     Ride dead = b;
     dead.left = dead.thr = 0;
     Verdict v = judgeAs(dead, a, floor, best);
-    if (v.good) return v;
+    if (v.good && landsOn(b, a)) return v;
     v = judgeAs(b, a, floor, best);
     v.good = false;
     return v;
@@ -1238,7 +1259,7 @@ void guardPilot(State& s, const Local& L, double* throttle) {
     Local M = localOf(then);
     const bool room = tailHasRoom(then, M);
     bool safe = judge(then, M, floor).good && room;
-    if (!safe && room && then.gear && pilotLands(then, HARD, SCRAPE)) return;
+    if (!safe && room && then.gear && pilotLands(then, HARD, SCRAPE) && landsOn(rideOf(then, M), skyOf(then, M))) return;
     // Tumbling, a hair decides which way round a recovery goes, and one that starts right at such an edge may go the other way
     // than it was judged by. There the hands are followed a little further, and the craft is taken before the edge.
     // Free hands on their wing do nothing of the kind, and there the guard waits as long as it does for calm ones.
