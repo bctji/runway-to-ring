@@ -110,7 +110,12 @@ test('what stands round the start is set on what is painted there: a house on it
         for (let i = 0; i < a.length; i += 4) { const h = high(a[i], a[i + 1]), b = high(a[i] + 0.8 * off, a[i + 1] + 0.6 * off); if (h === null || b === null) continue; all++; if (h > over) on++; if (b > over) beside++; }
         return { all, on: on / all, beside: beside / all };
       };
-      const s = o.ctx.s, here = paint(s.siteE, s.siteN), sheds = attr('sheds', 'stand'), out = { homes: share(here, attr('homes', 'stand'), 3), trees: share(here, attr('trees', 'tree'), 1.5) };
+      // (the eye is over the airfield here, and only what its circle reaches is laid out for drawing: the houses of a suburb are asked for,
+      // the one 5 km east and 3 km north, and the map painted round the middle one of them)
+      const st = o.earth.standing;
+      st.at = '';
+      st.near(5000, 3000);
+      const homes = attr('homes', 'stand'), half = (homes.length >> 3) * 4, here = paint(homes[half], homes[half + 1]), sheds = attr('sheds', 'stand'), out = { homes: share(here, homes, 3), trees: share(here, attr('trees', 'tree'), 1.5) };
       const mid = (sheds.length >> 3) * 4;
       out.sheds = share(paint(sheds[mid], sheds[mid + 1]), sheds, 5, 130);
       return out;
