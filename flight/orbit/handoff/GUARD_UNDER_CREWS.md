@@ -138,3 +138,56 @@ The switch is `oc_guard` (`core/guard.cpp`), which the page calls from Shift-G, 
 
 So after this lane: a crew cannot switch the guard off, cannot have it say it is not watching, and cannot shorten its look; the
 director cannot touch it at all. What is left above the guard is `oc_reset` (a new flight), and the owner's switch.
+
+## c · Where it stands (2026-12-25, the lane stopped at the integrating session's word)
+
+**Whole, in code, and tested.** The last whole commit is this lane's head; nothing is half built.
+
+| where | what |
+|---|---|
+| `core/orbit_core.cpp` | `stepOnce`: `guardPilot` whenever the guard is on; thrust vectoring's way back flies a crew's steps only when the guard does not have them. `oc_auto`: the guard looks at the next step of whoever is called (`guard.next = 0`) |
+| `core/guard.cpp` | who is watched (`minds`), the crew's second question before a step is refused (`guardCrewThrough`), `guardSafe` (the recovery's verdict on a state, for the flight looked at ahead), the lever and the mode not asked of a crew, the marks kept open under a crew, `OC_GUARD_NO_CREW` no longer given |
+| `core/guard_crew.cpp` (new) | `guardCrewThrough`: the crew's own flight on a copy, to its end or to where the recovery clears; its header has the argument |
+| `core/ring_guard.cpp` (ring-guard's file: a commit of its own, d44d8342) | a crew is minded there too; the second question before the take; near something a crew is looked at once a second by its flight ahead; a crew it takes the craft from waits |
+| `core/orbit_guard.h` | the header's last paragraph, and three readouts' words |
+| `test/test_guard_crew.cpp` (new, 11 tests), `test/test_guard.cpp` (one expectation), `test/test_ring_guard.cpp` (one expectation: a commit of its own) | |
+| `unreal/.../Core/Core_guard_crew.cpp` | made by `unreal/tools/wrap-core.cmake` for the new file |
+| `README.md` ("Under the crews"), `INVARIANTS.md` (K1, K6 reworded; KC1 to KC4; gaps GKC1 to GKC4) | |
+
+**What was run on this head.** `orbit_run 10 760` ends `7b2cae00`; `orbit_fingerprint` is the 3,985 lines it was. Native `ctest`: the
+whole suite once on the build before the last three small changes (704 tests: 2 red, both old expectations of "silent because a crew
+flies", since reworded), then on the head the suites those changes touch, `guard`, `ring_guard`, `guard_crew`, `invariants`, `audit`,
+`hover`, `tv`, `nerve`, `job`, `fd`, `show`, `begin`, `scene`, `unreal`: 312 of 313 seen green, the last (`unreal.package`) still
+running when the lane was stopped. WebAssembly: `guard_crew` (11) and the nine crew, hash and replay tests of `guard` and
+`ring_guard`: 20 of 20. `.lane/integration/crews.cpp own`, guard off against guard on: all 44 the same flight to the bit, never taken.
+
+**Shown able to fail.** The crew's own flight never asked (`guardCrewThrough` returns 0): `to_orbit_in_a_wind`, `home_in_a_wind`,
+`the_deck_crew`, `the_carrier`, `the_airliner_and_its_way_out` red; `docking` and `the_display` stay green (the plain look never
+refuses those flights: they hold the watch, not the second question). A crew stepped round the guard, as it was:
+`home_called_in_the_climb`, `a_crew_that_coasts_into_the_ring`, `nothing_above_it_switches_it_off` red. `asleep_where_nothing_is_near`
+was not shown red.
+
+**What a step costs** (µs, native, one flight at a time on this machine, the timer's own cost in it; guard off → guard on, within 3 km
+of the ground or near the Ring): to orbit 16 → 22 and home from the entry 12 → 20 (measured on the scratch watch; the look over the
+Earth is the same in what was built); docking 10 → 11; the deck crew 18 → 30 to 43; the autoland in still air 34 to 68 → 46 to 108,
+in a wind of 1 to 3 45 to 71 → 90 to 122, from its start point in a wind of 2, 189 → 514. Above 45 km and in orbit: nothing (no look
+from 90 km to orbit and ten minutes on). The longest single step: 0.21 s, once, where the deck crew commits (GKC2). As WebAssembly
+only the tests' times were taken: 1.7 to 2.3 times the native ones for the same tests, the whole of them, not the guard's part.
+
+**Not done.**
+- The page's tests were not run on this head (`web/test/guard.test.mjs` first: the page was built, 7.75 MB, and not looked at). The
+  page's code is unchanged; `guard-hud.js` already has the line for a crew whose craft the guard has.
+- No step's cost was measured as WebAssembly by itself.
+- Table 2 was not flown again on what was built, but for the flights home (21 of them: the 5 wrecks with propellant among them all
+  saved), the crew that coasts into the Ring, and two calls after a child's hands (#41, #50: saved). `crews called`, `begun` and
+  `ring` want a refly, guard off against on: `g++ -O2 -std=c++17 -Iflight/orbit/core .lane/integration/crews.cpp
+  flight/orbit/build/liborbit_core.a -o crews && ./crews called 0 300`.
+- GKC1: the doors that change a crew's flight inside a stretch seen through (wave-off, pad, manner, the way out, a wind, the world).
+- `the_display_to_the_bit` and `docking_to_the_bit` have no change that turns them red.
+
+**First tomorrow.** (1) The page's guard tests and one tour with a crew, looked at. (2) GKC1: one line in each door, with a test that
+waves the carrier off inside its capture. (3) Table 2 again on this head, 300 of each kind, and the wrecks that remain read one by one.
+(4) GKC2: the way down flown ahead in parts over several steps before the crew commits, so that no step stands for a fifth of a second.
+(5) For guard-handback: a watch that asks only the person's question takes every crew's lift-off and flare in a wind of 1.5 and more,
+which says a person's are taken there too (GK12 is the same thing in still air): `crews.cpp` built with `-DWATCH` against the scratch
+change described under a shows it in a minute.
