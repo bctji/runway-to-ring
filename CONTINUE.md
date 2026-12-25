@@ -8,6 +8,63 @@ up to date at each milestone; the newest state is under **Now**. When the push i
 
 **`PLAN.md`, beside this file, is what is left in one page, for somebody who has none of this in their head** (asked for by the owner on 2026-12-25 at 00:52, in case the allowance ends first). Keep the two in step: when a step of its section 4 is done, say so there.
 
+*2026-12-25, 05:15 UTC.* **Release 1 is made, and the owner has it.** What stands under this block is the state at 04:10, kept for its table of the merges, its rules and how a lane's work comes in; where the two differ, this block is right.
+
+**Release 1** is the branch `release-1` (3e35455d): steps 1 to 5 of the plan with every mend they wanted, and the words step 1 owed. Its zip is `Runway-to-Ring-release-1.zip` (3,679,497 bytes, sha256 fce57e17...), the plan's folder
+made by this session's `make-zip.py`, tried offline with `ziptest.cjs` (no error, nothing asked of the network) and its picture looked at. The page in it is the page the round ran on, byte for byte (8,301,191 bytes, sha256 e9360dfd...):
+the eight commits after c1e0b4b8 are words, comments in the core, and the READ ME.
+
+| run on c1e0b4b8, on machines that did nothing else | came of it |
+|---|---|
+| the core's tests, natively | 649 of 649 in 15 min 53 s; `orbit_fingerprint` 3,985 lines, sha256 14f96c20... |
+| the same as WebAssembly | 548 of 549: `free.not_set_down_spinning`, long known (18 came down on their wheels, where more than 20 are asked) |
+| the page's files a to o | 52 of 53: `earth-half`, long known. `boom-page` 8 of 8 in the whole run and three times alone (0.21 and 0.59 s after Mach 1 each time) |
+| the page's files p to z | 60 of 61: `ring-far`, long known |
+| `attack.cpp` and `city.cpp`, free hands, every kind for 55 s from number 20000, four at once on this machine | 1,686 flights with the guard on; three lost, each with an empty tank (`entry` 20001, 20006, 20012). Held 175, player 128, nocrew 122, worst 2, worstgear 1, dives 55, fast 145, entry 21, takeoff 213, land 204, ring 25; headon 303, hills 12, roll 212, slow 68. `mach5.cpp`: 303 dives, none struck |
+
+**A stranger looked at it** (a lane that was given the built page and nothing else; 40 pictures, each judged, in the owner's private gallery https://claude.ai/artifact/CBWmQPFAikpwcvVmEkB8FJ). Very good: the landing in the Ring from the fix to the card, looking up
+on foot, Mach 1, between the towers, the title, the climb, the docking. Wrong, worst first: (1) the great wave does not read: from 61 m up at 1 km it is a raised dark horizon without crest, foam or face, and from over it it cannot be seen; (2) the gorge's walls are
+streaks (the first coat); (3) as it sets down, the jets' mist hides the craft at high and medium; (4) on a phone the headline asks for a key the phone has not; (5) the first job's headline is stale 14 m up; (6) the ending card: an act not ticked after a street flown
+13 m from a wall, a stray "Mach 1.00", the craft a black cut-out; (7) the score's box drawn through a marker; (8) a hairline across the picture at three quarters of its height; (9) the approach's instrument shown in the street and over Dallas; (10) clocks that
+disagree; (11) black flecks on the sea, a marshaller's double, grey squares under the craft on foot; (12) hands off after the guard has saved it, the craft stalls, falls, is saved, and stalls again. It would show somebody the landing and Mach 1, and not the wave; it
+would have stopped in the mountains, over the Gulf, or inside the hub. The READ ME of release 1 says the first three of these where it tells what is known, begins its list with the landing, and does not promise the wave as a sight.
+
+**`wip/next` since 04:10** (c994fb20):
+
+| commit | what |
+|---|---|
+| 7b8f550c | the last metre's hand-over tested from both sides; the autoland lane's notes have the cause of its three slips (its own price on a jolt, 9adfe439) and a first way that jams |
+| 82fdb1f9 | the Ring guard's mend in its comments, its four mutations (all caught), its row in the audit's notes |
+| af0cea67 | the speed lane's two later commits (to 6ea2dc99): of the town lamps those the horizon reaches; at low the Milky Way through the camera's curve once |
+| c13fccd8, e484646b, b0f8ab9e | the landing's words from `release-1` (the lane's seven commits): README, INVARIANTS O26 to O29, O39, O40, G51 to G59, G65 (the 20 of 91 broken laws no test catches), G66 (a first way that jams), `RING_AIR_SPEC.md` section 4, `AUTOLAND_LANE.md` 4 and 6 |
+| 753010b5, ff48a33b | the Range's lane, hand-backs 2 and 3: The Milk Run is the Range's own job, under its bridge is nerve at any height, HEIGHT over the ground under the craft, 39 pieces at low, its words; nobody waits at a start in the Range |
+| dcd3fc72 | Twenty Seconds flown to its end by a coarse hand (the hover's hour said, twenty seconds more, the eye turned to the wave), the nine wait until 13 s before the crest (`OC_RIG_LAST_S`), the hover written down (HV1 to HV6, GHV1 to GHV6), the help on a small screen again |
+| c994fb20 | release 1's READ ME |
+
+Checked here after each: the build, the hash, and the tests each touched (the last: `rig|hover|stones|job|sea|unreal.wrappers|readouts|words` 76 of 76; `game` 25, `hover` 7, `front-page` 3, `game-page` 4, `hud` 9, `panel` 5, `range` 9, `score` 11, `look` 9). **No whole round has run on it since
+fdbf1f39**: one is the next thing, and release 2 waits for it.
+
+**Red on `wip/next`, as far as is known without that round:**
+
+| red | what it says | with |
+|---|---|---|
+| `speed-page`, cases 1 and 2 | START AT gulf: four passes waited for at low, five at medium, the sea's own (`uGreatLong`, `uFrom,uT`, `uFrom,uSpan,uAlong`, `uFrom,uTile,uBias`, `uWide`); came with the ship. Not checked: aerobatics and the runway, which come after it | a lane to be given it, with the wave's look |
+| `unreal.package` | refuses: `Ideas/3-the-recovery.md` says `WAYS[]` as it was before the second coat | the guard's lane, last, when its own changes have settled |
+| `hover.where_it_says_it_will_stand`, `stones.three_blown_away_by_braking` | as WebAssembly only: 1.3 and 2.1 m from its mark; 4 lots of ten where 6 are asked | the Twenty Seconds lane, asked |
+| `free.not_set_down_spinning` | as WebAssembly only, long known | nobody |
+| `earth-half`, `ring-far` | long known: the look of the lowest quality | nobody |
+
+**The guard, attacked at every place there is now** (its lane's first table, on fdbf1f39, nothing mended yet; a new program `places.cpp` that steers at towers, the bridge, the village, huts, the valley's floor, ridges, the platform, the ship and the sea): Dallas 1,191 flown, 16
+wrecked with propellant; the Range 431, 21; the Gulf 692, none. All but four of those had the wheels down: with the wheels down, slow, upright and not over water the guard takes the craft to be landing (`planFor` in `core/guard.cpp`) and flares it onto whatever is
+there, a mountainside or a street. Then: silent on its wheels it rolls into a tower; some with the hover flying; a few pulling or rolling. The older kinds were clean there but for `player` 2 of 644 and `worstgear` 1 of 7. The lane mends the wheels-down hole first, each
+mend with a test. The owner has said again what they want of it: any stunt, stalls and dives too, and no crash, by accident or on purpose, and that the guard's logic is what they most want carried to their Unreal project.
+
+**Lanes now** (the table of machines below has their sessions): the landing's lane is done (its words are in) and gets the Gulf: the sea's passes named to the warmer, and the great wave made to read; the guard's lane as above, then false saves (under the Range's bridge at 176 m
+it is lifted over the deck), the owner's deep stall with the hands off, and the Unreal page; the Range's lane mends its poor pictures (the river in shadow, the village into the Sun, the lake's edge, the horseshoe, the snow), then The Ledge; the Twenty Seconds lane has
+Stones next; Once Round and Night Shift, and the Ring's scenery, have not handed back yet; a lane for the first hour's rough edges (the stranger's 3 to 11) is to be made.
+
+**Next here:** a whole round on `wip/next`; the lanes' work in as it comes; release 2 when a round is green on one commit and the guard's holes with propellant are closed; then a fourth edition of the Unreal package, with the guard as mended.
+
 *2026-12-25, 04:10 UTC.* **Another session has taken this up, on another account, and it cannot push.** It is session_01QsTG4NawALrSnpf3qSs7LL. GitHub is not linked
 there, so everything it does is a local commit, and reaches the owner in two ways, both private to them: **the line as git bundles** in the artifact "Runway to Ring: hand-over bundles"
 (https://claude.ai/artifact/HvidK7tXk3ZMbyEgUm4n9Q; its page says how: `git fetch origin`, `base64 -d wip-next.bundle.b64.txt > wip-next.bundle`, `git fetch wip-next.bundle wip/next:wip/next`), and
