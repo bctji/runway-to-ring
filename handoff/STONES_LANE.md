@@ -85,6 +85,16 @@ the same each time, and a neighbouring row differs by chance as much as by laten
 - **Three faults in the line itself**: the next stone becoming another while the drive was still on read as a stop begun at the new one ("keep it on", and the craft a kilometre off);
   "go" went on with the nose 40 degrees off its mark; and "keep it on past the stop" ran to 34 m/s away, from where the next way in began sideways.
 
+## The two builds' difference was the dice, and nothing else
+
+"Six lots of ten natively and four as WebAssembly, for a stop a metre nearer blows twice as hard" was not the law. `oc_stones` drew two dice in one sum
+(`e1 * (dice(h) - 0.5) + e2 * (dice(h) - 0.5)`), C++ leaves the order of that open, GCC drew e2's first and Emscripten's clang e1's: for one seed the two builds laid two lots,
+each stone up to some tens of metres elsewhere. Drawn one at a time (e2's first, so that the native lots are the ones flown), `test_stones` prints the same in both builds to
+the last digit it prints: every lot's time, propellant and the three misses. The page flies WebAssembly, so its lots are other lots than they were, the job's own (seed 4) too.
+The two tables above were flown on the lots clang laid. On the lots as they are now, eight rows flown again (looks 0.25 and 0.5 s, 0.2 to 0.5 s late): 150 of 168 done, 18 lost,
+none wrecked, the job's own lot done in all eight (0.4 s late at half-second looks: beautifully, 174 s). The whole table has not been flown again: `node web/tools/stones-fair.mjs`
+does it in five minutes.
+
 ## What was changed, and why that
 
 1. **The hold's aim (core).** OC_SAS_TARGET among stones holds the nose the way the drive has to push for the craft to come at the next stone at the speed the way left allows and
