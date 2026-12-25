@@ -23,6 +23,10 @@ export const JOB_ROWS_OUT = Array.from({ length: ROWS }, (_, i) => [`stands${i}`
 
 // ---- the data, held to that ---------------------------------------------------------------------------------------
 
+// Whether a line names a key of the keyboard: a letter or a sign standing by itself (W, =, −, 6), or Space, Enter and their like. A touch screen has none
+// of them, and a line that does this wants another for it (thumb, hoverThumb), which names what the thumb does: the stick, and the buttons by their names.
+export const namesKey = (line) => /(^|[\s(])([A-Z]|[0-9]|[=−\-,.\\\[\]'`])(?=$|[\s,:;)])|\b(Space|Enter|Backspace|Shift|Esc)\b/.test(line.replace(/\b(17C|Mach \d|\d+ (m|s|km|of)\b)/g, ''));
+
 // One row of the core's for one asking; or an Error that says what is wrong with it.
 export function rowOf(q, where) {
   const wrong = (why) => new Error(`jobs.json, ${where}: ${why}`);
@@ -40,8 +44,10 @@ export function rowOf(q, where) {
   if (q.at && !(q.at.length === 3 && q.at.every(Number.isFinite))) throw wrong('where its mark stands is three numbers');
   if (q.until !== undefined && !(way[0].startsWith('ke') && Number.isInteger(q.until) && q.until > 0)) throw wrong('until: the stage up to which a rule holds, 1 or later');
   if (q.during && !((q.ask === 'hold' || q.ask === 'aboard') && q.during.every((d) => d.length === 2 && d[0] > 0 && d[0] < (q.secs ?? q.many) && d[1]))) throw wrong('during: words for so many seconds of holding, or so many aboard');
+  if (q.air !== undefined && !(q.ask === 'up' && way[0] === 'must' && typeof q.air === 'string' && q.air)) throw wrong('air: the line of a taking off once the wheels have left the ground');
+  for (const [k, of] of [['thumb', 'line'], ['hoverThumb', 'hover']]) if (q[k] !== undefined && !(q[of] && typeof q[k] === 'string' && q[k] && !namesKey(q[k]))) throw wrong(`${k}: the ${of} for a touch screen, which has no keys to name`);
   if (q.hover !== undefined && !(way[0] === 'must' && typeof q.hover === 'string' && q.hover)) throw wrong('hover: the line to fly it by once the hover holds the craft');
-  const known = new Set(['ask', 'line', 'words', 'mark', 'at', 'lost', 'tell', 'said', 'until', 'during', 'doing', 'hover', ...WAYS, ...ASKS[q.ask]]);
+  const known = new Set(['ask', 'line', 'words', 'mark', 'at', 'lost', 'tell', 'said', 'until', 'during', 'doing', 'hover', 'thumb', 'hoverThumb', 'air', ...WAYS, ...ASKS[q.ask]]);
   for (const k of Object.keys(q)) if (!known.has(k)) throw wrong(`"${q.ask}" has no "${k}"`);
   if (!q.words) throw wrong('no words for it');
   if (way[0] === 'must' && !q.line) throw wrong('no line to fly it by');
@@ -80,6 +86,9 @@ export const JOBS = readLog(LOG);
 export const RADIO = LOG.radio;   // what may be said in any of them (game-radio.js)
 // How the points are earned, for a job that asks for some; '' for one that does not.
 export const nerveOf = (job) => (job.asks.some((q) => q.ask === 'bank' || q.ask === 'chain') ? LOG.nerve : '');
+// The number a job goes by on the screen: its place in the log as it is, 1 upward with no holes. Its "no" is the design's (THE_GAME.md, thirteen jobs), and
+// a log that showed those read 1, 2, 3, 6, 7, 8, 9, 11, 12 to somebody who then wondered where the others had gone.
+export const numberOf = (job) => JOBS.indexOf(job) + 1;
 export const jobOf = (id) => JOBS.find((j) => j.id === id) || null;
 
 // Begins one in the core, where the craft stands, with the great wave on its way if it has one: true if the core took it.
@@ -127,14 +136,15 @@ export function gotWords(q, got, ret = null) {
 
 // The line to fly by now: what comes next, how many of its kind are left, and the time where it runs out; and with all of it done, that it is. people: the job's, as they run; coming: the platform's
 // are, so long; eta: s until the great wave is there; hover: the hover holds the craft, or has set it down, and a thing to do that has a line for that has that one;
-// behind: and the place to go to is behind it.
-export function lineOf(job, j, rows, { people = peopleOf(job), coming = 0, eta = 0, hover = false, behind = false } = {}) {
+// behind: and the place to go to is behind it; air: the wheels have left the ground, for a taking off, whose line would else go on asking for it until the craft is
+// as high as it asks; touch: a touch screen, which has the line that names no key.
+export function lineOf(job, j, rows, { people = peopleOf(job), coming = 0, eta = 0, hover = false, behind = false, air = false, touch = false } = {}) {
   const next = Math.round(j.next);
   if (j.settled > 0) return `That is the job, in ${clock(j.t)}. Finish what you are at`;
   if (!(next > 0)) return '';
   const q = job.asks[next - 1], stage = job.asks.map((x, i) => [x, i]).filter(([x]) => x.must === q.must);
   const left = stage.filter(([, i]) => Math.round(rows[`stands${i}`]) === 0).length, limit = job.asks.find((x) => x.keep && x.ask === 'time' && !(x.until <= j.stage));
-  const held = q.ask === 'hold' ? rows[`got${next - 1}`] : 0, words = [(held > 0 || coming > 0) && q.doing ? q.doing : behind && q.mark ? `${q.mark[0].toUpperCase()}${q.mark.slice(1)} is behind you: Q or E turns the nose` : hover && q.hover ? q.hover : q.line];
+  const held = q.ask === 'hold' ? rows[`got${next - 1}`] : 0, words = [(held > 0 || coming > 0) && q.doing ? q.doing : behind && q.mark ? `${q.mark[0].toUpperCase()}${q.mark.slice(1)} is behind you: ${touch ? 'turn the nose round' : 'Q or E turns the nose'}` : hover && q.hover ? (touch && q.hoverThumb) || q.hover : air && q.air ? q.air : (touch && q.thumb) || q.line];
   if (stage.length > 1) words.push(`${stage.length - left} of ${stage.length}`);
   if (held > 0) words.push(people ? `${people.aboard(held)} of ${job.people.many} aboard` : `${Math.ceil(q.secs - held)} s more`);
   if (q.ask === 'aboard' && (coming > 0 || rows[`got${next - 1}`] > 0)) words.push(`${Math.round(rows[`got${next - 1}`])} of ${q.many} aboard`);

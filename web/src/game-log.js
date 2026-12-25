@@ -8,7 +8,7 @@ import { fd } from './fd-view.js';
 import { RE, add, dot, length, scale, siteAxes, sub } from './frames.js';
 import { game } from './game-view.js';
 import { NerveNews, points } from './game-nerve.js';
-import { JOB, JOBS, JOB_OUT, JOB_ROWS_OUT, MARKS, RADIO, aheadWords, nerveOf, beginJob, clock, gotWords, jobOf, keepDone, lapClock, lineOf, loadLog, peopleOf, saidOf } from './game-jobs.js';
+import { JOB, JOBS, JOB_OUT, JOB_ROWS_OUT, MARKS, RADIO, aheadWords, nerveOf, numberOf, beginJob, clock, gotWords, jobOf, keepDone, lapClock, lineOf, loadLog, peopleOf, saidOf } from './game-jobs.js';
 import { Lap, ahead, keepGhost, loadGhost, poseOf } from './game-ghost.js';
 import { GhostView } from './game-ghost-view.js';
 import { Gates } from './game-gates.js';
@@ -126,6 +126,7 @@ export const log = {
     this.end();
     if (!job || !scenes.go(ctx, SCENE[job.scene], { fresh })) return;
     this.job = ctx.game.job = job;
+    ctx.game.from = ctx.core.s.t;   // the clock on the screen counts from here (hud.js, mission)
     const { core, input, state } = ctx;
     if (jobHour(job.id) !== null && !sky.fixed) sky.date(core, jobHour(job.id));   // its own hour, where its start point's is another (hours.js); a date in the address holds for all
     if (Math.round(core.s.auto) !== AUTO.off) core.auto(AUTO.off);   // the runway's start has a crew on it
@@ -148,7 +149,7 @@ export const log = {
     this.news = new NerveNews();
     this.news.look(core.nerve, core.nerveCalls);
     this.named = ctx.now;
-    this.where.textContent = `No. ${job.no} · ${job.where}`;
+    this.where.textContent = `No. ${numberOf(job)} · ${job.where}`;
     this.title.textContent = job.name;
     this.text.textContent = again ? '' : job.text.join(' ');
     this.caps.replaceChildren(...(again ? [] : [capsOf(job, this.touch), ...(nerveOf(job) ? [el('p', { className: 'how', textContent: nerveOf(job) })] : [])]));
@@ -169,6 +170,7 @@ export const log = {
     this.gates = this.people = this.ghost = null;
     deckView.out = false;
     this.job = this.result = this.ctx.game.job = null;
+    this.ctx.game.from = undefined;
     this.shown = false;
     this.ending.classList.remove('shown');
     document.body.classList.remove('ended', 'naming', 'job-here');
@@ -201,7 +203,7 @@ export const log = {
 
   line(ctx) {
     if (!this.job || this.result) return null;
-    const line = lineOf(this.job, this.j, this.rows, { people: this.people, coming: this.boards ? this.coming : 0, eta: this.job.wave && ctx.core.sea.wave > 0.5 ? ctx.core.sea.waveEta : 0, hover: this.standing(ctx), behind: this.behind(ctx) }), hands = ctx.input.hands, held = hoverStatus(ctx.core.hover, ctx.s, this.touch), own = held || handsStatus(ctx.core.tv, ctx.s, hands, { touch: this.touch });
+    const line = lineOf(this.job, this.j, this.rows, { people: this.people, coming: this.boards ? this.coming : 0, eta: this.job.wave && ctx.core.sea.wave > 0.5 ? ctx.core.sea.waveEta : 0, hover: this.standing(ctx), behind: this.behind(ctx), air: !(ctx.s.onGround > 0.5), touch: this.touch }), hands = ctx.input.hands, held = hoverStatus(ctx.core.hover, ctx.s, this.touch), own = held || handsStatus(ctx.core.tv, ctx.s, hands, { touch: this.touch });
     if (!line) return null;
     // under it: the wing letting go before anything; how to fly it, on the wheels; what one may, for a while after the card and once all is done; and then the hands
     const extras = this.job.asks.filter((q, i) => (q.may || q.kept) && !(this.j.settled > 0 && this.rows[`stands${i}`] !== 0)).map((q) => q.words).join(' · ');
@@ -328,7 +330,7 @@ export const log = {
     marks.setAttribute('role', 'img');
     const last = Radio.last(job, RADIO, { done: !lost, mark, why: Math.round(j.why) });
     marks.setAttribute('aria-label', lost ? 'not done' : MARKS[mark]);
-    this.ending.replaceChildren(el('div', { className: 'in' }, el('small', { className: 'name', textContent: `No. ${job.no} · ${job.name}` }), el('h2', { textContent: saidOf(job, j) }), ...(last ? [el('p', { className: 'last' }, el('b', { textContent: 'RING' }), last)] : []), marks, el('ul', {}, ...rows.map(li)), ...nerve,
+    this.ending.replaceChildren(el('div', { className: 'in' }, el('small', { className: 'name', textContent: `No. ${numberOf(job)} · ${job.name}` }), el('h2', { textContent: saidOf(job, j) }), ...(last ? [el('p', { className: 'last' }, el('b', { textContent: 'RING' }), last)] : []), marks, el('ul', {}, ...rows.map(li)), ...nerve,
       el('div', { className: 'keys' }, way('reset', 'Again', 'Enter'), way('scenes', 'The log', '\\'), way('job-on', 'Fly on', 'Esc'))));
     this.shown = true;
     this.ending.classList.add('shown');
