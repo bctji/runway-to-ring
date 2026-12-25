@@ -419,7 +419,7 @@ const DRIFT_FRAGMENT = /* glsl */ `
 // the wave it is a pale, torn edge along the top, which no horizon has; from above and from the side a plume, by which the eye has the crest's line and its pace.
 // Three sheets of it, one over the other: the heavy spray low and close behind the crest, and over it the mist, which the eddy in the lee of the hill carries up
 // higher than the crest and lets sink slowly; so it has a depth from the side, and from before the wave there is something of it over the top.
-const VEIL = { back: 420, grid: [176, 20], sheets: [[11, 8, 70, 0.26, 1, 0.78], [34, 28, 120, 0.13, 0.5, 0.5], [64, 60, 160, 0.08, 0.22, 0.36]] };   // m behind the crest it reaches; its corners, along the crest and back; each sheet's rise, m, in how many m, how far it thins out, how much it hides, how fast it sinks, and the most it hides however it is looked along: mist is seen through
+const VEIL = { back: 420, grid: [176, 20], sheets: [[11, 8, 70, 0.26, 1, 0.55], [34, 28, 120, 0.13, 0.5, 0.38], [64, 60, 160, 0.08, 0.22, 0.30]] };   // m behind the crest it reaches; its corners, along the crest and back; each sheet's rise, m, in how many m, how far it thins out, how much it hides, how fast it sinks, and the most it hides however it is looked along: mist is seen through
 const VEIL_VERTEX = /* glsl */ `
   attribute vec2 aAt;            // along the crest and behind it, 0 to 1
   attribute float aSheet;        // which of the sheets

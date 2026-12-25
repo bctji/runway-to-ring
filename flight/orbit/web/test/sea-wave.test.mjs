@@ -31,16 +31,16 @@ for (const tier of ['low', 'high']) test(`${tier}: the great wave's foam lies in
     const { p, errors } = await open(b, tier);
     // how white, on the mean, along rows of the water so far ahead of the crest (m), 620 m of each
     const rows = () => p.evaluate(() => {
-      const o = window.orbitSketch, sea = o.ctx.sea, k = sea.k, to = [Math.sin((320 * Math.PI) / 180), Math.cos((320 * Math.PI) / 180)], ahead = [700, 420, 200, 100, 0, -150, -600, -3000, -9000];
+      const o = window.orbitSketch, sea = o.ctx.sea, k = sea.k, to = [Math.sin((320 * Math.PI) / 180), Math.cos((320 * Math.PI) / 180)], ahead = [2000, 700, 420, 200, 100, 0, -150, -600, -3000, -9000];
       const at = [];
       for (const x of ahead) for (let i = 0; i < 200; i++) { const along = k.waveCrest + x, aside = -310 + 3.1 * i; at.push([along * to[0] + aside * to[1] - sea.at[0], along * to[1] - aside * to[0] - sea.at[1]]); }
       const got = sea.streaks(o.ctx, at);
-      return { wave: k.wave, high: k.waveHigh, front: k.waveFront, rows: ahead.map((x, j) => { const r = got.slice(200 * j, 200 * j + 200); return { x, white: r.reduce((a, v) => a + v[0], 0) / 200, most: Math.max(...r.map((v) => v[0])), on: r[100][1], lifted: r[100][2] }; }) };
+      return { wave: k.wave, high: k.waveHigh, front: k.waveFront, rows: ahead.map((x, j) => { const r = got.slice(200 * j, 200 * j + 200); return { x, white: r.reduce((a, v) => a + v[0], 0) / 200, most: Math.max(...r.map((v) => v[0])), on: r[100][1], lifted: r[100][2], rows: r.reduce((a, v) => a + v[3], 0) / 200, row: Math.max(...r.map((v) => v[3])) }; }) };
     });
     await frames(p);
     const none = await rows();
     assert.equal(none.wave, 0);
-    assert.ok(none.rows.every((r) => r.most === 0), `no wave, and foam of it: ${JSON.stringify(none.rows)}`);
+    assert.ok(none.rows.every((r) => r.most === 0 && r.row === 0), `no wave, and foam of it: ${JSON.stringify(none.rows)}`);
     await p.evaluate(`(${HELPER})(${JSON.stringify({ ...SHOTS['see-deck'], step: SHOTS['see-deck'].at })})`);
     await frames(p);
     const seen = await rows(), by = Object.fromEntries(seen.rows.map((r) => [r.x, r]));
@@ -52,6 +52,10 @@ for (const tier of ['low', 'high']) test(`${tier}: the great wave's foam lies in
     for (const x of [0, -150]) assert.ok(by[x].white > 0.02 && by[x].white < 1 / 6 && by[x].most <= 0.5, `at ${x} m, ${by[x].white.toFixed(3)} of the water is white, and where most, ${by[x].most}`);
     assert.ok(by[-600].white < by[-150].white && by[-3000].white < by[-600].white && by[-3000].white > 0, `it goes, behind: ${[-150, -600, -3000].map((x) => by[x].white.toFixed(4))}`);
     assert.equal(by[-9000].most, 0, 'and is gone nine kilometres behind');
+    // the rows its wind lays down its way: on the flat before it from a kilometre and a half, up the face and over, thin and few; none further before it
+    assert.equal(by[2000].row, 0, 'two kilometres before the crest the sea is as it was');
+    for (const x of [700, 420, 200, 0]) assert.ok(by[x].rows > 0.004 && by[x].rows < 0.06 && by[x].row <= 1, `rows ${x} m before the crest: ${by[x].rows.toFixed(4)} of the water, ${by[x].row} at the most`);
+    assert.ok(by[-3000].rows < 0.25 * by[0].rows, `and they go, behind: ${by[-3000].rows} of ${by[0].rows}`);
     assert.deepEqual(errors, []);
   } finally { await b.close(); }
 });
