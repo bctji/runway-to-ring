@@ -514,6 +514,7 @@ Found by playing the whole page with real keys, a mouse and touches, 2026-12-24,
 | T11 | **No number without its name, and no holes in a count.** NERVE over its points; SOLVED 276×; the jobs numbered on the screen as they stand. | `game-view.js`, `solvedTimes`, `numberOf`. | `game.test.mjs`, `autoland-way.test.mjs`. |
 | T12 | **What is written into the picture lies over nothing else written there.** The numbers of nerve step under or over a mark in the sky. | `clearOf`, `markBoxes`. | `game.test.mjs`, with the places a stranger saw them cross. |
 | T13 | **An instrument is shown where it belongs.** From a start point that is a place to fly about in, the flight director comes only with the runway's ILS, or with 8. | `fdWanted`, the cards' `play`. | `fd.test.mjs`. |
+| T13a | **The goal is said with one key and read in one line; with only flying, nothing of the director is drawn.** 8, or GOAL, steps the goal; its name and what comes next stand under the status line; near the Ring the cue is which way to push, in the docking reticle in the cockpit and in a box where the ball stands elsewhere, never both. A start that is a place to fly about in begins with no goal. | `fd-goal.js` (`goalLine`, `thrusterCue`), `fd-view.js`, `dock-view.js`'s `drawReticle`. | `fd-goal.test.mjs`: the names are `orbit_fd.h`'s, in its order; every leg and reason with and without a cue gives a line; the hold before the push; the arrow's way and scale. `input.test.mjs`: Shift-8 is the old switch. Looked at: the runway, 25 km out in the chase view and a phone's shape, at the port from the cockpit, over Dallas with no goal. |
 | T14 | **"Between two of the towers, not over them" is what it says**: a tower square beside the craft's way on either side, each roof higher than the craft. | `betweenTowers` (`core/job.cpp`), the row's D. | `test_job.cpp` (`what_one_may_makes_the_mark`), `game.test.mjs`: the job's own pilot down a street is ticked, the same over the roofs is not. |
 | T15 | **Nothing is drawn as a hairline of nobody knows what.** The line where a shock meets the ground is not drawn where its core would be under some pixels thick. | `lineSeen`. | `boom.test.mjs`. |
 | T16 | **The craft is seen to meet the pad.** The spray and the puffs its jets blow up are thinned to a veil between the eye and the craft as it sets down, and nowhere else. | `KEEP`, `keepMuch`, `KEPT` (`fx-puffs.js`), used by `ring-deck-haze.js`. | `fx.test.mjs` for when; the picture itself only by looking (the lane's stills). |
@@ -1072,8 +1073,9 @@ From the Range (K13 to K16, J26, J27), 2026-12-24 and 25:
 - **GFD1.** Open. No hand can fly out from the hub to the fix, nor up from a pad, nor the roofed Ring's landing: the director
   says to call the crew there (FD3). A law a hand could fly for those stretches (the small thrusters alone could give the 126 m/s
   the fix asks, in four minutes) would be the autoland's lane's to make, clear of the spokes; the director would shadow it.
-- **GFD4.** Open. The thrusters' cue is flown here by a made-up hand that sees the numbers; the page does not draw it yet. And the
-  roll into phase with the key is left to the port's hold: no made-up hand rolls the craft into phase by the stick.
+- **GFD4.** Open. The roll into phase with the key is left to the port's hold: no made-up hand rolls the craft into phase by the stick.
+- **GFD5.** Open. Nobody has flown the page's goal with a hand: the made-up hands fly the core's numbers. No page test presses 8 and
+  watches the line through a flight; the pictures were looked at, at the lowest quality only so far.
 - **GFD2.** Open. From an orbit out of the approach's reach of the Ring no law flies to it (`OC_FD_NO_WAY_YET`); the
   rendezvous lane builds one, and the director shadows it when it stands.
 - **GFD3.** Open. Only the way in to a pad asks whether the propellant will do (the autoland's own reserve, at the hold point).

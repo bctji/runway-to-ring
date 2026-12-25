@@ -8,9 +8,12 @@
 //   - in the view, chase or cockpit, a single cue where the director wants the nose, and the nose's own
 //     mark, beside the velocity vector the HUD draws: fly the one onto the other;
 //   - on an approach to 17C, the path to follow in the world: gates down the glide slope, a kilometre apart.
-// 8 cycles it: shown while you fly (the default), shown while the crew flies too, off. The deck's own
-// display and the docking reticle draw near the Ring, where the core's director says nothing, so two are
-// never drawn at once. The numbers are fd-hud.js's. MIT.
+// 8 says the goal (fd-goal.js): none said, orbit, the dock, a pad, home, or only flying, when all of this is put away.
+// The goal's name and one line of what comes next stand under the status line, where the eye is for words. Near the
+// Ring, where the cue is the small thrusters', the ball gives way to a box of which way to push (in the cockpit the
+// docking reticle carries the same arrow: dock-view.js), so two instruments never say one thing.
+// Shift-8 cycles when it shows: while you fly (the default), while the crew flies too, off. The numbers are
+// fd-hud.js's and fd-goal.js's. MIT.
 
 import * as THREE from 'three';
 import { validateAirport } from '../../../web/src/airport-layout.js';
@@ -18,6 +21,7 @@ import KDFW from '../../../web/data/kdfw.json' with { type: 'json' };
 import { AUTO } from './core.js';
 import {
   FD_MODES, FD_MODE_WORDS, FD_PH, directionAt, fdCues, fdLabel, fdLines, fdShown, fdWanted, fmtBank, fmtHdg, glidePathGates, ilsDeviation, ilsGeometry, ilsShown, stunt, CALM_S } from './fd-hud.js';
+import { FDO, GOAL, GOAL_SAID, goalLine, nextGoal, phaseLabel, thrusterCue } from './fd-goal.js';
 import { add, cross, scale, three } from './frames.js';
 import { fixed } from './hud.js';
 import { scenes } from './scenes.js';
@@ -151,6 +155,54 @@ function drawPfd(g, cx, cy, R, s, cue, ils, opts) {
   g.restore();
 }
 
+// ---- the small thrusters' cue ---------------------------------------------------------------------------
+
+// Where the ball stands, near the Ring: which way to push across the craft (an arrow from the middle; the craft seen
+// from behind, its right wing to the right, its belly down), a bar at its left for ahead and back, and at its right how
+// fast it is closing (cyan) and should be (the magenta caret). Green when there is nothing to make up.
+function drawThrusters(g, cx, cy, R, cue, s, f) {
+  g.save();
+  g.font = `600 11px ${MONO}`;
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  const top = cy - R - 30, w = R * 2 + 150, h = R * 2 + 62;
+  g.fillStyle = 'rgba(5, 8, 13, 0.62)';
+  g.strokeStyle = 'rgba(170, 200, 230, 0.26)';
+  g.lineWidth = 1;
+  g.beginPath(); g.roundRect(cx - R - 22, top, w, h, 8); g.fill(); g.stroke();
+  g.strokeStyle = FAINT;
+  g.beginPath(); g.arc(cx, cy, R, 0, Math.PI * 2); g.stroke();
+  g.setLineDash([3, 5]); g.beginPath(); g.arc(cx, cy, R * 0.45, 0, Math.PI * 2); g.stroke(); g.setLineDash([]);   // half a metre a second
+  g.strokeStyle = INK; g.lineWidth = 1.5;
+  line(g, cx - R, cy, cx - 12, cy); line(g, cx + 12, cy, cx + R, cy); line(g, cx, cy - R, cx, cy - 12); line(g, cx, cy + 12, cx, cy + R);
+  const [ax, ay] = cue.arrow, len = Math.hypot(ax, ay);
+  if (len > 3) {
+    g.strokeStyle = 'rgba(0, 0, 0, 0.55)'; g.lineWidth = 7; line(g, cx, cy, cx + ax, cy + ay);
+    g.strokeStyle = MAGENTA; g.lineWidth = 3.5; line(g, cx, cy, cx + ax, cy + ay);
+    g.fillStyle = MAGENTA; tri(g, cx + ax, cy + ay, Math.atan2(ax, -ay), 9, true);
+  } else {
+    g.strokeStyle = '#6fe08a'; g.lineWidth = 2.5; g.beginPath(); g.arc(cx, cy, 8, 0, Math.PI * 2); g.stroke();
+  }
+  // ahead and back: a bar at the left, the caret above the middle for ahead
+  const bx = cx - R - 8, half = R * 0.8, e = cue.ahead, by = cy - (half * e) / (Math.abs(e) + 0.5);
+  g.strokeStyle = FAINT; g.lineWidth = 1; line(g, bx, cy - half, bx, cy + half); line(g, bx - 4, cy, bx + 4, cy);
+  g.fillStyle = Math.abs(e) < 0.02 ? '#6fe08a' : MAGENTA; tri(g, bx + 9, by, -Math.PI / 2, 7, true);
+  // closing: had and wanted
+  const tx = cx + R + 48, tTop = cy - R * 0.9, tBot = cy + R * 0.9, ty = (v) => tBot - (tBot - tTop) * Math.max(0, v);
+  g.fillStyle = 'rgba(124, 199, 255, 0.22)'; g.fillRect(tx - 7, ty(cue.bar.has), 14, tBot - ty(cue.bar.has));
+  g.strokeStyle = FAINT; g.lineWidth = 1; g.strokeRect(tx - 7, tTop, 14, tBot - tTop);
+  g.strokeStyle = CYAN; g.lineWidth = 3; line(g, tx - 9, ty(cue.bar.has), tx + 9, ty(cue.bar.has));
+  g.fillStyle = MAGENTA; tri(g, tx - 15, ty(cue.bar.want), Math.PI / 2, 7, true);
+  g.fillStyle = INK; g.fillText('CLOSING', tx + 6, tBot + 12);
+  g.textAlign = 'left';
+  g.fillStyle = MAGENTA; g.fillText(`FD · ${phaseLabel(s.fdPhase)}`, cx - R - 12, top + 13);
+  g.fillStyle = INK;
+  g.fillText(`${f.closing.toFixed(2)} of ${f.closeWant.toFixed(2)} m/s`, cx - R - 12, cy + R + 24);
+  g.textAlign = 'right';
+  g.fillText('PUSH', cx + R + 118, top + 13);
+  g.restore();
+}
+
 // ---- the cue in the view ----------------------------------------------------------------------------------
 
 // A point at infinity along dir (site frame), on the screen: CSS pixels, or null behind or far off it.
@@ -226,16 +278,42 @@ export const fd = {
     this.touch = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
     this.gates = gatesMesh(glidePathGates(this.geometry));
     ctx.near.add(this.gates);
+    this.o = ctx.core.addBlock('fdo', '_oc_fd_out', '_oc_fd_out_len', FDO);
+    this.chosen = null;   // the goal the person has said with the key: kept from one flight to the next
+    // the goal's line, under the status line and its hint, in their box
+    const box = document.getElementById('top');
+    if (box) {
+      const style = document.createElement('style');
+      style.textContent = '#goal { font: 600 12px/1.35 ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace; letter-spacing: 0.03em; text-shadow: var(--shadow); color: #e8eef4; }'
+        + '#goal:empty { display: none; } #goal b { color: #ff6ad5; font-weight: 700; } #goal.act i { color: #ffb35c; font-style: normal; } #goal.no i { color: #ffb35c; font-style: normal; }'
+        + '#goal.there i { color: #6fe08a; font-style: normal; } #goal i { font-style: normal; } #buttons button[data-cmd="goal"][aria-pressed="true"] { border-color: #ff6ad5; color: #ff6ad5; }';
+      document.head.append(style);
+      this.line = document.createElement('div');
+      this.line.id = 'goal';
+      box.append(this.line);
+    }
     this.sync(ctx);
   },
+
+  // The goal the page wants said: the person's, once they have said one; else none said (the director as it always was),
+  // but at a start that is a place to fly about in, only flying: nothing of the director is in the way there.
+  wanted() { return this.chosen !== null ? this.chosen : cardOf(scenes.current)?.play ? GOAL.none : GOAL.crew; },
 
   // The core computes the director only while it is wanted (oc_fd), and starts with it on at every reset.
   sync(ctx) {
     const want = this.mode !== 'off' ? 1 : 0;
     if ((ctx.core.s.fdOn > 0.5 ? 1 : 0) !== want && typeof ctx.core.m._oc_fd === 'function') { ctx.core.m._oc_fd(want); ctx.core.read(); }
+    // and it forgets the goal at every reset: said again
+    if (this.o && Math.round(this.o.goal) !== this.wanted()) { ctx.core.m._oc_fd_goal(this.wanted()); ctx.core.read(); }
   },
 
   command(c, ctx) {
+    if (c === 'goal') {
+      this.chosen = nextGoal(this.wanted());
+      this.sync(ctx);
+      ctx.say(GOAL_SAID[this.chosen]);
+      return true;
+    }
     if (c !== 'fd') return false;
     this.mode = FD_MODES[(FD_MODES.indexOf(this.mode) + 1) % FD_MODES.length];
     saveMode(this.mode);
@@ -254,16 +332,27 @@ export const fd = {
     const dev = ilsDeviation(this.geometry, ctx.P, s.alt);
     const flying = Math.round(s.auto) === AUTO.off || (Math.round(s.auto) === AUTO.return && s.alt < 8000) || this.mode === 'always';
     const ils = this.mode !== 'off' && flying && !vectoring && !hovering && ilsShown(s, dev, this.geometry) ? dev : null;
-    const wanted = fdWanted(Boolean(cardOf(scenes.current)?.play), this.mode, ils);   // a street is no approach
-    const shown = wanted && fdShown(s, this.mode) && !playing && !vectoring && !hovering && !ctx.onApproach && !(ctx.range && ctx.range.among) && !ctx.atSea;   // on the way into the Ring the autoland's instrument has the cues (autoland-view.js); and among mountains or low over the Gulf nobody wants the way to orbit
-    this.state = { shown, ils };
+    const o = this.o, goal = Math.round(o.goal), away = goal === GOAL.none && this.mode !== 'always';   // only flying: all of it is put away
+    const said = goal !== GOAL.crew && goal !== GOAL.none;
+    // the goal's line and its button
+    const words = this.mode === 'off' ? null : goalLine(s, o, this.touch);
+    const html = words ? `<b>GOAL · ${words.name}</b> <i>▸ ${words.next}</i>` : '';
+    if (this.line && html !== this.lineHtml) { this.line.innerHTML = html; this.line.className = words ? words.tone : ''; this.lineHtml = html; }
+    if (this.button === undefined) this.button = document.querySelector('#buttons button[data-cmd="goal"]');
+    if (this.button && this.pressed !== said) { this.button.setAttribute('aria-pressed', said ? 'true' : 'false'); this.pressed = said; }
+    const ilsSeen = away ? null : ils;
+    const wanted = said || fdWanted(Boolean(cardOf(scenes.current)?.play), this.mode, ilsSeen);   // a street is no approach; a goal said is wanted anywhere
+    // on the way into the Ring the autoland's instrument has the cues (autoland-view.js); and among mountains or low over the Gulf nobody wants the way to orbit, unless they have said so
+    const shown = wanted && !away && fdShown(s, this.mode) && (!playing || said) && !vectoring && !hovering && !ctx.onApproach && (said || (!(ctx.range && ctx.range.among) && !ctx.atSea));
+    const push = shown ? thrusterCue(s, o, 1) : null;   // near the Ring the cue is the small thrusters'
+    this.state = { shown, ils: ilsSeen };
     // the path in the world, placed from the eye like the field (main.js)
     const lit = 1 - (ctx.quiet || 0);   // for who flies by them, or might: not over the picture of somebody who only watches
-    this.gates.visible = !!ils && lit > 0.02;
+    this.gates.visible = !!ilsSeen && lit > 0.02;
     this.gates.material.opacity = 0.9 * lit;
-    if (ils) this.gates.position.set(...ctx.rel([0, 0, 0]));
+    if (ilsSeen) this.gates.position.set(...ctx.rel([0, 0, 0]));
     const w = window.innerWidth, h = window.innerHeight, dpr = Math.min(window.devicePixelRatio || 1, 2);
-    if (!shown && !ils) {
+    if (!shown && !ilsSeen) {
       if (this.drawn) { this.g.setTransform(1, 0, 0, 1, 0, 0); this.g.clearRect(0, 0, this.canvas.width, this.canvas.height); this.drawn = false; }
       return;
     }
@@ -276,14 +365,20 @@ export const fd = {
     g.clearRect(0, 0, w, h);
     // on a desk, at the foot of the screen, clear of the readouts; on a phone not at all: wherever there is room for its box there it
     // stood on the craft, and the director's marks in the view say the same
-    if (w >= 560 && !this.touch) {
+    const inReticle = push && ctx.VIEWS[ctx.state.view] === 'cockpit' && ctx.core.dock && ctx.core.dock.range < 2000;   // there the reticle carries the arrow
+    if (push && !inReticle) {
+      // the thrusters' box: on a desk where the ball stands; on a phone small, at the top, clear of the thumbs
+      const small = w < 560 || this.touch, R = small ? 40 : Math.max(62, Math.min(92, Math.min(w, h) * 0.1));
+      const cx = small ? w - 220 + R : w / 2, cy = small ? R + 100 : h - R - 46;   // on a phone at the right under the status box, off the middle of the view
+      drawThrusters(g, cx, cy, R, thrusterCue(s, o, R), s, o);
+    } else if (!push && w >= 560 && !this.touch) {
       const R = Math.max(62, Math.min(92, Math.min(w, h) * 0.1)), readouts = document.getElementById('readouts')?.getBoundingClientRect();
-      const cy = h - R - (ils ? 70 : 46), clear = !(readouts && readouts.width > 0 && readouts.right + R + 40 > w / 2 - R - 22);
+      const cy = h - R - (ilsSeen ? 70 : 46), clear = !(readouts && readouts.width > 0 && readouts.right + R + 40 > w / 2 - R - 22);
       const cx = clear ? w / 2 : Math.min(w - R - 150, readouts.right + R + 46), phase = Math.round(s.fdPhase);
-      drawPfd(g, cx, cy, R, s, shown ? fdCues(s, R) : null, ils, { hand: ctx.input.hands.throttle, ilsId: this.geometry.id, air: phase >= FD_PH.coast && phase <= FD_PH.flare });
+      drawPfd(g, cx, cy, R, s, shown ? fdCues(s, R) : null, ilsSeen, { hand: ctx.input.hands.throttle, ilsId: this.geometry.id, air: phase >= FD_PH.coast && phase <= FD_PH.flare });
     }
-    // in the view: where the director wants the nose, and the nose
-    if (shown && ctx.VIEWS[ctx.state.view] !== 'from the Ring') {
+    // in the view: where the director wants the nose, and the nose (near the Ring a hold flies the nose: no mark for it)
+    if (shown && !push && ctx.VIEWS[ctx.state.view] !== 'from the Ring') {
       const want = directionAt(ctx.P, s.fdPitch, s.fdHdg, ctx.START.lat);
       const at = onScreen(ctx.camera, want, w, h), nose = onScreen(ctx.camera, ctx.axes.fwd, w, h);
       if (nose) drawViewCue(g, nose, wingsAngle(ctx.camera, ctx.axes.fwd, ctx.axes.right, w, h), INK, 'nose');

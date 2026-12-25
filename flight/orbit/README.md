@@ -3205,8 +3205,26 @@ flight, to the bit, as with no goal said.
   the glide slope and the localizer's course, a kilometre apart from 18 km to 1 km out, each where the
   craft's centre of mass is on the path, the Earth's curve under the start point's plane allowed for (25 m
   at 18 km). Fly through them.
-- **8** cycles it: shown while you fly (the default, remembered), shown while the crew flies too (its bars
-  then sit on the craft, as an autopilot's do), and off, when the core stops computing it. It leaves the
+- **8** says the goal (the GOAL button): none said (the director as it was, following what the crew would do),
+  orbit, the dock, a pad in the Ring, home, or only flying, when all of this is put away: the ball, the marks in the
+  view, the ILS and its gates. A start that is a place to fly about in begins with only flying; a goal the person
+  has said is kept from one flight to the next. With a goal said the director is shown wherever the craft is, in a
+  street or among mountains too: it was asked for.
+- **The goal's line**, under the status line and its hint, where the eye is for words: the goal's name in magenta
+  and one line of what comes next. A cue to chase (`TAKE-OFF ROLL: the nose to the bars, the throttle to its caret
+  (60 %)`; near the Ring `TO THE HOLD POINT: push ahead 0.80 (I), left 0.30 (J) · closing 39.2 of 40.0 m/s, 24 km`,
+  or first `set the hold the nose on the Ring, 4`); one thing to do, in amber (`let go of the port: P`; `out into
+  the wheel is the crew's: call it, Shift-C, and take it back at the fix`); a crew flying, and whether a hand could
+  take it; why not (`no way from here yet: the Ring is 662 km off, out of the approach's reach`; `not enough
+  propellant for the way in: home instead`); or `there`. On a phone the same with the buttons' names for the keys.
+- **Near the Ring**, where the cue is the small thrusters', the ball gives way to a box of the same size: an arrow
+  from its middle the way to push across the craft (the craft seen from behind: right wing right, belly down; half
+  way out at 0.5 m/s), a caret at its left for ahead and back, and at its right how fast the craft is closing
+  (cyan) against how fast it should be (the magenta caret). In the cockpit within 2 km of the port the docking
+  reticle carries the same arrow from its own middle and a fourth row of numbers (`FD ahead 1.00 across 3.26
+  m/s`), and the box is not drawn: one instrument. On a phone the box is small, at the right under the status box.
+- **Shift-8** cycles when it shows: while you fly (the default, remembered), while the crew flies too (its bars
+  then sit on the craft, as an autopilot's do), and off, when the core stops computing it. Both keys leave the
   tour running.
 
 From the tests (`test/test_fd.cpp`, `web/test/fd.test.mjs`; these numbers are the tests' own and are not yet
