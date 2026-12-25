@@ -47,6 +47,15 @@ along; the spokes, 70 m square, on the middle plane.
   A shorter ride as a film (a few seconds, cut) was not made: the time keys do that already (`, .`), and the walker keeps
   their hands.
 
+- **The first picture cannot have the land in it; it has the wheel as a dial.** Asked: can the hatch's place or the first
+  well's be such that the land is in the first look? Not truly. The hatch is the core's, at 10 m along the axis. A well
+  nearer than 62 m would look into the collar. The wells ahead on the floor are seen at a few degrees over their glass.
+  The wells overhead are 300 m up and 52 m and more along: a line from the hatch through one leaves at 12 degrees to the
+  wheel's plane and passes the band (which is 500 m to a side at 4,850 m, 6 degrees) into the sky. So the far wall,
+  which is the middle of the first picture, has a dial of the wheel, live; a blue line on the floor leads to the glass;
+  and somebody points. Moving the hatch to the far wall, beside the belt, would do it truly: that is `walk.cpp`'s
+  `OC_WALK_LOBBY_C0_M` and the hatch's place, with its tests, for whoever has the core.
+
 ## The files
 
 | file | is |

@@ -1110,8 +1110,13 @@ on, and those who go round the belt at a walk, both ways: 18 of them at high and
 worked out from the walk's clock and nothing else. Nothing added is solid to the walker (the core has the lifts' housings
 and no more): so it stands against a wall, overhead, or is a rail.
 
-What one came to see is not before one at the hatch: the hatch is in the end wall 10 m along the axis and the belt begins
-at 62. So a line in the nearest country's blue leaves the yellow way to the lift and leads out onto the first well's
+What one came to see is not before one at the hatch, and cannot be: the hatch is in the end wall 10 m along the axis and
+the belt begins at 62 (nearer, the collar is in the way). From there the wells in the floor ahead are seen edge on, and those
+overhead, 300 m up the drum, are looked through at 12° and more to the wheel's plane, past the band of the land to the sky.
+So the first picture has the wheel as a dial instead, 27 m across on the far wall and whole in a level look from the hatch:
+each country in its colour in the direction it lies from where one stands, the half of the land the Sun is on bright and
+the rest dim, the Sun's and the Earth's places on its rim; the hall turns with the wheel, so the countries keep their
+places on it and the day goes round them in 142 s. And a line in the nearest country's blue leaves the yellow way to the lift and leads out onto the first well's
 glass, and the words on coming aboard say so.
 
 The sky (the flight's far scene) is drawn only in boxes round the wells that are in the picture, wells that lie apart

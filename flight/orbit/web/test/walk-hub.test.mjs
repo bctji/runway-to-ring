@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { RING } from '../src/core.js';
 import { WALK } from '../src/walk-core.js';
-import { GLASS_WAY, HALL, HALL_MOST, REACH_COLOURS, WELLS, WELL_HALF, hallPeople, hallSkyBox, hallSkyBoxes, hallSun, wellAt } from '../src/walk-hub-plan.js';
+import { DIAL, GLASS_WAY, HALL, HALL_MOST, REACH_COLOURS, dialAt, dialPlace, WELLS, WELL_HALF, hallPeople, hallSkyBox, hallSkyBoxes, hallSun, wellAt } from '../src/walk-hub-plan.js';
 import { REACHES } from '../src/ring-land.js';
 import { CAN } from '../src/folk-pose.js';
 import { KINDS } from '../src/folk-shape.js';
@@ -113,4 +113,29 @@ test('the hall\'s people: a few, each doing something, where a person can be, th
   // those who walk go round the belt at a walk, and are where their pace has brought them
   const walk = (t) => hallPeople(t).filter((q) => q.does === 'walk');
   walk(100).forEach((q, i) => { const d = Math.abs(walk(101)[i].s - q.s); assert.ok(d > 0.85 && d < 1.3, `${d.toFixed(2)} m in a second`); });
+});
+
+test('the dial on the far wall is the wheel as it stands round the hall, and is in the first picture', () => {
+  // each country where it lies from the hatch's place: spoke 1 underfoot is the dial's foot, spinward is to its spinward side
+  for (let k = 0; k < RING.spokes; k++) {
+    const th = (k + 0.5) * SECTOR, [u, v] = dialPlace(th);
+    assert.equal(dialAt(u, v, [0, 0, 1]).reach, k, `${REACHES[k].name} on the dial`);
+    const land = [Math.sin(th), Math.cos(th)];   // the way to that country from the axis, spinward at spoke 1 and outward there
+    assert.ok(u * land[0] > -1e-9 && -v * land[1] > -1e-9, 'drawn the way it lies');
+  }
+  assert.equal(dialAt(0, 0.3, [0, 0, 1]), null, 'inside the land\'s band are the spokes');
+  // the Sun is on the land whose floor faces it: the far side of the wheel from the Sun
+  const sun = unit([Math.sin(1.0), -0.38, Math.cos(1.0)]);
+  assert.ok(dialAt(...dialPlace(1.0 + Math.PI), sun).lit > 0.99, 'the land across the wheel from the Sun is in it');
+  assert.ok(dialAt(...dialPlace(1.0), sun).lit < 0.01, 'the land under the Sun has its back to it');
+  let lit = 0;
+  for (let i = 0; i < 360; i++) lit += dialAt(...dialPlace((i / 360) * TAU), sun).lit;
+  assert.ok(Math.abs(lit - 180) < 2, `half the wheel is in the Sun: ${lit.toFixed(1)} of 360`);
+  // from just inside the hatch, looking level along the axis as the walk begins, the whole dial is in the picture
+  const eye = onFloor(0, HALL.c0 + 0.6, 1.7), axes = viewAxes(0, Math.PI / 2, 0), ty = Math.tan(Math.PI / 6), tx = ty * 16 / 9;
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * TAU, q = [DIAL.s + DIAL.r * Math.cos(a), HALL.c1, HALL.r - DIAL.h - DIAL.r * Math.sin(a)], w = q.map((x, j) => x - eye[j]);
+    const z = w[0] * axes.fwd[0] + w[1] * axes.fwd[1] + w[2] * axes.fwd[2], x = (w[0] * axes.right[0] + w[1] * axes.right[1] + w[2] * axes.right[2]) / (z * tx), y = (w[0] * axes.up[0] + w[1] * axes.up[1] + w[2] * axes.up[2]) / (z * ty);
+    assert.ok(z > 0 && Math.abs(x) < 0.5 && y > 0 && y < 1, `the dial's edge at ${x.toFixed(2)}, ${y.toFixed(2)} of the picture's half`);
+  }
 });
