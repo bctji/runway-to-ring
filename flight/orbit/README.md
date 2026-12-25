@@ -238,8 +238,8 @@ is seen climbing the wave; it never came nearer to those flights than 95 m.
 next of them, and under the job's line a second one says what to do about it now, by where the craft is with it (`stoneHint`, `stones-shape.js`): the keys it begins with, Z and X for the drive, whose lever stays where it
 is put, 4 and 3 for the nose and the bells; or no key, and then hands off. It is the way the core's own test flies it: on to a speed the way left allows, about, the drive in its face from where
 that just stops the craft, and kept on past the stop. With the bells at a stone nearer than 500 m the eye goes beyond the craft from it and looks back over the craft, for from behind the
-tail the stone is behind the eye (`stoneEyeOf`). It is not an easy job: the core's test pilot does three stones in six lots of ten, and one who follows the line alone in two of ten; the job's own
-three (seed 4) both do.
+tail the stone is behind the eye (`stoneEyeOf`). It is not an easy job, and not yet a fair one to a slow hand: the core's test pilot does three stones in six lots of ten, and one who follows the line alone in three of ten; the job's own
+three (seed 4) both do, the second with a hand up to 0.2 s late. At 0.3 s late the third stone gets through; at 0.4 s the craft comes at the first faster than it can turn about for, and strikes it after 24 s.
 
 **The radio** (`game-radio.js`) is the wheel's dispatcher, in words at the foot of the picture: one line for a thing done, for the time running out, now and then for the guard's work, and a last one at the end, by the
 mark. One at a time, none talked over in its first second and a half, none twice in a flight. The words are the job's own, in `jobs.json`; what a pilot has to know is never only in them.
