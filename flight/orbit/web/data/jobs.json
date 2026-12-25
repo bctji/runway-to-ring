@@ -71,7 +71,7 @@
       "asks": [
         { "must": 0, "ask": "aboard", "many": 9, "line": "6 to hover, a kilometre before the platform", "hover": "− down onto the deck", "thumb": "HOVER, a kilometre before the platform", "hoverThumb": "THR down onto the deck", "close": 380, "closeLine": "Too near now to stop by it: Backspace begins again", "closeThumb": "Too near now to stop by it: RESTART begins again", "doing": "Stand still", "words": "nine people, aboard", "mark": "the deck", "at": [243190.8, -455519.4, -20917.4], "during": [[1, "One. Keep it still, keep it still."], [3, "Three."], [6, "Six. Somebody has gone back for the cat."]], "said": "Nine, and a cat. Up, up, up.", "lost": "Too late: they are in the lifeboat" },
         { "must": 1, "ask": "crest", "under": 0, "line": "= up, and over the wave", "thumb": "THR up, and over the wave", "words": "over the wave" },
-        { "may": true, "ask": "crest", "under": 40, "words": "over its crest by forty metres or less", "said": "They say they could have washed their hands in that." },
+        { "may": true, "once": 1, "ask": "crest", "under": 40, "words": "over its crest by forty metres or less", "said": "They say they could have washed their hands in that." },
         { "kept": true, "until": 1, "ask": "time", "within": 160, "words": "the last of them in with forty seconds to spare" }
       ],
       "eye": [243199.4, -455487.1, -20914.6],

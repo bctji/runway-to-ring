@@ -209,6 +209,8 @@ bool inTheMiddle(const State& s) {
 bool placed(const JobRow& r) { const int w = whole(r, OC_JOB_ROW_WHAT); return w == OC_ASK_PASS || w == OC_ASK_GATE || w == OC_ASK_HOLD; }
 bool holding(const JobRow& r) { const int w = whole(r, OC_JOB_ROW_WAY); return w == OC_JOB_KEEP || w == OC_JOB_KEPT; }
 // A rule that has done its work: all of the job is done, or the job has come to the stage it was to hold until.
+// A MAY with a stage of its own does not count before the job is at that stage: over the crest by so little is nothing to be proud of with nobody aboard yet.
+bool early(const JobState& k, const JobRow& r) { return whole(r, OC_JOB_ROW_WAY) == OC_JOB_MAY && !k.settled && k.stage < whole(r, OC_JOB_ROW_STAGE); }
 bool past(const JobState& k, const JobRow& r) { const int until = whole(r, OC_JOB_ROW_STAGE); return holding(r) && (k.settled || (until > 0 && k.stage >= until)); }
 
 int markOf(const JobState& k) {
@@ -246,7 +248,7 @@ void jobAfterStep(State& s) {
             const bool must = whole(r, OC_JOB_ROW_WAY) == OC_JOB_MUST;
             const int was = r.stands;
             if (must && whole(r, OC_JOB_ROW_STAGE) != k.stage) { left = left || (whole(r, OC_JOB_ROW_STAGE) > k.stage); continue; }
-            if ((pass == 0 || must) && !past(k, r)) { if (holding(r) ? r.stands > 0 : r.stands == 0) watch(s, r); }
+            if ((pass == 0 || must) && !past(k, r) && !early(k, r)) { if (holding(r) ? r.stands > 0 : r.stands == 0) watch(s, r); }
             if (r.stands != was) r.at = s.n;
             if (must && r.stands <= 0) {
                 const double far = placed(r) ? offTo(s, at, r) : 1e17;
