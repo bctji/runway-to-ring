@@ -57,6 +57,7 @@ const double SINK_EASE = 0.35, TOUCH = 0.45; // 1/s and m/s: the sink let down t
 const double GEAR_OUT = 25;                  // m over the ground: under it the wheels come out
 const double KEEPS_WALL = 4.0, KEEPS_GROUND = 2.5;   // m from a wall, and from a slope or a cliff
 const double FLIES = 1.35, FLIES_AT = 16 * D2R;      // g of lift at this attack: then the wing has it
+const double STOPS_OVER = 12.0;                // m over rising ground by which its closing with that must be stopped
 const double STAYS_V = 12.0;                   // m/s: slower than this, level and up or down, a craft the guard sends back from its way out is holding still
 const double AWAY_A = 7.0, AWAY_CLIMB = 4.0;  // m/s2 ahead and m/s up, flying away
 const double RISES_MOST = 4;                 // m/s: what is under it is followed no faster than this, for at the edge of a deck it jumps
@@ -415,6 +416,16 @@ void sees(State& s, const Local& L, const Here& h) {
     if (pushedOff(a, L, h, bears(s), &k.pushE, &k.pushN)) k.slowed = SAYS;
     k.overs = std::fmax(overAhead(a, L, h), overWater(L, h, a.t));
     k.hull = a.uneven ? L.alt - offHills(a, h.place, a.t, 1e4) : 0;
+    // Sinking, and going at ground that rises: it closes with that ground by its sink and by the rise together, and the drive, which full has little over the
+    // craft's weight, stops no more of that than the room left allows. The sink was eased by the room under it alone, as over level ground, and came too late:
+    // 7.8 m/s down and 10 ahead at a slope as steep as a roof, it met it (an attack on the guard, which is silent while the hover holds, 2026-12-25).
+    if (a.uneven && std::hypot(h.ve, h.vn) > 0.5) {
+        const V3 goes = earthFixed(L.east * h.ve + L.north * h.vn, a.t);
+        double comes = 0;
+        for (const double t : {1.0, 2.0, 3.5}) comes = std::fmax(comes, (groundHeight(h.place + goes * t, a.t + t) - h.ground) / t);
+        const double spare = std::fmax(0.3, h.most - h.weight);
+        if (comes > 0.5 && comes < 1.2 * std::hypot(h.ve, h.vn) + 1) k.overs = std::fmax(k.overs, comes - std::sqrt(2 * 0.7 * spare * std::fmax(0.0, h.over - STOPS_OVER)));   // steeper, it is a wall, and is kept off as one
+    }
 }
 
 void holds(State& s, const Local& L, const Here& h, double* throttle) {
