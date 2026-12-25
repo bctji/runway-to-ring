@@ -87,6 +87,9 @@ MUTATIONS = [
  ('the last metre handed back whenever its navigation has the craft higher', A, 'const double last = H_CONTACT + LAST + (k.calm ? KEPT : 0);', 'const double last = H_CONTACT + LAST;', T + 'the_last_metre_is_handed_over_once'),
  ('a joined way reckoned at the first go that betters it by little', A, 'const int LULL = 5;', 'const int LULL = 1;', T + 'keeps_the_reserve'),
  ('on the way to the fix, the first way found reckoned with', A, 'const bool ahead = solved && k.solves > SETTLED;', 'const bool ahead = solved;', T + 'what_it_says_comes_true'),
+ # a first way that jams (G66)
+ ('a go\'s change taken by no less than a hundredth', W, 'for (const double share : {0.0, 1.0, 0.5, 0.2, 0.05, 0.01, 0.002, 0.0004}) {', 'for (const double share : {0.0, 1.0, 0.5, 0.2, 0.05, 0.01}) {', T + 'keeps_the_reserve'),
+ ('the first way that can be flown taken, a tenth dearer than the next', A, 'SEEK - k.seek >= SEEK_LEAST && k.way.cost > 0.995 * was.cost && wayFit(was, air, goalOf(k, x))', 'k.way.cost > 0.9 * was.cost && wayFit(was, air, goalOf(k, x))', T + 'keeps_the_reserve'),
  ('five seconds more than it takes', A, 'Left L{go, k.wayDv * go /', 'Left L{go + 5, k.wayDv * go /', T + 'what_it_says_comes_true'),
  ('the propellant of the way down left out', A, 'Left L{go, k.wayDv * go /', 'Left L{go, 0.8 * k.wayDv * go /', T + 'what_it_says_comes_true'),
  ('the way drawn from where it was solved, not from where the craft is', A, ') at[i] = from + (k.way.end - from) * (i - first)', ') at[i] = k.solvedAt + (k.way.end - from) * (i - first)', T + 'flies_the_way_it_solved'),
