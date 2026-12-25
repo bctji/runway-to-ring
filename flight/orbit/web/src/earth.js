@@ -684,6 +684,10 @@ export class Earth {
 
   // The tier: the textures' sizes and the shader's costs. Textures are painted again only where their
   // size changes.
+  // For a pass of another part's that is walked through the globe's air as the heaps are (the storm): the shader that has every function and
+  // uniform of the globe's own before `own`, which ends in its main(). To be asked for again when the quality changes.
+  shaderWith(own) { return { vertexShader: VERTEX, fragmentShader: SHARED + own, defines: { ...this.costs, EARTH_PASS: 4, SMOOTH_ONLY: 1, TONED: 0 } }; }
+
   setQuality(quality) {
     const q = { ...DEFAULT, ...(quality.earth || quality) };
     if (this.maskWidth !== q.mask) {
@@ -718,6 +722,7 @@ export class Earth {
       m.needsUpdate = true;
     }
     this.cumulus.setQuality(VERTEX, SHARED + CUMULUS_GLSL + CUMULUS_MAIN, { ...costs, EARTH_PASS: 4, SMOOTH_ONLY: 1, TONED: 0 }, q.cumulusSteps, q.cumulusShare);
+    this.costs = costs;
     this.quality = q;
     this.setResolution(q.resolution ?? 1);
   }
