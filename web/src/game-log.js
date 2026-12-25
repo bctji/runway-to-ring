@@ -45,7 +45,7 @@ const CSS = `
   #radio { position: absolute; left: 50%; bottom: 26px; transform: translateX(-50%); width: max-content; max-width: min(640px, calc(100vw - 710px)); pointer-events: none; opacity: 0; transition: opacity 0.35s; display: grid; grid-template-columns: auto 1fr; gap: 0 13px; align-items: baseline; padding: 9px 17px 10px; border-radius: 8px; background: rgba(5, 8, 13, 0.5); color: #fff; font: 400 16.5px/1.42 var(--sans); text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8); text-wrap: balance; }
   #radio.shown { opacity: 1; } #radio b { font: 600 11.5px/1.4 var(--mono); letter-spacing: 0.1em; color: var(--target); }
   @media (max-width: 1040px) { #radio { bottom: 128px; max-width: calc(100vw - 60px); } }
-  @media (pointer: coarse) { #radio { bottom: auto; top: calc(var(--edge-t, 10px) + 86px); max-width: calc(100vw - 40px); font-size: 14.5px; } }
+  @media (pointer: coarse) { #radio { bottom: auto; top: calc(var(--edge-t, 10px) + 86px); max-width: calc(100vw - 40px); font-size: 14.5px; } body.told #readouts { opacity: 0; } }   /* on a phone the dispatcher's words stand where the numbers do: the numbers step back while they are said */
   #ghost-gap { position: absolute; left: 50%; top: calc(var(--edge-t, 10px) + 64px); transform: translateX(-50%); pointer-events: none; display: none; text-align: center; color: var(--target); text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85), 0 0 18px rgba(0, 0, 0, 0.5); font: 600 11px/1.3 var(--mono); letter-spacing: 0.12em; text-transform: uppercase; }
   #ghost-gap b { display: block; font: 300 clamp(26px, 3vw, 40px)/1.05 var(--sans); letter-spacing: 0; text-transform: none; font-variant-numeric: tabular-nums; color: #fff; }
   #ghost-gap.ahead b { color: #9df0a6; } #ghost-gap.behind b { color: var(--target); } body.naming #ghost-gap, body.ended #ghost-gap { display: none !important; }
@@ -190,7 +190,7 @@ export const log = {
     this.ctx.game.from = undefined;
     this.shown = false;
     this.ending.classList.remove('shown');
-    document.body.classList.remove('ended', 'naming', 'job-here');
+    document.body.classList.remove('ended', 'naming', 'job-here', 'told');
     this.card.classList.remove('shown');
     this.told.classList.remove('shown');
     this.mark.hide();
@@ -257,7 +257,7 @@ export const log = {
     // what the dispatcher has to say; not while the card is up, which is the dispatcher's
     const words = this.result ? '' : this.radio.hear(j, this.job.asks.map((_, i) => this.rows[`stands${i}`]), this.job.asks.map((_, i) => this.rows[`got${i}`]));
     if (words && this.words.textContent !== words) this.words.textContent = words;
-    if (this.told.classList.contains('shown') !== (!!words && !naming)) this.told.classList.toggle('shown', !!words && !naming);
+    if (this.told.classList.contains('shown') !== (!!words && !naming)) { this.told.classList.toggle('shown', !!words && !naming); document.body.classList.toggle('told', !!words && !naming); }
     const q = !this.result && next > 0 ? this.job.asks[next - 1] : null;
     this.gates.update(ctx, this.result ? 0 : next, this.job.asks.map((_, i) => Math.round(this.rows[`stands${i}`])));
     const rock = q && q.ask === 'stones' ? Math.round(this.rocks.next) - 1 : -1;

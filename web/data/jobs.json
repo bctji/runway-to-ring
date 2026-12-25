@@ -19,7 +19,7 @@
       "keys": [["S W", "the nose up, down"], ["A D", "lean"]], "touch": "The stick is under your left thumb; the power is up already.",
       "text": ["Zero-One, good morning; you have the runway, and the whole of Dallas is still asleep.", "Go out low over the towers and through the sound barrier, and see to that."],
       "asks": [
-        { "must": 0, "ask": "up", "over": 25, "line": "Take off: let it run, then hold S to lift the nose", "thumb": "Take off: let it run, then pull the stick back", "air": "Off the ground: keep the nose up, and climb", "words": "off the runway", "said": "You are off. Come left, toward the Sun: the towers are under it." },
+        { "must": 0, "ask": "up", "over": 25, "line": "Take off: let it run, then hold S to lift the nose", "thumb": "Take off: let it run, then stick back", "air": "Off the ground: keep the nose up, and climb", "words": "off the runway", "said": "You are off. Come left, toward the Sun: the towers are under it." },
         { "must": 1, "ask": "pass", "e": 21143, "n": -14922, "u": 150, "within": 460, "line": "Out over the towers, toward the Sun", "words": "over the towers of Dallas", "mark": "Dallas", "said": "Dallas has looked up from its breakfast." },
         { "must": 1, "ask": "mach", "mach": 1, "line": "And faster than sound: hold = and let it run", "thumb": "And faster than sound: THR to the top, and let it run", "words": "through Mach 1", "said": "That was the sound barrier. They will write to us about that." },
         { "may": true, "ask": "act", "act": "thread", "times": 1, "among": 250, "words": "between two of the towers, not over them", "said": "Between them? We had said over." },
