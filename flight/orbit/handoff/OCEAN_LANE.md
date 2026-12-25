@@ -70,3 +70,21 @@ A stranger sent to see the great wave in release 1 saw "a slightly raised dark h
   (`r0`, sea-water.js; the sea's third handover), and the flecks are gone: looked for at high from the stranger's place with the craft in the picture and in its own mist (`see-chase`, `see-chase-g`), before the wave without it (`see-flecks`), with the wave half risen (`see-young`), with the picture's size left to the page, and flown by keys (tools/play.mjs). Nothing of this lane's
   mends it. What is left dark at the edges of the craft's own mist in `see-chase-g` is the mist's, not the sea's.
 - **Looking:** `see-far`, `see-near`, `see-above`, `see-over`, `see-behind`, `see-deck`, `see-deck-60` in `web/tools/gulf.mjs` are the stranger's standpoints and the deck. Tests: `web/test/sea-wave.test.mjs`.
+
+### Where the lane `wave-look` stopped (2026-12-25, 08:20 UTC), and what is next
+
+The lane was ended by the integrating session with the allowance nearly spent. Nothing is half done: the tree was clean, and every commit of the lane is whole. Its last is "sea: before the great wave rows of foam lie down its way and turn up its face ..." (the rows).
+
+**Done:** the sea's own passes named to the warmer and never waited for (speed-page, with two cases of its own); the wave's face left dark and clean; the veil of spray and mist off its crest, seen through and without a skyline; the lines of foam along the wave; the rows of foam down its way that turn up its face; the black flecks found to be release 1's water and not this line's; the cost, by tier; the words (README "What tells it from a horizon"; INVARIANTS S12 here, which is S13 in the full line, and GS11).
+
+**Not measured or run since the rows went in:** the cost (the rows are two more noise lookups a pixel within a kilometre and a half of the crest; the figures above are from before them); speed-page, game, game-page, fx, look, rig-crew, ship, sound-sea and boom-page, which were green on the commit before. Green on the last commit: sea-wave, sea, sea-look, and the core's `words`.
+
+**Next, in this order:**
+
+1. **The wave head on from low** (`see-near`, `see-chase`: 61 m up, a kilometre before the crest, where both strangers stood). It reads as a slope now by the rows alone, and they are more drawing than sea. Judge them first by a still and in motion: `0.36` where `greatRows` is called is how much of them there is. What a hill has that has not been made: the sky's light changing down the face (its top mirrors sky from
+   higher up than its foot does: look at what `r0` and the roughness do to `mirrored` there), the flat sea's horizon ending at its foot and another at its top, the trough before it darker and smoother. Do not put white on the face to get there: that is what hid it.
+2. **The plume at `low` from right over it** (`see-over --q low`): dark slits in it, the grain of the sheets' `torn` where they are looked along; and at every tier it is whiter from there than mist would be. A fourth sheet between the two upper ones, or a finer second fetch of the grain at `low`, are the things to try; the caps (`VEIL.sheets`, the last number of each) are how much it hides at the most.
+3. **The shore lane's find about `greatAt`:** what the wave has carried the water on by is reckoned from its present height, so the water at the platform slides again, by up to some 270 m, when the wave shoals at the island minutes later. It wants the same change in three places, the core's first: `greatAt` in core/sea.cpp, its twin in web/src/sea-level.js, and `greatCarried` in sea-water.js (which sea-foam.js and sea-spray.js share
+   through `GREAT_GLSL`): carry by the height the wave had where it passed, a function of the place along its way (`stageAt`), in the shader as a small table of the stages. sea.test.mjs holds the page's height to the core's all the way in to the shore, and will say when the three agree again.
+4. **Where the wave meets the island** (the shore lane draws it next): the swash, the foam on the beach, the run-up. The sea's files are this lane's; ask of them in commits of their own.
+5. Not looked at: the wave through Twenty Seconds' own eye (`waveEyeOf`, game-reel.js), the one place a player is made to look at it; and from ten kilometres it is still the line a little too thick with a pale top.
