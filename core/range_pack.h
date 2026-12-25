@@ -27,27 +27,38 @@ inline int rangeKind(int v) {
     return k;
 }
 
-// Every place but the first ones, in the order they are told, with what the smooth curve through its neighbours says and how rough it is there.
+// Every place but the first ones, in the order they are told, with what the smooth curve through its neighbours says and how rough it is there. It
+// goes by rows, so that it may be left after any and taken up again: from the row `*row`, for as many places as `most`; true once it is through.
 template <class Told>
-void rangeWalk(int16_t* h, uint8_t* rough, const uint8_t* loose, int n, Told told) {
+bool rangeWalk(int16_t* h, uint8_t* rough, const uint8_t* loose, int n, Told told, int* row, int most) {
     const auto step = [&](int i, int j, int level) { return RANGE_STEP[level] * (level < 3 ? loose[(j / RANGE_COARSE) * (n / RANGE_COARSE) + i / RANGE_COARSE] : 1); };
     const auto H = [&](int i, int j) { return i < 0 || j < 0 || i >= n || j >= n ? 0 : (int)h[(size_t)j * n + i]; };
     const auto M = [&](int i, int j) { return i < 0 || j < 0 || i >= n || j >= n ? 0 : (int)rough[(size_t)j * n + i]; };
+    int first = 0;   // the row a level begins with
     for (int s = RANGE_COARSE / 2, level = 5; s > 0; s /= 2, --level) {
-        const int group = level > 3 ? 3 : level;
-        for (int j = 0; j < n; j += 2 * s)
-            for (int i = s; i < n; i += 2 * s) {
+        const int group = level > 3 ? 3 : level, rows = n / (2 * s);
+        for (; *row < first + rows; ++*row) {
+            if (most <= 0) return false;
+            const int j = (*row - first) * 2 * s;
+            for (int i = s; i < n; i += 2 * s, --most) {
                 const int guess = (9 * (H(i - s, j) + H(i + s, j)) - H(i - 3 * s, j) - H(i + 3 * s, j) + 8) >> 4;
                 const int kind = rangeKind(2 * M(i - 2 * s, j) + 2 * M(i, j - 2 * s) + M(i - s, j) + M(i + s, j));
                 told(i, j, guess, step(i, j, level), group * RANGE_KINDS + kind);
             }
-        for (int j = s; j < n; j += 2 * s)
-            for (int i = 0; i < n; i += s) {
+        }
+        first += rows;
+        for (; *row < first + rows; ++*row) {
+            if (most <= 0) return false;
+            const int j = (*row - first) * 2 * s + s;
+            for (int i = 0; i < n; i += s, --most) {
                 const int guess = (9 * (H(i, j - s) + H(i, j + s)) - H(i, j - 3 * s) - H(i, j + 3 * s) + 8) >> 4;
                 const int kind = rangeKind(2 * M(i - s, j) + M(i, j - 2 * s) + M(i, j - s) + M(i, j + s) + M(i + s, j - s));
                 told(i, j, guess, step(i, j, level), group * RANGE_KINDS + kind);
             }
+        }
+        first += rows;
     }
+    return true;
 }
 
 inline int rangeSign(int k) { return k > RANGE_FAR || k < -RANGE_FAR ? RANGE_SIGNS - 1 : k > 0 ? 2 * k : -2 * k - (k < 0 ? 1 : 0); }
@@ -55,44 +66,65 @@ inline int rangeSaid(int sign) { return sign & 1 ? -(sign + 1) / 2 : sign / 2; }
 
 // ---- unpacked ------------------------------------------------------------------------------------------------------
 
-inline bool rangeUnpack(const uint8_t* p, int bytes, int16_t* h, int n) {
-    const int first = (n / RANGE_COARSE) * (n / RANGE_COARSE), head = 3 * first + 2 * RANGE_TABLES * RANGE_SIGNS + 4;
-    if (bytes < head) return false;
-    std::memset(h, 0, sizeof(int16_t) * (size_t)n * n);
-    for (int j = 0, k = 0; j < n; j += RANGE_COARSE) for (int i = 0; i < n; i += RANGE_COARSE, ++k) h[(size_t)j * n + i] = (int16_t)(p[2 * k] | p[2 * k + 1] << 8);
-    const uint8_t *const loose = p + 2 * first, *q = p + 3 * first;
-    static uint16_t from[RANGE_TABLES][RANGE_SIGNS + 1];
-    for (int t = 0; t < RANGE_TABLES; ++t) {
-        from[t][0] = 0;
-        for (int s = 0; s < RANGE_SIGNS; ++s, q += 2) from[t][s + 1] = (uint16_t)(from[t][s] + (q[0] | q[1] << 8));
+struct RangeUnpacker {
+    const uint8_t *loose = nullptr, *q = nullptr, *end = nullptr;
+    int16_t* h = nullptr;
+    int n = 0, row = 0;
+    uint32_t x = 0;
+    bool whole = false;   // false once it has run out of what is packed
+    uint16_t from[RANGE_TABLES][RANGE_SIGNS + 1];
+    std::vector<uint8_t> rough;
+
+    bool begin(const uint8_t* p, int bytes, int16_t* to, int side) {
+        const int first = (side / RANGE_COARSE) * (side / RANGE_COARSE), head = 3 * first + 2 * RANGE_TABLES * RANGE_SIGNS + 4;
+        h = to;
+        n = side;
+        row = 0;
+        whole = bytes >= head;
+        std::memset(h, 0, sizeof(int16_t) * (size_t)n * n);
+        if (!whole) return false;
+        for (int j = 0, k = 0; j < n; j += RANGE_COARSE) for (int i = 0; i < n; i += RANGE_COARSE, ++k) h[(size_t)j * n + i] = (int16_t)(p[2 * k] | p[2 * k + 1] << 8);
+        loose = p + 2 * first;
+        q = p + 3 * first;
+        for (int t = 0; t < RANGE_TABLES; ++t) {
+            from[t][0] = 0;
+            for (int s = 0; s < RANGE_SIGNS; ++s, q += 2) from[t][s + 1] = (uint16_t)(from[t][s] + (q[0] | q[1] << 8));
+        }
+        x = q[0] | (uint32_t)q[1] << 8 | (uint32_t)q[2] << 16 | (uint32_t)q[3] << 24;
+        q += 4;
+        end = p + bytes;
+        rough.assign((size_t)n * n, 0);
+        return true;
     }
-    uint32_t x = q[0] | (uint32_t)q[1] << 8 | (uint32_t)q[2] << 16 | (uint32_t)q[3] << 24;
-    q += 4;
-    const uint8_t* const end = p + bytes;
-    bool whole = true;
-    const auto on = [&](uint32_t start, uint32_t freq) {
+    void on(uint32_t start, uint32_t freq) {
         x = freq * (x >> RANS_BITS) + (x & ((1u << RANS_BITS) - 1)) - start;
         while (x < RANS_LOW) { if (q >= end) { whole = false; x = RANS_LOW; return; } x = x << 8 | *q++; }
-    };
-    std::vector<uint8_t> rough((size_t)n * n, 0);
-    rangeWalk(h, rough.data(), loose, n, [&](int i, int j, int guess, int step, int table) {
-        const uint32_t v = x & ((1u << RANS_BITS) - 1);
-        const uint16_t* f = from[table];
-        int s = 0;
-        while (s < RANGE_SIGNS - 1 && f[s + 1] <= v) ++s;
-        on(f[s], (uint32_t)(f[s + 1] - f[s]));
-        int k = rangeSaid(s);
-        if (s == RANGE_SIGNS - 1) {
-            uint32_t w = 0;
-            for (int b = 0; b < 2; ++b) { const uint32_t u = (x & ((1u << RANS_BITS) - 1)) >> 4; on(u << 4, 16); w |= u << (8 * b); }
-            k = (int16_t)w;
-        }
-        const size_t c = (size_t)j * n + i;
-        const int to = guess + k * step;
-        h[c] = (int16_t)(to < 0 ? 0 : to);
-        rough[c] = (uint8_t)(k < 0 ? (k < -200 ? 200 : -k) : k > 200 ? 200 : k);
-    });
-    return whole;
+    }
+    bool some(int places) {   // so many more of its places, or a row over; true once it has them all
+        return rangeWalk(h, rough.data(), loose, n, [&](int i, int j, int guess, int step, int t) {
+            const uint32_t v = x & ((1u << RANS_BITS) - 1);
+            const uint16_t* f = from[t];
+            int s = 0;
+            while (s < RANGE_SIGNS - 1 && f[s + 1] <= v) ++s;
+            on(f[s], (uint32_t)(f[s + 1] - f[s]));
+            int k = rangeSaid(s);
+            if (s == RANGE_SIGNS - 1) {
+                uint32_t w = 0;
+                for (int b = 0; b < 2; ++b) { const uint32_t u = (x & ((1u << RANS_BITS) - 1)) >> 4; on(u << 4, 16); w |= u << (8 * b); }
+                k = (int16_t)w;
+            }
+            const size_t c = (size_t)j * n + i;
+            const int to = guess + k * step;
+            h[c] = (int16_t)(to < 0 ? 0 : to);
+            rough[c] = (uint8_t)(k < 0 ? (k < -200 ? 200 : -k) : k > 200 ? 200 : k);
+        }, &row, places);
+    }
+};
+inline bool rangeUnpack(const uint8_t* p, int bytes, int16_t* h, int n) {
+    RangeUnpacker u;
+    if (!u.begin(p, bytes, h, n)) return false;
+    while (!u.some(1 << 30)) {}
+    return u.whole;
 }
 
 // The land as text in the program, six bits a letter, in pieces that every compiler takes.
@@ -114,6 +146,7 @@ inline std::vector<uint8_t> rangePack(const int16_t* h, const std::vector<uint8_
     std::vector<Sign> all;
     all.reserve((size_t)n * n);
     std::vector<uint32_t> count((size_t)RANGE_TABLES * RANGE_SIGNS, 0);
+    int row = 0;
     rangeWalk(had.data(), rough.data(), loose.data(), n, [&](int i, int j, int guess, int step, int table) {
         const size_t c = (size_t)j * n + i;
         const int off = h[c] - guess, k = off < 0 ? -((-2 * off + step) / (2 * step)) : (2 * off + step) / (2 * step);
@@ -122,7 +155,7 @@ inline std::vector<uint8_t> rangePack(const int16_t* h, const std::vector<uint8_
         rough[c] = (uint8_t)(std::abs(k) > 200 ? 200 : std::abs(k));
         all.push_back({(uint8_t)table, (int16_t)k});
         ++count[(size_t)table * RANGE_SIGNS + rangeSign(k)];
-    });
+    }, &row, 1 << 30);
     const uint32_t SUM = 1u << RANS_BITS;
     std::vector<uint32_t> freq(count.size()), from(count.size());
     for (int t = 0; t < RANGE_TABLES; ++t) {

@@ -1,5 +1,10 @@
+oc_range_built_out
+oc_range_built_out_len
 oc_range_height
+oc_range_ready
 oc_range_table
 oc_range_tile
 oc_range_way_out
 oc_range_way_out_len
+oc_range_wet
+oc_range_wide
