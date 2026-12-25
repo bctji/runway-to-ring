@@ -1566,6 +1566,91 @@ From the tests (`test/test_sea.cpp`, 17; `test/test_rig.cpp`, 13; `web/test/sea.
 **What it costs.** Over it the core's step takes what it takes over land, with the guard or without (13 and 15 µs on the mean, thrown about, on this machine). The page's frame, drawn in software at 960 by 540, takes 1.26 times the runway's at medium, and 1.10 once the globe is no longer
 painted beneath the water (`sea.skySeen` says where it shows; whoever draws the far scene has yet to ask). At low it takes 2.4 times the runway's, which is very cheap there. It has not been measured on a real graphics card.
 
+### The rendezvous
+
+The Ring waits where the crew's own flight arrives: a craft that leaves the runway on the crew's second comes
+out 25 km behind it. One that leaves late, or climbs slowly, does not, and until 2026-12-25 nothing in the game
+could take it the rest of the way (the approach is for a craft that is already there, and is refused beyond
+50 km). The hole, measured ten seconds after the engine shuts (`test_rendezvous the_hole`):
+
+| who | late | the Ring ahead | out of its plane | planes apart | orbit | propellant |
+|---|---|---|---|---|---|---|
+| the crew | 0 s | 24.9 km | 0.0 km | 0.000° | 501.2 × 500.0 km | 4,388 kg |
+| the crew | 60 s | 456.6 km | 5.8 km | 0.136° | the same | 4,388 kg |
+| the crew | 300 s | 2,183.7 km | 29.3 km | 0.680° | the same | 4,388 kg |
+| a person by the director's cues | 60 s | 461.8 km | −1.8 km | 0.083° | 504.1 × 500.0 km | 4,376 kg |
+| the same, the throttle never past nine tenths | 0 s | 545.2 km | 15.1 km | 0.372° | 508.5 × 499.9 km | 3,613 kg |
+| the same | 60 s | 974.5 km | 21.3 km | 0.507° | the same | 3,613 kg |
+
+A second late is 7.19 km of Ring ahead and 0.0023° of plane. The plane is cheap (0.68° is 90 m/s); the distance
+costs time, for a craft behind the Ring must go lower to catch up, and can gain no more than about 1,500 km a
+turn without meeting the air.
+
+**`oc_auto(OC_AUTO_RENDEZVOUS)`** hands the craft to the crew's rendezvous (`core/rendezvous.cpp`,
+`orbit_rendezvous.h`): from any orbit about the Earth that keeps clear of the air (lowest point over 150 km),
+with the Ring anywhere on its own, to the approach's hold point. Asked for where the approach can be asked for
+(within 50 km and passing slower than 50 m/s) it is the approach at once; on the ground, docked, or out of orbit
+it is refused and says why.
+
+How it flies. It keeps no path, only an appointment: when to leave the orbit the craft is in, and when to be
+abeam the Ring, after how many whole turns about the Earth.
+
+- **The plan** is Lambert's problem (the path that joins two places in a given time; Izzo's method, 2015, with
+  whole turns) from where the craft will be at the one time to where the Ring will be at the other. Its cost is
+  the two changes of velocity and a price on the time, 30 m/s an hour (chosen). A search goes through a grid of
+  the two times, a few pairs each step, keeps the best for each number of turns, makes those exact, and takes
+  the best in place of the appointment it has only if it is better by 10 m/s and a tenth. Catching up from
+  behind, a transfer between heights, an eccentric orbit and the Ring's plane are not cases of their own: each is
+  where the cheapest pair of times lies. No transfer goes under 170 km; none arrives later than sixteen hours on.
+- **The flying** is the velocity still to gain: Lambert's problem again, each step, from where the craft is now
+  to the appointment, less the velocity it has. The drive burns along it until it is gone; the small thrusters
+  take up what is left, and what a burn or a person got wrong shows there and is flown out. A craft pushed off
+  its way is asked for another burn, or given another appointment: nothing has to be rejoined.
+- **The stop** is 8 km abeam the Ring, square to the way the craft comes, on the port's side: a drive that does
+  not light passes the Ring by. Coming slower than 40 m/s, the approach's thrusters stop it (the approach's own
+  top speed); faster, the drive does, and the plan counts it. Then the approach that was there, round the Ring to
+  the hold point.
+- **Reach.** A plan that costs more than the propellant there is is not flown, and it says so
+  (`OC_RDV_REACH_NO`, with the plan's cost). 600 kg are kept for the flight home; a plan that spends them is
+  taken only when none keeps them, and it says that first (`OC_RDV_REACH_NO_HOME`).
+
+Its readouts are a block of their own (`oc_rdv_out`): the phase, the reach, which burn is next, how long until
+it and how long it lasts, the two changes of velocity, the time to arrival, the turns, what the plan costs in
+propellant and what is left after it, the velocity still to gain, where the nose should go and the throttle.
+
+From the tests (`test/test_rendezvous.cpp`), flown by the crew to the hold point, at rest with the Ring:
+
+| from | took | propellant used | left, and what it said | lowest point of the way |
+|---|---|---|---|---|
+| the crew, 60 s late (457 km behind) | 1.50 h | 140 kg | 4,247 kg; 4,257 | |
+| the crew, 300 s late (2,184 km behind, 0.68° out of plane) | 3.86 h | 299 kg | 4,089 kg; 4,099 | |
+| a person who climbed slowly, 60 s late (975 km behind, 0.51°) | 3.06 h | 196 kg | 3,417 kg; 3,427 | |
+| 100 km behind | 1.07 h | 24 kg | 4,364 kg; 4,364 | 374 km |
+| 300 km ahead of the Ring | 1.37 h | 44 kg | 4,344 kg; 4,344 | 489 km |
+| 3,000 km ahead of it | 4.84 h | 250 kg | 4,138 kg; 4,148 | 461 km |
+| 150 km lower, 800 km behind | 1.35 h | 176 kg | 4,211 kg; 4,224 | 349 km |
+| 250 km lower, 4,000 km ahead | 3.54 h | 703 kg | 3,685 kg; 3,696 | 250 km |
+| 300 km higher, 1,500 km behind | 3.18 h | 754 kg | 3,634 kg; 3,644 | 178 km |
+| 2° out of plane, 600 km behind | 2.40 h | 501 kg | 3,887 kg; 3,898 | 359 km |
+| eccentric (60 m/s over a round orbit's speed, 100 km lower), 1,000 km behind | 2.15 h | 214 kg | 4,174 kg; 4,183 | 328 km |
+| half the world away | 11.88 h | 628 kg | 3,760 kg; 3,771 | 481 km |
+| a third of the world behind, 1° out of plane | 16.02 h | 437 kg | 3,951 kg; 3,963 | 198 km |
+
+A burn flown badly (2° out of plane, 600 km behind; cleanly, 501 kg): the throttle shut for its first 20 s, 502
+kg; the thrust 10° off the nose for 30 s, 505 kg; the crew sent away in mid-burn and asked again a minute later,
+its memory gone, 507 kg. Left alone on its way, the appointment's two times stand to the hundredth of a second
+and the drive is not lit again.
+
+What a step costs: 4.2 of Lambert's problems on the mean and 362 at the worst (counted, the same everywhere);
+natively 8.9 µs on the mean beside 2.2 µs for a craft left alone, and 1.5 to 2.8 ms at the worst, once in each
+look through the plans (some hundred seconds of flight); as WebAssembly under node 12.7 µs beside 2.5, and 2.7 ms.
+
+What is weak. It does not plan across the two places where a path's plane is open (half a turn, and whole
+turns, between its ends), so it flies the neighbours of the classical tangent burns: 67 m/s from 450 km behind
+where the tangent pair would be about 53 (INVARIANTS R5). The price on time is a choice. The small thrusters
+cost nothing in this sketch, and the law leans on that for its trims as the approach does for its whole way.
+On the runway it does nothing yet: the crew still leaves on its one second.
+
 ### The flight home
 
 **RETURN** (R) hands the craft to the crew to fly home to KDFW 17C from wherever it is in orbit: the
@@ -3565,8 +3650,9 @@ With an empty tank, or in its last fifteen seconds, a craft among towers or moun
 why it holds and what enforces it. The rules cover conservation in a vacuum, thin air as the only loss
 in orbit, work and energy on the ascent, the propellant's bookkeeping, one frame seen three ways, replay
 bit for bit, readouts that are finite and derived from the state, the Ring's one set of numbers, a
-receipt for every number, and a flight director that is the crew's guidance and changes nothing (O15,
-held by `test/test_fd.cpp`). `test/test_invariants.cpp` holds the rest as physics, with tolerances derived from
+receipt for every number, a flight director that is the crew's guidance and changes nothing (O15,
+held by `test/test_fd.cpp`), and a rendezvous that keeps an appointment and never a path (R1 to R5,
+`test/test_rendezvous.cpp`). `test/test_invariants.cpp` holds the rest as physics, with tolerances derived from
 RK4's order and the steps' rounding, and shows each check able to fail (`ctest -R invariants`).
 Three defects it found are fixed and their tests run with the rest: the hash missed fields, non-finite
 controls were taken, and an escape path's periapsis was wrong. `INVARIANTS.md` keeps what was found. `evidence/` keeps the receipts. Every constant and
