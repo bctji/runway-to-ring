@@ -96,6 +96,7 @@ export const ROCK = 5.2, FAR_ROCK = 0.6;   // how strongly rock gives back what 
 export const NEAR_BY = 9;          // m from a wall at which what it throws back is not half of what it would be at none (chosen)
 export const BAY_M = 7;            // m from one pillar of it to the next (chosen: a street's bays are six to nine)
 export const EDGE_M = 0.012;       // m: how thick a probe on the craft's nose is (chosen)
+export const THIN_EAR = 10;       // how many times as much a little wind counts for in the open Ring's air, after the silence over it (chosen)
 export const Q_REF = 36600;        // Pa: the ascent's highest dynamic pressure (flight/orbit/README.md)
 export const HEAT_REF = 5.0e5;     // W/m2: a returning orbiter's peak, to which the plasma is scaled
 export const NOSE_RADIUS = 1.0;    // m, for the heating
@@ -389,10 +390,11 @@ export function mix(i, out) {
   const qn = Math.min(1.3, q / Q_REF), stall = grounded ? 0 : Math.max(smooth(14, 28, Math.abs(num(i.alpha))), sat(num(i.burst)));
   const transonic = num(i.barrier) > 0.5 ? Math.exp(-(((mach - 1) / 0.12) ** 2)) * Math.min(1, q / 15000) : 0;
   const gearOut = !grounded && num(i.gear) > 0.5 ? Math.min(1, q / 6000) : 0;   // the legs in the stream
-  // (Down into the open Ring's air a craft comes out of a long silence at a walking pace of dynamic pressure, a fiftieth of the ascent's at most.
-  // An ear that has had nothing to hear hears there what it would not notice elsewhere, so a little of it counts for fourteen times as much: still out of
-  // nothing at the top, then a thread, and a rush by the time the wings carry.)
-  const rush = Math.pow(qn, 0.72), windy = open ? (14 * rush) / (1 + 13 * rush) : rush;
+  // (Down into the open Ring's air a craft comes out of a long silence at a walking pace of dynamic pressure, a thirtieth of the ascent's at most.
+  // An ear that has had nothing to hear hears there what it would not notice elsewhere, so a little of it counts for ten times as much: still out of
+  // nothing at the top, then a thread, and a rush by the time the wings carry. Ten, for a way down that is at its fix at 94 m/s: with that the wind is
+  // a thread there and at its greatest where the wings carry, each as loud as it was set to be while the way down came in at 80 and it was fourteen.)
+  const rush = Math.pow(qn, 0.72), windy = open ? (THIN_EAR * rush) / (1 + (THIN_EAR - 1) * rush) : rush;
   out.wind = LEVEL.wind * Math.min(1.1, windy * (1 - 0.35 * stall) + 0.16 * gearOut);
   out.windRate = 0.5 + 0.85 * Math.min(1, tas / 330) + 0.25 * Math.min(1, mach / 4);
   // the thread itself: a stream sings behind a round edge as many times a second as a fifth of its speed over the edge's width (Strouhal). A

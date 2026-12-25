@@ -872,7 +872,7 @@ From the sound (H1 to H10), 2026-12-24:
   the flight director's display is on. With the display off (8) a pilot who loses the path is not told.
 - **GH6.** Open. The drive's noise is a cold jet's law on a drive that is a fiction: its level, its note and its crackle at sea
   level are chosen, and only how they change with the air, the throttle, the distance and the angle is worked out.
-- **GH7.** Open. On the way down into the open Ring's air a little wind counts for fourteen times what it would elsewhere, and sings behind an
+- **GH7.** Open. On the way down into the open Ring's air a little wind counts for ten times what it would elsewhere, and sings behind an
   edge 12 mm thick: both chosen, for an ear that has had nothing to hear for minutes (`sound-mix.js`). The craft has no such edge in its drawing.
 - **GH8.** Open. A wall is taken to have a pillar every seven metres whatever it is, a cliff or a hangar too; only the nearest thing is heard, so that between two
   walls one hears now the one and now the other; and it is heard as the craft goes by it, though the camera behind comes by a third of a second later.
