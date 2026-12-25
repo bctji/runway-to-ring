@@ -430,6 +430,8 @@ void guardPilot(State& s, const Local& L, double* throttle);   // a step's comma
 double guardLook(const State& s);                              // m: the least clearance of the best of its recoveries flown from s, by its model
 double guardReach(const State& s, const Local& L);             // m of height from which up no recovery can reach the ground, so that it need not look
 int guardAlone(const State& s);                                // steps, near the ground, that it would leave the hands alone from here before it looks again; 0, it looks at the next: for tests
+bool guardSafe(const State& s);                                // whether the recovery flown from s keeps clear, as a step of the pilot's is judged: asked along a crew's own flight (guard_crew.cpp)
+int guardCrewThrough(State s);                                 // guard_crew.cpp: steps of the crew's own flight from s, flown on a copy, until it is over or the recovery keeps clear again; 0 if it ends in a wreck first, or neither comes
 bool guardCan(const State& s);                                 // whether a recovery begun here keeps what it should off the ground: for tests
 void guardTake(State& s, const Local& L);                      // has it take the craft here and now, by the best of its ways: for tests
 int guardFly(State& s, const Local& L, double* throttle);      // a step's commands of that recovery; 1 once the craft can be given back

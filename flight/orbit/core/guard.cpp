@@ -1209,6 +1209,15 @@ double guardLook(const State& s) {   // from what is solid: the trees are not
 
 double guardReach(const State& s, const Local& L) { return worstLoss(s, L); }
 
+bool guardSafe(const State& s) {
+    const Local L = localOf(s);
+    if (L.alt > topFor(-L.vs)) return true;
+    const Ride b = rideOf(s, L);
+    const Sky a = skyOf(s, L);
+    if (std::fmin(b.at.z - groundUnder(b, a) - treesUnder(b, a), b.at.z - tallest(a)) > worstLoss(s, L)) return true;
+    return judge(b, a, 1e9).good && tailHasRoom(s, L);
+}
+
 int guardAlone(const State& s) {
     const Local L = localOf(s);
     const Verdict now = judge(s, L, 1e9);
@@ -1255,14 +1264,15 @@ int guardFly(State& s, const Local& L, double* throttle) {
 void guardPilot(State& s, const Local& L, double* throttle) {
     if (ringGuardHas(s)) { ringGuardPilot(s, L, throttle); return; }   // the Ring is what there is to fly into (ring_guard.cpp)
     GuardState& k = s.guard;
-    const bool called = s.autoMode != OC_AUTO_OFF;   // a crew a person has called: watched as they were, until the ground is out of its reach
+    const bool called = s.autoMode != OC_AUTO_OFF;   // a crew: watched as a person is, its own flight too, all the way
     if (!called) k.minds = 1;
+    else if (!k.minds) k.minds = 2;   // one that began its own flight has had the craft from its first step
     k.silent = silentFor(s, L);
-    if (called && (k.silent || (!k.flying && L.alt - tallest(skyOf(s, L)) > worstLoss(s, L)))) {
+    if (called && (k.silent || (k.minds == 1 && !k.flying && L.alt - tallest(skyOf(s, L)) > worstLoss(s, L)))) {   // on the ground, or over the air; or called where nothing is in reach: it has the craft
         if (k.flying) giveBack(s, L);
-        k.minds = 0;
-        k.silent = OC_GUARD_NO_CREW;
-        if (s.tv.flying) { if (tvBack(s, L, throttle)) return; takesUpAfresh(s, L); }
+        const bool waited = k.minds == 1;
+        k.minds = 2;
+        if (waited && s.tv.flying) { if (tvBack(s, L, throttle)) return; takesUpAfresh(s, L); }
         whoFlies(s, L, throttle);
         return;
     }
@@ -1286,8 +1296,8 @@ void guardPilot(State& s, const Local& L, double* throttle) {
         giveBack(s, L);
         if (called) { k.minds = 2; takesUpAfresh(s, L); }
     }
-    const int vectored = s.tv.on || s.tv.flying || hasFree(s) || s.hover.on;   // free hands do what the mode does, and more slowly
-    const bool lever = hands.gearDown != s.gear;   // moved: a landing is a dive with this step, or a dive a landing
+    const int vectored = called ? s.tv.flying : s.tv.on || s.tv.flying || hasFree(s) || s.hover.on;   // free hands do what the mode does, and more slowly; a crew has neither, but the display's, which flies on the bells
+    const bool lever = !called && hands.gearDown != s.gear;   // moved: a landing is a dive with this step, or a dive a landing (a crew has its own, and the hands' is not asked)
     if (lever || vectored != k.vectored) k.next = 0;   // or other hands have it, that can do more
     k.vectored = vectored;
     if (s.n < k.next) { pilotFlies(s, L, throttle); return; }
@@ -1341,6 +1351,12 @@ void guardPilot(State& s, const Local& L, double* throttle) {
         safe = judge(then, M, floor).good;
     }
     if (safe) return;
+    // A crew's step that leads where no recovery is left stands all the same if its own flight from here, flown on a copy by the core, comes
+    // through: a landing, a lift-off in a wind, are that. Then it is not asked again before the step that flight was seen through to.
+    if (called) {
+        const int through = guardCrewThrough(was);
+        if (through > 0) { k.next = s.n + through; return; }
+    }
     s = was;
     // Let go of the hover where the guard itself has no way out, low over a slope it was sinking onto: the hover is the way out, and keeps the craft.
     // (Taken there by the guard, it stood on its drive and put its tail into the slope: an attack's find, 2026-12-25.)

@@ -828,13 +828,13 @@ void stepOnce(State& s) {
     // A crew called while the craft is past the stall waits for it to be brought back to flying (tv.cpp), and takes up from
     // there, not from where it was called: the attack it met then may have been any, and its guidance starts from it.
     bool waits = false;
-    if (s.autoMode != OC_AUTO_OFF && s.autoMode != OC_AUTO_SHOW && s.tv.flying && !(s.guard.on && s.guard.minds)) {   // or, with the guard on, by the guard
+    if (s.autoMode != OC_AUTO_OFF && s.autoMode != OC_AUTO_SHOW && s.tv.flying && !(s.guard.on && (s.guard.minds == 1 || s.guard.flying))) {   // or, with the guard on, by the guard: for a crew just called, or one it has taken the craft from
         throttle = 1;
         waits = tvBack(s, L, &throttle);
         if (!waits) { throttle = 0; s.nozzleCmd = 0; takesUpAfresh(s, L); }
     }
     if (waits) {}
-    else if (s.guard.on && (s.autoMode == OC_AUTO_OFF || s.guard.minds)) guardPilot(s, L, &throttle);   // kept out of the ground (guard.cpp)
+    else if (s.guard.on) guardPilot(s, L, &throttle);   // kept out of the ground, whoever flies: a person or a crew (guard.cpp)
     else whoFlies(s, L, &throttle);
     fdAfter(s, L, throttle);
     driveFollows(s, throttle);
