@@ -107,6 +107,9 @@ export class RangeLight {
     this.passes = Math.ceil(Math.log2(60000 / (2 * RANGE.half / side)));
   }
 
+  // Its passes, [thing, camera] each, for whoever asks for shaders ahead (warm.js): one thing for each of its four.
+  asides() { return (this.all ||= [this.first, this.next, this.open, this.high].map((m) => [Object.assign(new THREE.Mesh(this.mesh.geometry, m), { frustumCulled: false }), this.camera])); }
+
   pass(renderer, material, target) {
     const was = renderer.getRenderTarget(), auto = renderer.autoClear;
     renderer.autoClear = false;
