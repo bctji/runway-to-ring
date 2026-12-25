@@ -1148,8 +1148,10 @@ middle of the loop, at 3,561 m. Its hour is its afternoon (`web/src/hours.js`): 
   their feet, and the gorge is cut. What comes of it is packed into 212 KB (`core/range_pack.h`): off by 2.6 m on the root of the mean square and 15 m at the
   most, that far from the Way, and the valleys' floors, the rivers and the lake are laid exactly over it. What is finer than its thirty-two metres, gullies
   that branch and ledges of harder rock, is a function of the place (`core/range_rock.h`).
-- **Nothing of it at the start.** It is made when somebody first comes within 650 km, in lots of a few milliseconds between the frames
-  (`oc_range_ready`), or all at once, in a second or so, for who is put down there. The same land comes of either, to the last bit, natively and as WebAssembly.
+- **Nothing of it in the first picture.** It is made while nobody waits for it, in lots of a few milliseconds between the frames (`oc_range_ready`; `ahead`,
+  `web/src/range.js`), and the shaders of the passes into its own maps, the light's and the relief's, are asked for then (`asides`), so that who starts there
+  finds them made (`web/test/speed-page.test.mjs`: at START AT range nobody waits, with a compiler as slow as Windows'); or all at once, in a second or so,
+  for who is put down there by the address. The same land comes of either, to the last bit, natively and as WebAssembly.
 - **On the page** one square of 32 by 32 is set down some 130 times, larger the further off: 300,000 triangles at medium, in the globe's own light and
   air. The far ground, from four kilometres on, is drawn before the near things with depths of its own (`under`, `features.js`). The mountains' shadow
   is worked out for every place on the card as the Sun moves, and stands in the haze as it lies on the ground (`range-light.js`); the gullies are worked out once more
