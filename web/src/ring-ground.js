@@ -3,6 +3,7 @@
 // shader from the three maps (ring-land-paint.js). Water, ways, crops, paving, the woods' crowns and the shadows of
 // everything that stands are all the one shader's, so the whole land is three draws however far one looks. MIT.
 
+import { RING_WIDE } from './boom-wheel.js';
 import { FLOOD } from './craft-flood.js';
 import * as THREE from 'three';
 import { CODE } from './ring-land-paint.js';
@@ -92,6 +93,7 @@ export const SEEN = /* glsl */ `
   }
 `;
 
+const BOOM_RINGS = 4;   // drawn at once (boom-ring.js, RINGS)
 // The craft's own shadow on the land and the deck. After RING_LIGHT.
 export const CRAFT_REACH = /* glsl */ `
   uniform vec3 uCraft;         // where the craft is, and its nose and right wing, in the Ring's frame
@@ -124,6 +126,18 @@ export const CRAFT_REACH = /* glsl */ `
     vec3 level = uNose - up * dot(uNose, up), dir = normalize(-up * ${Math.cos(FLOOD.ahead).toFixed(4)} + level / max(length(level), 1e-3) * ${Math.sin(FLOOD.ahead).toFixed(4)});
     float c = max(0.0, (dot(-to / d, dir) - ${FLOOD.edge.toFixed(2)}) / ${(1 - FLOOD.edge).toFixed(2)});
     return uFlood * (${FLOOD.land.toFixed(1)} * c * c * c * max(dot(to, up), 0.0) / d / d2);
+  }
+  uniform vec4 uBoom[${BOOM_RINGS}];    // a boom's shells in the Ring's air (boom-wheel.js): the middle of each sphere, and its radius by now
+  uniform float uBoomK[${BOOM_RINGS}];  // and how strong each is, nothing while there is none
+  // Where they meet a place p: a front RING_WIDE wide, a rise and behind it a fall, of how far the air there is squeezed. Nought with none.
+  float boomRings(vec3 p) {
+    float w = 0.0;
+    for (int i = 0; i < ${BOOM_RINGS}; i++) {
+      if (uBoomK[i] <= 0.0) continue;
+      float x = (distance(p, uBoom[i].xyz) - uBoom[i].w) / ${RING_WIDE.toFixed(1)};
+      if (abs(x) < 3.0) w += uBoomK[i] * (exp(-x * x * 4.0) - 0.6 * exp(-(x + 0.9) * (x + 0.9) * 2.0));
+    }
+    return w;
   }
 `;
 
@@ -339,6 +353,9 @@ const FRAGMENT = /* glsl */ `
       colour = water > 0.0 ? mix(land, colour, water) : land;
     }
     if (water > 0.0) colour += water * vec3(0.09, 0.12, 0.13) * craftFlood(vPos, up) * 0.3183;   // and what a lake's water gives back of it to an eye not in its glint: a tenth, more of it blue (chosen)
+    // a boom's ring going over it: on water a line of it ruffled white and a smooth one behind, on the land the grass laid over and risen again (chosen)
+    float ring = boomRings(vPos);
+    if (ring != 0.0) colour = max(colour * (1.0 + 0.9 * ring) + mix(vec3(0.05), vec3(0.16, 0.18, 0.2), water) * max(ring, 0.0), vec3(0.0));
     if (wet > -22.0) {   // the mist that lies on it at dawn: the look's way down through it, at a few heights
       float hour = mistHour(up, spin);
       if (hour > 0.0) {
@@ -391,7 +408,7 @@ export class Ground {
   constructor(light, maps, q, tier) {
     this.group = new THREE.Group();
     this.q = q;
-    this.craft = { uCraft: { value: new THREE.Vector3(0, 1e6, 0) }, uNose: { value: new THREE.Vector3(0, 1, 0) }, uWing: { value: new THREE.Vector3(1, 0, 0) }, uFlood: { value: new THREE.Vector3() } };
+    this.craft = { uCraft: { value: new THREE.Vector3(0, 1e6, 0) }, uNose: { value: new THREE.Vector3(0, 1, 0) }, uWing: { value: new THREE.Vector3(1, 0, 0) }, uFlood: { value: new THREE.Vector3() }, uBoom: { value: Array.from({ length: BOOM_RINGS }, () => new THREE.Vector4()) }, uBoomK: { value: Array(BOOM_RINGS).fill(0) } };
     this.material = new THREE.ShaderMaterial({
       vertexShader: VERTEX, fragmentShader: FRAGMENT, defines: { TIER: tier },
       uniforms: { ...light, ...this.craft, uColour: { value: maps.colour }, uDistance: { value: maps.distance }, uDetail: { value: maps.detail }, uTreeFar: { value: q.treeFar }, uPatch: { value: new THREE.Vector2(...PATCH) } },

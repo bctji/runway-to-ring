@@ -265,6 +265,18 @@ a yoke with 25 m over the back, called, with 200 m, not; flown from the floor's 
 to the bit with nerve about the Ring, about the Earth only, or off. Once Round's pilots: 85 m up, nothing; 35 m up at 200 m/s, 299; the practised hand at 400 m/s, 2,048, the
 double bang at 27 m among them. The lakes, the houses and the bridges are the page's and not solid, and nerve knows nothing of them (GJ2); nor of the spokes over the air (GJ4).
 
+**A boom in the wheel** (`boom-wheel.js`, `boom-ring.js`). The Earth's show of the sound barrier is the sky's: its way flown, its shells and its ground are kept in the start point's
+axes, which the Ring goes through at seven kilometres a second, so in the Ring's air there was none (and, before that was mended, the page stopped). The wheel has its own now, by the
+Earth's timetable (`boom-math.js`, `LET_GO`: the nose's shell and the tail's, 0.38 s apart for the ear, the tail's a little softer) and with what is true only in a trench of air a
+kilometre wide, three hundred metres deep and closed on itself. **Two blows** through the picture and the ear as the craft goes up through Mach 1, the same blows as over the Earth
+(`boom-view.js`, `struckBy`), and a word of it. **Rings on the floor**: each shell is a sphere that grows at the speed of sound from where the craft was, and where it meets the floor
+a ring runs outward over the lake and the land, to the walls and back from them, each wall giving it back as from a place as far behind itself; the land draws them
+(`ring-ground.js`), and one sees them looking back, or in the ending's cameras. **Round the wheel**: the air has no way out but along the trench, so the boom goes round both ways. The
+half that goes on ahead is left behind for as long as the craft is faster than sound, and catches up one that slows. The half that goes the other way comes round to meet it, after
+31.4 km over the sum of the two speeds: at 391 m/s, 43 s later, two softer blows from ahead, and the status line says whose they are. Chosen, and said to be so: how much softer the
+boom is when it has been round (0.45) or has caught up (0.3), what a wall gives back (0.55), how the ring is drawn on water and on grass and for how long (9 s). Not there: the cloud,
+the flash and the bent light of the Earth's event, which are the boom's lane's to bring into the wheel's frame (GJ6); echoes off the walls for an ear slower than sound.
+
 **The ghost** (`game-ghost.js`, `game-ghost-view.js`). The best lap is kept in the browser and flown again beside the next one: a craft's outline in amber, which is this page's colour for
 whatever is to be made for and is nothing like the craft's white, where the best lap was so long after its start; a dashed thread from the craft to it; a mark on it in the sky as a place has,
 with how far off it is, and an arrow at the picture's edge while it is behind; and over the middle of the picture, large, how many seconds ahead of it one is, in green, or behind, in amber.

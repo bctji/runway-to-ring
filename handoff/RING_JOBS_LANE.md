@@ -28,6 +28,10 @@ three marks (`web/test/game.test.mjs`), a person's hand for each in `web/test/pl
 - **Nerve counts about the Ring in Once Round** (second round): `lookRing` in `core/nerve.cpp` gives the acts the floor, the walls and the yokes to be near, and the
   job asks for it (`"nerve": "ring"`). The marks stay the time and the height: nerve is the score beside them, and the bang low over the floor is most of it.
   A yoke counts only with less than 60 m over the back: every lap goes under six of them with 270 m to spare, and that is no act.
+- **The boom in the wheel is its own thing, beside the Earth's and not inside it** (second round). The Earth's event keeps every place in the start point's
+  axes; to show it in the Ring every one of them would have to be kept by the floor. So `boom-wheel.js` is a small module of what is true in a trench: two
+  blows by the Earth's timetable (through `boom.struckBy`, so the kick and the crack are the same ones), rings on the floor, and the boom met again coming
+  round the other way, 43 s on at 391 m/s. That last is the thing nobody has anywhere else, and it is only arithmetic.
 - **The ghost is the lap, not the tape.** The tape keeps 50 s. A lap keeps its own, twice a second, by the floor's measures, as whole tenths and
   differences: under 9,000 characters for a lap of 86 s. It is kept when the time is the best there has been, or there is none yet.
 - **The ghost is an outline, not a second craft.** The craft's own model is drawn by the eye's lamps, with plumes; a copy would be taken for somebody.
@@ -80,6 +84,6 @@ three marks (`web/test/game.test.mjs`), a person's hand for each in `web/test/pl
 
 - Nerve about what stands on the floor (GJ4): the land's plan is the page's, and would have to be the core's first.
 - The guard at the yokes (GJ5): told to the integrating session; the guard's lane has it.
-- A bang inside the wheel (GJ6): the boom lane's.
+- The Earth's picture of the boom inside the wheel (GJ6): the cloud, the flash, the shells; the boom lane's files, and a frame of their own for them.
 - The ghost of somebody else: a lap is 9 kB of text, and could be pasted.
 - Once Round on a phone: the card says where the thumbs go; nobody has flown it there.
