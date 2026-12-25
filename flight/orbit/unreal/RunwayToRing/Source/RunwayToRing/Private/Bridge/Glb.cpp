@@ -193,14 +193,16 @@ bool placeOf(const Json& n, const Place& parent, Place* out) {
 bool part(const File& f, const std::string& node, const Json& mesh, const Json& p, const Place& place, std::vector<Shape>* shapes) {
     if (p["mode"].whole(4) != 4) return f.no("a part that is not triangles");
     if (p["extensions"].is()) return f.no("a compressed part");
-    std::vector<double> at, normal, uv, index;
+    std::vector<double> at, normal, uv, tangent, index;
     const Json& a = p["attributes"];
     if (!f.numbers(a["POSITION"].whole(-1), 3, &at)) return false;
     if (a["NORMAL"].is() && !f.numbers(a["NORMAL"].whole(-1), 3, &normal)) return false;
     if (a["TEXCOORD_0"].is() && !f.numbers(a["TEXCOORD_0"].whole(-1), 2, &uv)) return false;
+    if (a["TANGENT"].is() && !f.numbers(a["TANGENT"].whole(-1), 4, &tangent)) return false;
     const size_t n = at.size() / 3;
     if (!normal.empty() && normal.size() != at.size()) return f.no("normals for some of a part's points");
     if (!uv.empty() && uv.size() != n * 2) return f.no("texture places for some of a part's points");
+    if (!tangent.empty() && tangent.size() != n * 4) return f.no("tangents for some of a part's points");
     if (p["indices"].is()) { if (!f.numbers(p["indices"].whole(-1), 1, &index)) return false; }
     else for (size_t i = 0; i < n; ++i) index.push_back((double)i);
     if (index.size() % 3) return f.no("a triangle with too few corners");
@@ -222,6 +224,7 @@ bool part(const File& f, const std::string& node, const Json& mesh, const Json& 
         // a normal goes by the turn alone; the exporter's nodes are not stretched one way more than another
         s.normal.push_back(normal.empty() ? Vec3{} : unit(dirToMesh(place.turn({normal[i * 3], normal[i * 3 + 1], normal[i * 3 + 2]}))));
         s.uv.push_back(uv.empty() ? Vec2{} : Vec2{uv[i * 2], uv[i * 2 + 1]});
+        if (!tangent.empty()) s.tangent.push_back(unit(dirToMesh(place.turn({tangent[i * 4], tangent[i * 4 + 1], tangent[i * 4 + 2]}))));
     }
     // the way to Unreal's axes is a mirror, which turns every triangle over: so they are taken the other way round, but
     // for a node that is a mirror itself

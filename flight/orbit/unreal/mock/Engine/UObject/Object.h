@@ -72,6 +72,8 @@ T* Cast(UObject* Object) { return Object && Object->IsA(T::StaticClass()) ? stat
 template <class T, class U>
 T* Cast(const TObjectPtr<U>& Object) { return Cast<T>(static_cast<UObject*>(Object.Get())); }
 
+inline bool IsValid(const UObject* Object) { return Object && !MockIsGone(Object); }
+
 template <class T>
 const T* GetDefault() { return static_cast<const T*>(T::StaticClass()->GetDefaultObject()); }
 

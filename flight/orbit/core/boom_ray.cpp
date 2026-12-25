@@ -45,9 +45,11 @@ double standardSound(double z) {
     return std::sqrt(1.4 * 287.05287 * T);
 }
 
+const double JET_M = 11000, JET_TOP_M = 20000;   // m: where the listeners' own west wind is at its most, and where it is done falling
 void standardAir(const Column& c, double z, double* sound, double* we, double* wn) {
     *sound = standardSound(z);
     windMean(c.wind, c.lat, c.lon, z, c.t, we, wn);
+    *we += c.west * (z < JET_M ? std::fmax(z / JET_M, 1.0 / 12) : std::fmax(1 - 0.8 * (z - JET_M) / (JET_TOP_M - JET_M), 0.2));
 }
 void standardGas(const Column&, double z, double* p, double* rho) {
     const Air a = atmosphere(z);
@@ -90,17 +92,19 @@ void add(Carried& c, const PathPoint& k, const Local2& o, double dz) {
 
 }   // namespace
 
-Column standardColumn(const WindState& w, double lat, double lon, double t) {
+Column standardColumn(const WindState& w, double lat, double lon, double t, double west) {
     // the standard's layers, 11, 20, 32, 47, 51 and 71 km of geopotential height, as heights over its sphere
     static const double still[] = {R0 * 11000 / (R0 - 11000), R0 * 20000 / (R0 - 20000), R0 * 32000 / (R0 - 32000), R0 * 47000 / (R0 - 47000), R0 * 51000 / (R0 - 51000), R0 * 71000 / (R0 - 71000)};
     // and with a wind, the ground's own layers of it (wind.cpp): the log law's below 1 m and to 1,000 ft
+    static const double jet[] = {JET_M / 12, JET_M, still[0], JET_TOP_M, still[1], still[2], still[3], still[4], still[5]};   // the listeners' own
     static const double windy[] = {1, 30, 304.8, 3000, still[0], still[1], still[2], 35000, still[3], still[4], still[5], 80000};
     Column c;
     c.air = standardAir;
     c.gas = standardGas;
     const bool blows = w.strength > 0;
-    c.kinks = blows ? windy : still;
-    c.nKinks = blows ? 12 : 6;
+    c.west = blows ? 0 : west;
+    c.kinks = blows ? windy : c.west > 0 ? jet : still;
+    c.nKinks = blows ? 12 : c.west > 0 ? 9 : 6;
     c.flat = 0;
     c.wind = w;
     c.lat = lat;
