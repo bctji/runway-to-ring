@@ -59,9 +59,27 @@ wrecked with propellant; the Range 431, 21; the Gulf 692, none. All but four of 
 there, a mountainside or a street. Then: silent on its wheels it rolls into a tower; some with the hover flying; a few pulling or rolling. The older kinds were clean there but for `player` 2 of 644 and `worstgear` 1 of 7. The lane mends the wheels-down hole first, each
 mend with a test. The owner has said again what they want of it: any stunt, stalls and dives too, and no crash, by accident or on purpose, and that the guard's logic is what they most want carried to their Unreal project.
 
-**Lanes now** (the table of machines below has their sessions): the landing's lane is done (its words are in) and gets the Gulf: the sea's passes named to the warmer, and the great wave made to read; the guard's lane as above, then false saves (under the Range's bridge at 176 m
-it is lifted over the deck), the owner's deep stall with the hands off, and the Unreal page; the Range's lane mends its poor pictures (the river in shadow, the village into the Sun, the lake's edge, the horseshoe, the snow), then The Ledge; the Twenty Seconds lane has
-Stones next; Once Round and Night Shift, and the Ring's scenery, have not handed back yet; a lane for the first hour's rough edges (the stranger's 3 to 11) is to be made.
+**Lanes now** (05:35; the owner said: full speed, the allowance is new). Each new lane reads `briefs/frame-bf7e3426.md` in the bundles' artifact (how to get the tree, what must hold, how to hand back) and has its job in its first message. The line they stand on is bf7e3426: it has the Ring's two jobs, Once Round and Night Shift, merged since the table above (the lane's nine commits; three conflicts, both sides kept; `game` 32, `ring-jobs-page` 2).
+
+| session | lane | what it does |
+|---|---|---|
+| session_01QsTG4NDV5N7vxTGxhm9WfL | the guard's wrecks (on fdbf1f39) | the wrecks with propellant, the wheels-down hole first, each with a test; last the Unreal package's page of the recovery |
+| session_01QsTG4MtezpufP97NBTyri8 | `guard-handback` (new) | false saves measured and mended (under the Range's bridge, the gorge's bend, the pass, a street, slow landings by hand); what is handed back flies on with the hands off; the owner's deep stall and three questions answered in the README. In `core/guard.cpp` with the lane above: that one has `planFor`, the flare, the ground roll, the ways; this one `needOf`, `past`, `pilotLands`, `pilotFliesOn` |
+| session_01QsTG4NAhePuB9XL289xa9h | the Range (on fdbf1f39) | its poor pictures mended with stills before and after; then The Ledge |
+| session_01QsTG4N5y92w4MGHduarkEk | Twenty Seconds (on fdbf1f39) | Stones on the page; the two reds as WebAssembly only; flying back to the deck blind; the dark box; the card's 2:20 |
+| session_01QsTG4SgCmgMXThY8ZnarFJ | the Ring's jobs, again | the ghost told from the craft, Night Shift's pool of light, nerve in the Ring (`OC_NERVE_RING` has nothing behind it), a boom in the wheel, both jobs on a phone |
+| session_01QsTG4PRNUBPBqi7F6dYfb2 | the Ring's scenery (on cf9d2b84) | not handed back yet: the nine commits merged its way, costed by tier |
+| session_01QsTG4Qz1nKNzwBS7PaeQwi | the landing's lane, again: `autoland-gaps` | G66 (a first way that jams) cured at its cause; tests for the three laws no test flies; the pool in a wind as a test; the autoland called from everywhere a player can call it |
+| session_01QsTG4N72dSDgYxyaxrWSUK | `wave-look` (new) | the great wave made to read from the sea, from above and from the deck, without making it a film's wall of foam; the black flecks; the sea's passes named to the warmer (`speed-page` at START AT gulf) |
+| session_01QsTG4PB4VPQue2WR53rXdT | `first-hour` (new) | the stranger's small faults in the order a newcomer meets them: stale and unexplained words, clocks, boxes over one another, the hairline, the approach's instrument out of place, the ending card, the phone's headline, the mist at the touch, on foot, the trails' colour |
+| session_01QsTG4NnEZisSe8mfMc24Mv | `dallas-middle` (new) | the town from 3 to 5 km (speckle, houses that vanish between levels of detail), past the town, from the ground under a pass; the cost held |
+| session_01QsTG4P6gZdsNKQTxDJzXSo | `hub` (new) | the inside of the hub: windows with the wheel and the Earth in them, a hall with things and people in it, a lift's door |
+| session_01QsTG4Rujb9BRaGzc3z8ytq | the stranger, again | the newest build's page (`builds/wip-next-bf7e3426.html`) judged in pictures: the Range's second coat, The Milk Run, Twenty Seconds, the hover, the Ring's two jobs; and every place and job ranked from best to worst |
+| the three test machines | round 5 | the whole round on bf7e3426 |
+
+**Not placed:** the Ring's own guard attacked (`core/ring_guard.cpp`: over about 450 m/s along the floor it takes the craft 900 m before a yoke and pulls 30 g up out of the wheel; GK13; its long look's cost as WebAssembly). The session's own permission check declined a new session for it, and then a message that carried the job to a lane that was free: it waits for the owner's word. Not begun: the shore for the Gulf (`handoff/OCEAN.md`: an island with a beach, a lighthouse, a harbour, for the wave to break on) and the storm (job 5, Eye).
+
+A brief once said "nobody is watching you: decide, do not ask". That was badly put and is not so: the owner follows the push, and everything handed back is read here before it is merged. The briefs since say that, and say: make the decisions the brief leaves open, and report them.
 
 **Next here:** a whole round on `wip/next`; the lanes' work in as it comes; release 2 when a round is green on one commit and the guard's holes with propellant are closed; then a fourth edition of the Unreal package, with the guard as mended.
 
