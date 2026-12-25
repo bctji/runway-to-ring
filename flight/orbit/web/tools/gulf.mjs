@@ -91,6 +91,18 @@ Object.assign(SHOTS, {
   'rig-hit': { ...wave(6), run: 3, query: AM, eye: { of: 'rig', from: [150, 210, 80], to: [-50, -10, 45] } },
 });
 
+// The great wave from where a stranger stood and did not see it (release 1's gallery, 22 to 25), and from the deck: by the start point's own evening light.
+// The platform ahead with the wave ten kilometres beyond it; a kilometre before it, 61 m up; over its flank at 475 m; 337 m up with it under the nose; the deck.
+Object.assign(SHOTS, {
+  'see-far': { ...wave(190), eye: { of: 'rig', from: [1500, 60, 74], to: [-9500, 0, 40] } },
+  'see-near': { ...wave(60), eye: { of: 'rig', from: [-1990, 0, 61], to: [-2990, 0, 60] } },
+  'see-above': { ...wave(60), eye: { of: 'rig', from: [-2200, 700, 475], to: [-3000, -400, 0] } },
+  'see-over': { ...wave(60), eye: { of: 'rig', from: [-2300, 0, 337], to: [-4300, 0, 0] } },
+  'see-behind': { ...wave(60), eye: { of: 'rig', from: [-3900, 300, 120], to: [-2990, -300, 60] } },
+  'see-deck': { ...wave(20), eye: { of: 'rig', from: [-20, 25, 44], to: [-200, -20, 62] } },
+  'see-deck-60': { ...wave(60), eye: { of: 'rig', from: [-20, 25, 44], to: [-200, -20, 50] } },
+});
+
 export const HELPER = `(cfg) => {
   const o = window.orbitSketch, c = o.core, RE = 6371000;
   if (!o.gulf) {
