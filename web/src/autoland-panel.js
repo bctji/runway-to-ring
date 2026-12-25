@@ -309,11 +309,16 @@ function drawShares(g, x, y, w, name, of) {
 }
 
 // ---- the numbers -----------------------------------------------------------------------------------------------------------
+// The size a figure of so many characters is drawn at so as to take no more than `room` px: its own, or as much smaller as it must be, and never under
+// 10 px. The page's mono is six tenths of its size wide.
+export const fitSize = (size, chars, room) => Math.max(10, Math.min(size, room / (0.6 * Math.max(1, chars))));
 function drawNumber(g, r, name, value, unit, share, { ref = null, colour = CYAN, ok = true, dim = false, under = '', ticks = 0, big = 16 } = {}) {
   const y = r.y + r.h - 7;
-  label(g, name, r.x, y - 9);
+  const lw = label(g, name, r.x, y - 9);
   const uw = text(g, unit, r.x + r.w, y - 8, { size: 10.5, colour: DIM, align: 'right', weight: 500 });
-  text(g, value, r.x + r.w - uw - 5, y - 8, { size: big, colour: !ok ? AMBER : dim ? DIM : INK, align: 'right' });
+  // in a narrow place (a phone on its side: a third of 290 px) the figure is as large as the room between its name and its unit, and no larger:
+  // at its full size it ran into the name, "SPEED70.9"
+  text(g, value, r.x + r.w - uw - 5, y - 8, { size: fitSize(big, value.length, r.w - lw - uw - 11), colour: !ok ? AMBER : dim ? DIM : INK, align: 'right' });
   if (under) label(g, under, r.x + 32, y - 9, { size: 9.5, font: MONO, space: 0, weight: 500 });
   g.fillStyle = 'rgba(170, 200, 230, 0.16)'; box(g, r.x, y - 2, r.w, 4, 2); g.fill();
   if (share > 0.004) { g.fillStyle = ok ? colour : AMBER; box(g, r.x, y - 2, Math.max(3, r.w * share), 4, 2); g.fill(); }
@@ -403,7 +408,7 @@ function drawLanding(g, w, h, res, kind) {
     label(g, 'USED', x0, 131, { size: 9 }); text(g, `${kg(res.used)} kg`, x0 + 52, 131, { size: 11, weight: 500 });
     g.strokeStyle = LINE; g.lineWidth = 1; poly(g, [[14, h - 37], [w - 14, h - 37]]); g.stroke();
   } else {
-    const y = r.y + r.h + 15, line = (name, colour, v, q) => { label(g, name, 14, q, { size: 8.5, colour, space: 0.4 }); text(g, `${fmtTime(v.in)}, ${v.sink.toFixed(2)} m/s, ${v.off.toFixed(1)} m off`, 72, q, { size: 10.5, weight: 500 }); };
+    const y = r.y + r.h + 15, line = (name, colour, v, q) => { label(g, name, 14, q, { size: 8.5, colour, space: 0.4 }); text(g, `${fmtTime(v.in)}, ${v.sink.toFixed(2)} m/s${w < 340 ? '' : `, ${v.off.toFixed(1)} m off`}`, 72, q, { size: 10.5, weight: 500 }); };   // a narrow card has REPLAY standing where the last of the line would be
     line('FORESEEN', SOLVED, first, y); line('CAME', GREEN, came, y + 14);
     text(g, `solved ${res.n} times`, w - 14, 22, { size: 10, align: 'right', weight: 500, colour: DIM });
   }

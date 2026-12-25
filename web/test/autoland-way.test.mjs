@@ -106,3 +106,11 @@ test('the autoland is held to the first touch it foresaw, and to a new one where
 test('how often the way was solved is said as a count, not as a bare number', () => {
   assert.deepEqual([4, 275.6].map(solvedTimes), ['4×', '276×']);
 });
+
+test('a figure on the instrument is as large as the room between its name and its unit, and never runs into the name', async () => {
+  const { fitSize } = await import('../src/autoland-panel.js');
+  assert.equal(fitSize(16, 4, 120), 16, 'room enough: its own size');
+  // a phone on its side: a cell 88 px wide, SPEED 38 and m/s 20 of it, so 19 px for "70.9": as small as it may be, where at 16 it took 38
+  assert.equal(fitSize(16, 4, 88 - 38 - 20 - 11), 10);
+  assert.ok(fitSize(16, 4, 34) < 16 && fitSize(16, 4, 34) * 0.6 * 4 <= 34 + 1e-9);
+});
