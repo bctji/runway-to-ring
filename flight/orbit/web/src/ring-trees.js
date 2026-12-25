@@ -8,10 +8,18 @@ import * as THREE from 'three';
 import { RF, ROUND } from './ring-land.js';
 import { RING_LIGHT, RING_OUT } from './ring-light.js';
 import { hands } from './hands.js';
-import { COLUMNS, REACH } from './ring-tree-paint.js';
-import { CELL, CELLS, STRIDE, planted, plant, treesIn } from './ring-wood.js';
+import { rng } from './paint.js';
+import { COLUMNS, KINDS, REACH } from './ring-tree-paint.js';
+import { CELL, CELLS, SPECIES, STRIDE, planted, plant, treesIn } from './ring-wood.js';
 
 const ROWS = 8;
+// How far up a kind's lowest leaves hang, in the tree's heights: its masses asked of the kind as its picture asks them (ring-tree-paint.js).
+function crownFoot(name) {
+  const k = KINDS[name], r = rng(977);
+  let low = 1;
+  for (let i = 0; i < 240; i++) low = Math.min(low, k.at(r)[1] - k.r[0]);
+  return Math.max(0.04, low + 0.03);
+}
 const f = (x) => { const t = Number(x).toFixed(6).replace(/0+$/, ''); return t.endsWith('.') ? `${t}0` : t; };
 
 const VERTEX = /* glsl */ `
@@ -26,6 +34,8 @@ const VERTEX = /* glsl */ `
   varying vec3 vFill;
   varying vec4 vAir;
   varying vec3 vShade;         // the Sun's reach, the lamps' on this tree, its own tone
+  varying vec2 vAt;            // on the picture, in the tree's own heights: across from the trunk's line, up from the foot
+  flat varying vec4 vTree;     // its height, m; its kind; a number of its own; how high over it the eye is, 0 level to 1 overhead
   void main() {
     vec3 up = upAt(aFoot);
     float d = distance(uEye, aFoot), tall = aTree.x * (1.0 - smoothstep(0.86, 1.0, d / (uFar * (0.55 + 0.45 * aTree.z))));
@@ -41,6 +51,8 @@ const VERTEX = /* glsl */ `
     vec3 x = right * ct + top * st, y = top * ct - right * st;
     vec3 p = mid + (x * position.x * flip * (0.84 + 0.34 * fract(aTree.z * 29.0)) + y * (position.y + 0.09 * (fract(aTree.z * 41.0) - 0.5) * position.x)) * tall * ${f(REACH)} + v * tall * 0.2;
     vUv = vec2((col + position.x * 0.5 + 0.5) / ${f(COLUMNS)}, (aTree.y + position.y * 0.5 + 0.5) / ${f(ROWS)});
+    vAt = vec2(position.x, position.y) * ${f(REACH)} + vec2(0.0, 0.5);
+    vTree = vec4(tall, aTree.y, aTree.z, el);
     vRight = x * flip;
     vTop = y;
     vPos = p;
@@ -67,21 +79,94 @@ const FRAGMENT = /* glsl */ `
   varying vec3 vFill;
   varying vec4 vAir;
   varying vec3 vShade;
+  varying vec2 vAt;
+  flat varying vec4 vTree;
+  #define WHEN(c) for (int once = 0; once < 1 && (c); once++)   // done once where it holds: a loop no pixel of a group enters costs nothing (earth-ground.js)
+  // each kind's trunk as its picture has it (ring-tree-paint.js): its radius and how far up it goes, in the tree's heights; 1 for pale
+  // bark; and how far up its lowest leaves hang
+  const vec4 TRUNK[${SPECIES.length}] = vec4[${SPECIES.length}](${SPECIES.map((k) => `vec4(${f(KINDS[k].trunk[0])}, ${f(KINDS[k].trunk[1])}, ${KINDS[k].pale ? '1.0' : '0.0'}, ${f(crownFoot(k))})`).join(', ')});
+  float hash1(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+  float noise1(vec2 p) {
+    vec2 i = floor(p), u = fract(p);
+    u = u * u * (3.0 - 2.0 * u);
+    return mix(mix(hash1(i), hash1(i + vec2(1.0, 0.0)), u.x), mix(hash1(i + vec2(0.0, 1.0)), hash1(i + vec2(1.0, 1.0)), u.x), u.y);
+  }
+  // Sprays of leaves size metres long, one to a cell of a grid, each turned and shifted its own way: how far inside the nearest
+  // one p is, 1 at its middle and under nought outside. One grid shows its lines; two of them, turned to one another, do not.
+  float sprays(vec2 p, float size, float seed) {
+    vec2 g = p / size + seed, id = floor(g), q = fract(g) - 0.5;
+    float turn = hash1(id) * 6.283, c = cos(turn), s = sin(turn);
+    q = vec2(c * q.x + s * q.y, c * q.y - s * q.x) + (vec2(hash1(id + 3.1), hash1(id + 7.7)) - 0.5) * 0.3;
+    return 1.0 - length(q * vec2(1.15, 1.9)) * 1.55;
+  }
+  // how far p is from the line a to b, and how far along it, 0 to 1
+  vec2 toBough(vec2 p, vec2 a, vec2 b) { vec2 d = b - a; float t = clamp(dot(p - a, d) / dot(d, d), 0.0, 1.0); return vec2(length(p - a - d * t), t); }
   void main() {
-    vec4 leaf = texture2D(uTrees, vUv);
+    vec4 leaf = texture2D(uTrees, vUv), t = texture2D(uLeaves, vUv);
+    vec3 v = normalize(uEye - vPos);
+    float dist = distance(uEye, vPos), near = 1.0 - smoothstep(12.0, 30.0, dist), cover = leaf.a, tone = 1.0, thin = 0.0, wood = 0.0, hole = 0.0;
+    vec3 bark = vec3(0.0), grainN = vec3(0.0);
+    // Within thirty metres a picture of a tree is not enough of one. What is worked out here, on the picture, in metres: sprays of
+    // leaves a third of a metre long, each turned its own way, and the leaves in them, which make the crown's edge and its light
+    // and dark; a trunk with its girth, round, in furrowed bark; boughs going up into the crown; and, to an eye that comes
+    // right in among them, the gaps between the sprays, through which the boughs and the land beyond are seen.
+    WHEN(near > 0.0) {
+      vec2 m = vAt * vTree.x;
+      vec2 w = m + 0.3 * (vec2(noise1(m / 0.8 + vTree.z * 17.0), noise1(m / 0.8 + 40.0 - vTree.z * 23.0)) - 0.5);   // nothing in a crown lies on a grid
+      float spray = max(sprays(w, 0.36, vTree.z * 37.0), sprays(vec2(0.8 * w.x + 0.6 * w.y, 0.8 * w.y - 0.6 * w.x), 0.29, vTree.z * 71.0 + 5.0));
+      float leaves = 0.0;
+      WHEN(dist < 16.0) leaves = max(sprays(w, 0.12, 11.0), sprays(vec2(0.6 * w.x + 0.8 * w.y, 0.6 * w.y - 0.8 * w.x), 0.1, 3.0)) * (1.0 - smoothstep(6.0, 16.0, dist));
+      float masses = noise1(m / 1.5 + vTree.z * 91.0) - 0.5;                                    // and the boughs' loads of them, a metre and more across
+      float L = 0.62 * spray + 0.38 * leaves + 0.7 * masses;
+      cover += near * 0.5 * (L - 0.15) * step(0.02, leaf.a);
+      // close to, each leaf has an edge, and between two of them one looks into the crown's own dark
+      float close = 1.0 - smoothstep(4.0, 14.0, dist), edged = smoothstep(-0.06, 0.08, leaves);
+      tone = mix(1.0, (0.72 + 0.6 * clamp(L, 0.0, 1.0)) * mix(1.0, 0.5 + 0.68 * edged, close), near);
+      thin = near * (1.0 - clamp(L + 0.3, 0.0, 1.0));
+      hole = step(L - 0.25 * (edged - 0.5) * close, mix(-0.5, 0.42, 1.0 - smoothstep(2.5, 10.0, dist)));
+      // the trunk, where the picture has it or has nothing: seen level it is a round post, wider at the foot
+      vec4 T = TRUNK[int(vTree.y + 0.5)];
+      float level = 1.0 - smoothstep(0.25, 0.5, vTree.w), y = vAt.y, px = max(fwidth(vAt.x), 1e-5);
+      float girth = T.x * (1.0 + 0.45 * exp(-y * 22.0)) * max(0.2, 1.0 - 0.75 * y);
+      // bare below the crown; in it, behind the leaves, and seen where they part
+      // (and where the picture itself has the post before the leaves, which is where it is browner than green; but a tree in blossom is that all over)
+      float bare = max(max(max(step(y, T.w), step(leaf.a, 0.3)), hole), step(leaf.g, leaf.r) * step(0.5, abs(vTree.y - ${f(SPECIES.indexOf('blossom'))})));
+      float stem = level * clamp((girth - abs(vAt.x)) / px + 0.5, 0.0, 1.0) * step(0.0, y) * step(y, T.y) * bare;
+      // boughs: five, leaving the trunk in its upper half and going out and up, thinner as they go; in the crown they are behind the leaves
+      float bough = 0.0, across = vAt.x / max(girth, 1e-4);
+      WHEN(hole > 0.5 && leaf.a >= 0.5 && level > 0.0) for (int k = 0; k < 5; k++) {
+        float h = hash1(vec2(float(k) + 1.0, vTree.z * 53.0)), side = mod(float(k), 2.0) < 0.5 ? -1.0 : 1.0;
+        vec2 a = vec2(0.0, T.y * (0.45 + 0.11 * float(k))), b = a + vec2(side * (0.12 + 0.16 * h), 0.1 + 0.2 * fract(h * 7.0));
+        vec2 d = toBough(vAt, a, b);
+        float wide = T.x * mix(0.45, 0.12, d.y);
+        if (d.x < wide && stem < 0.5) { bough = 1.0; across = (d.x / wide) * side; }
+      }
+      bough *= level * step(0.5, leaf.a) * hole * step(T.x, 0.5) * step(0.001, T.x);
+      wood = max(stem, bough);
+      WHEN(wood > 0.0) {
+        // bark: ridges that run up it, deeper toward the foot; a birch's is pale, with dark eyes across it
+        float round_ = asin(clamp(across, -1.0, 1.0)) * girth * vTree.x, pm = px * vTree.x, sharp = 1.0 - smoothstep(0.02, 0.07, pm);   // m round it; m to a pixel
+        float ridge = mix(0.5, noise1(vec2(round_ / 0.055 + vTree.z * 9.0, m.y / 0.7)), sharp), fine = mix(0.5, noise1(vec2(round_ / 0.014, m.y / 0.09)), 1.0 - smoothstep(0.005, 0.02, pm));
+        vec3 dark = vec3(0.085, 0.062, 0.042) * (0.5 + 0.9 * ridge + 0.3 * (fine - 0.5));
+        vec3 pale = vec3(0.42, 0.4, 0.36) * (0.85 + 0.3 * fine) * (1.0 - 0.7 * sharp * step(0.8, noise1(vec2(round_ / 0.16, m.y / 0.03 + vTree.z * 7.0))));
+        bark = mix(dark, pale, T.z) * (y < 0.42 ? 1.0 : 0.6);
+        grainN = vec3(across + 0.6 * (ridge - 0.5), 0.0, sqrt(max(1.0 - across * across, 0.0)));
+      }
+    }
     // the cover, sharpened to a pixel's edge whatever the distance, for the multisampled edge to be made from
-    float a = clamp((leaf.a - 0.42) / max(fwidth(leaf.a), 1e-3) + 0.5, 0.0, 1.0);
-    if (a < 0.5) discard;
-    // a tree the eye is in is not a wall of leaves before it: it thins out over the last metres
-    if (mod(floor(gl_FragCoord.x) + 2.0 * floor(gl_FragCoord.y), 5.0) * 0.2 + 0.1 > smoothstep(2.0, 9.0, distance(uEye, vPos))) discard;
-    vec4 t = texture2D(uLeaves, vUv);
-    vec3 m = t.xyz * 2.0 - 1.0, v = normalize(uEye - vPos), n = normalize(vRight * m.x + vTop * m.y + v * m.z);
-    float open_ = t.a, l = dot(n, uSun);
-    // leaves let some light through: the side away from the Sun is not black, and glows when the Sun is behind it
-    float lit = max(l, 0.0) * 0.85 + 0.22 * smoothstep(-0.7, 0.4, l) + 0.3 * pow(max(dot(-v, uSun), 0.0), 6.0);
+    float a = clamp((cover - 0.42) / max(fwidth(cover), 1e-3) + 0.5, 0.0, 1.0);
+    if (max(a * (1.0 - hole), wood) < 0.5) discard;
     vec3 up = normalize(vec3(-vPos.x, 0.0, -vPos.z));
+    vec3 m3 = t.xyz * 2.0 - 1.0, n = normalize(vRight * m3.x + vTop * m3.y + v * m3.z);
+    float open_ = t.a, l = dot(n, uSun);
+    // leaves let some light through: the side away from the Sun is not black, and glows when the Sun is behind it; the more where they are thin
+    float lit = max(l, 0.0) * 0.85 + 0.22 * smoothstep(-0.7, 0.4, l) + (0.3 + 0.9 * thin) * pow(max(dot(-v, uSun), 0.0), 6.0) + 0.12 * thin * smoothstep(-0.2, 0.6, dot(up, uSun));
     vec3 light = uSunLight * lit * vShade.x * (0.35 + 0.65 * open_) + vFill * (0.42 + 0.7 * open_) * (0.75 + 0.35 * dot(n, up)) + uGlow * vShade.y * 0.035 * (1.2 - open_);
-    vec3 colour = leaf.rgb * vShade.z * light;
+    vec3 colour = leaf.rgb * tone * vShade.z * light;
+    if (wood >= 0.5) {
+      vec3 nb = normalize(vRight * grainN.x + v * grainN.z);
+      colour = bark * (uSunLight * max(dot(nb, uSun), 0.0) * vShade.x + vFill * (0.55 + 0.25 * grainN.z) + uGlow * vShade.y * 0.03);
+    }
     gl_FragColor = vec4(colour * vAir.a + vAir.rgb, 1.0);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
