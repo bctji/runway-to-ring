@@ -42,6 +42,9 @@ const double FINAL_T = 9300, FINAL_RANGE = 14900, FINAL_SPEED = 125, FINAL_PATH 
 // way in wants, for the pilot to be rid of. The gear is up, and the flight director off: what it shows wants a drive.
 const double GLIDE_T = 9500, GLIDE_RANGE = 12000, GLIDE_ALT = 2700, GLIDE_SPEED = 122;
 
+// In line with a street of Dallas, from the east, and under the roofs on both sides of it: four pairs of towers one after another, the
+// narrowest 43 m from wall to wall, so that a craft let alone goes through the middle of them all. Light: 1.7 times its weight in thrust.
+const double STREET_T = 9900, STREET_FROM = 1000, STREET_ROW = -142.5, STREET_ALT = 84, STREET_SPEED = 160, STREET_PROP = 12000;
 // In the Range, 930 km from the runway: over the river in the mouth of its broad valley, 200 m up, flying in, where the Way through the
 // mountains begins 5 km on (range_plan.h). Half a tank, as over Dallas.
 const double RANGE_T = 900, RANGE_UP = 200, RANGE_SPEED = 200, RANGE_PROP = 15000;
@@ -213,6 +216,18 @@ void gliding() {
     oc_fd(0);
 }
 
+bool inTheStreet() {
+    if (townAbout(unit(site.e * 21000 - site.n * 15000 + site.u * RE) * RE, 0, STREET_T) != 0) return false;   // another start point than 17C, and no Dallas in sight of it
+    startAt(STREET_T, OC_AUTO_OFF, OC_SAS_HOLD, OC_PH_ORBIT, STREET_PROP);
+    const V3 from = blockAt(0, STREET_FROM, STREET_ROW), to = blockAt(0, 0, STREET_ROW);
+    const auto place = [](V3 p) { return fromEarth(unit(site.e * p.x + site.n * p.y + site.u * RE), STREET_T); };   // from the start point's level down to the ground's
+    const V3 r = place(from) * (RE + STREET_ALT), up = unit(r), on = place(to) * RE - r;
+    flyLevel(r, unit(on - up * dot(on, up)), STREET_SPEED);
+    handsAt(g.thr, 0, 0);
+    homeward();
+    return true;
+}
+
 void intoTheRange() {
     startAt(RANGE_T, OC_AUTO_OFF, OC_SAS_HOLD, OC_PH_ORBIT, RANGE_PROP);
     const V3 here = rangePlace(RANGE_START_X, RANGE_START_Y), r = fromEarth(here, RANGE_T) * (RE + rangeGround(RANGE_START_X, RANGE_START_Y) + RANGE_UP);
@@ -374,8 +389,8 @@ extern "C" int oc_scene(int scene) {
     case OC_SCENE_GLIDE: gliding(); break;
     case OC_SCENE_RANGE: intoTheRange(); break;
     case OC_SCENE_GULF: overTheGulf(); break;
-    case OC_SCENE_RUNWAY: break;   // as every flight starts
-    default: there = false;        // not built yet
+    case OC_SCENE_STREETS: there = inTheStreet(); break;
+    default: break;   // the runway: as every flight starts
     }
     if (!there) { g = was; hands = handsWere; }   // the crew did not make the climb from this start point: nothing changed
     writeOut();

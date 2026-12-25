@@ -19,10 +19,26 @@ V3 inTown(int town, V3 place);              // a place, Earth-fixed, in a town's
 V3 alongTown(int town, V3 way);
 bool townHome(int town);                    // whether those are the start point's
 double townTall(int town);                  // m: the top of its tallest, over the start point's level
+double townWide(int town);                  // m from its middle to its furthest corner
+V3 blockAt(int town, double u, double v);   // a place on a downtown's streets, m from its middle along them, east and north (on a level with the start point): the blocks' middles are every 95 m
+V3 outOfTown(int town, V3 way);             // a way in a town's own ways, in the start point's
 double clearOfTowers(int town, const Posed& craft, double most);   // m from the nearest of the craft's outermost points to the nearest wall or roof, under nought inside; no more than `most`, and never more than it is
 double overRoofs(int town, V3 at, V3 v, double within, double side, double over);   // how steep the way has to be, height over distance, to pass this much over whatever tower stands in it within so many m and no further off to the side than that; 0 with none
 bool amongTowers(int town, V3 at, double within, double over);   // whether one stands this near on any side, higher than here less this much
 bool hitsTower(const State& s);
+// What stands about a craft as it goes by, moving at v there, for whoever keeps the score of it (nerve.cpp): of the towers of a town, none
+// further off than `most`, nor further ahead than `far`.
+struct Passing {
+    double gap;                 // m from the craft's outermost points to the nearest wall or roof, straight, and
+    V3 way;                     // the way there from it
+    int left, right, below, above;   // which tower stands square beside its way on each side, its roof higher than the craft's lowest point; which it is over, and which it is under, that stands on legs; -1 none
+    double toLeft, toRight;     // m from the craft to those walls, square to its way,
+    double apart;               // and from the one wall to the other; 0 without both
+    double over, under;         // m from the craft down to that roof, and up to that floor
+    double ahead;               // m to the first wall or roof its way leads into; `far` with none
+};
+Passing passing(int town, const Posed& craft, V3 v, double most, double far);
+double reaches(V3 way);                     // m: how far the craft goes from its centre of mass along a way in its own axes, a unit vector
 bool hitsHill(const State& s);              // whether a wing, the nose, the back or the tail is in ground that is not flat
 double clearOfHills(V3 place, double high, V3 x, V3 y, V3 z, double t, double bells, double most);   // m from the nearest of the craft's outermost points down to the ground under it, for its centre of mass over a place, so high over the sphere, and its nose, right wing and belly ways, Earth-fixed; the bells' mouths let so far lower than the rest; no more than `most`
 double treetops(V3 at);                     // m: how high the houses and the trees may stand here

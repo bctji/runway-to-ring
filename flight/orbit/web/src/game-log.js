@@ -1,0 +1,298 @@
+// game-log.js — a job flown on the page (game-jobs.js has the log, orbit_job.h the judge): put where it begins, its name set large for three seconds
+// with what the dispatcher says, and then the hands are the pilot's; what to do next in the status line and a mark in the sky; and at its end what
+// happened in a sentence, the marks, and the best of it seen again behind, with one key for again. Backspace is again at any moment, and nothing
+// stands between two tries. ?job=<id> in the address begins one. MIT.
+
+import { AUTO } from './core.js';
+import { fd } from './fd-view.js';
+import { game } from './game-view.js';
+import { NerveNews, points } from './game-nerve.js';
+import { JOB, JOBS, JOB_OUT, JOB_ROWS_OUT, MARKS, RADIO, nerveOf, beginJob, clock, gotWords, jobOf, keepDone, lineOf, loadLog, saidOf } from './game-jobs.js';
+import { Gates } from './game-gates.js';
+import { SkyMark } from './game-mark.js';
+import { capsOf } from './game-log-page.js';
+import { Radio } from './game-radio.js';
+import { aside, reelCamera, reelOf, scratchFor, setUp } from './game-reel.js';
+import { handsStatus } from './hands-hud.js';
+import { coach } from './hud.js';
+import { lastTouch } from './replay.js';
+import { ret } from './return-view.js';
+import { scenes } from './scenes.js';
+import { SCENE } from './scenes-cards.js';
+import { tour } from './tour.js';
+
+const CARD_S = 4.2, EXTRAS_S = 15, SETTLE = 1.3;   // s the name stands; until when what one may is told, after which the line is for how to fly; and between the end and what is said of it, to see it happen
+const CSS = `
+  #job { position: absolute; left: clamp(20px, 6vw, 110px); bottom: 17vh; max-width: min(560px, 33vw); pointer-events: none; opacity: 0; transition: opacity 0.5s; color: #fff; text-shadow: 0 1px 4px rgba(0, 0, 0, 0.8), 0 0 26px rgba(0, 0, 0, 0.55); }
+  #job.shown { opacity: 1; }
+  #job small { display: block; font: 600 13px/1.4 var(--sans); letter-spacing: 0.14em; text-transform: uppercase; color: var(--target); }
+  #job h2 { margin: 2px 0 10px; font: 200 clamp(36px, 4.9vw, 78px)/1.04 var(--sans); letter-spacing: 0.01em; }
+  #job p { margin: 0; font: 400 clamp(14.5px, 1.25vw, 18px)/1.5 var(--sans); color: #f0f4f8; max-width: 36em; text-wrap: pretty; }
+  #job .caps { margin-top: 16px; font-size: clamp(13px, 1.1vw, 15px); color: #fff; } #job .caps kbd { background: rgba(4, 7, 12, 0.45); text-shadow: none; } #job p.how { margin-top: 13px; font-size: clamp(13px, 1.1vw, 15.5px); color: var(--target); }
+  #radio { position: absolute; left: 50%; bottom: 26px; transform: translateX(-50%); width: max-content; max-width: min(640px, calc(100vw - 710px)); pointer-events: none; opacity: 0; transition: opacity 0.35s; display: grid; grid-template-columns: auto 1fr; gap: 0 13px; align-items: baseline; padding: 9px 17px 10px; border-radius: 8px; background: rgba(5, 8, 13, 0.5); color: #fff; font: 400 16.5px/1.42 var(--sans); text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8); text-wrap: balance; }
+  #radio.shown { opacity: 1; } #radio b { font: 600 11.5px/1.4 var(--mono); letter-spacing: 0.1em; color: var(--target); }
+  @media (max-width: 1040px) { #radio { bottom: 128px; max-width: calc(100vw - 60px); } }
+  @media (pointer: coarse) { #radio { bottom: auto; top: calc(var(--edge-t, 10px) + 86px); max-width: calc(100vw - 40px); font-size: 14.5px; } }
+  body.naming #readouts { opacity: 0; } body.naming #say { visibility: hidden; }
+  #ending { position: fixed; inset: 0; z-index: 6; display: none; pointer-events: auto; color: #fff; }
+  #ending.shown { display: block; }
+  #ending::before { content: ""; position: absolute; inset: 0; background: linear-gradient(to right, rgba(4, 6, 10, 0.86), rgba(4, 6, 10, 0.62) 30%, rgba(4, 6, 10, 0) 62%), linear-gradient(to top, rgba(4, 6, 10, 0.5), rgba(4, 6, 10, 0) 22%); }
+  #ending .in { position: absolute; left: clamp(20px, 6vw, 110px); top: 0; bottom: 0; width: min(470px, calc(100vw - 40px)); display: flex; flex-direction: column; justify-content: center; }
+  #ending small.name { font: 600 13px/1.4 var(--sans); letter-spacing: 0.14em; text-transform: uppercase; color: var(--target); }
+  #ending h2 { margin: 6px 0 14px; font: 200 clamp(30px, 3.6vw, 50px)/1.12 var(--sans); text-wrap: balance; }
+  #ending p.last { margin: -4px 0 16px; font: 400 16.5px/1.5 var(--sans); color: #e6ecf3; text-wrap: pretty; } #ending p.last b { font: 600 11.5px/1.4 var(--mono); letter-spacing: 0.1em; color: var(--target); margin-right: 10px; }
+  #ending .marks { display: flex; gap: 10px; margin: 0 0 18px; }
+  #ending .marks i { width: 15px; height: 15px; border-radius: 50%; border: 1.5px solid rgba(255, 255, 255, 0.55); }
+  #ending .marks i.on { background: var(--target); border-color: var(--target); box-shadow: 0 0 14px rgba(255, 179, 92, 0.6); }
+  #ending ul { list-style: none; margin: 0 0 18px; padding: 0; display: grid; gap: 6px; font: 400 14.5px/1.4 var(--sans); color: #e6ecf3; }
+  #ending li { display: grid; grid-template-columns: 20px 1fr auto; gap: 4px; }
+  #ending li b { font: 600 14px/1.4 var(--sans); color: var(--target); } #ending li.not { color: #93a0ae; } #ending li.not b { color: #6d7a88; }
+  #ending li em { font: 500 13px/1.5 var(--mono); font-style: normal; color: #b9c6d4; font-variant-numeric: tabular-nums; }
+  #ending .nerve { margin: 0 0 24px; display: flex; gap: 26px; font: 400 13px/1.4 var(--sans); color: #a9b6c4; } #ending .nerve b { display: block; font: 300 27px/1.15 var(--sans); color: #fff; font-variant-numeric: tabular-nums; } #ending .nerve u { text-decoration: none; color: var(--target); }
+  #ending .keys { display: flex; gap: 10px; flex-wrap: wrap; }
+  #ending .keys button { font: 500 15px/1.2 var(--sans); color: #fff; background: none; border: 0; border-top: 1px solid rgba(255, 240, 224, 0.42); padding: 10px 18px 6px 0; min-width: 104px; text-align: left; cursor: pointer; }
+  #ending .keys button:first-child { border-top: 2px solid var(--target); min-width: 150px; }
+  #ending .keys button:hover, #ending .keys button:focus-visible { border-color: #fff; outline: none; }
+  #ending .keys kbd { display: block; margin-top: 3px; font: 500 11.5px/1.4 var(--mono); color: #a9b6c4; }
+  body.ended #hud > :not(#ending) { visibility: hidden !important; }
+  @media (pointer: coarse) { #ending .keys kbd { display: none; } #job { bottom: 34vh; max-width: calc(100vw - 40px); } }
+  @media (max-height: 520px) { #job h2 { font-size: 34px; } #ending h2 { font-size: 24px; margin: 2px 0 8px; } #ending .marks, #ending ul, #ending .nerve { margin-bottom: 9px; } #ending ul { font-size: 12.5px; gap: 2px; } #ending .nerve b { font-size: 19px; } }
+`;
+const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
+const eased = (u) => u * u * (3 - 2 * u);
+
+export const log = {
+  name: 'log',
+  job: null,        // the one being flown, or just over
+  result: null,     // how it ended, once it has
+  reel: null,       // what is seen again behind that
+  done: {},         // the best of each
+
+  init(ctx) {
+    this.ctx = ctx;
+    this.j = ctx.core.addBlock('job', '_oc_job_out', '_oc_job_out_len', JOB_OUT);
+    this.rows = ctx.core.addBlock('jobRows', '_oc_job_rows_out', '_oc_job_rows_out_len', JOB_ROWS_OUT);
+    this.touch = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+    this.still = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    this.done = loadLog(() => window.localStorage);
+    scenes.log = this;
+    scenes.flown.push(this);
+    document.head.append(el('style', { textContent: CSS }));
+    const hud = document.getElementById('hud');
+    this.card = el('div', { id: 'job' }, (this.where = el('small')), (this.title = el('h2')), (this.text = el('p')), (this.caps = el('div')));
+    this.ending = el('div', { id: 'ending' });
+    this.ending.setAttribute('role', 'dialog');
+    this.ending.setAttribute('aria-label', 'How it went');
+    this.mark = new SkyMark(hud, 'job-mark');
+    this.told = el('div', { id: 'radio' }, el('b', { textContent: 'RING' }), (this.words = el('span')));
+    this.told.setAttribute('role', 'status');
+    hud.append(this.card, this.told, this.ending);
+    window.addEventListener('keydown', (e) => { if (this.result && this.shown) this.key(e); }, true);
+    const asked = new URLSearchParams(location.search).get('job');
+    if (asked !== null) {
+      if (jobOf(asked)) this.start(ctx, asked, { fresh: true });
+      else ctx.say(`No job called ${asked}: there are ${JOBS.map((j) => j.id).join(', ')}`);
+    }
+  },
+
+  // ---- beginning -----------------------------------------------------------------------------------------------------
+
+  // again: the same once more, with no words and no waiting.
+  start(ctx, id, { fresh = false, again = false } = {}) {
+    const job = jobOf(id);
+    this.end();
+    if (!job || !scenes.go(ctx, SCENE[job.scene], { fresh })) return;
+    this.job = ctx.game.job = job;
+    const { core, input, state } = ctx;
+    if (Math.round(core.s.auto) !== AUTO.off) core.auto(AUTO.off);   // the runway's start has a crew on it
+    Object.assign(input.hands, job.ready || {});
+    game.ask(ctx);
+    if (!beginJob(core, job)) throw new Error(`the core does not know what ${job.name} asks`);
+    // The flight director has another way in mind (quiet, below), and the status line would offer the crew the way home at every moment: asked for, they still get it.
+    this.home = ret.homeward;
+    ret.homeward = false;
+    this.radio = new Radio(job, RADIO, this.radio ? this.radio.tries : 0);
+    this.gates = new Gates(ctx, job);
+    this.acts = [];
+    this.news = new NerveNews();
+    this.news.look(core.nerve, core.nerveCalls);
+    this.named = ctx.now;
+    this.where.textContent = `No. ${job.no} · ${job.where}`;
+    this.title.textContent = job.name;
+    this.text.textContent = again ? '' : job.text.join(' ');
+    this.caps.replaceChildren(...(again ? [] : [capsOf(job, this.touch), ...(nerveOf(job) ? [el('p', { className: 'how', textContent: nerveOf(job) })] : [])]));
+    this.naming = again ? 1.3 : CARD_S;
+    document.getElementById('say').textContent = '';
+    ctx.say('');
+    this.card.classList.add('shown');
+    document.body.classList.add('naming');
+    state.cut = true;
+  },
+
+  // Nothing of it left on the page, whoever goes on.
+  end() {
+    this.stopReel();
+    if (this.gates) this.gates.dispose(this.ctx);
+    this.gates = null;
+    this.job = this.result = this.ctx.game.job = null;
+    this.shown = false;
+    this.ending.classList.remove('shown');
+    document.body.classList.remove('ended', 'naming');
+    this.card.classList.remove('shown');
+    this.told.classList.remove('shown');
+    this.mark.hide();
+    if (this.director) { fd.mode = this.director; this.director = ''; }
+    if (this.home) ret.homeward = true;
+    this.home = false;
+  },
+
+  command(c, ctx) {
+    if (c.startsWith('job-')) { scenes.show(ctx, false); this.start(ctx, c.slice(4)); return true; }
+    if (!this.job || scenes.placing) return false;
+    if (tour.issuing) { this.end(); return false; }   // the crew's flight now
+    if (c === 'walk' && !this.shown && !(ctx.core.dock.docked > 0.5) && !(ctx.core.deck.onDeck > 0.5)) return true;   // Enter, by whoever has just begun it with that key: there is nowhere to walk to
+    if (c === 'reset' || (this.shown && c === 'walk')) { this.start(ctx, this.job.id, { again: true }); return true; }   // Backspace, and Enter on the end's card
+    if (this.shown && ['scenes', 'log', 'places', 'challenges'].includes(c)) { this.end(); scenes.show(ctx, true, c === 'scenes' ? 'log' : c); return true; }
+    if (c === 'crew' && this.home && !this.result && Math.round(ctx.core.s.auto) === AUTO.off && ctx.core.s.prop > 0) {
+      ret.homeward = true;
+      ctx.core.auto(AUTO.return);
+      ctx.say('The crew has it: home to KDFW 17C from here');
+      return true;
+    }
+    if (this.shown && !['help', 'quality', 'sound'].includes(c)) { this.end(); return c === 'job-on'; }   // flown on: it has been read
+    return false;
+  },
+
+  // ---- while it is flown -----------------------------------------------------------------------------------------------
+
+  line(ctx) {
+    if (!this.job || this.result) return null;
+    const line = lineOf(this.job, this.j, this.rows), hands = ctx.input.hands, own = handsStatus(ctx.core.tv, ctx.s, hands, { touch: this.touch });
+    if (!line) return null;
+    // under it: the wing letting go before anything; how to fly it, on the wheels; what one may, for a while after the card and once all is done; and then the hands
+    const extras = this.job.asks.filter((q, i) => (q.may || q.kept) && !(this.j.settled > 0 && this.rows[`stands${i}`] !== 0)).map((q) => q.words).join(' · ');
+    const goes = own && /WING/.test(own.line) ? own.hint : '', wheels = ctx.s.onGround > 0.5 || ctx.s.gear > 0.5;
+    return { line, hint: goes || (wheels && coach(ctx.s, hands, this.touch)) || (this.j.t < EXTRAS_S || this.j.settled > 0 ? extras : '') || (own && own.hint) || extras };
+  },
+
+  update(ctx) {
+    if (!this.job) return;
+    if (fd.mode && fd.mode !== 'off') { this.director = fd.mode; fd.mode = 'off'; }   // kept, and given back at the end
+    const naming = ctx.now < this.named + this.naming * 1000;
+    if (!naming && this.card.classList.contains('shown')) { this.card.classList.remove('shown'); document.body.classList.remove('naming'); }
+    if (this.reel) { this.lens(ctx); return; }   // after those that set the page's own
+    const j = this.j, now = Math.round(j.now), next = Math.round(j.next);
+    for (const e of this.news.look(ctx.core.nerve, ctx.core.nerveCalls)) if (e.act) this.acts.push(e);
+    // what the dispatcher has to say; not while the card is up, which is the dispatcher's
+    const words = this.result ? '' : this.radio.hear(j, this.job.asks.map((_, i) => this.rows[`stands${i}`]));
+    if (words && this.words.textContent !== words) this.words.textContent = words;
+    if (this.told.classList.contains('shown') !== (!!words && !naming)) this.told.classList.toggle('shown', !!words && !naming);
+    const q = !this.result && next > 0 ? this.job.asks[next - 1] : null;
+    this.gates.update(ctx, this.result ? 0 : next, this.job.asks.map((_, i) => Math.round(this.rows[`stands${i}`])));
+    if (q && (q.at || q.e !== undefined)) this.mark.show(ctx, q.at || [q.e, q.n, q.u], q.mark || '');
+    else this.mark.hide();
+    if (!this.result && (now === JOB.done || now === JOB.lost)) {
+      const better = now === JOB.done ? keepDone(this.done, this.job.id, { mark: Math.round(j.mark), t: j.t, nerve: j.banked }, () => window.localStorage) : null;
+      const stands = this.job.asks.map((_, i) => ({ stands: Math.round(this.rows[`stands${i}`]), got: this.rows[`got${i}`] }));
+      this.result = { j: { ...j }, better, stands, ret: { ...ctx.core.ret } };
+      if (better && ctx.sound && ctx.sound.cue) ctx.sound.cue('chime');
+    }
+    if (this.result && !this.shown && (ctx.s.t >= this.result.j.overT + SETTLE || ctx.s.crashed > 0)) this.show(ctx);
+  },
+
+  // The eye, while the reel runs: its shot's.
+  pose(ctx) {
+    const r = this.reel;
+    if (!r) return null;
+    const seen = reelCamera(r.shots[r.i], r.set, ctx.core.s, r.t), c = window.innerWidth > 900 ? aside(seen, ctx.camera.aspect) : seen;
+    r.fov = c.fov;
+    this.lens(ctx);
+    return { eye: c.eye, target: c.target, up: c.up };
+  },
+  lens(ctx) { if (ctx.camera.fov !== this.reel.fov) { ctx.camera.fov = this.reel.fov; ctx.camera.updateProjectionMatrix(); } },
+
+  // ---- how it went ------------------------------------------------------------------------------------------------------
+
+  show(ctx) {
+    const { j, better, stands } = this.result, job = this.job, lost = Math.round(j.now) === JOB.lost, mark = Math.round(j.mark), best = this.done[job.id];
+    const rows = job.asks.map((q, i) => ({ q, ...stands[i] })).filter(({ q, stands: st }) => !q.keep || st < 0);
+    const li = ({ q, stands: st, got }) => el('li', { className: st > 0 ? '' : 'not' }, el('b', { textContent: st > 0 ? '✓' : '–' }), el('span', { textContent: q.words[0].toUpperCase() + q.words.slice(1) }), el('em', { textContent: gotWords(q, got, this.result.ret) }));
+    const way = (cmd, words, key) => {
+      const b = el('button', { type: 'button' }, words, el('kbd', { textContent: key }));
+      b.addEventListener('click', (e) => { e.stopPropagation(); ctx.input.commands.push(cmd); });
+      return b;
+    };
+    const nerve = j.banked > 0 || (best && best.nerve > 0) ? [el('div', { className: 'nerve' }, el('span', {}, 'Nerve', el('b', { textContent: points(j.banked) }), better && better.nerve && !better.first ? el('u', { textContent: 'your most' }) : best ? `most ${points(best.nerve)}` : ''),
+      ...(lost ? [] : [el('span', {}, 'Time', el('b', { textContent: clock(j.t) }), better && better.t && !better.first ? el('u', { textContent: 'your best' }) : best ? `best ${clock(best.t)}` : '')]))] : [];
+    const marks = el('div', { className: 'marks' }, ...[1, 2, 3].map((k) => el('i', { className: !lost && mark >= k ? 'on' : '' })));
+    marks.setAttribute('role', 'img');
+    const last = Radio.last(job, RADIO, { done: !lost, mark, why: Math.round(j.why) });
+    marks.setAttribute('aria-label', lost ? 'not done' : MARKS[mark]);
+    this.ending.replaceChildren(el('div', { className: 'in' }, el('small', { className: 'name', textContent: `No. ${job.no} · ${job.name}` }), el('h2', { textContent: saidOf(job, j) }), ...(last ? [el('p', { className: 'last' }, el('b', { textContent: 'RING' }), last)] : []), marks, el('ul', {}, ...rows.map(li)), ...nerve,
+      el('div', { className: 'keys' }, way('reset', 'Again', 'Enter'), way('scenes', 'The log', '\\'), way('job-on', 'Fly on', 'Esc'))));
+    this.shown = true;
+    this.ending.classList.add('shown');
+    document.body.classList.add('ended');
+    ctx.input.held.clear();
+    this.startReel(ctx);
+  },
+
+  key(e) {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    const ways = [...this.ending.querySelectorAll('.keys button')], at = ways.indexOf(document.activeElement), step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1, Tab: e.shiftKey ? -1 : 1 }[e.key];
+    if (step) { e.preventDefault(); e.stopImmediatePropagation(); ways[(at + step + ways.length) % ways.length].focus(); return; }
+    if (e.key === 'Escape') { e.stopImmediatePropagation(); this.ctx.input.commands.push('job-on'); return; }
+    if (e.key === 'Enter' && at < 0) { e.stopImmediatePropagation(); if (!e.repeat) this.ctx.input.commands.push('reset'); return; }
+    if (['w', 'a', 's', 'd', 'q', 'e', ' ', '=', '-', 'z', 'x'].includes(e.key.toLowerCase()) || e.key.startsWith('Arrow')) { e.preventDefault(); if (at < 0) e.stopImmediatePropagation(); }   // a hand still on the stick chooses nothing
+  },
+
+  // ---- seen again behind it ---------------------------------------------------------------------------------------------
+
+  // The core stands still, not a step taken, and hands the page the tape's readouts in place of its own, as replay-view.js does.
+  startReel(ctx) {
+    const { core, state } = ctx, tape = ctx.replay && ctx.replay.tape, over = this.result.j.overT;
+    const clip = tape && tape.cut(Math.max(over - 45, over - this.result.j.t), over + SETTLE + 0.2);
+    if (!clip || clip.to - clip.from < 2) { this.reel = null; this.warp = state.warp; state.warp = 0; this.held = true; return; }
+    const touch = lastTouch(core), shots = reelOf(clip, this.acts, Math.min(over, clip.to), touch && touch.t > over - this.result.j.t ? touch : null);
+    if (!shots.length) return;
+    this.scratch = scratchFor(clip);
+    const was = { state: { warp: state.warp, view: state.view, heading: state.heading, flier: state.flier }, hands: { ...ctx.input.hands }, look: { ...ctx.input.look } };
+    this.reel = { clip, shots, i: 0, t: shots[0].from, was, set: setUp(shots[0], clip, this.scratch) };
+    core.read = () => clip.at(this.reel.t, core).s;
+    core.read();
+    state.view = ctx.VIEWS.indexOf('from the Ring');   // the one view no other part moves the eye in; the eye is the shot's (pose)
+    state.cut = true;
+  },
+
+  stopReel() {
+    const r = this.reel, ctx = this.ctx;
+    if (this.held) { this.held = false; if (ctx.state.warp === 0) ctx.state.warp = this.warp || 1; ctx.state.debt = 0; }
+    if (!r) return;
+    this.reel = null;
+    delete ctx.core.read;   // the core's own again
+    ctx.core.read();
+    Object.assign(ctx.state, r.was.state, { debt: 0, cut: true });
+    Object.assign(ctx.input.hands, r.was.hands);
+    Object.assign(ctx.input.look, r.was.look, { dragging: false });
+    game.news.reset();
+    game.clear();
+  },
+
+  // Each frame before the core would step: it takes none while the reel runs, and the reel goes round.
+  slow(ctx) {
+    const r = this.reel;
+    if (!r) return Infinity;
+    const shot = r.shots[r.i];
+    r.t += Math.min(ctx.dt, 0.1) * shot.speed;
+    if (r.t >= shot.to) {
+      r.i = (r.i + 1) % r.shots.length;
+      r.t = r.shots[r.i].from;
+      r.set = setUp(r.shots[r.i], r.clip, this.scratch);
+      ctx.state.cut = true;
+      game.news.reset();
+    }
+    return 0;
+  },
+};
+// The job's line, for features.js to have before the lines of the ways of flying.
+export const jobLine = { name: 'job-line', status: (ctx) => log.line(ctx) };

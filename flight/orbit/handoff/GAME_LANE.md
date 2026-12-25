@@ -1,0 +1,46 @@
+# The game: notes of the lane that makes it
+
+Branch `lane/game`, begun from `integration/wip` on 2026-12-24. The brief is `THE_GAME.md`. Kept so that another machine can carry on.
+
+## Where it stands
+
+- **Nerve** (`core/nerve.*`, `orbit_nerve.h`): the score of flying near and fast, fifteen acts, a chain, broken by the guard. Beside the craft: `web/src/game-view.js`; its voice, `game-sound.js`.
+- **The log** (`core/job.*`, `orbit_job.h`; `web/data/jobs.json`): jobs 1, 2, 3, 7, 8 and 11, each a few rows of numbers, its keys and its words. The dispatcher's voice in words: `game-radio.js`. The book: `game-log-page.js`; a job flown and its ending: `game-log.js`; what is seen again behind it: `game-reel.js`.
+- **The title** has three ways: the log (Enter: the first job at once), free flight (`\`), the tour (0). The menu's pages: the log, free flight, the challenges; `C` turns them.
+- **Dallas** as one flies through it: `web/src/earth-town.js`.
+- **Next:** 10 (its stones are a part of the core still to be written); 9 and 12 want the deep air (lane/ring-air), 4 and 6 the hover (lane/thrust-vectoring), 5 the storm (lane/ocean); 13 last. The hut's place in 3 is mine until lane/mountains has built one (asked at 22:49).
+
+## What was decided, and why
+
+- **What a chain is worth is points times the number of different acts**, and not times the acts: so the way to more is to do something else next, and not the same again. Another wall is as good as new, for a street is a run of walls; the same one again is worth half, for else one flies round one tower.
+- **It melts, and slower near something or in a hard pull low down**: whoever comes straight round for another pass still has it. Whoever dawdles has it banked, which is no punishment.
+- **Nerve runs dry with nothing done**: straight down one long wall for a minute is not worth a minute.
+- **The guard's save is the only loss there is**, so it is told as that: CHAIN LOST, what is gone struck out, and under it that the guard saved you. (It said SAVED, in green: a stranger read the number as kept.)
+- **A job is not over in the middle of something.** First Light used to end 460 m from the middle of Dallas, in its best second.
+- **The street begins at the town's edge.** Nine seconds of run-in was what ended one stranger's evening at it.
+- **With the wheels down the ground is not near**: a landing is not nerve. With them up it is.
+- **Jobs are judged in the core and written outside it.** The core knows seventeen things that can be asked; a job is which of them, in what order, how much. So the same judge can be asked by the Unreal package.
+- **A frame and not a place** where a job wants a wall passed: three places by one tower could be had by circling wide.
+- **Again is Backspace at any moment, and Enter at the end**, at the job's start with no words. Everything else on the end's card is behind the arrows, and a hand still on the stick chooses nothing.
+- **The ending is the tape.** The core stands still under it, so that the flight can be flown on from there.
+- **The buttons go while keys fly** and the mouse rests (3.5 s); the numbers stay.
+
+## Traps paid for
+
+- A feature's own property must not be named like a hook (`over`, `under`, `status`...): the page calls it.
+- `game` stands before `log`, and both before `scenes`, in `features.js`: the log begins jobs with nerve on, and has Backspace before the start points do.
+- While the reel runs, `core.read` is the tape's: a test that waits on the core waits for ever.
+- Two acts can end in one step: the readouts keep the last four.
+- Free hands' drive keeps the speed up while the lever is open however little: only shut (X) does the craft slow down.
+- Hundreds of kilometres from the runway the site frame's up is not the place's: a place 900 m high is 120 m off its own foot in the Range.
+- After the guard's save, with the throttle near the weight, free hands stand the craft on its tail and climb on; pushing forward does not get it out, full power does.
+
+## Looking at it
+
+`?job=first-light`, `between-appointments`, `the-milk-run`, `house-call`, `knock-gently`, `the-quiet-one`; or `?scene=streets` for free flight between the towers. Hands off, `streets` flies through four gaps by itself: nerve has something to show within ten seconds.
+Stills of a chain, a save, a bank and an ending: `node web/tools/game-shots.mjs`. Made-up pilots for them all are in `web/test/game.test.mjs`, a person's hand (late, coarse) in `web/test/player.mjs`.
+
+## Files of others touched
+
+`core/skyline.*` (`passing`, `reaches`, `blockAt`, `outOfTown`, `townWide`), `core/internal.h`, `core/orbit_core.cpp` (the hooks, the readouts, the hash), `web/index.html` (the title's words and ways, `body.alone`), `web/src/features.js` (the order), `input.js` (two rows of the help),
+`boom-view.js` (what a boom may not hush), the Unreal bridge's lists of start points and readouts, `INVARIANTS.md` L7 and `look-page.test.mjs` with it.
