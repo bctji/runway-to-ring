@@ -308,9 +308,9 @@ It does not wave itself off. There are no windows about a path any more: thrown 
 at once, and only a call (`oc_autoland_waveoff`: the pad not clear) sends it to the hover.
 
 It is engaged from wherever the deck crew can be: orbit within 50 km, the hub's port let go of, the hold point, inside the
-wheel, over the deck at under 25 m/s; and also part way down, from 40 m to 4,435 m out, over 25 m up, within 60 m below or
-120 above the 3° line and 80 m to a side, no slower than that path's speed there less 25 m/s and no faster than the
-carrier's plus 12.5. The pad is the nearest or the one asked for (`oc_autoland_pad`), and may be changed in the coast until
+wheel, over the deck at under 25 m/s; and also part way down, from 40 m to 4,435 m out, over 25 m up, within 200 m below or
+250 above the 3° line and 380 m to a side, no slower than that path's speed there less 60 m/s and no faster than the
+carrier's plus 30 (wide since 25 December: the look ahead of §4.12 says whether there is a landing from there). The pad is the nearest or the one asked for (`oc_autoland_pad`), and may be changed in the coast until
 12 s before the push.
 
 
@@ -363,7 +363,7 @@ be a motion, for the first go closes its gaps.
 
 Off its way by 15 m or 4 m/s, another is sought in the same step (up to a hundred goes), and the craft is held until there
 is one. Turning at more than 15° a second, or 15° from the way's attitude, it is steadied first (§4.12). No more solving in
-the last 0.8 s; the last 1.1 m straight down on the velocity alone, by the deck hover's gains; sliding there at over 0.8 m/s,
+the last 0.8 s; the last 1.1 m straight down on the velocity alone, by the deck hover's gains; sliding there at over 0.28 m/s (the deck calls 0.3 drifting),
 or 3 m from the pad's middle, up again and another way down. Nothing of the frame is approximated: `forceFor` carries the
 centrifugal and Coriolis terms from the floor's rates, and the Earth's tide.
 

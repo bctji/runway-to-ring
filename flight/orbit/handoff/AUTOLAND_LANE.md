@@ -290,8 +290,11 @@ The deep air's flight is done, merged, and written up. What is left:
 
 1. The pool nobody had flown (50001 to 50100) is flown, once, in still air and in a wind, 100 of 100 each way (README's table; G57),
    and is spent. The first way that jammed far out on the path is cured (G66; section 7).
-2. What a player can do to it that it does not answer (G67): called from most of the Ring's air it is refused, and given back by a
-   hand on the way to the fix it gives the craft back again within a second in 31 takes of 163.
+2. What a player can do to it that it does not answer (G67). Since 25 December a call from in the Ring's air is taken wherever the look
+   ahead finds a landing (529 of 1,339 with the propellant for it; `JOIN_*` are wide), and a refusal names the rule in the way
+   (`OC_AL_NO_HOW`); 338 refusals of 1,453 still name none (no way or plan found, or not steadied). Given back by a hand on the way to
+   the fix it gives the craft back again within a second in 31 takes of 163: that wants a plan that may push harder than passengers
+   like, or the steadying law over the whole wheel. The sweeps: `build/test_autoland sweep_calls` and the three beside it.
 3. Tests for the mutations that still want one (section 4's table): four are bounds to draw in, five are cases no test flies.
 4. The solving's time on a slow machine, in a browser (G59): a call from part way down is one step of up to 94 ms here.
 
