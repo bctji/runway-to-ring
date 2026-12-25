@@ -17,9 +17,11 @@ import { validateAirport } from '../../../web/src/airport-layout.js';
 import KDFW from '../../../web/data/kdfw.json' with { type: 'json' };
 import { AUTO } from './core.js';
 import {
-  FD_MODES, FD_MODE_WORDS, FD_PH, directionAt, fdCues, fdLabel, fdLines, fdShown, fmtBank, fmtHdg, glidePathGates, ilsDeviation, ilsGeometry, ilsShown, stunt, CALM_S } from './fd-hud.js';
+  FD_MODES, FD_MODE_WORDS, FD_PH, directionAt, fdCues, fdLabel, fdLines, fdShown, fdWanted, fmtBank, fmtHdg, glidePathGates, ilsDeviation, ilsGeometry, ilsShown, stunt, CALM_S } from './fd-hud.js';
 import { add, cross, scale, three } from './frames.js';
 import { fixed } from './hud.js';
+import { scenes } from './scenes.js';
+import { cardOf } from './scenes-cards.js';
 
 const D2R = Math.PI / 180;
 const MAGENTA = '#ff6ad5', INK = 'rgba(236, 242, 248, 0.92)', FAINT = 'rgba(236, 242, 248, 0.35)', AMBER = '#ffb35c', CYAN = '#7cc7ff';
@@ -249,10 +251,11 @@ export const fd = {
     if (stunt(s)) this.stunt = s.t;
     const playing = this.mode !== 'always' && s.t >= this.stunt && s.t - this.stunt < CALM_S;   // by the flight's clock: a flight begun again has done none
     const hovering = Boolean(ctx.core.hover) && ctx.core.hover.on > 0.5;   // it goes nowhere, and there is nowhere to be shown the way to
-    const shown = fdShown(s, this.mode) && !playing && !vectoring && !hovering && !ctx.onApproach && !(ctx.range && ctx.range.among) && !ctx.atSea;   // on the way into the Ring the autoland's instrument has the cues (autoland-view.js); and among mountains or low over the Gulf nobody wants the way to orbit
     const dev = ilsDeviation(this.geometry, ctx.P, s.alt);
     const flying = Math.round(s.auto) === AUTO.off || (Math.round(s.auto) === AUTO.return && s.alt < 8000) || this.mode === 'always';
     const ils = this.mode !== 'off' && flying && !vectoring && !hovering && ilsShown(s, dev, this.geometry) ? dev : null;
+    const wanted = fdWanted(Boolean(cardOf(scenes.current)?.play), this.mode, ils);   // a street is no approach
+    const shown = wanted && fdShown(s, this.mode) && !playing && !vectoring && !hovering && !ctx.onApproach && !(ctx.range && ctx.range.among) && !ctx.atSea;   // on the way into the Ring the autoland's instrument has the cues (autoland-view.js); and among mountains or low over the Gulf nobody wants the way to orbit
     this.state = { shown, ils };
     // the path in the world, placed from the eye like the field (main.js)
     const lit = 1 - (ctx.quiet || 0);   // for who flies by them, or might: not over the picture of somebody who only watches
