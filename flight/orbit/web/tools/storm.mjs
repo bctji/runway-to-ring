@@ -1,7 +1,7 @@
 // Pictures of the Gulf's storm (src/storm.js): the built page at the storm's start point, a craft put anywhere in it, seen from wherever one likes. Drawn in
 // software, so keep it small. Playwright and its Chromium must be installed. MIT.
 //
-//   node tools/storm.mjs --out <folder> [--page <index.html>] [--only a,b] [--q medium] [--w 1280] [--h 720] [--par 2] [--list]
+//   node tools/storm.mjs --out <folder> [--page <index.html>] [--only a,b] [--q medium] [--w 1280] [--h 720] [--par 2] [--list] [--off]
 //
 // A shot is { stage: the craft put so (out: km from the storm's middle; from: the bearing of it as seen from the middle, degrees; up: m; course: where it
 // flies to, degrees; fast: m/s; nose, bank: degrees), eye: { from, to: m east, north and up of the craft, fov }, or look: [round, up, m off] for the
@@ -127,6 +127,7 @@ async function main() {
       try {
         const { p, errs } = await open(browser, SHOTS[name]);
         await p.evaluate(`(${HELPER})(${JSON.stringify({ ...SHOTS[name], step: SHOTS[name].at || 0 })})`);
+        if (process.argv.includes('--off')) await p.evaluate(() => { const f = window.orbitSketch.ctx.storm; f.over = () => {}; });   // the same place with nothing of the storm drawn
         await p.evaluate(`(${settle})(${Number(opt('settle', 6))})`);
         writeFileSync(join(out, `${name}.png`), await p.screenshot({ timeout: 180000 }));
         const ms = await p.evaluate(() => { const o = window.orbitSketch; return o.state && o.state.frameMs ? o.state.frameMs : 0; });
