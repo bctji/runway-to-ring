@@ -18,6 +18,7 @@
 // TEST: through_between_the_spokes
 // TEST: off_the_floor_and_back
 // TEST: it_lands_before_the_tank_is_dry
+// TEST: falling_in_short_of_a_landing
 // TEST: crews_are_left_alone
 // TEST: a_reviewers_five
 // TEST: a_crew_has_the_craft_at_once
@@ -445,9 +446,10 @@ void offAndBack() {
 }
 
 // Hovering, whoever does nothing about it runs dry in minutes and falls. The guard sets the craft down while there is still what that
-// takes, from low and from high, the gear down; and there it stays.
+// takes, from low and from high, the gear down; and there it stays. From over the walls' tops too, 380 m up: there it counted nothing
+// until the tank no longer got the craft down, and threw it out past the Ring on its last 121 kg.
 void beforeTheTankIsDry() {
-    for (double h : {30.0, 220.0}) {
+    for (double h : {30.0, 220.0, 450.0, 700.0}) {
         fresh(OC_WORLD_OPEN, h < 100 ? 1500 : 3000);
         placeOver(140, 100, h, 0, 0, 0, oc::PI, 0, 90);
         oc_guard(1);
@@ -463,6 +465,33 @@ void beforeTheTankIsDry() {
         std::printf("  left hovering %.0f m up: taken with %.0f kg, down with %.0f left at %.2f m/s\n", h, prop, left, dk(OC_DECK_TD_SINK));
         CHECK(taken > 0 && dk(OC_DECK_ON_DECK) == 1 && get(OC_CRASHED) == 0 && left > 20, "taken at %.0f s, on the floor %.0f, crashed %.0f, %.0f kg", taken, dk(OC_DECK_ON_DECK), get(OC_CRASHED), left);
     }
+}
+
+// A craft that comes down into the wheel from over the walls' tops with half of what the way down takes by the guard's own sum, or
+// less, and nobody's hand on it: 20 and 40 m/s down, 50 m/s against the spin, the nose across the way it goes or half across, so that a
+// touch while it still goes along the floor is one the legs do not bear. It is set down if a landing from there is seen made, all the way to the
+// floor; if not, it is taken out of the wheel by the way that was found clear. (It was called down on a look of twelve seconds that
+// had not reached the floor, and off the way out it had: of these eight, four were wrecked.)
+void fallingInShort() {
+    int down = 0, out = 0, lost = 0;
+    for (const double heading : {90.0, 45.0})
+        for (const double prop : {300.0, 400.0})
+            for (const double sink : {20.0, 40.0}) {
+                fresh(OC_WORLD_OPEN, prop);
+                placeOver(140, 100, 450, -50, -sink, 0, heading * oc::D2R, 0, 90);
+                oc_guard(1);
+                oc_controls(0, 0, 0, 0, 0, 0, 0, 0, 0);
+                const auto still = [] { return dk(OC_DECK_ON_DECK) > 0 && gd(OC_GUARD_FLYING) == 0 && std::fabs(dk(OC_DECK_ALONG)) < 0.5; };
+                for (int i = 0; i < 50 * 150 && get(OC_CRASHED) == 0 && get(OC_RING_RANGE) < 9000 && !still(); ++i) oc_step(1);
+                const bool wrecked = get(OC_CRASHED) > 0, landed = !wrecked && still(), gone = !wrecked && get(OC_RING_RANGE) >= 9000;
+                lost += wrecked;
+                down += landed;
+                out += gone;
+                std::printf("  nose %.0f deg off its way, %.0f m/s down, %.0f kg: %s, %.0f kg left\n", heading, sink, prop, wrecked ? "WRECKED" : landed ? "on its wheels" : gone ? "out of the wheel" : "neither", get(OC_PROP));
+                CHECK(landed || gone, "%.0f deg, %.0f m/s, %.0f kg: crashed %.0f, on the floor %.0f, %.0f m from the centre", heading, sink, prop, get(OC_CRASHED), dk(OC_DECK_ON_DECK), get(OC_RING_RANGE));
+            }
+    std::printf("  of 8 that fall in with half of what a landing takes or less: %d set down, %d taken out of the wheel, %d wrecked\n", down, out, lost);
+    CHECK(lost == 0, "%d of 8 wrecked", lost);
 }
 
 // The crews near the Ring fly as they fly without it, to the bit: the deck's landing and its take-off.
@@ -729,7 +758,7 @@ const Test tests[] = {
     {"random_hands_in_the_band", inTheBand}, {"random_hands_about_the_hub", aboutTheHub}, {"random_hands_inside_the_wheel", insideTheWheel}, {"random_hands_from_afar", fromAfar},
     {"random_hands_off_the_deck", offTheDeck}, {"random_hands_under_the_roof", underTheRoof}, {"aimed_at_the_floor_and_the_walls", aimedLow}, {"aimed_at_the_spokes_and_the_hub", aimedHigh},
     {"a_good_pilot_docks_and_lands", docksAndLands}, {"a_good_pilot_flies_round", fliesRound}, {"through_between_the_spokes", betweenSpokes}, {"off_the_floor_and_back", offAndBack},
-    {"it_lands_before_the_tank_is_dry", beforeTheTankIsDry}, {"crews_are_left_alone", crewsAlone}, {"a_reviewers_five", aReviewersFive}, {"a_crew_has_the_craft_at_once", aCrewHasTheCraftAtOnce}, {"says_what_it_does", saysWhatItDoes}, {"every_field_in_the_hash", everyFieldInTheHash}, {"the_same_twice_and_resumed", sameTwice},
+    {"it_lands_before_the_tank_is_dry", beforeTheTankIsDry}, {"falling_in_short_of_a_landing", fallingInShort}, {"crews_are_left_alone", crewsAlone}, {"a_reviewers_five", aReviewersFive}, {"a_crew_has_the_craft_at_once", aCrewHasTheCraftAtOnce}, {"says_what_it_does", saysWhatItDoes}, {"every_field_in_the_hash", everyFieldInTheHash}, {"the_same_twice_and_resumed", sameTwice},
 };
 
 }   // namespace
