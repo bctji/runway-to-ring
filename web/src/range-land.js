@@ -82,16 +82,16 @@ export class RangeLand {
       const lo = new Int16Array(m * m), hi = new Int16Array(m * m), wet = new Uint8Array(m * m);
       for (let j = 0; j < m; j++) {
         for (let i = 0; i < m; i++) {
-          let l = 32767, h = 0, w = 0;
+          let l = 32767, h = 0, w = 0, dry = 0;
           if (level === 0) {
-            for (let q = j * 4; q <= Math.min(n - 1, j * 4 + 4); q++) for (let p = i * 4, k = q * n + p; p <= Math.min(n - 1, i * 4 + 4); p++, k++) { const v = a[k]; if (v < l) l = v; if (v > h) h = v; if (this.wet[k] > -45) w = 1; }
+            for (let q = j * 4; q <= Math.min(n - 1, j * 4 + 4); q++) for (let p = i * 4, k = q * n + p; p <= Math.min(n - 1, i * 4 + 4); p++, k++) { const v = a[k]; if (v < l) l = v; if (v > h) h = v; if (this.wet[k] > -45) w = 1; if (this.wet[k] < 3) dry = 1; }
           } else {
             const L = this.low[level - 1], M = this.high[level - 1], W = this.wets[level - 1], c = 2 * m;
-            for (const k of [2 * j * c + 2 * i, 2 * j * c + 2 * i + 1, (2 * j + 1) * c + 2 * i, (2 * j + 1) * c + 2 * i + 1]) { if (L[k] < l) l = L[k]; if (M[k] > h) h = M[k]; w |= W[k]; }
+            for (const k of [2 * j * c + 2 * i, 2 * j * c + 2 * i + 1, (2 * j + 1) * c + 2 * i, (2 * j + 1) * c + 2 * i + 1]) { if (L[k] < l) l = L[k]; if (M[k] > h) h = M[k]; w |= W[k] & 1; dry |= W[k] === 3 ? 0 : 1; }
           }
           lo[j * m + i] = l;
           hi[j * m + i] = h;
-          wet[j * m + i] = w;
+          wet[j * m + i] = w && !dry ? 3 : w;
         }
         if (j % 24 === 23) yield;
       }
@@ -102,8 +102,8 @@ export class RangeLand {
     this.levels = this.low.length;
   }
 
-  /** Whether a square of the tree, its south-west corner at a place, has any water in it or beside it. */
-  watered(x, y, level) { const m = RANGE.table / 4 / 2 ** level, size = sizeOf(level); return this.wets[level][Math.round((y + RANGE.half) / size) * m + Math.round((x + RANGE.half) / size)] === 1; }
+  /** Whether a square of the tree, its south-west corner at a place, has any water in it or beside it: 0 none, 1 some, 3 nothing else. */
+  watered(x, y, level) { const m = RANGE.table / 4 / 2 ** level, size = sizeOf(level); return this.wets[level][Math.round((y + RANGE.half) / size) * m + Math.round((x + RANGE.half) / size)]; }
 }
 
 export const SQUARES = 32;              // to a side of every piece drawn, whatever its size

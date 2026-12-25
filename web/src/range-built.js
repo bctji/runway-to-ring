@@ -81,7 +81,7 @@ const FRAGMENT = /* glsl */ `
       float kept = hash(floor(q / cell) + vStuff.w * 7.3);
       if (!train) { vec2 fr = smoothstep(half_ + 0.16 + px, half_ + 0.16 - px, w); tone = mix(tone, vec3(0.10, 0.065, 0.045), (fr.x * fr.y * step(0.0, q.y) - pane) * seen_); }
       tone = mix(tone, vec3(0.030, 0.036, 0.042), pane * mix(0.25, 1.0, seen_));
-      glow = vec3(1.0, 0.60, 0.24) * dark * mix(0.16, pane, seen_) * (train ? 1.0 : step(0.42, kept) * (0.5 + kept)) * 0.30;
+      glow = vec3(1.0, 0.56, 0.20) * dark * mix(0.30, pane, seen_) * (train ? 1.0 : mix(0.6, step(0.42, kept) * (0.5 + kept), seen_)) * 1.7;   // from afar the wall shines as its windows do on the whole
     } else if (vStuff.x > 1.5 && vStuff.x < 2.5) {  // boards, upright
       float b = at.x / 0.24, edge = abs(fract(b) - 0.5);
       tone *= mix(1.0, (0.78 + 0.44 * hash(vec2(floor(b), vStuff.w))) * (0.6 + 0.4 * smoothstep(0.5, 0.42, edge)), smoothstep(0.30, 0.06, px));

@@ -1,7 +1,7 @@
 // What is finer on the Range than its table, for as far as one sees: the gullies and the ledges of core/range_rock.h, worked out once on the graphics
 // card for all of it at sixteen metres a pixel, as slopes for the light to fall on. Near by the ground's own corners have them, and they are the
 // same ones: so nothing is there one moment and otherwise the next as one comes nearer. And with them, once instead of at every pixel of every frame,
-// where the woods stand, and a flat cut through the globe's block of noise. MIT.
+// where the woods stand, and flat cuts through the globe's blocks of noise and of small waves. MIT.
 
 import * as THREE from 'three';
 import { RANGE } from './range-land.js';
@@ -132,8 +132,8 @@ const COVER = (side) => /* glsl */ `
 `;
 const FLAT = /* glsl */ `
   precision highp float;
-  uniform highp sampler3D uGrain;
-  void main() { gl_FragColor = textureLod(uGrain, vec3(gl_FragCoord.xy / ${f(RELIEF.flat)}, 0.31), 0.0); }
+  uniform highp sampler3D uBlock;
+  void main() { gl_FragColor = textureLod(uBlock, vec3(gl_FragCoord.xy / ${f(RELIEF.flat)}, 0.31), 0.0); }
 `;
 
 export class RangeRelief {
@@ -141,18 +141,19 @@ export class RangeRelief {
     this.side = side;
     this.tile = side / RELIEF.tiles;
     this.grain = uniforms.uGrain;
+    this.bump = uniforms.uBump;
     const near = { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: false, stencilBuffer: false, generateMipmaps: false };
     const target = (w, format, name, more) => { const t = new THREE.WebGLRenderTarget(w, w, { type: THREE.UnsignedByteType, format, depthBuffer: false, stencilBuffer: false, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: true, anisotropy: slant, ...more }); t.texture.name = `orbit.range.${name}`; return t; };
     this.high = new THREE.WebGLRenderTarget(this.tile + 2, this.tile + 2, { type: THREE.HalfFloatType, format: THREE.RGBAFormat, ...near });
     this.target = target(side, THREE.RGBAFormat, 'relief');
     this.cover = target(side / 2, THREE.RGFormat, 'cover', { anisotropy: 1 });
-    this.flat = target(RELIEF.flat, THREE.RGBAFormat, 'noise', { anisotropy: 1, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping });
-    this.reads = { uRelief: { value: this.target.texture }, uCover: { value: this.cover.texture }, uFlat: { value: this.flat.texture } };
+    [this.flat, this.waves] = ['noise', 'waves'].map((n) => target(RELIEF.flat, THREE.RGBAFormat, n, { anisotropy: 1, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping }));
+    this.reads = { uRelief: { value: this.target.texture }, uCover: { value: this.cover.texture }, uFlat: { value: this.flat.texture }, uWaves: { value: this.waves.texture } };
     const of = (fragmentShader, more) => new THREE.ShaderMaterial({ vertexShader: VERTEX, fragmentShader, uniforms: more, depthTest: false, depthWrite: false, blending: THREE.NoBlending, toneMapped: false }), high = { value: this.high.texture };
     this.first = of(HEIGHT(side), { uTable: { value: table }, uSlopes: { value: slopes }, uFrom: { value: new THREE.Vector2() } });
     this.next = of(SLOPES(side), { uHigh: high, uAt: { value: new THREE.Vector2() } });
     this.woods = of(COVER(side), { uHigh: high, uGrain: uniforms.uGrain, uFrom: this.first.uniforms.uFrom, uAt: { value: new THREE.Vector2() }, uKept: { value: Array.from({ length: KEPT }, (_, k) => new THREE.Vector3(...(3 * k < kept.length ? kept.slice(3 * k, 3 * k + 3) : [0, 0, 0]))) } });
-    this.cut = of(FLAT, { uGrain: uniforms.uGrain });
+    this.cut = of(FLAT, { uBlock: { value: null } });
     // before all that the table's own slopes, so that there is something to see by, and no woods
     this.rough = of(`precision highp float; uniform sampler2D uSlopes; void main() { vec4 t = textureLod(uSlopes, gl_FragCoord.xy / ${f(side)} + ${f(0.5 / RANGE.table)}, 0.0); gl_FragColor = vec4(t.rg, 0.5, 0.5); }`, { uSlopes: { value: slopes } });
     this.none = of('void main() { gl_FragColor = vec4(0.0); }', {});
@@ -178,10 +179,10 @@ export class RangeRelief {
   update(renderer, eye, most) {
     const per = RELIEF.tiles, wide = (2 * RANGE.half) / per;
     if (!this.todo) {
-      if (!this.grain.value) return false;   // the globe has not made its noise yet
+      if (!this.grain.value || !this.bump.value) return false;   // the globe has not made its noise yet
       this.pass(renderer, this.rough, this.target);
       this.pass(renderer, this.none, this.cover);
-      this.pass(renderer, this.cut, this.flat);
+      for (const [block, to] of [[this.grain, this.flat], [this.bump, this.waves]]) { this.cut.uniforms.uBlock.value = block.value; this.pass(renderer, this.cut, to); }
       const off = ([i, j]) => Math.hypot((i + 0.5) * wide - RANGE.half - eye[0], (j + 0.5) * wide - RANGE.half - eye[1]);
       this.todo = Array.from({ length: per * per }, (_, k) => [k % per, Math.floor(k / per)]).filter(([i, j]) => Math.hypot((i + 0.5) * wide - RANGE.half, (j + 0.5) * wide - RANGE.half) < RANGE.out + wide * 0.71).sort((a, b) => off(b) - off(a));
     }
@@ -204,6 +205,6 @@ export class RangeRelief {
   }
 
   made() { return [this.first, this.next, this.woods, this.cut, this.rough, this.none]; }
-  bytes() { return this.side ** 2 * (5.34 + 0.67) + RELIEF.flat ** 2 * 5.34; }
-  dispose() { for (const t of [this.high, this.target, this.cover, this.flat]) t.dispose(); this.mesh.geometry.dispose(); for (const m of this.made()) m.dispose(); }
+  bytes() { return this.side ** 2 * (5.34 + 0.67) + RELIEF.flat ** 2 * 10.7; }
+  dispose() { for (const t of [this.high, this.target, this.cover, this.flat, this.waves]) t.dispose(); this.mesh.geometry.dispose(); for (const m of this.made()) m.dispose(); }
 }
