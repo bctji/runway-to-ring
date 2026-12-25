@@ -21,6 +21,7 @@
 // TEST: docked_by_the_cues
 // TEST: leaves_the_ring_by_the_cues
 // TEST: landed_in_the_ring_by_the_cues
+// TEST: says_when_out_of_reach
 
 #include "../core/orbit_core.h"
 #include "../core/orbit_dock.h"
@@ -1088,6 +1089,82 @@ void landedInTheRingByTheCues() {
     }
 }
 
+
+// Within reach, or not. All the way up, what the director reckons the craft will have in orbit is near what it then has:
+// beside the crew, and for a person flying by the cues. A tank too small for the rest of the climb is said to be so at
+// once, by about how much; and the crew, handed that craft, does run dry short of orbit, while one said to be enough
+// gets there with about the margin said. In orbit, a pad wants the autoland's reserve and its way in, and home what the
+// flight home takes: short of the one, home is offered instead while home can still be had, and nothing when it cannot.
+void saysWhenOutOfReach() {
+    // the estimate, along the crew's climb and a person's
+    for (int who = 0; who < 2; ++who) {
+        oc_reset(LAT, LON, HDG);
+        if (who) oc_auto(OC_AUTO_OFF);
+        oc_fd_goal(OC_FD_GOAL_DOCK);
+        Pilot p;
+        std::vector<double> said;
+        bool always = true;
+        while (get(OC_T) < 1500 && get(OC_CRASHED) == 0) {
+            if (who) p.fly();
+            oc_step(1);
+            if (who ? fdo(OC_FDO_LEG) != OC_FD_LEG_CLIMB : get(OC_PHASE) == OC_PH_ORBIT) break;
+            said.push_back(fdo(OC_FDO_ORBIT_KG));
+            always = always && fdo(OC_FDO_REACH) == 1;
+        }
+        if (who) oc_controls(0, 0, 0, 0, 0, 0, 0, 0, 0);
+        oc_step(500);
+        const double has = get(OC_PROP);
+        double worst = 0, at = 0, late = 0;
+        for (size_t i = 0; i < said.size(); ++i) {
+            if (std::fabs(said[i] - has) > worst) { worst = std::fabs(said[i] - has); at = i * OC_DT; }
+            if (i * OC_DT > 300) late = std::fmax(late, std::fabs(said[i] - has));
+        }
+        std::printf("  %s: in orbit with %.0f kg; reckoned on the way within %.0f kg (worst at %.0f s), within %.0f kg from 300 s on; within reach said at every step: %s\n",
+                    who ? "a person by the cues" : "the crew", has, worst, at, late, always ? "yes" : "NO");
+        CHECK(worst < 300 && late < 50 && always, "%s: within %.0f kg, %.0f late, always %d", who ? "person" : "crew", worst, late, always);
+    }
+    // a tank too small, and one large enough, 300 s into the climb (the crew's own has 20,482 kg there). As first written
+    // the estimate took the insertion's own plan once it had one, and 12,000 kg read as just enough, by nought.
+    struct Tank { double kg; bool can; };
+    for (const Tank& tank : {Tank{12000, false}, Tank{17500, true}}) {
+        oc_reset(LAT, LON, HDG);
+        while (get(OC_T) < 300) oc_step(50);
+        oc::g.prop = tank.kg;
+        oc_fd_goal(OC_FD_GOAL_DOCK);
+        oc_step(1);
+        const double can = fdo(OC_FDO_REACH), margin = fdo(OC_FDO_MARGIN_KG);
+        while (get(OC_PHASE) != OC_PH_ORBIT && get(OC_T) < 1500 && get(OC_CRASHED) == 0) oc_step(10);
+        oc_step(500);
+        std::printf("  %.0f kg at 300 s: within reach %.0f, margin %.0f kg; the crew then: %.1f x %.1f km with %.0f kg\n", tank.kg, can, margin, get(OC_APO) / 1000,
+                    get(OC_PERI) / 1000, get(OC_PROP));
+        CHECK((can == 1) == tank.can, "%.0f kg: said %.0f", tank.kg, can);
+        if (tank.can) CHECK(get(OC_PERI) > 490000 && std::fabs(get(OC_PROP) - margin) < 400, "said enough by %.0f kg: %.1f km, %.0f kg", margin, get(OC_PERI) / 1000, get(OC_PROP));
+        else CHECK(get(OC_PERI) < 150000 && get(OC_PROP) < 1 && margin < -1000, "said short by %.0f kg: %.1f km, %.0f kg left", -margin, get(OC_PERI) / 1000, get(OC_PROP));
+    }
+    // in orbit: a pad, and home
+    crewToOrbitThenHands();
+    struct Case { int goal; double kg; int can, instead; };
+    const Case cases[] = {{OC_FD_GOAL_PAD, 4388, 1, 0}, {OC_FD_GOAL_PAD, 2000, 0, OC_FD_GOAL_HOME}, {OC_FD_GOAL_PAD, 400, 0, 0}, {OC_FD_GOAL_HOME, 600, 1, 0},
+                          {OC_FD_GOAL_HOME, 300, 0, 0}, {OC_FD_GOAL_DOCK, 10, 1, 0}};
+    for (const Case& c : cases) {
+        oc::g.prop = c.kg;
+        oc_fd_goal(OC_FD_GOAL_NONE);
+        oc_fd_goal(c.goal);
+        oc_step(2);
+        std::printf("  in orbit with %.0f kg, goal %d: within reach %.0f, margin %.0f kg, instead %.0f\n", c.kg, c.goal, fdo(OC_FDO_REACH), fdo(OC_FDO_MARGIN_KG), fdo(OC_FDO_INSTEAD));
+        CHECK(fdo(OC_FDO_REACH) == c.can && fdo(OC_FDO_INSTEAD) == c.instead, "goal %d with %.0f kg: reach %.0f, instead %.0f", c.goal, c.kg, fdo(OC_FDO_REACH), fdo(OC_FDO_INSTEAD));
+    }
+    oc_reset(LAT, LON, HDG);
+    while (get(OC_T) < 200) oc_step(50);
+    oc_auto(OC_AUTO_OFF);
+    oc_fd_goal(OC_FD_GOAL_HOME);
+    oc_step(2);
+    CHECK(fdo(OC_FDO_REACH) == -1, "home from the climb is not reckoned: %.0f", fdo(OC_FDO_REACH));
+    oc_fd_goal(OC_FD_GOAL_NONE);
+    oc_step(2);
+    CHECK(fdo(OC_FDO_REACH) == -1, "only flying: %.0f", fdo(OC_FDO_REACH));
+}
+
 struct Test { const char* name; void (*fn)(); };
 const Test tests[] = {
     {"readouts_block", readoutsBlock},
@@ -1108,6 +1185,7 @@ const Test tests[] = {
     {"docked_by_the_cues", dockedByTheCues},
     {"leaves_the_ring_by_the_cues", leavesTheRingByTheCues},
     {"landed_in_the_ring_by_the_cues", landedInTheRingByTheCues},
+    {"says_when_out_of_reach", saysWhenOutOfReach},
 };
 
 }   // namespace

@@ -40,7 +40,7 @@ test('the key goes round every goal, and each has a name and words', () => {
 });
 
 const flight = (over = {}) => ({ auto: 0, sas: 0, crashed: 0, fdValid: 1, fdPhase: FD_PH.ascent, fdThrottle: 1, fdGear: 0, gear: 0, window: 0, ringRange: 662000, ...over });
-const said = (over = {}) => ({ goal: GOAL.dock, leg: LEG.climb, no: 0, arrived: 0, act: 0, hand: 0, hold: 0, pushX: 0, pushY: 0, pushZ: 0, dvX: 0, dvY: 0, dvZ: 0, closeWant: 0, closing: 0, toGo: 0, ...over });
+const said = (over = {}) => ({ goal: GOAL.dock, leg: LEG.climb, no: 0, arrived: 0, act: 0, hand: 0, reach: 1, marginKg: 4000, orbitKg: 4388, instead: 0, hold: 0, pushX: 0, pushY: 0, pushZ: 0, dvX: 0, dvY: 0, dvZ: 0, closeWant: 0, closing: 0, toGo: 0, ...over });
 
 test('no goal said, or only flying: no line', () => {
   assert.equal(goalLine(flight(), said({ goal: GOAL.crew })), null);
@@ -62,6 +62,10 @@ test('with a goal said there is always a line: a cue, an act, a wait, or why not
   assert.match(goalLine(flight({ auto: 7, fdValid: 0 }), said({ goal: GOAL.pad, leg: LEG.wayIn })).next, /the crew is flying this stretch/);
   assert.match(goalLine(flight({ auto: 7, fdValid: 0 }), said({ goal: GOAL.pad, leg: LEG.wayIn, hand: 1 })).next, /Space to take it, the cues are yours/);
   assert.equal(goalLine(flight({ fdValid: 0 }), said({ leg: LEG.arrived, arrived: 1 })).tone, 'there');
+  assert.match(goalLine(flight(), said({ reach: 0, marginKg: -1391 })).next, /^out of reach: about 1390 kg of propellant short$/);
+  assert.match(goalLine(flight(), said({ goal: GOAL.pad, reach: 0, marginKg: -200, instead: GOAL.home })).next, /out of reach: about 200 kg of propellant short · home can be had: 8/);
+  assert.equal(goalLine(flight(), said({ reach: 0, marginKg: -1391 })).tone, 'no');
+  assert.match(goalLine(flight(), said({ reach: -1 })).next, /ASCENT/);
   assert.match(goalLine(flight({ crashed: 1 }), said()).next, /wrecked/);
   // every leg and reason, with and without a cue: never an empty line
   for (const leg of Object.values(LEG)) for (const no of Object.values(NO)) for (const valid of [0, 1]) for (const auto of [0, 1, 7]) {
