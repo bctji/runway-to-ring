@@ -6,6 +6,8 @@ up to date at each milestone; the newest state is under **Now**. When the push i
 
 ## Now
 
+**`PLAN.md`, beside this file, is what is left in one page, for somebody who has none of this in their head** (asked for by the owner on 2026-12-25 at 00:52, in case the allowance ends first). Keep the two in step: when a step of its section 4 is done, say so there.
+
 *2026-12-25, 00:50 UTC.*
 
 **If you are the integrating session and your memory has just been summarised, do this first, in this order:** (1) read this whole file, the
