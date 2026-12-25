@@ -1212,9 +1212,9 @@ int guardFly(State& s, const Local& L, double* throttle) {
     s.guard.round = a.round;
     s.guard.doing = k.doing;
     s.guard.load = std::fmax(s.guard.load, -f.force.z / (a.mass * G0));
-    // A landing, a glide, a crew's flight and the tank's last end as they did; and so does a save with a tower of a downtown within HOLD_CLEAR, where to keep the craft would
+    // A landing, a glide, a crew's flight, the hover's (whose stick is nobody's because the hover is flying) and the tank's last end as they did; and so does a save with a tower of a downtown within HOLD_CLEAR, where to keep the craft would
     // be to fly it on past walls that no look of this recovery has seen, nearer than that look promised (skyline.what_it_promises_there).
-    const bool ends = a.plan != OUT || s.gear || s.autoMode != OC_AUTO_OFF || b.left <= RESERVE || (a.town >= 0 && townHome(a.town) && amongTowers(a.town, placeOf(a, b.at), HOLD_CLEAR, 1e4));
+    const bool ends = a.plan != OUT || s.gear || s.autoMode != OC_AUTO_OFF || s.hover.on || b.left <= RESERVE || (a.town >= 0 && townHome(a.town) && amongTowers(a.town, placeOf(a, b.at), HOLD_CLEAR, 1e4));
     if (ends) s.guard.holds = 0;
     if (s.guard.holds) return keptLevel(s, L, b, a, f, over) ? 1 : 0;
     if (!recovered(s, L, b, a, f, k, over)) return 0;
