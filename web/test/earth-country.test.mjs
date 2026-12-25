@@ -145,3 +145,18 @@ test('a river bends: its sharpest corner is eased by a fifth and more of what th
   const e = C.eased([[0, 0], [1000, 0], [1000, 1000]]);
   assert.ok(Math.max(...e.map((p) => off([[0, 0], [1000, 0], [1000, 1000]], p))) < 180 && off(e, [1000, 0]) < 180 && off(e, [1000, 0]) > 50, `the corner is cut by ${off(e, [1000, 0]).toFixed(0)} m`);
 });
+
+test('no highway runs under a downtown\'s towers, and the downtowns are where the towers are laid', { skip: why }, () => {
+  const cores = C.coresOf(LAT, LON), all = C.linesOf(DATA.ROADS, LAT), cut = C.offCores(all, cores);
+  assert.equal(cores.length, L.DOWNTOWNS.length);
+  L.DOWNTOWNS.forEach((d, i) => {
+    const ts = L.towers({ ...d, lat0: LAT, lon0: LON });
+    assert.equal(cores[i][3], ts[0].turn);
+    for (const t of ts) assert.ok(Math.hypot(t.x - cores[i][0], t.y - cores[i][1]) < cores[i][2] - 200, `${d.name}: a tower ${Math.hypot(t.x - cores[i][0], t.y - cores[i][1]).toFixed(0)} m from the middle`);
+  });
+  const within = (lines) => { let n = 0; for (const { line } of lines) for (let i = 1; i < line.length; i++) for (let k = 0; k <= 20; k++) { const x = line[i - 1][0] + (line[i][0] - line[i - 1][0]) * k / 20, y = line[i - 1][1] + (line[i][1] - line[i - 1][1]) * k / 20; if (cores.some((c) => Math.hypot(x - c[0], y - c[1]) < 0.8 * c[2])) n++; } return n; };
+  const len = (lines) => lines.reduce((a, { line }) => a + line.slice(1).reduce((b, q, i) => b + Math.hypot(q[0] - line[i][0], q[1] - line[i][1]), 0), 0);
+  assert.ok(within(all) > 0, 'Natural Earth has a highway through a downtown');
+  assert.equal(within(cut), 0);
+  assert.ok(len(cut) > 0.98 * len(all), `${(len(cut) / 1000).toFixed(0)} km of ${(len(all) / 1000).toFixed(0)} kept`);
+});
