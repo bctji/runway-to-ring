@@ -50,7 +50,10 @@ enum {
     OC_FD_PH_AL_CAPTURE, /* the way in to the open Ring: out from the hub, the coast and the push to the fix */
     OC_FD_PH_AL_FINAL,   /* down the path */
     OC_FD_PH_AL_CONVERT, /* past the decision point, to the hover */
-    OC_FD_PH_AL_DESCEND  /* over the pad, and down */
+    OC_FD_PH_AL_DESCEND, /* over the pad, and down */
+    OC_FD_PH_DK_TRANSFER, /* to the dock: on the small thrusters to the hold point, round the Ring if it must */
+    OC_FD_PH_DK_ALIGN,   /* on the axis: lining up, rolling into phase with the port's key, turning with it */
+    OC_FD_PH_DK_CLOSE    /* closing on the port */
 };
 
 /* The goal: what the person flying has said they mean to reach. From then on the director follows whichever of the
@@ -100,6 +103,21 @@ enum {
     OC_FDO_LEG,           /* OC_FD_LEG_* */
     OC_FDO_NO,            /* OC_FD_NO_* */
     OC_FDO_ARRIVED,       /* 1 once the goal is reached, while it stays so */
+    /* On a leg flown by the small thrusters, while OC_FD_VALID is 1 (all nought on any other). The nose is no longer the
+       whole of the cue there: it is which way to push, and how fast to be closing. */
+    OC_FDO_HOLD,          /* OC_SAS_*: the hold that flies the cue's attitude with the hands off (3: the nose on the Ring; 4: on the port, turning with it); 0 none */
+    OC_FDO_PUSH_X,        /* -1..1: the thrusters the law would fire now, as oc_controls' tx, ty, tz: forward, */
+    OC_FDO_PUSH_Y,        /* toward the right wing, */
+    OC_FDO_PUSH_Z,        /* toward the belly */
+    OC_FDO_DV_X,          /* m/s: the velocity it wants less the one the craft has, along the same three: what the pushes are to make up */
+    OC_FDO_DV_Y,
+    OC_FDO_DV_Z,
+    OC_FDO_CLOSE_WANT,    /* m/s: how fast it wants to be closing on where it is making for (the hold point, the place on the axis, the port) */
+    OC_FDO_CLOSING,       /* m/s: how fast the craft is */
+    OC_FDO_TO_GO,         /* m to there */
+    OC_FDO_ATT_ROLL_DEG,  /* the attitude it aims at, from the craft's own, about the craft's axes: + right wing down, */
+    OC_FDO_ATT_PITCH_DEG, /* + nose up, */
+    OC_FDO_ATT_YAW_DEG,   /* + nose right. Under OC_FDO_HOLD the hold flies these */
     OC_FDO_COUNT
 };
 const double* oc_fd_out(void);
