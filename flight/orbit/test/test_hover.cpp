@@ -287,10 +287,10 @@ void whereItSaysItWillStand() {
         const V3 is = oc::sitePos(g.r, oc::timeOf(g));
         const double off = std::hypot(is.x - says.x, is.y - says.y);
         worst = std::fmax(worst, off);
-        CHECK(off < 1 + 0.03 * fast * fast, "from %.0f m/s it stood %.1f m from its mark", fast, off);
+        CHECK(off < 0.3, "from %.0f m/s it stood %.2f m from its mark", fast, off);   // by tenths of a second, and with no thought of when the hands are next looked at, it was 1 to 2.9 m, and other metres as WebAssembly than natively
         CHECK(goes().level < 0.1, "and still goes at %.2f m/s", goes().level);
     }
-    std::printf("  let go at anything up to twenty metres a second it stands within %.1f m of its mark\n", worst);
+    std::printf("  let go at anything up to twenty metres a second it stands within %.2f m of its mark\n", worst);
     // and that is straight under it, high up and far from the start point too, where down is not the site's down
     double beside = 0;
     for (double high : {40.0, 3000.0}) for (int far = 0; far < 2; ++far) {

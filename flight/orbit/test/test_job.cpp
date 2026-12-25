@@ -343,6 +343,12 @@ void aRuleUntilAStage() {
     plain();
     ask({place(a, 0), place(b, 1), {OC_ASK_TIME, OC_JOB_KEPT, 1, 6}});
     CHECK(until(OC_JOB_DONE, 20) && stands(2) == 1 && job(OC_JOB_MARK) == 2, "mark %.0f", job(OC_JOB_MARK));
+    // a mark is met when the clock one is shown says so: the first place is passed 3.8 s on, and a clock of whole seconds shows 0:03 then
+    for (const double within : {3.0, 2.0}) {
+        plain();
+        ask({place(a, 0), place(b, 1), {OC_ASK_TIME, OC_JOB_KEPT, 1, within}});
+        CHECK(until(OC_JOB_DONE, 20) && (within == 3 ? got(2) > 3.5 && got(2) < 4 && stands(2) == 1 && job(OC_JOB_MARK) == 2 : std::fabs(got(2) - 3) < 0.03 && stands(2) == -1 && job(OC_JOB_MARK) == 1), "within %.0f s, after %.2f: it stands at %d, mark %.0f", within, got(2), stands(2), job(OC_JOB_MARK));
+    }
 }
 
 void standingOnThePlatform() {

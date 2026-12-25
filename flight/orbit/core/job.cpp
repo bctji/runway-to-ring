@@ -99,7 +99,8 @@ void watch(const State& s, JobRow& r) {
         break;
     case OC_ASK_TIME:
         r.got = (s.n - k.began) * OC_DT;
-        holds(r.got <= a);
+        // a mark is met when the clock one is shown says so, and that shows whole seconds: 2:20 and some hundredths is 2:20. What loses a job is to the step.
+        holds((whole(r, OC_JOB_ROW_WAY) == OC_JOB_KEPT ? std::floor(r.got + 1e-9) : r.got) <= a);
         break;
     case OC_ASK_LOAD:
         if (!s.onGround && !s.deck.onDeck) r.got = std::fmax(r.got, s.ret.load);
