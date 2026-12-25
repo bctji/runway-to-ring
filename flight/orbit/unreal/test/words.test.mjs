@@ -50,7 +50,9 @@ function page(m) {
   }
   const home = () => {
     const auto = Math.round(s.auto);
-    if (auto === AUTO.off && m.homeward) { const own = status(s, m.warp, false, hands); return { line: own.line, hint: own.hint || 'Space: the crew flies home from here' }; }
+    if (auto === AUTO.off && m.homeward) { const own = status(s, m.warp, false, hands); return { line: own.line, hint: own.hint.replace('goes on from here', 'flies home from here') || 'Space: the crew flies home from here' }; }
+    // stopped after a landing by hand (return-view.js, status)
+    if (auto === AUTO.off && r.stopped > 0.5 && s.tas < 2 && hands.throttle < 0.1 && R.touchText(r)) return R.returnStatus({ ...r, phase: R.RET_PH.stopped }, s, {});
     return auto === AUTO.return ? R.returnStatus(r, s, { skipping: Boolean(m.skipping) }) : null;
   };
   const a = named(AUTOLAND_OUT, m.autoland), t = named(TV_OUT, m.tv), w = named(SHOW_OUT, m.show), g = named(GUARD_OUT, m.guard), hand = byHand(s, a) && !aboutTheDeck(s, a), open = m.ringAir[0] > 0.5;
