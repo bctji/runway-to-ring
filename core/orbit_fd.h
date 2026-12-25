@@ -22,6 +22,8 @@
 // give the same flight (oc_flight_hash).
 #pragma once
 
+#include "orbit_autoland.h"   /* its reserves are the goal's */
+
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -75,6 +77,12 @@ enum {
    oc_fd's switch, until oc_reset. */
 int oc_fd_goal(int goal);
 
+/* What the goals take of the drive's propellant, kg (chosen from what the crews use, and their own reserves): a pad, the
+   autoland's reserve and what its way in used from the hold point with the tank the crew to orbit arrives with (680,
+   test_fd); home from orbit, the autoland's own figure for it (the crew's flight home: 413). */
+#define OC_FD_PAD_KG (OC_AL_RESERVE_KG + 700.0)
+#define OC_FD_HOME_KG OC_AL_HOME_KG
+
 /* the leg: which stretch of the way to the goal the craft is on, and so whose law the cues are */
 enum {
     OC_FD_LEG_NONE = 0,   /* no goal said (OC_FD_GOAL_CREW: OC_FD_PHASE says what is followed), or only playing */
@@ -119,6 +127,14 @@ enum {
     OC_FDO_ARRIVED,       /* 1 once the goal is reached, while it stays so */
     OC_FDO_ACT,           /* OC_FD_ACT_*: the one thing to do, while OC_FDO_NO is OC_FD_NO_ACT */
     OC_FDO_HAND,          /* while a crew flies: 1 where a person taking the craft now would have cues to the goal from here; 0 on a stretch only the crew can fly */
+    /* Whether the goal can be reached from here with the propellant aboard, by the laws there are, reckoned at every
+       step. The small thrusters use none, so it is the drive's: what the climb to orbit still takes, what the way in to
+       a pad takes and must leave, what the flight home takes from orbit. An estimate, and said to be one: the climb's is
+       the rocket equation's for the speed the orbit still asks and the crew's own climb's losses from that height (fd.cpp) */
+    OC_FDO_REACH,         /* 1 it can; 0 it cannot, and the cues, if there are any, do not lead there; -1 not reckoned for this stretch (home from the air: the glide is the entry's own business) */
+    OC_FDO_MARGIN_KG,     /* kg: what would be left beyond what the goal takes; negative, what is wanting */
+    OC_FDO_ORBIT_KG,      /* kg: what it reckons the craft will have in orbit, or has */
+    OC_FDO_INSTEAD,       /* OC_FD_GOAL_*: while it cannot, a goal that it can reach from here; 0 none it can promise */
     /* On a leg flown by the small thrusters, while OC_FD_VALID is 1 (all nought on any other). The nose is no longer the
        whole of the cue there: it is which way to push, and how fast to be closing. */
     OC_FDO_HOLD,          /* OC_SAS_*: the hold that flies the cue's attitude with the hands off (3: the nose on the Ring; 4: on the port, turning with it); 0 none */

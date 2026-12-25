@@ -7,7 +7,7 @@ import { AUTO, SAS } from './core.js';
 import { FD_PH, fdLabel } from './fd-hud.js';
 
 // orbit_fd.h's OC_FDO_*, in its order
-export const FDO = ['goal', 'leg', 'no', 'arrived', 'act', 'hand', 'hold', 'pushX', 'pushY', 'pushZ', 'dvX', 'dvY', 'dvZ', 'closeWant', 'closing', 'toGo',
+export const FDO = ['goal', 'leg', 'no', 'arrived', 'act', 'hand', 'reach', 'marginKg', 'orbitKg', 'instead', 'hold', 'pushX', 'pushY', 'pushZ', 'dvX', 'dvY', 'dvZ', 'closeWant', 'closing', 'toGo',
   'attRoll', 'attPitch', 'attYaw'];
 
 // OC_FD_GOAL_*, OC_FD_LEG_*, OC_FD_NO_*, OC_FD_ACT_*
@@ -63,6 +63,11 @@ export function goalLine(s, f, touch = false) {
   const key = (k, button) => (touch ? button : k);
   if (s.crashed > 0.5 || no === NO.crashed) return { name, next: 'the craft is wrecked', tone: 'no' };
   if (f.arrived > 0.5 || leg === LEG.arrived) return { name, next: goal === GOAL.orbit ? 'there: in orbit, the engine off' : 'there', tone: 'there' };
+  // out of reach with the propellant aboard: said before anything else, with what can be had instead
+  if (f.reach === 0) {
+    const short = Math.max(10, Math.round(-f.marginKg / 10) * 10), instead = Math.round(f.instead);
+    return { name, next: `out of reach: about ${short} kg of propellant short${instead ? ` · ${GOAL_NAMES[instead].toLowerCase().replace(' · 17c', '')} can be had: ${key('8', 'GOAL')}` : ''}`, tone: 'no' };
+  }
   if (auto !== AUTO.off) {
     if (f.hand > 0.5) return { name, next: `the crew is flying: ${key('Space', 'CREW')} to take it, the cues are yours from here`, tone: 'wait' };
     return { name, next: 'the crew is flying this stretch: no hand can', tone: 'wait' };
