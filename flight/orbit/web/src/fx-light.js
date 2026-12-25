@@ -4,8 +4,9 @@
 // call, and none when nothing near the floor is lit; no light is added to the scene (craft-skin.js says why). MIT.
 
 import * as THREE from 'three';
+import { floodSheet } from './craft-flood.js';
 
-export const POOL_LAMPS = 5;
+export const POOL_LAMPS = 6;
 
 export class Pool {
   constructor() {
@@ -55,10 +56,10 @@ export class Pool {
   }
 
   // foot: the point of the floor under the craft, and quaternion its axes (x the nose's way along it, y up), three.js
-  // axes from the eye; lamps: [{ p, size, colour, beam: [x, y, z, cosine] | null }] in those axes, m over the floor; day:
+  // axes from the eye; lamps: [{ p, size, colour, beam: [x, y, z, cosine] | null, flood }] in those axes, m over the floor; day:
   // the light the floor has already, as the lamps' colours count it: what a lamp adds under a hundredth of that is let go.
   update(foot, quaternion, lamps, albedo, day = 0) {
-    const on = lamps.filter((l) => l.colour[0] + l.colour[1] + l.colour[2] > 0.02 && l.p[1] < 90).slice(0, POOL_LAMPS);
+    const on = lamps.filter((l) => l.colour[0] + l.colour[1] + l.colour[2] > 0.02 && l.p[1] < (l.flood ? 320 : 90)).slice(0, POOL_LAMPS);   // a flood turned to the floor lays its pool from high up
     this.mesh.visible = on.length > 0;
     if (!on.length) return;
     this.mesh.position.copy(foot);
@@ -69,7 +70,8 @@ export class Pool {
     const least = 0.004 + 0.011 * day, sheet = [1e9, 1e9, -1e9, -1e9];
     for (const l of on) {
       const reach = Math.sqrt(Math.max(...l.colour) / least), r = Math.min(90, l.beam ? 0 : Math.cbrt(reach * reach * Math.max(1, l.p[1])));   // the slant takes a height over the distance
-      const to = l.beam ? [l.p[0] + l.beam[0] * Math.min(170, reach * 0.35), l.p[2] + l.beam[2] * Math.min(170, reach * 0.35)] : [l.p[0], l.p[2]], w = l.beam ? 26 : r;
+      const pool = l.flood ? floodSheet(l.p, l.beam, l.flood) : null;   // a flood: to where its middle meets the floor, and as wide there as its spread makes it
+      const to = pool ? pool.to : l.beam ? [l.p[0] + l.beam[0] * Math.min(170, reach * 0.35), l.p[2] + l.beam[2] * Math.min(170, reach * 0.35)] : [l.p[0], l.p[2]], w = pool ? pool.w : l.beam ? 26 : r;
       sheet[0] = Math.min(sheet[0], l.p[0] - r, to[0] - w); sheet[1] = Math.min(sheet[1], l.p[2] - w, to[1] - w);
       sheet[2] = Math.max(sheet[2], l.p[0] + r, to[0] + w); sheet[3] = Math.max(sheet[3], l.p[2] + w, to[1] + w);
     }

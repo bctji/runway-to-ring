@@ -130,7 +130,7 @@ export class OpenRing {
   }
 
   // sun, earth: the unit ways to them in the Ring's frame; daylight: 1 in the Sun, 0 in the Earth's shadow; t: s of the
-  // flight's clock, for what moves; craft: { at, nose, wing } in the Ring's frame, or null.
+  // flight's clock, for what moves; craft: { at, nose, wing, flood } in the Ring's frame, or null.
   update({ sun, earth, daylight, t, craft }) {
     const L = this.light;
     L.uTime.value = t;
@@ -144,6 +144,7 @@ export class OpenRing {
     }
     const c = this.ground.craft;
     if (craft) { c.uCraft.value.copy(craft.at); c.uNose.value.copy(craft.nose); c.uWing.value.copy(craft.wing); } else c.uCraft.value.set(0, 1e6, 0);
+    c.uFlood.value.set(...((craft && craft.flood) || [0, 0, 0]));   // its floods, turned to the floor (craft-flood.js)
   }
 
   dispose() {

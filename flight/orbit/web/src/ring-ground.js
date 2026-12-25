@@ -3,6 +3,7 @@
 // shader from the three maps (ring-land-paint.js). Water, ways, crops, paving, the woods' crowns and the shadows of
 // everything that stands are all the one shader's, so the whole land is three draws however far one looks. MIT.
 
+import { FLOOD } from './craft-flood.js';
 import * as THREE from 'three';
 import { CODE } from './ring-land-paint.js';
 import { DECK_S0, DECK_S1, EDGE, LAND, RF, ROUND, WATER_M } from './ring-land.js';
@@ -105,6 +106,19 @@ export const CRAFT_REACH = /* glsl */ `
     float half_ = mix(9.0, 1.2, clamp((x + 14.0) / 30.0, 0.0, 1.0));              // the wing's half-width there
     float in_ = min(min(half_ - y, x + 17.0), 17.0 - x);
     return 1.0 - 0.92 * smoothstep(-soft, soft, in_);
+  }
+  uniform vec3 uFlood;         // the craft's floods turned to the floor (craft-flood.js): their colour times their power, nothing while they are out
+  // What they lay on a level place p whose up is up: from a lamp before the craft's middle, ahead of straight down along the nose's way over the floor, a
+  // hot middle and no edge. The same pool as on the deck's plating (fx-light.js).
+  vec3 craftFlood(vec3 p, vec3 up) {
+    if (uFlood.r <= 0.0) return vec3(0.0);
+    vec3 to = uCraft + uNose * ${FLOOD.at[0].toFixed(1)} - p;
+    float d2 = dot(to, to);
+    if (d2 > 4.0e6) return vec3(0.0);
+    float d = sqrt(d2);
+    vec3 level = uNose - up * dot(uNose, up), dir = normalize(-up * ${Math.cos(FLOOD.ahead).toFixed(4)} + level / max(length(level), 1e-3) * ${Math.sin(FLOOD.ahead).toFixed(4)});
+    float c = max(0.0, (dot(-to / d, dir) - ${FLOOD.edge.toFixed(2)}) / ${(1 - FLOOD.edge).toFixed(2)});
+    return uFlood * (${FLOOD.land.toFixed(1)} * c * c * c * max(dot(to, up), 0.0) / d / d2);
   }
 `;
 
@@ -319,8 +333,10 @@ const FRAGMENT = /* glsl */ `
   #else
       vec3 land = shine(albedo, vPos, n, vis, glow);
   #endif
+      land += albedo * craftFlood(vPos, up) * 0.3183;   // by the craft's own lamps, which no shade of a wall or a wood is in the way of
       colour = water > 0.0 ? mix(land, colour, water) : land;
     }
+    if (water > 0.0) colour += water * vec3(0.09, 0.12, 0.13) * craftFlood(vPos, up) * 0.3183;   // and what a lake's water gives back of it to an eye not in its glint: a tenth, more of it blue (chosen)
     if (wet > -22.0) {   // the mist that lies on it at dawn: the look's way down through it, at a few heights
       float hour = mistHour(up, spin);
       if (hour > 0.0) {
@@ -373,7 +389,7 @@ export class Ground {
   constructor(light, maps, q, tier) {
     this.group = new THREE.Group();
     this.q = q;
-    this.craft = { uCraft: { value: new THREE.Vector3(0, 1e6, 0) }, uNose: { value: new THREE.Vector3(0, 1, 0) }, uWing: { value: new THREE.Vector3(1, 0, 0) } };
+    this.craft = { uCraft: { value: new THREE.Vector3(0, 1e6, 0) }, uNose: { value: new THREE.Vector3(0, 1, 0) }, uWing: { value: new THREE.Vector3(1, 0, 0) }, uFlood: { value: new THREE.Vector3() } };
     this.material = new THREE.ShaderMaterial({
       vertexShader: VERTEX, fragmentShader: FRAGMENT, defines: { TIER: tier },
       uniforms: { ...light, ...this.craft, uColour: { value: maps.colour }, uDistance: { value: maps.distance }, uDetail: { value: maps.detail }, uPatch: { value: new THREE.Vector2(...PATCH) } },

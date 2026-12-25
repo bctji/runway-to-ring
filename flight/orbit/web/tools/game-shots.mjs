@@ -3,7 +3,7 @@
 // was banked, a job's ending, and the Milk Run in the gorge and at the hut. The craft is flown by the tests' made-up pilots (test/player.mjs) put into the page: the hands are theirs, the rest is
 // the page's own. The clock is tools/play.mjs's. MIT.
 //
-//   NODE_PATH=$(npm root -g) node flight/orbit/web/tools/game-shots.mjs [--q low|medium|high] [--size 1366x641] [--only chain,saved,banked,ending,gorge,hut,round,sound,lap,ghost,night] [--out <folder>]
+//   NODE_PATH=$(npm root -g) node flight/orbit/web/tools/game-shots.mjs [--q low|medium|high] [--size 1366x641] [--only chain,saved,banked,ending,gorge,hut,round,sound,lap,ghost,night,lamps] [--out <folder>]
 //
 // Some twenty seconds each at low, drawn in software.
 
@@ -54,7 +54,7 @@ const FLOOR = (bold) => `floorHand(o.core.deck, o.core.ringAir, h, m, ${bold ? '
 const ENDED = "document.querySelector('#ending').classList.contains('shown')";
 // Night Shift, in the deck's hold, by the hand that flies it there (player.mjs, holdHand).
 const NIGHT = 'holdHand(o.core.deck, h);';
-const JOB = { night: 'night-shift', round: 'once-round', sound: 'once-round', lap: 'once-round', ghost: 'once-round', gorge: 'the-milk-run', hut: 'the-milk-run', far: 'twenty-seconds', deck: 'twenty-seconds', aboard: 'twenty-seconds', crest: 'twenty-seconds', over: 'twenty-seconds' };
+const JOB = { night: 'night-shift', lamps: 'night-shift', round: 'once-round', sound: 'once-round', lap: 'once-round', ghost: 'once-round', gorge: 'the-milk-run', hut: 'the-milk-run', far: 'twenty-seconds', deck: 'twenty-seconds', aboard: 'twenty-seconds', crest: 'twenty-seconds', over: 'twenty-seconds' };
 const SHOTS = {
   // the Gulf: the platform and what is behind it; down on the deck with half of them in; the crest going by under
   far: async (g) => { await seat(g.p, PLATFORM); await g.run(24); return g.shot('far'); },
@@ -99,6 +99,17 @@ const SHOTS = {
     await g.until('c.deck.onDeck > 0.5', 60, 0.1); await g.run(1.1); await g.shot('night-5');
     await g.until(ENDED, 30, 0.25); await g.run(2); await g.shot('night-6'); await g.run(4);
     return g.shot('night-7');
+  },
+  // the same, for the craft's own lamps alone: at the fix, half way, a hundred metres out, and thirty metres from the cross
+  lamps: async (g) => {
+    await g.p.evaluate(() => window.orbitSketch.command('job-night-shift'));
+    await seat(g.p, NIGHT);
+    await g.run(5); await g.shot('lamps-0');
+    await g.until('c.deck.sectorS < 1700', 90, 0.25); await g.shot('lamps-1');
+    await g.until('c.deck.sectorS < 100', 90, 0.25); await g.shot('lamps-2');
+    await g.until('c.deck.sectorS < 30', 90, 0.25); await g.shot('lamps-3');
+    await g.until('c.deck.height < 8 && c.deck.sectorS < 4', 90, 0.25);
+    return g.shot('lamps-4');
   },
   gorge: async (g) => { await seat(g.p, MILK); await g.until('c.job.next > 1', 200, 0.5); await g.run(6); return g.shot('gorge'); },
   hut: async (g) => { await seat(g.p, MILK); await g.until('c.job.next > 3', 260, 0.5); await g.run(37); return g.shot('hut'); },

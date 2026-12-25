@@ -12,6 +12,7 @@ import { START } from './core.js';
 import { add, dot, inSight, length, scale, sub, three } from './frames.js';
 import { shake } from './boom-math.js';
 import { Flyby, Weight, jolt, roughness } from './fx-camera.js';
+import { FLOOD, floodLight } from './craft-flood.js';
 import { Beam } from './fx-beam.js';
 import { Crash } from './fx-crash.js';
 import { Sheath } from './fx-entry.js';
@@ -30,6 +31,7 @@ import { CraftDepth } from './fx-volume.js';
 
 const clamp01 = (v) => Math.min(1, Math.max(0, v));
 const D2R = Math.PI / 180, THRUST = 706e3;   // N, the drive's at full (orbit_core's T_MAX)
+const FLOOD_SHAFT = [120, 0.36];   // the floods' shaft in the air (craft-flood.js): m long, and the tangent of half its spread
 const PLUME_LIGHT = [120, 160, 240], LAMP_LIGHT = [9000, 8600, 7700], RUNWAY = [0.21, 0.205, 0.19], DECK = [0.085, 0.09, 0.10];
 
 const FLYBY_VIEW = 'flyby';
@@ -149,12 +151,13 @@ export const fx = {
     this.depth = new CraftDepth();
     this.parts = {
       plumes: new Plumes(steps, this.depth), sheath: new Sheath(steps, this.depth), ports: new Ports(), pool: new Pool(),
-      ribbons: new Ribbons(), smoke: new Puffs(q.detail > 1 ? 320 : 200, q.detail === 0), spray: new Puffs(q.detail > 1 ? 320 : 200, q.detail === 0), haze: new Haze(), beam: q.detail > 0 ? new Beam() : null,   // a phone does without the landing lights' shaft
+      ribbons: new Ribbons(), smoke: new Puffs(q.detail > 1 ? 320 : 200, q.detail === 0), spray: new Puffs(q.detail > 1 ? 320 : 200, q.detail === 0), haze: new Haze(), beam: q.detail > 0 ? new Beam() : null, flood: q.detail > 0 ? new Beam(...FLOOD_SHAFT) : null,   // a phone does without the landing lights' shaft
       mist: q.detail > 0 ? new Mist(Math.round(steps * 1.6), this.depth) : null,
     };
     const p = this.parts;
     this.group.add(p.plumes.mesh, p.sheath.mesh, p.ports.mesh);
     if (p.beam) this.group.add(p.beam.mesh);
+    if (p.flood) this.group.add(p.flood.mesh);
     if (p.mist) this.group.add(p.mist.mesh);
     ctx.near.add(this.group, p.pool.mesh, p.ribbons.mesh, p.smoke.mesh);
     ctx.ring.spin.add(p.spray.mesh);
@@ -283,6 +286,9 @@ export const fx = {
     // the landing lights' shaft, by what air there is to see it by; dark is the sky's, or the Ring's own night
     const dark = inRing ? 1 - Math.min(1, craft.uniforms.uSunIn.value) : night;
     p.beam?.update(s.gear > 0.5 && pose.gear > 0.9 && s.crashed < 0.5 && !inside ? dark : 0, dense, LAMPS[0].p, [0.985, -0.174, 0], floor && floor.height < 200 ? three(floor.up) : null, floor ? new THREE.Vector3(...three(floor.up)).dot(craft.group.position) - floor.height : 0);
+    // and the floods' own, down to the floor: its way in the craft's axes, from the floor's up there
+    const turnedDown = inRing && floor && floor.height < FLOOD.from && s.gear > 0.5 && pose.gear > 0.9 && s.crashed < 0.5 && !inside ? dark : 0;
+    if (p.flood && turnedDown > 0) { const k = upCraft[0], n = Math.hypot(1 - k * k, k * upCraft[1], k * upCraft[2]) || 1, c = Math.cos(FLOOD.ahead), sn = Math.sin(FLOOD.ahead) / n; p.flood.update(0.8 * turnedDown, dense, FLOOD.at, [-upCraft[0] * c + (1 - k * k) * sn, -upCraft[1] * c - k * upCraft[1] * sn, -upCraft[2] * c - k * upCraft[2] * sn], three(floor.up), new THREE.Vector3(...three(floor.up)).dot(craft.group.position) - floor.height); } else p.flood?.update(0, 0, FLOOD.at, [0, -1, 0]);
     this.watch(ctx, onDeck, t, jumped ? 0 : dt);
     const lampsUp = onDeck && floor.height < 120 ? 1 - floor.height / 120 : 0;
     if (ctx.deckBounce) craft.uniforms.uFill.value.set(...ctx.deckBounce);                     // what the Ring's lit plating gives back (ring-deck-view.js)
@@ -354,6 +360,7 @@ export const fx = {
     const sunT = three(ctx.sunSite), was = lt.compress;
     lt.compress = [...pose.compress];
     if (!floor) {
+      ctx.flood = null;
       craft.contact.visible = false;
       p.pool.update(null, null, [], RUNWAY);
       const open = this.lightFor(ctx, [0, 1, 0], -1e6, day), ring = this.crash && s.ringRange < 12000;
@@ -388,6 +395,11 @@ export const fx = {
       if (night && (t % 1.2) / 1.2 < 0.06) lamps.push({ p: onFloor([-15, 5.2, 0]), size: 2, colour: [160, 165, 175] });
       else if (night) lamps.push({ p: onFloor([2, -1.2, 0]), size: 0.5, colour: [(t % 1) > 0.25 && (t % 1) < 0.4 ? 9 : 0, 0.3, 0.2] });
     }
+    // the floods, turned to the floor (craft-flood.js): the two as one, from their own height, first of the lamps so that none of the others has their place.
+    // The Ring's land draws their pool itself (ctx.flood; ring-view.js hands it on); this one is the deck's plating's
+    const lit = onFloor(FLOOD.at), flood = inRing ? floodLight(lit[1], 1 - Math.min(1, craft.uniforms.uSunIn.value), s.gear > 0.5 && pose.gear > 0.9 && s.crashed < 0.5) : null;
+    ctx.flood = flood;
+    if (flood) lamps.unshift({ p: [lit[0], Math.max(lit[1], 1.2), 0], size: 0.6, colour: flood, beam: [Math.sin(FLOOD.ahead), -Math.cos(FLOOD.ahead), 0, FLOOD.edge], flood: FLOOD.wide });
     if (flash) lamps.push({ p: onFloor(flash.p), size: flash.size, colour: flash.colour });
     const puff = this.puffer(ctx, pool, onDeck, t, dt);
     if (this.crash) {

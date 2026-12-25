@@ -259,6 +259,7 @@ only by the crew's flight, whose hash is the one there always was: `orbit_run 10
 | J20 | **Night Shift is flown in the dark and by hand**: the Ring in the Earth's shadow from the fix until five minutes on; the pads' floods out until the craft is down and up after; the autoland's way not drawn and its instrument there; a crew called, or the tank under 400 kg, loses it; down beside a pad is not down. | The hour is the job's (`hours.js`, `JOB_HOURS`); `deckView.out`; `autoland-view.js` asks the job. | `game.test.mjs`, "Night Shift, three ways…", "Night Shift is flown in the Earth's shadow…"; `ring-jobs-page.test.mjs`. Able to fail: the floods left on (0.24, 1, 0.24). |
 | J21 | **Through Mach 1 in the open Ring's air the page goes on, the eye behind the craft.** | `boom-view.js` keeps no way flown over 100 km up, and now neither asks for one there nor takes the eye to the craft's flank. | `ring-jobs-page.test.mjs`, the lap at Mach 1.15. Able to fail: the two lines taken out (the page stopped at every frame from Mach 1 on). |
 | J22 | **The start point on the Ring's floor is in balance**: 45 m up, 120 m/s against the spin, on the middle line, under a yoke; ten seconds on, hands off, within 0.4 m of its height and feeling what it weighs there, a fifth of a g. | Set as the others are (`scene.cpp`, `overTheFloor`). | `test_scene`: "the floor…". Seen to fail: the nose at 3.2 degrees climbed 24 m in six seconds. |
+| J23 | **The craft's floods lay one pool, by one set of numbers**: on with the wheels down, in the dark, under 300 m; as bright on the floor under 100 m as at 100, a quarter of that from 200; the same pool on the deck's plating and on the Ring's land. | `craft-flood.js` has the numbers and the law; `fx.js`, `fx-light.js` and `ring-ground.js` take them from it. | `craft-flood.test.mjs` (able to fail: full power from 60 m: 1.56 times as bright at 80 m as at 100); `ring-jobs-page.test.mjs`: on, and on the land, at Night Shift's fix. |
 
 Known gaps:
 
@@ -271,6 +272,7 @@ Known gaps:
 - **GJ7.** Open. A ghost is marked twice a second and goes straight between its marks: at 400 m/s they are 200 m apart, which on a lap flown near the middle of the band is not seen.
 - **GJ8.** Open. The time of a lap is the job's clock, to the core's step, a fiftieth of a second; the ending shows tenths.
 - **GJ9.** Open. Down in the hold the craft always touches at 0.31 m/s: the hold eases every touchdown, so how softly is no mark of Night Shift's, only where and how soon.
+- **GJ10.** Open. The craft's floods light the floor, the water and the deck's plating, and not what stands on them: a tree in their pool is as dark as it was. How strong the pool is on the land against the plating is set by eye (`FLOOD.land`): the two pictures are reckoned in units of their own.
 
 ### People, anywhere
 
