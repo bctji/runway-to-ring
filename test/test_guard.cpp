@@ -30,9 +30,13 @@
 // TEST: looks_no_more_than_it_must
 // TEST: hash_covers_the_guard
 // TEST: the_same_twice_and_resumed
+// TEST: a_long_climb_is_not_doubted_away
 
 #include "../core/orbit_core.h"
 #include "../core/orbit_guard.h"
+#include "../core/orbit_range.h"
+#include "../core/orbit_scene.h"
+#include "../core/range.h"
 #include "../core/orbit_tv.h"
 #include "../core/orbit_wind.h"
 #include "../core/internal.h"
@@ -1013,6 +1017,53 @@ void theSameTwiceAndResumed() {
     CHECK(oc_hash() == straight, "resumed: %08x against %08x", oc_hash(), straight);
 }
 
+// ---- among what stands: the hand that is flying well is left alone --------------------------------------------------------------
+
+// The craft at a place on the Range's own map (orbit_range.h), so high over the sphere, in the axes of that place, east, north and up: how it goes, m/s,
+// where its nose and its right wing point, how it turns, rad/s in its own axes, and what is in its tank, kg; the drive giving so much.
+struct InRange { double x, y, alt; V3 v, nose, wing, w; double prop, thr; };
+void inTheRange(const InRange& a) {
+    oc_reset(LAT, LON, HDG);
+    oc_scene(OC_SCENE_RANGE);
+    oc_auto(OC_AUTO_OFF);
+    State& s = oc::g;
+    const double th = oc::WE * oc::timeOf(s), c = std::cos(th), k = std::sin(th);
+    const V3 p = oc::rangePlace(a.x, a.y);
+    s.r = V3{c * p.x - k * p.y, k * p.x + c * p.y, p.z} * (oc::RE + a.alt);   // fixed in the Earth, among the stars now
+    const oc::Local L = oc::localOf(s);
+    const auto among = [&](V3 x) { return L.east * x.x + L.north * x.y + L.up * x.z; };
+    const V3 nose = oc::unit(among(a.nose)), wing = oc::unit(among(a.wing) - nose * oc::dot(among(a.wing), nose));
+    s.v = oc::cross(V3{0, 0, oc::WE}, s.r) + among(a.v);
+    s.q = oc::fromAxes(nose, wing, oc::cross(nose, wing));
+    s.w = a.w;
+    s.prop = a.prop;
+    s.thr = a.thr;
+    s.gear = 0;
+    oc::hands = oc::Controls{};
+    oc_guard(1);
+    oc_hands(OC_HANDS_FREE);
+}
+
+// A craft that climbs out of the gorge with half a kilometre of air under it is nobody's to take. (What a look does not count on, a fiftieth of the way
+// it has gone, came off the most clearance it asks after, sixty metres, and not off what there was: so a recovery that eased a steep climb for five
+// kilometres came out fifty metres under ground it was three kilometres over, and the craft was taken for two steps, given back and taken again, 73
+// times in one climb. The state is one of those, as a made-up pilot left it after the guard had hauled it up out of the gorge: 2026-12-25. Held
+// for eight seconds the same push leads into the mountain, and then the craft is taken, as it should be.)
+void aLongClimbIsNotDoubtedAway() {
+    inTheRange({10220.5, 7700.2, 2664.5, {89.57, 94.51, 118.84}, {0.5908, 0.6235, 0.5121}, {0.7258, -0.6879, 0.0001}, {0, -0.193, 0}, 14104, 1.0});
+    const double look = oc::guardLook(oc::g);
+    double least = 1e9;
+    for (int i = 0; i < 50 * 5 && !oc::g.crashed; ++i) {
+        oc_controls(-0.37, 0, 0, 1, 0, 0, 0, 0, 0);
+        oc_step(1);
+        least = std::fmin(least, oc::norm(oc::g.r) - oc::RE - oc::hillAt(oc::g.r, oc::timeOf(oc::g)));
+    }
+    std::printf("  climbing at 42 degrees and 176 m/s, 500 m over the gorge: a recovery was reckoned to leave %.0f m; in five seconds taken %d times, never nearer the ground than %.0f m\n", look, oc::g.guard.saves, least);
+    CHECK(!oc::g.crashed && least > 400, "%.0f m", least);
+    CHECK(oc::g.guard.saves == 0, "taken %d times", oc::g.guard.saves);
+    CHECK(look > 40, "%.1f m", look);
+}
+
 struct Test { const char* name; void (*fn)(); };
 const Test tests[] = {
     {"off_changes_nothing", offChangesNothing},
@@ -1041,6 +1092,7 @@ const Test tests[] = {
     {"looks_no_more_than_it_must", looksNoMoreThanItMust},
     {"hash_covers_the_guard", hashCoversTheGuard},
     {"the_same_twice_and_resumed", theSameTwiceAndResumed},
+    {"a_long_climb_is_not_doubted_away", aLongClimbIsNotDoubtedAway},
 };
 
 }   // namespace
