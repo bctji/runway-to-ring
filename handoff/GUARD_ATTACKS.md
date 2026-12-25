@@ -219,3 +219,8 @@ No wreck with propellant in any. Dry tanks are outside the promise, but the mend
 
 **Left.** `hopeless` at the take still reads the unfirmed look (`good(now.look, ...)` in `guardPilot`): a take whose best is under the ground is not said.
 The first way is still unfirmed in an ordinary look: no flight was found where that matters. The dry-tank changes above.
+
+**`held` whole in a wind** (the harness with `oc_wind(77, 3)` set after the start point is, since a start point clears it; FREE=1, 150 s): base 1 crashed,
+mended 1 crashed, the same flight in both: #297 (final, pitch held back, yaw held left, full power), flown by the guard, at 114.7 s with 360 kg left on the
+base and at 113.7 s with 423 kg left mended. Nobody has looked at whether that is inside the tank's reserve or what it is: it is not this lane's wreck and
+not mended here. #340 flies in the wind. The guard's share of the four quarters: 14 / 12 / 20 / 18 % on both.
