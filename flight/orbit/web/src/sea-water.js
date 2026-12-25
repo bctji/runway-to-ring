@@ -56,6 +56,29 @@ export const GREAT_GLSL = /* glsl */ `
   }
 `;
 
+// What the great wave leaves on the water it lifts. The water under it is drawn together along its way, by as much again as it is lifted over the depth, and so is
+// whatever floats on it: the old foam of the sea lies in lines along the wave from some way up its face, over the top and for a kilometre and more behind, where it is
+// drawn apart again. Thin, and few: at the most a sixth of the water there is white, and the face stays dark, for it is its dark face that tells it from a
+// horizon. (Tried and thrown out: streaks combed up the face by the wind of its going. Heavy, they were icicles on a wall; fine, hair.)
+export const STREAKS_GLSL = /* glsl */ `
+  float streakHash(vec2 i) { i = mod(i, 289.0); return fract(sin(i.x * 12.9898 + i.y * 78.233) * 43758.5453); }
+  float streakGrain(vec2 q) {
+    vec2 i = floor(q), f = fract(q), u = f * f * (3.0 - 2.0 * f);
+    return mix(mix(streakHash(i), streakHash(i + vec2(1.0, 0.0)), u.x), mix(streakHash(i + vec2(0.0, 1.0)), streakHash(i + vec2(1.0, 1.0)), u.x), u.y);
+  }
+  // w: a place on the water (not on the wave: the foam lies where it was left), m along the wave's way and aside; on: how far ahead of the crest that is, in the wave's
+  // lengths; aside: m from its middle; foot: what a pixel spans there along the way, m. How much of the water is white, 0 to 1.
+  float greatStreaks(vec2 w, float on, float aside, float foot) {
+    float behind = -min(on, 0.0) * uGreatLong.y;
+    float much = (on > 0.0 ? 1.0 - smoothstep(0.0, 0.7, on) : exp(-behind / 1200.0)) * smoothstep(20.0, 80.0, uGreat.z) * (1.0 - smoothstep(${f(GREAT.full)}, ${f(GREAT.gone * 0.8)}, abs(aside)));
+    if (much < 0.02) return 0.0;
+    w.x += 7.0 * sin(w.y / 41.0 + 2.0 * sin(w.y / 97.0)) + 2.5 * sin(w.y / 13.0);   // no line on water is ruled
+    float v = 0.60 * streakGrain(vec2(w.x / 5.5, w.y / 38.0)) + 0.40 * streakGrain(vec2(w.x / 17.0 + 31.0, w.y / 44.0 + 7.0));
+    float far = clamp(foot / 5.5 - 0.6, 0.0, 1.0), edge = 0.80 - 0.18 * much;   // too fine for the pixel, they are a veil of the same whiteness on the mean
+    return 0.5 * much * smoothstep(edge - mix(0.09, 0.24, far), edge + mix(0.09, 0.24, far), mix(v, 0.5, far));
+  }
+`;
+
 // The platform's boxes (rig-view.js, occluders) as what they keep the light from: how much of it comes to o along d, 0 to 1. Its own ways: along, up, aside.
 export const BOXES = 26;
 export const BOXES_GLSL = /* glsl */ `
@@ -283,6 +306,7 @@ const FRAGMENT = /* glsl */ `
     uniform sampler2D uSolid;
     uniform vec3 uSolidAt;        // m from the eye's place to the map's middle, taken off; a metre as a share of it
   #endif
+  ${STREAKS_GLSL}
   ${BOXES_GLSL}
   uniform vec3 uRigSun;          // toward the Sun in the platform's ways
   uniform vec4 uDish[${DISHES}];
@@ -376,6 +400,12 @@ const FRAGMENT = /* glsl */ `
       }
       lost += 0.06 * white;
     #endif
+    WHEN(uGreat.z > 20.0 && on < 0.8 && on > -30.0) {   // the foam the great wave draws into lines along itself
+      vec2 w = uSeaEye + at_, cross_ = vec2(SHOREWARD.y, -SHOREWARD.x);
+      float streak = greatStreaks(vec2(dot(w, SHOREWARD), dot(w, cross_)), on, p.y, abs(dot(gx, SHOREWARD)) + abs(dot(gy, SHOREWARD)));
+      white = max(white, streak);
+      lost += 0.05 * streak;
+    }
     WHEN(uDish[0].w > 0.01) {   // the dishes, rings running out from them, and the skin of the water torn off in streaks where the wind of the jets goes
       for (int i = 0; i < ${DISHES}; i++) {
         vec4 D = uDish[i];
@@ -533,6 +563,33 @@ export function heightsDrawn(renderer, uniforms, at, apart) {
   renderer.setRenderTarget(was);
   for (const x of [target, map, m, tri.geometry]) x.dispose();
   return at.map((_, i) => out[i * 4]);
+}
+
+// How white the great wave's lines of foam make the water (STREAKS_GLSL), for a test: at: places, m from the eye's on the Gulf's level; foot: what a pixel spans there, m.
+export function streaksDrawn(renderer, uniforms, at, foot = 0) {
+  const n = at.length, target = new THREE.WebGLRenderTarget(n, 1, { type: THREE.FloatType, depthBuffer: false });
+  const places = new Float32Array(n * 4);
+  at.forEach((p, i) => places.set([p[0], p[1], 0, 0], i * 4));
+  const map = new THREE.DataTexture(places, n, 1, THREE.RGBAFormat, THREE.FloatType);
+  map.needsUpdate = true;
+  const m = new THREE.ShaderMaterial({
+    vertexShader: 'void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }', toneMapped: false, depthTest: false, depthWrite: false,
+    fragmentShader: `precision highp float; uniform sampler2D uPlaces; uniform float uFoot; ${WAVES_GLSL} ${STREAKS_GLSL} void main() {
+      vec2 g = texelFetch(uPlaces, ivec2(gl_FragCoord.xy), 0).xy, p = alongAside(g), w;
+      float on, lifted = greatHigh(p, on);
+      w = uSeaEye + g - SHOREWARD * greatCarried(on, p.y);
+      gl_FragColor = vec4(uGreat.z > 20.0 && on < 0.8 && on > -30.0 ? greatStreaks(vec2(dot(w, SHOREWARD), w.x * SHOREWARD.y - w.y * SHOREWARD.x), on, p.y, uFoot) : 0.0, on, lifted, 1.0); }`,
+    uniforms: { uWave: uniforms.uWave, uSeaEye: uniforms.uSeaEye, uGreat: uniforms.uGreat, uGreatLong: uniforms.uGreatLong, uDrawLong: uniforms.uDrawLong, uPlaces: { value: map }, uFoot: { value: foot } },
+  });
+  const tri = new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3)), m), scene = new THREE.Scene(), out = new Float32Array(n * 4), was = renderer.getRenderTarget();
+  tri.frustumCulled = false;
+  scene.add(tri);
+  renderer.setRenderTarget(target);
+  renderer.render(scene, new THREE.Camera());
+  renderer.readRenderTargetPixels(target, 0, 0, n, 1, out);
+  renderer.setRenderTarget(was);
+  for (const x of [target, map, m, tri.geometry]) x.dispose();
+  return at.map((_, i) => [out[i * 4], out[i * 4 + 1], out[i * 4 + 2]]);
 }
 
 export class Water {
