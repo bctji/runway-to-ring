@@ -526,12 +526,14 @@ const double SPARE = 30;                             // kg: kept back for what a
 const double HELD = 2, OFF_WAY = 4, OFF_WAY_V = 1.5;   // s without a new way, and m or m/s off the one it has: then a first one is sought again, the craft held meanwhile
 const double BALK = 0.8;                             // m/s of drift at which it does not sit down
 const double LAST = 1.1;                             // m: the last of it is flown on the velocity alone, by settle
+const double KEPT = 1.0;                             // m over that: so far up again by its navigation, a craft that settle has is the way's once more
 const double WAY_P = 0.3, WAY_D = 0.9;              // 1/s2, 1/s: back toward it
 const double WAY_JERK = 1.5;                         // m/s3: the most that what it asks beyond the way's own push changes by; and across, half of it
 const int GOES = 4;                                  // at a time, at most
 const int SEEK_LEAST = 8;                            // goes at a first way, at the least
 const int SEEK_AT_ONCE = 100;                        // goes in one step, when it needs another at once: two or three guesses' worth
 const int SOUGHT = 1;                                // a guess's worth of goes more, before it is refused: there is none from there
+const int LULL = 5;                                  // goes that together better a way by next to nothing: then it is reckoned as good as it gets
 
 // What the way from x is to come to.
 WayGoal goalOf(const AutolandState& k, const double* x) {
@@ -638,8 +640,9 @@ void solveAhead(AutolandState& k, double t, double mass) {
     if (goOver(k, w, k.planEnd, x, air, &moved)) taken(k, w, t, air, moved);
     if (k.solves > SETTLED) k.solveNext = t + SOLVE_AHEAD;   // as good as it gets: now and then, for what the plan to the fix does
 }
-// The last metre, which settle flies: s from here to the touch, straight down; 0 when it is not in it.
-double settling(const AutolandState& k, double h) { return k.phase == OC_AL_PH_DESCEND && k.seek == 0 && !k.wild && h < H_CONTACT + LAST ? std::fmax(h - H_CONTACT, 0.01) / mannerOf(k).touch : 0; }
+// The last metre, which settle flies: s from here to the touch, straight down; 0 when it is not in it. Settle's it is while settle has the craft (calm), from
+// however high its navigation has handed it over.
+double settling(const AutolandState& k, double h) { return k.phase == OC_AL_PH_DESCEND && k.seek == 0 && !k.wild && (k.calm || h < H_CONTACT + LAST) ? std::fmax(h - H_CONTACT, 0.01) / mannerOf(k).touch : 0; }
 // The rest of the way for whoever draws it (oc_autoland_way): from the craft, by the fix if it is still on its way there, to the end.
 void wayRows(const State& s, double* rows) {
     const AutolandState& k = s.autoland;
@@ -1290,14 +1293,17 @@ Left leftOf(const AutolandState& k, double t, double h) {
     const bool solved = k.way.n > 0 && k.seek == 0;
     if (k.phase >= OC_AL_PH_FINAL) {
         if (k.phase == OC_AL_PH_HOVER) return {WAVE_DOWN, WAVE_DOWN * W * W * R + TOUCH_GIVES};
-        if (k.phase == OC_AL_PH_DESCEND && h < H_CONTACT + LAST) { const double down = std::fmax(h - H_CONTACT, 0.0) / mannerOf(k).touch; return {down, down * W * W * R + TOUCH_GIVES}; }
+        if (k.phase == OC_AL_PH_DESCEND && (k.calm || h < H_CONTACT + LAST)) { const double down = std::fmax(h - H_CONTACT, 0.0) / mannerOf(k).touch; return {down, down * W * W * R + TOUCH_GIVES}; }
         if (!solved) return {0, FIX_GIVES[k.manner == OC_AL_CARRIER] + TOUCH_GIVES};
         const double go = std::fmax(0.0, k.way.end - t);
         Left L{go, k.wayDv * go / std::fmax(k.way.end - k.solvedAt, OC_DT) + TOUCH_GIVES};
         if (k.phase == OC_AL_PH_WAVEOFF) { L.time += WAVE_DOWN; L.dv += WAVE_DOWN * W * W * R; }
         return L;
     }
-    const Left L{solved ? k.way.end - k.way.t0 : FIX_TAKES, (solved ? k.wayDv : FIX_GIVES[k.manner == OC_AL_CARRIER]) + TOUCH_GIVES};
+    // On the way to the fix the way down's own counts once it is as good as it gets (solveAhead). The first one found is drawn at once, to be seen bettered,
+    // but it is not yet the one that will be flown. (Reckoned with from its first go, a way of 206 m/s that settled at 189 had the propellant to come 8.8 % out.)
+    const bool ahead = solved && k.solves > SETTLED;
+    const Left L{ahead ? k.way.end - k.way.t0 : FIX_TAKES, (ahead ? k.wayDv : FIX_GIVES[k.manner == OC_AL_CARRIER]) + TOUCH_GIVES};
     if (k.plan.n == 0 || k.search > 0) return {0, L.dv + 205};
     return leftOfPlan(k, t, L);
 }
@@ -1556,19 +1562,27 @@ void wayDown(State& s, const Local& L, const Frame& f, const Over& o, V3 tide, d
         standOver(s, L, f, o, tide, throttle);
         return;
     }
-    if (o.h >= H_CONTACT + LAST && t >= k.way.end) {   // its way at its end, and not down: thrown up in the last of it. Another
+    // The last metre is settle's from when it first has the craft (calm) until the navigation has it KEPT m over that again, which its error is not, and a craft
+    // thrown up is. (Asked of the navigation's height at every step and of nothing else, a craft went from the way to settle and back as that height did, its
+    // error swinging from 0.8 m low to 0.5 m high: five times in five seconds, settle going on each time from where its feedback had last stood, and what the
+    // way was asking dropped at a stroke, 3.3 m/s3.)
+    const double last = H_CONTACT + LAST + (k.calm ? KEPT : 0);
+    if (o.h >= last && t >= k.way.end) {   // its way at its end, and not down: thrown up in the last of it. Another
         k.level = o.h;
         seekNow(s, f, o);
         steady(s, L, f, o, tide, throttle);
         k.wild = 0;
-    } else if (o.h < H_CONTACT + LAST) {
+    } else if (o.h < last) {
         if (std::hypot(o.sd, o.cd) > BALK || off > 3) {   // not over the pad, or not still: up again, and another way down
             k.wild = 1;
             k.level = H_HOVER;
             beginSeek(k);
             steady(s, L, f, o, tide, throttle);
         } else { k.phase = OC_AL_PH_DESCEND; settle(s, L, f, o, tide, throttle); }
-    } else flyWay(s, L, f, o, tide, t, throttle);
+    } else {
+        k.calm = 0;   // the way has it: settle begins afresh, from what the way is asking then, if it has it again
+        flyWay(s, L, f, o, tide, t, throttle);
+    }
 }
 
 void autolandReset(State& s) {
@@ -1687,13 +1701,15 @@ int landsFrom(const State& s, const AutolandState& n) {
         o = navOf(c, f);
         if ((room > 1 && dockTouches(c, o.p, room - 1)) || o.h < low) return no;
     }
-    // that way, gone over until it is as good as it gets, for what it costs
-    double x[WAY_X], cost = 0, moved = 0;
+    // That way, gone over until it is as good as it gets, for what it costs: until LULL goes together have bettered it by next to nothing. One go that does so says
+    // little: it may have taken a hundredth of its step, or given up a jolt for as much of the drive's push, which the next gets back. (Stopped at the first such
+    // go, a way joined 1,200 m out was reckoned at 273 m/s that came to 209 gone over on, and the craft was refused with 93 kg more than it then needed.)
+    double x[WAY_X], had[LULL] = {}, moved = 0;
     const double t = timeOf(c);
     spotOf(c, f, o, x);
-    for (int i = 0; i < SEEK && std::fabs(k.way.cost - cost) > 0.004 * cost; ++i) {
+    for (int i = 0; i < SEEK && (i < LULL || k.way.cost < 0.996 * had[i % LULL]); ++i) {
         WayDown w = k.way;
-        cost = w.cost;
+        had[i % LULL] = w.cost;   // what it cost LULL goes before the one after this
         if (!goOver(k, w, t, x, k.air, &moved)) break;
         k.way = w;
     }
