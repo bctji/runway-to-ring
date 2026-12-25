@@ -1552,6 +1552,12 @@ sixteen metres before it, twenty-one seconds ahead, and shows the braces between
 rises: it steepens, stands 124 m high 7.7 km from the beach, breaks, and is on the island's beach 9 minutes after the platform, 25 m of white water. That run in is chosen too, after what such waves are seen to do on such a slope.
 Where it has been over the platform there are six legs and a bent deck, and nothing to land on.
 
+**What tells it from a horizon** (`sea-spray.js`, the veil; `sea-water.js`, `STREAKS_GLSL`; `web/test/sea-wave.test.mjs`). A smooth dark hill a hundred metres high has no scale, and from low over the sea a stranger took it for a horizon a little too high. Three things are its own. Its
+face is dark and clean: it mirrors the sky from 40° up where the flat sea mirrors it from low down, and the sea's white patches do not gather on it. Spray and mist stream off its crest, as snow off a ridge in a storm, for the hill goes at 50 m/s through air that stands still: the heavy spray low and close behind
+the crest, the mist up to some sixty metres over it in its lee, the grain of both fixed in the air, so that it streams back along them at the wave's own pace. From before the wave that is a pale torn edge over the dark; from above and behind, a plume along the crest. And the old foam of the sea lies in thin lines along it,
+from under half its height over the top and for some kilometres behind, drawn together as the water under it is; a sixth of the water there at the most. **The mist's height is chosen**; nobody has measured what the lee of such a hill carries. In the morning (`&date=2026-11-12T10:20Z`) the Sun is behind it, the
+light comes green through its top and the mist burns: that is its hour. `see-far`, `see-near`, `see-above`, `see-over`, `see-behind` and `see-deck` of `web/tools/gulf.mjs` are the places a stranger did not see it from.
+
 **The island** the wave comes to lies twenty kilometres shoreward of the platform, across the wave's way (`core/shore.cpp`, `orbit_shore.h`): seven kilometres of it dry, some six hundred metres through. From the sea:
 a shoal three hundred metres off, half a metre to three metres under the still water; a beach that rises a metre in twenty to a berm; dunes, in ridges, to twenty metres; flats; a lee shore with a harbour's basin dug
 into it; and among the dunes the knoll a lighthouse is to stand on. Either end sinks into spits and shallows. It was to be sixty kilometres off, at the mainland; it is at twenty so that it is over the horizon of
