@@ -22,6 +22,9 @@ const SECTORS = WALK.streets;         // the floor in sixty parts, each centred 
 const RL = WALK.lobby;
 const CC = WALK.liftC, CAR = WALK.car / 2, SHAFT = CAR + WALK.shaftWall, DOOR = WALK.door / 2;
 const HOUSING = WALK.carTall + WALK.shaftWall;
+const LIFT_S = 334;                    // a ride, hub to floor (the core's; walk.test.mjs holds the figure)
+const CAR_GLASS = 2.6;                // the pane in a car's floor, m square (chosen)
+const GAUGE = { x: DOOR + 0.5, y: 0.85, tall: 1.0 };   // a car's weight column: beside the door, its foot, and how tall at one g
 const SPOKE = RING.spoke / 2;
 const WATER = -1.4;                   // the canal's water: h below the floor (chosen)
 const RIBS = 1200;                    // the roof's ribs round the ring: one every 24.6 m (chosen)
@@ -738,7 +741,15 @@ function buildHub(mats) {
 // A car, in its own frame: x spinward, y up (toward the axis), z along the axis; its floor's middle at the origin.
 function buildCar(mats) {
   const frame = new Mesher(), glass = new Mesher(), metal = [0.22, 0.23, 0.25], H = WALK.carTall;
-  straightBox(frame, -CAR, CAR, -0.25, 0, -CAR, CAR, [0.3, 0.3, 0.32], KIND.plain);               // the floor
+  // the floor, with a pane of glass in its middle: the land comes up under the rider's feet
+  const G = CAR_GLASS / 2, deck = [0.3, 0.3, 0.32];
+  for (const [x0, x1, z0, z1] of [[-CAR, -G, -CAR, CAR], [G, CAR, -CAR, CAR], [-G, G, -CAR, -G], [-G, G, G, CAR]]) straightBox(frame, x0, x1, -0.25, 0, z0, z1, deck, KIND.plain);
+  straightBox(frame, -G, G, -0.25, -0.05, -0.04, 0.04, metal, KIND.plain);
+  straightBox(frame, -0.04, 0.04, -0.25, -0.05, -G, G, metal, KIND.plain);
+  glass.quad([-G, -0.03, -G], [G, -0.03, -G], [G, -0.03, G], [-G, -0.03, G], [0, 1, 0]);
+  // beside the door, how much one weighs here: a column of light that grows to a mark as the floor comes near
+  straightBox(frame, GAUGE.x - 0.11, GAUGE.x + 0.11, GAUGE.y - 0.06, GAUGE.y + GAUGE.tall * 1.15, CAR - 0.13, CAR - 0.11, [0.03, 0.035, 0.04], KIND.plain);
+  for (const g of [0.25, 0.5, 0.75, 1]) straightBox(frame, GAUGE.x - 0.1, GAUGE.x + (g === 1 ? 0.1 : -0.04), GAUGE.y + g * GAUGE.tall - 0.006, GAUGE.y + g * GAUGE.tall + 0.006, CAR - 0.14, CAR - 0.13, [0.22, 0.22, 0.2], KIND.lamp);
   straightBox(frame, -CAR, CAR, H, H + 0.25, -CAR, CAR, metal, KIND.plain);                       // the roof
   for (const x of [-CAR, CAR]) for (const z of [-CAR, CAR]) straightBox(frame, x - 0.08, x + 0.08, 0, H, z - 0.08, z + 0.08, metal, KIND.plain);
   for (const x of [-DOOR, DOOR]) straightBox(frame, x - 0.06, x + 0.06, 0, H, CAR - 0.06, CAR + 0.06, metal, KIND.plain);   // the door's jambs
@@ -758,12 +769,20 @@ function buildCar(mats) {
   const g = new THREE.Mesh(glass.geometry(), mats.glass);
   g.renderOrder = 3;
   group.add(g);
-  // its door: two leaves that part
-  const leaf = new Mesher();
-  straightBox(leaf, -DOOR / 2, DOOR / 2, 0, WALK.doorTall, -0.03, 0.03, [0.35, 0.36, 0.38], KIND.plain);
-  const leafGeometry = leaf.geometry();
+  const column = new Mesher();
+  straightBox(column, -0.03, 0.03, 0, 1, -0.01, 0, [0.5, 0.3, 0.08], KIND.lamp);
+  group.userData.gauge = new THREE.Mesh(column.geometry(), mats.box);
+  group.userData.gauge.position.set(GAUGE.x + 0.03, GAUGE.y, CAR - 0.13);
+  group.add(group.userData.gauge);
+  // its door: two leaves that part, glass in a frame, for the ride is what one came for and the rider faces the door
+  const leaf = new Mesher(), doorPane = new Mesher(), w = DOOR / 2, bar = [0.35, 0.36, 0.38];
+  for (const [x0, x1, y0, y1] of [[-w, -w + 0.06, 0, WALK.doorTall], [w - 0.06, w, 0, WALK.doorTall], [-w, w, 0, 0.12], [-w, w, WALK.doorTall - 0.06, WALK.doorTall], [-w, w, 1.0, 1.05]]) straightBox(leaf, x0, x1, y0, y1, -0.03, 0.03, bar, KIND.plain);
+  doorPane.quad([-w, 0, 0], [w, 0, 0], [w, WALK.doorTall, 0], [-w, WALK.doorTall, 0], [0, 0, 1]);
+  const leafGeometry = leaf.geometry(), paneGeometry = doorPane.geometry();
   group.userData.leaves = [-1, 1].map((side) => {
-    const l = new THREE.Mesh(leafGeometry, mats.box);
+    const l = new THREE.Mesh(leafGeometry, mats.box), p = new THREE.Mesh(paneGeometry, mats.glass);
+    p.renderOrder = 3;
+    l.add(p);
     l.position.set((side * DOOR) / 2, 0, CAR + 0.12);
     l.userData.side = side;
     group.add(l);
@@ -886,7 +905,13 @@ function buildLobby(boxes, mats) {
   // the lifts' housings, from the core's plan
   for (const b of boxes) {
     if (b.zone !== WHERE.hub) continue;
-    bentBox(solid, B, b.s - b.half, b.s + b.half, b.c0, b.c1, b.h0, b.h1, [0.7, 0.7, 0.68], KIND.plain);
+    bentBox(solid, B, b.s - b.half, b.s + b.half, b.c0, b.c1, b.h0, b.h1, [0.36, 0.365, 0.38], KIND.plain);
+  }
+  // over each lift's door, a board that says where it goes
+  for (let k = 0; k < RING.spokes; k++) {
+    const s = k * SECTOR * RL;
+    bentBox(solid, B, s - 2.3, s + 2.3, CC + SHAFT - 0.3, CC + SHAFT + 0.04, HOUSING, HOUSING + 1.15, [0.05, 0.055, 0.065], KIND.plain);
+    for (const x of [-2.36, 2.3]) bentBox(solid, B, s + x, s + x + 0.06, CC + SHAFT - 0.02, CC + SHAFT + 0.06, 0, HOUSING + 1.15, [1, 0.72, 0.4], KIND.lamp);
   }
   // a lamp over each lift's door
   for (let k = 0; k < RING.spokes; k++) {
@@ -904,7 +929,10 @@ function buildLobby(boxes, mats) {
   placed.add(panes);
   placed.add(sign('THE CRAFT', B, 0, WALK.lobbyC0 + 0.06, 2.85, 2.4));
   placed.add(sign('LIFT  \u00b7  round here  \u2192', B, 0, CC - SHAFT - 0.06, 2.3, 3.4, -1));   // on the housing's back, all that is seen of it from the hatch
-  for (let k = 0; k < RING.spokes; k++) placed.add(sign(`LIFT ${k + 1} · DOWN`, B, k * SECTOR * RL, CC + SHAFT + 0.06, 3.2, 2.4));
+  for (let k = 0; k < RING.spokes; k++) {
+    placed.add(sign(`LIFT ${k + 1} · DOWN`, B, k * SECTOR * RL, CC + SHAFT + 0.06, 3.2, 2.4));
+    placed.add(sign(`TO THE FLOOR  \u00b7  ${(RF - RL).toLocaleString('en-US')} m  \u00b7  ${Math.floor(LIFT_S / 60)}\u00bd MIN  \u00b7  ONE g THERE`, B, k * SECTOR * RL, CC + SHAFT + 0.07, HOUSING + 0.58, 4.3));
+  }
   for (const plate of signs) placed.add(plate);
   group.userData.fine = new THREE.Mesh(fine.geometry(), mats.box);   // rails and posts: not at the lowest tier
   placed.add(group.userData.fine);
@@ -1207,6 +1235,7 @@ export class WalkWorld {
       car.visible = this.band.visible || atHub || r < RL + 400;
       car.userData.open = approach(car.userData.open, atHub || atFloor ? 1 : 0, dt * 1.2);
       for (const l of car.userData.leaves) l.position.x = l.userData.side * (DOOR / 2 + car.userData.open * DOOR * 0.95);
+      car.userData.gauge.scale.y = Math.max(0.01, (GAUGE.tall * RING.spin * RING.spin * r) / 9.80665);   // the weight there, of one g
     }
     for (const d of this.doors) {
       const r = o[`carR${d.userData.k}`], here = d.userData.zone === WHERE.hub ? RL : RF;
