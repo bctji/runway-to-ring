@@ -7,7 +7,9 @@
 // TEST: between_them_is_the_pilots
 // TEST: thrown_about_among_them
 // TEST: slowly_among_them
+// TEST: no_landing_among_them
 // TEST: what_it_promises_there
+// TEST: what_it_promises_a_slow_climber
 // TEST: it_says_so_before
 // TEST: over_the_treetops
 // TEST: nor_into_a_hill
@@ -336,6 +338,31 @@ void slowlyAmongThem() {
     CHECK(f.crashed == 0 && f.inWall == 0, "%d crashed, %d in a wall", f.crashed, f.inWall);
 }
 
+// With the wheels down and slow a craft is landing, and is let down; but not into a street that ends in a wall. (Of 1,191 flights of an attack on the town, with the
+// wheels down in one of five, 9 were let down so with propellant in the tank, and rolled or flew on into a tower: 2026-12-25.)
+void noLandingAmongThem() {
+    Tally f;
+    for (int i = 0; f.flights < 60 && i < 600; ++i) {
+        Dice d(3900 + i);
+        fresh();
+        const double* t = tower(FIRST[0] + (int)(d.u() * COUNT[0]));
+        const double h = d(30, 160), speed = d(60, 140), course = d(0, 2 * oc::PI);
+        putAt(t, d(300, 1200), d(-100, 100), h, speed, course, d(2000, 30000));
+        oc::g.gear = 1;
+        if (!canBeSaved()) continue;
+        oc_guard(1);
+        Child child;
+        const int was = f.crashed;
+        fly(f, 30, [&](double at) {
+            if (i % 3) child.plays(d, at); else { oc::hands.pitch = -1; oc::hands.roll = 0; oc::hands.throttle = 0.2; }
+            oc::hands.gearDown = 1;
+        });
+        if (f.crashed > was) std::printf("  flight %d crashed at %.1f s, hopeless %d\n", i, oc::timeOf(oc::g), oc::g.guard.hopeless);
+    }
+    say("wheels down among the towers", f);
+    CHECK(f.flights >= 40 && f.crashed == 0 && f.inWall == 0, "%d of %d crashed, %d in a wall", f.crashed, f.flights, f.inWall);
+}
+
 // The clearance a look promises, against what the same recovery leaves flown by the core.
 void whatItPromises() {
     std::vector<double> less;
@@ -364,6 +391,39 @@ void whatItPromises() {
     const int n = (int)less.size(), over = (int)(less.end() - std::upper_bound(less.begin(), less.end(), 3.0));
     std::printf("  %d recoveries near a wall: in %d the core kept less than was promised by more than the 3 m in hand; at 99 %% %.1f m less\n", n, over, less[(size_t)(n * 99 / 100)]);
     CHECK(n > 60 && over <= n / 50, "%d of %d", over, n);
+}
+
+// The same for a craft that climbs slowly and steeply out between them, too slow for its wing: the look once took it for out of it at once, with a tower beside its
+// way (an attack's find, 2026-12-25), and the recovery it promised forty metres by met the wall.
+void whatItPromisesASlowClimber() {
+    int n = 0, struck = 0, short_ = 0;
+    for (int i = 0; i < 1500 && n < 240; ++i) {
+        Dice d(7000 + i);
+        fresh();
+        const double* t = tower(FIRST[0] + (int)(d.u() * COUNT[0]));
+        const double course = d(0, 2 * oc::PI), away = d(40, 160), aside = d(-45, 45);
+        put(t[0] - std::sin(course) * away + std::cos(course) * aside, t[1] - std::cos(course) * away - std::sin(course) * aside, d(30, 0.8 * top(t)), d(35, 70), course, d(0.2, 0.7), d(-1.2, 1.2), d(1500, 30000));
+        State& s = oc::g;
+        s.w = {d(-0.5, 0.5), d(-0.3, 0.3), d(-0.3, 0.3)};
+        double ground;
+        if (clear(s, &ground) < 5) continue;
+        oc_tv(1);
+        oc_guard(1);
+        const double said = oc::guardLook(s);
+        if (said < 8) continue;
+        oc::guardTake(s, oc::localOf(s));
+        double low = 1e9;
+        for (int k = 0; k < 50 * 14 && s.guard.flying && !s.crashed; ++k) {
+            oc::stepOnce(s);
+            const double wall = clear(s, &ground);
+            low = std::fmin(low, std::fmin(wall, ground));
+        }
+        ++n;
+        struck += s.crashed != 0;
+        short_ += low < said - 8;
+    }
+    std::printf("  %d slow climbs between the towers that the look promised 8 m or more: %d struck one, %d kept less than was promised by more than 8 m\n", n, struck, short_);
+    CHECK(n > 100 && struck == 0 && short_ <= n / 14, "%d struck, %d short of %d", struck, short_, n);
 }
 
 // The seconds left run out before the wall as they do over the ground, for the page to show them closing; and what it kept the craft off has a name.
@@ -490,6 +550,8 @@ const Test tests[] = {
     {"between_them_is_the_pilots", betweenThem},
     {"thrown_about_among_them", thrownAboutAmongThem},
     {"slowly_among_them", slowlyAmongThem},
+    {"what_it_promises_a_slow_climber", whatItPromisesASlowClimber},
+    {"no_landing_among_them", noLandingAmongThem},
     {"what_it_promises_there", whatItPromises},
     {"it_says_so_before", itSaysSoBefore},
     {"over_the_treetops", overTheTreetops},
