@@ -275,7 +275,7 @@ Local localOf(const State& s) {
     L.pitch = std::asin(clampd(dot(xb, L.up), -1, 1));
     L.roll = std::atan2(-dot(yb, L.up), -dot(zb, L.up));
     V3 vAir = s.v - cross(V3{0, 0, WE}, s.r);
-    if (s.wind.strength > 0) vAir = vAir - windAt(s.wind, s.r, timeOf(s));   // the air's own motion (wind.cpp)
+    if (airMoves(s, s.r, timeOf(s))) vAir = vAir - airAt(s, s.r, timeOf(s));   // the air's own motion (wind.cpp, storm.cpp)
     Air there{};
     V3 turn{0, 0, 0};
     L.inRing = inRingAir(s, timeOf(s), s.r, s.v, &there, &vAir, &turn) ? 1 : 0;   // the open Ring's instead, in it (ring_air.cpp)
@@ -403,7 +403,7 @@ Deriv deriv(const State& s, double t, V3 r, V3 v, Q q, V3 w, double prop) {
 
     // the air
     V3 vAir = v - cross(V3{0, 0, WE}, r);
-    if (s.wind.strength > 0) vAir = vAir - windAt(s.wind, r, t);   // the air's own motion at the stage (wind.cpp)
+    if (airMoves(s, r, t)) vAir = vAir - airAt(s, r, t);   // the air's own motion at the stage (wind.cpp, storm.cpp)
     Air there{};
     V3 turn{0, 0, 0};
     const bool inRing = inRingAir(s, t, r, v, &there, &vAir, &turn);   // the open Ring's instead, in it (ring_air.cpp)
@@ -874,6 +874,7 @@ void startFlight() {
     deckReset(g);
     fdReset(g);
     windReset(g);   // no wind: oc_wind sets one
+    stormReset(g);  // the Gulf's own storm, where it stands
     ringAirReset(g);
     autolandReset(g);
     tvReset(g);     // off: oc_tv sets it
@@ -991,6 +992,7 @@ void writeOut() {
     dockWriteOut(s);
     deckWriteOut(s);
     windWriteOut(s);
+    stormWriteOut(s);
     ringAirWriteOut(s);
     autolandWriteOut(s);
     tvWriteOut(s);
@@ -1020,6 +1022,7 @@ unsigned flightHash() {
     dockHash(g, h);
     deckHash(g, h);
     windHash(g, h);   // nothing with the wind off
+    stormHash(g, h);  // nothing while the storm is the Gulf's own
     ringAirHash(g, h);    // nothing while the Ring is roofed
     autolandHash(g, h);   // nothing until it is asked for
     tvHash(g, h);         // nothing with the mode off

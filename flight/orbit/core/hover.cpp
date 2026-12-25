@@ -496,7 +496,7 @@ bool leaves(State& s, const Local& L, const Here& h, double* throttle) {
 State copyOf(const State& s) {
     State c = s;
     if (c.hover.step == c.n) --c.hover.step;   // it is flown from the beginning of this step, which has already been noted as flown: or the copy would take itself for one that comes back from the guard
-    if (c.wind.strength > 0) { c.wind.is = windAt(c.wind, c.r, timeOf(c)); c.wind.stays = 1; }
+    airStays(c);
     return c;
 }
 void flies(State& c) {

@@ -1491,7 +1491,7 @@ void returnAfterStep(State& s) {
     const V3 up = s.r * (1.0 / rm);
     const V3 vGround = s.v - cross(V3{0, 0, WE}, s.r);
     V3 vAir = vGround;   // the truth's own bookkeeping, not the guidance's: through the moving air
-    if (s.wind.strength > 0) vAir = vAir - windAt(s.wind, s.r, timeOf(s));
+    if (airMoves(s, s.r, timeOf(s))) vAir = vAir - airAt(s, s.r, timeOf(s));
     const double tas = norm(vAir);
     const Air air = atmosphere(rm - RE);
     const double qbar = 0.5 * air.rho * tas * tas;
