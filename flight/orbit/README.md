@@ -239,9 +239,14 @@ water, which is where the craft would stand were the stick let go now: "W to the
 it is on it (called a second early by how fast the craft goes), "= up, and over it" when something solid has stopped it short, and "− down onto the deck" only when it stands over it. The eye
 is lifted behind the craft meanwhile, and looks ahead of it (`standEyeOf`, `game-reel.js`): from the chase the craft itself covers the ring. Nearer than 380 m, flying, it is too late for a hover that
 stops short (it would stand up at once, and be in the hold up to a kilometre over the deck: GHV2), and the line says so and names the key that begins again.
-A hand that knows nothing but the line, 0.4 s late with whole keys every half second, or 0.8 s late and every second, asking 0.5 to 1.8 km out, holds after 51 to 58 s, stands on the deck after
-117 to 129 s and has all nine in 138 to 153 s after the start, 48 to 63 s before the crest, with the mark for forty seconds to spare; by real keys on the built page the same hand had them in after 140 s (`game.test.mjs`,
-`byTheLine`; `player.mjs`, `lineHand`). What is left to be good at: the stop asked for where it ends nearest, the ring put on the deck in one go, and the crest by forty metres or less, which
+The mark on the deck stands 6 m seaward of its middle, and over it is within 9 m of that: a craft set down 10 m shoreward of the middle with its tail to the quarters is stopped 12 m up
+by their wall, and where the wall stops one that is over the mark the line names the key toward it. With all aboard the line says how high is enough ("= up, and over the wave: 120 m over the deck
+is enough", then "High enough: here it comes"): one who held = as told was half a kilometre up when the crest came, and saw an empty sea.
+A hand that knows nothing but the line (`game.test.mjs`, `byTheLine`; `player.mjs`, `lineHand`), eleven tries: 0.4 s late with whole keys every half second, 0.8 s late and every second, and at once
+every tenth; asking 0.5 to 1.8 km out; level, which stands shoreward of the platform, and leaning, which stands seaward of it. It holds after 51 to 58 s, stands on the deck after 114 to 128 s,
+has all nine in 136 to 153 s after the start, 47 to 64 s before the crest, with the mark for forty seconds to spare, and the crest goes by 60 to 73 m under it. By real keys on the built page the
+same hand had them in after 140 s, at low and at high and on a phone held on its side. What is left to be good at: the stop asked for where it ends nearest, the ring put on the deck in one go, and
+the crest by forty metres or less (lifting off 16 s before it, 42 m; 15.5 s, 37), which
 counts only once the nine are aboard (a thing one may can have a stage of its own, `once`: with nobody aboard yet the wave passing under the hover was ticked, and the dispatcher praised it).
 On the deck the nine come as the core counts them (`core/rig.cpp`), and wait for a craft that stands there until
 thirteen seconds before the crest, for one that lifts off later than some ten is not over it. With all aboard the eye goes round to where the wave is seen: shoreward of the craft and aside,
