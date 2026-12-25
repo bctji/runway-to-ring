@@ -100,3 +100,16 @@ export function stoneEyeOf(P, stone, up) {
   const away = unit(sub(P, stone)), side = unit(cross(away, up)), over = cross(side, away);
   return { eye: add(P, add(scale(away, STONE_EYE.back), add(scale(side, STONE_EYE.aside), scale(over, STONE_EYE.over)))), target: stone, up: over };
 }
+
+// The eye on the way to a stand over a place on the hover (game-jobs.js, standOf): the chase's, lifted about the craft and drawn back, and looking at a point between
+// the craft and the ring on the ground, where the craft would stand were the stick let go now. From behind the tail the craft itself covers that ring, which is what
+// one flies there by: 200 m ahead of it at 40 m/s, and 90 m under. lifts: rad; back: times as far from the craft; toward: of the level way to the ring, what the
+// eye's aim moves by, most: m at the most; down: m lower; turns: s to go there.
+export const STAND_EYE = { lifts: 0.4, back: 1.3, toward: 0.45, most: 70, down: 6, turns: 1.4 };
+/** That eye: base the chase's { eye, target, up }; P the craft, up there, spot the ring's middle, all in the site's axes; u: 0 to 1, how far it has gone there. */
+export function standEyeOf(base, P, up, spot, u = 1) {
+  const back = sub(base.eye, P), axis = unit(cross(back, up)), a = STAND_EYE.lifts * u, k = 1 + (STAND_EYE.back - 1) * u;
+  const eye = add(P, scale(add(scale(back, Math.cos(a)), scale(cross(axis, back), Math.sin(a))), k));
+  const to = sub(spot, P), level = sub(to, scale(up, dot(to, up))), far = length(level), by = Math.min(STAND_EYE.most, STAND_EYE.toward * far) * u;
+  return { ...base, eye, target: add(base.target, add(scale(far > 0 ? scale(level, 1 / far) : [0, 0, 0], by), scale(up, -STAND_EYE.down * u))) };
+}
