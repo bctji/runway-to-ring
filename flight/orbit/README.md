@@ -893,7 +893,8 @@ times about its own ways, a plan a step, 0.34 s in all; then again every 8 s in 
 
 **No way is flown that has not been looked at.** A plan to the fix knows of the spokes' plane, which it keeps 85 m off, and of
 the yokes at the spokes' ends, which it keeps 70 m inside; of the hub, the radiators and the solar mast it knows nothing. So its
-whole path is run through the core's own contact first and must have 30 m clear all the way. If it has not, the crew goes round by
+whole path is run through the core's own contact first and must have 30 m clear all the way. And a plan is made for no air: it
+may not come to more of it than the fix has, 400 Pa of the air's push at the most (243 at the fix; chosen). If it has not, the crew goes round by
 the hold point, that way looked at in the same manner, to its end and at the speed the craft has now; and if that is not clear
 either, nothing is flown: the autoland is refused, or the craft given back within a second, and told why. The way down keeps
 clear by what a way may be: off the floor, and under the yoke. One that is joined by a call (below) is besides run through the
@@ -971,7 +972,7 @@ from its first go, a way of 206 m/s that settled at 189 had the propellant to co
 the velocity alone, they are that law's, from when it first has the craft.
 
 
-From the tests (`test/test_autoland.cpp`, 43 of them; the numbers are the tests' own, and not certified in `evidence/`):
+From the tests (`test/test_autoland.cpp`, 45 of them; the numbers are the tests' own, and not certified in `evidence/`):
 
 | | |
 |---|---|
@@ -993,6 +994,8 @@ From the tests (`test/test_autoland.cpp`, 43 of them; the numbers are the tests'
 | called off, 4 to 48 s past the fix | no more than 3 m lower than it was (called at 23 m, 21); a hover at 60.0 m, over the pad's middle to a tenth of a metre; at most 3.4 m/s³, called latest, and 0.7 called soonest; landed, 592 to 663 kg from the fix |
 | pushed aside in the last metres, at 1.5 and 3 m/s, 4 and 1.5 m over its legs, sixteen times | all sixteen land, sliding at no more than 0.02 m/s; none goes up over 17 m |
 | its navigation 0.8 m low from 5 m up, and 0.5 m high one to three seconds later, nine times | nine land, the last metre's law never giving the craft back to the way; no jolt over 0.71 m/s³ from 5 m down; the touch at 0.33 m/s at the most, foreseen to 1.5 s. (Handed to and fro as the navigation's height went, 2.1 m/s³ and 0.49 m/s) |
+| called from anywhere in the Ring's air a player can be: on the way in and off it, over the deck, between the walls, up under the yokes; upright, banked, on its side, on its back, stalled, turning at 20° a second; with 300, 1,500 to 2,400 or 4,000 kg; wheels up or down; in still air or a wind; on the deck's hold or none | 1,982 calls flown (the test holds the first 240): 1,635 refused, each with its reason and nothing else changed; 347 taken, and all 347 land. Taken: 207 of 480 on the way in, 102 of 527 over the deck, 17 of 496 elsewhere between the walls, 21 of 479 over 200 m; 33 of 401 on its back; none of 643 with 300 kg. With the guard on, 594 calls: 100 taken, all land |
+| taken by a hand on the way to the fix, the stick held some way for up to 3 s, and called again | 290 calls flown at every phase (the test holds 40 in the coast and the push): 226 land, 32 refused with nothing changed, 31 given back within a second because no plan from there is clear, one lands by way of the hold point after 500 s; none wrecked. Before plans were looked at for their air, 4 of the 163 in the coast and the push ended in a wreck |
 | called in the middle of something: on the way in after one and three seconds of the stick; over the pad with the stick held over; going 9 to 24 m/s any way; hovering, turned round | 133 calls: 125 taken, and all of them land, none more than 77 m higher than it was, with 3,020 kg left at the least of 4,000; 8 refused, with nothing changed |
 | called with the craft on its side, 30 and 60 m over the pad, after 2 to 4 s of the stick | 18 calls: 3 land with the guard off, the rest refused; all 18 land with it on |
 | thrown while it flies, at 5 and 8 m/s, half the times set turning at 20° a second as well | 48 of 48 land, 7 m up and 24 m aside at the most |
@@ -1040,7 +1043,7 @@ are held only for the carrier's way and the way out, and for the airliner's were
 jammed, 100 m/s dearer than its neighbours, and had the craft refused with up to 88 kg too many, is cured (`INVARIANTS.md`, G66). A go at the way from the fix costs 0.8 ms natively and 0.9 as WebAssembly
 (measured, alone), so the four of a solve are a fifth of a step's 20 ms; but thrown off its way the craft makes up to a hundred in one
 step, 16 ms and 20 when shoved 18 m on its wings, and a call from part way down is one step of up to 94 ms, in which the picture
-stands still. Of 94 ways the law was broken on purpose its tests catch 75 (`INVARIANTS.md`, G65). The capture holds only as its plans do: a
+stands still. Of 95 ways the law was broken on purpose its tests catch 76 (`INVARIANTS.md`, G65). The capture holds only as its plans do: a
 craft thrown far off its plan in the coast chooses again from where it is, and if no way is clear from there the pilot has it,
 moving; and a plan is looked at as it is planned, so a craft off its plan is that much nearer to things than was asked
 (`INVARIANTS.md`, G51). The small thrusters take no propellant, as everywhere in the sketch, and from far out in the wheel the
