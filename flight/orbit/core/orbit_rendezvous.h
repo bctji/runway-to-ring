@@ -94,8 +94,14 @@ enum {
     OC_RDV_BEST_S,       /* s until the cheapest moment of the next turn of the Earth */
     OC_RDV_BEST_DV,      /* m/s the rendezvous would cost from it */
     OC_RDV_BEST_HOURS,   /* and its hours */
+    OC_RDV_PRICE_NOW,    /* m/s an hour: the price of time in force (oc_rdv_price) */
     OC_RDV_COUNT
 };
+
+/* What an hour is worth in propellant when plans are weighed, m/s: OC_RDV_PRICE until it is set. Nought is the
+   cheapest way however long (within OC_RDV_LONGEST_S); a thousand, about the soonest there is propellant for. Kept
+   in the state; it takes hold at the next look through the plans. Refused if it is not a number or is under nought. */
+void oc_rdv_price(double m_s_an_hour);
 
 const double* oc_rdv_out(void);
 int oc_rdv_out_len(void);

@@ -1645,6 +1645,11 @@ What a step costs: 4.2 of Lambert's problems on the mean and 362 at the worst (c
 natively 8.9 µs on the mean beside 2.2 µs for a craft left alone, and 1.5 to 2.8 ms at the worst, once in each
 look through the plans (some hundred seconds of flight); as WebAssembly under node 12.7 µs beside 2.5, and 2.7 ms.
 
+The price of time is one number to turn (`oc_rdv_price`, m/s an hour; `the_price_of_time`). From 450 km
+behind: with time free 17.41 h and 33 kg; at the sketch's 30, 1.49 h and 60 kg; at 300, 1.12 h and 257 kg; at
+1,000, 0.70 h and 703 kg. From 2,200 km behind and 0.68° out of plane: 15.53 h and 88 kg; 3.11 h and 312 kg;
+3.00 h and 359 kg; 1.62 h and 1,139 kg.
+
 What is weak. It does not plan across the two places where a path's plane is open (half a turn, and whole
 turns, between its ends), so it flies the neighbours of the classical tangent burns: 67 m/s from 450 km behind
 where the tangent pair would be about 53 (INVARIANTS R5). The price on time is a choice. The small thrusters

@@ -14,6 +14,7 @@
 // TEST: replays
 // TEST: a_step_costs
 // TEST: the_runway_knows
+// TEST: the_price_of_time
 
 #include "../core/orbit_core.h"
 #include "../core/orbit_fd.h"
@@ -584,6 +585,36 @@ void theRunwayKnows() {
     CHECK(wait > 3600 && wait < 86400 && best > 3600 && best < 87000 && bestDv >= 0 && bestDv < 1000, "wait %.0f s, best %.0f s at %.0f m/s", wait, best, bestDv);
 }
 
+// The price of time is one number to turn (oc_rdv_price). From 450 km behind and from 2,200 km behind and 0.68
+// degrees out of plane: with time free the cheapest way, however long; at the sketch's 30 m/s an hour; and with an
+// hour worth 300 and 1,000 m/s, sooner for more. Dearer time never arrives later, and never for less propellant
+// by more than the margin between two plans (the test able to fail: were the price not taken, the rows would be one).
+void thePriceOfTime() {
+    struct From { const char* what; double behind, tilt; };
+    for (const From& f : {From{"450 km behind", 450e3, 0}, From{"2,200 km behind, 0.68 deg out", 2200e3, 0.68 * D2R}}) {
+        double before = 1e30, first = 0, last = 0;
+        for (double price : {0.0, 30.0, 300.0, 1000.0}) {
+            if (!toOrbit()) { CHECK(false, "no orbit"); return; }
+            put(f.behind, 0, f.tilt, 0);
+            oc_rdv_price(price);
+            CHECK(rv(OC_RDV_PRICE_NOW) == price, "the price reads %.1f", rv(OC_RDV_PRICE_NOW));
+            const Flown g2 = fly(OC_RDV_LONGEST_S + 6000, false);
+            std::printf("  %-30s an hour worth %5.0f m/s: %6.2f h, %5.0f kg%s\n", f.what, price, g2.took / 3600, g2.used, g2.there ? "" : "  NOT there");
+            CHECK(g2.there, "%s at %.0f: not there", f.what, price);
+            CHECK(g2.took < before + 600, "%s: dearer time, and later: %.0f s after %.0f", f.what, g2.took, before);
+            before = g2.took;
+            if (price == 0) first = g2.took;
+            last = g2.took;
+        }
+        CHECK(last < 0.8 * first, "%s: the price changed nothing: %.0f s and %.0f s", f.what, first, last);
+    }
+    oc_reset(LAT, LON, HDG);
+    CHECK(rv(OC_RDV_PRICE_NOW) == OC_RDV_PRICE, "a new flight's price is %.1f", rv(OC_RDV_PRICE_NOW));
+    oc_rdv_price(-1);
+    oc_rdv_price(NAN);
+    CHECK(rv(OC_RDV_PRICE_NOW) == OC_RDV_PRICE, "a price that is none was taken: %.1f", rv(OC_RDV_PRICE_NOW));
+}
+
 struct Test { const char* name; void (*run)(); };
 const Test tests[] = {
     {"the_hole", theHole},
@@ -599,6 +630,7 @@ const Test tests[] = {
     {"replays", replays},
     {"a_step_costs", aStepCosts},
     {"the_runway_knows", theRunwayKnows},
+    {"the_price_of_time", thePriceOfTime},
 };
 
 }   // namespace

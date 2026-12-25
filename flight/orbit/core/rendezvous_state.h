@@ -21,6 +21,8 @@ struct RdvState {
     int phase;           // OC_RDV_PH_*
     int reach;           // OC_RDV_REACH_*
     int refused;         // OC_RDV_NO_*
+    int priced;          // 1 once oc_rdv_price has set the price of time; it is kept when the rendezvous is asked for again
+    double price;        // m/s an hour, then
     RdvPlan plan;        // the appointment it keeps
     // the search for a better one, a few plans a step
     int looked;          // times it has been through them all since it was asked

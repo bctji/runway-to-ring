@@ -61,6 +61,13 @@ of their own, or left out: the stop by the Ring and the approach take up what th
 - The look ahead over a day is kept between readouts in a static memory keyed by time, Ring and propellant: not
   state, a memo of a pure function.
 
+## The price of time
+
+`oc_rdv_price(m/s an hour)` turns it; `OC_RDV_PRICE_NOW` reads it; kept in the state (and across asking again),
+back to the sketch's 30 at a new flight. `the_price_of_time` prints both ends: from 450 km behind, 17.41 h for
+33 kg with time free, 1.49 h for 60 kg at 30, 1.12 h for 257 kg at 300, 0.70 h for 703 kg at 1,000; from 2,200 km
+behind and 0.68 degrees out, 15.53 h for 88 kg, 3.11 h for 312, 3.00 h for 359, 1.62 h for 1,139.
+
 ## Where it stands, and what is next
 
 See the README's section "The rendezvous" for the numbers. Next, in the order of what they are worth:
@@ -70,5 +77,10 @@ See the README's section "The rendezvous" for the numbers. Next, in the order of
    late 1.3 against 8.1; two hours 4.2 against 16.2 (measured: `the_runway_knows`). It would stretch the two
    hours of "go now" a good deal (not measured: there is no such climb yet). It changes the crew's climb for any
    moment but its own, so it wants the fingerprint's care and a field in the state for the azimuth chosen.
+   Where: `crew()`'s `OC_PH_CLIMB` and `OC_PH_ASCENT` both bank toward the constant `AZIMUTH` (`internal.h`, 90
+   degrees); that is the one number to replace, by the heading along which the Ring's plane lies nearest (square to
+   the line from the craft to the plane's nearest point), chosen when the roll begins and kept; the insertion
+   (`OC_PH_INSERT`, `pegSolve`) steers in whatever plane the craft is in and needs no change. The integrating
+   session said on 2026-12-25 not to do it that night: it is a finding, with these numbers.
 2. R5's gap: plans across half a turn and whole turns, solved in the Ring's plane with what is out of it apart.
 3. The search on the runway's predicted state in place of the estimate.
