@@ -101,7 +101,7 @@ test('one is told where to look for the wave: it comes from the sea, square to t
 });
 
 test('the phases under the eye give the same sea at a place reckoned from there', { skip: noCore }, async () => {
-  const { waves } = await core(), out = new Float32Array(SEA_WAVES * 4), eye = [-8123.4, 5210.9], t = 12600.38;
+  const { waves } = await core(), out = new Float32Array(SEA_WAVES * 4), eye = [8123.4, -5210.9], t = 12600.38;   // out at sea: toward the shore the island takes of the waves (shore.test.mjs)
   phasesAt(waves, eye, t, out);
   for (const [dx, dy] of [[0, 0], [10, -4], [-300, 800], [4000, 9000], [-20000, 1200]]) {
     let c = 0, s = 0, ck = 0, sk = 0;
