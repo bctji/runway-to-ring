@@ -20,10 +20,14 @@
 // TEST: goal_does_not_flicker
 // TEST: docked_by_the_cues
 // TEST: leaves_the_ring_by_the_cues
+// TEST: landed_in_the_ring_by_the_cues
 
 #include "../core/orbit_core.h"
 #include "../core/orbit_dock.h"
+#include "../core/orbit_autoland.h"
+#include "../core/orbit_deck.h"
 #include "../core/orbit_fd.h"
+#include "../core/orbit_ring_air.h"
 #include "../core/orbit_return.h"
 #include "../core/internal.h"
 
@@ -721,7 +725,7 @@ void goalPicksTheLeg() {
     crewToOrbitThenHands();
     std::printf("  in orbit, %.1f km from the Ring\n", get(OC_RING_RANGE) / 1000);
     const Want near[] = {{OC_FD_GOAL_ORBIT, OC_FD_LEG_CLIMB, 0, true}, {OC_FD_GOAL_DOCK, OC_FD_LEG_DOCK, 0, true},
-                         {OC_FD_GOAL_PAD, OC_FD_LEG_DECK, OC_FD_NO_CUE_YET, false}, {OC_FD_GOAL_HOME, OC_FD_LEG_HOME, 0, true}, {OC_FD_GOAL_NONE, OC_FD_LEG_NONE, 0, false}};
+                         {OC_FD_GOAL_PAD, OC_FD_LEG_DECK, 0, true}, {OC_FD_GOAL_HOME, OC_FD_LEG_HOME, 0, true}, {OC_FD_GOAL_NONE, OC_FD_LEG_NONE, 0, false}};
     check("in orbit, within reach", near, 5);
     oc_fd_goal(OC_FD_GOAL_ORBIT);
     oc_step(2);
@@ -744,6 +748,26 @@ void goalPicksTheLeg() {
     const Want docked[] = {{OC_FD_GOAL_DOCK, OC_FD_LEG_ARRIVED, 0, false}, {OC_FD_GOAL_HOME, OC_FD_LEG_LET_GO, OC_FD_NO_ACT, false},
                            {OC_FD_GOAL_PAD, OC_FD_LEG_LET_GO, OC_FD_NO_ACT, false}};
     check("docked", docked, 3);
+    CHECK(fdo(OC_FDO_ACT) == OC_FD_ACT_LET_GO, "docked, a pad said: the act is %.0f", fdo(OC_FDO_ACT));
+
+    // at the hold point of the roofed Ring, at rest: the deck's landing is the crew's; and down on a pad
+    crewToOrbitThenHands();
+    oc_auto(OC_AUTO_APPROACH);
+    while (get(OC_PORT_RANGE) > 5 && get(OC_T) < 5000) oc_step(50);
+    oc_step(500);
+    oc_auto(OC_AUTO_OFF);
+    const Want hold[] = {{OC_FD_GOAL_PAD, OC_FD_LEG_DECK, OC_FD_NO_ACT, false}, {OC_FD_GOAL_DOCK, OC_FD_LEG_DOCK, 0, true}};
+    check("at the hold point", hold, 2);
+    oc_fd_goal(OC_FD_GOAL_PAD);
+    oc_step(1);
+    CHECK(fdo(OC_FDO_ACT) == OC_FD_ACT_CALL_DECK, "at the hold point, a pad said: the act is %.0f", fdo(OC_FDO_ACT));
+    oc_auto(OC_AUTO_DECK);
+    while (!oc::g.deck.onDeck && get(OC_T) < 8000 && get(OC_CRASHED) == 0) { oc_step(50); CHECK(fdo(OC_FDO_HAND) == 0, "the deck's landing, and a hand could fly on"); }
+    oc_step(1000);
+    oc_auto(OC_AUTO_OFF);
+    const Want pad[] = {{OC_FD_GOAL_PAD, OC_FD_LEG_ARRIVED, 0, false}, {OC_FD_GOAL_HOME, OC_FD_LEG_LIFT, OC_FD_NO_ACT, false}, {OC_FD_GOAL_DOCK, OC_FD_LEG_LIFT, OC_FD_NO_ACT, false}};
+    check("on a pad", pad, 3);
+    CHECK(fdo(OC_FDO_ACT) == OC_FD_ACT_CALL_TAKEOFF, "on a pad of the roofed Ring, the dock said: the act is %.0f", fdo(OC_FDO_ACT));
     CHECK(finite(), "finite");
 }
 
@@ -975,6 +999,95 @@ void leavesTheRingByTheCues() {
     }
 }
 
+
+// A pad in the open Ring, by the cues, from where the crew to orbit leaves the craft 25 km out. To the hold point the
+// person flies the small thrusters by the cue (ThrusterHand). There the director has nothing to chase and says what to do
+// instead: call the autoland, for out into the wheel and to the fix the drive is swivelled and pushed along a plan, which
+// no stick does. They call it, and watch; when the director says a hand could fly on (OC_FDO_HAND, at the fix), they take
+// the craft, set the hold the cue names (the deck's), and move the stick and the lever toward the velocity asked for
+// (OC_AL_FD_*), late, down the path to the hover and onto the pad: landed inside the deck's tolerances. The stick as
+// test_autoland's flown_by_hand_on_the_cues has it, but seen late and without its five looks a second.
+void landedInTheRingByTheCues() {
+    struct Landing { bool down, crashed; int verdict; double sink, off, took, prop; };
+    auto start = []() {
+        oc_reset(LAT, LON, HDG);
+        if (oc_world(OC_WORLD_OPEN) != OC_WORLD_OPEN) return false;
+        oc_reset(LAT, LON, HDG);
+        while (get(OC_PHASE) != OC_PH_ORBIT && get(OC_T) < 1500) oc_step(50);
+        oc_auto(OC_AUTO_OFF);
+        oc_controls(0, 0, 0, 0, 0, 0, 0, 0, 0);
+        oc_step(250);
+        return true;
+    };
+    auto al = [](int i) { return oc_autoland_out()[i]; };
+    auto dk = [](int i) { return oc_deck_out()[i]; };
+    {
+        if (!start()) { CHECK(false, "no open world"); return; }
+        const double t0 = get(OC_T);
+        oc_auto(OC_AUTO_AUTOLAND);
+        while (get(OC_T) - t0 < 4000 && get(OC_CRASHED) == 0 && !oc::g.deck.onDeck) oc_step(10);
+        oc_step(200);
+        std::printf("  the crew: down in %.0f s, sinking %.2f m/s, %.2f m from the pad's centre, %.0f kg left\n", get(OC_T) - t0, dk(OC_DECK_TD_SINK), dk(OC_DECK_TD_OFF), get(OC_PROP));
+    }
+    struct Who { double late; bool keys; };
+    const Who who[] = {{0.3, true}, {0.6, true}, {1.0, true}, {0.3, false}};
+    for (const Who& w : who) {
+        if (!start()) return;
+        oc_sas(OC_SAS_HOLD);
+        oc_fd_goal(OC_FD_GOAL_PAD);
+        ThrusterHand h;
+        h.late = w.late;
+        h.keys = w.keys;
+        const double t0 = get(OC_T);
+        const long d = (long)std::lround(w.late / OC_DT);
+        // to the hold point, until the director says call the autoland; seen late
+        double said = -1, atHold = -1, called = -1, taken = -1;
+        while (get(OC_T) - t0 < 3000 && get(OC_CRASHED) == 0) {
+            if (said < 0 && fdo(OC_FDO_ACT) == OC_FD_ACT_CALL_AUTOLAND) { said = get(OC_T); atHold = get(OC_PORT_RANGE); }
+            if (said >= 0 && get(OC_T) >= said + w.late) break;
+            h.fly();
+            oc_step(1);
+        }
+        CHECK(said >= 0 && atHold < 30, "%.1f s late: never told to call the autoland; %.0f m from the hold point", w.late, get(OC_PORT_RANGE));
+        oc_controls(0, 0, 0, 0, 0, 0, 0, 0, 0);
+        oc_auto(OC_AUTO_AUTOLAND);
+        called = get(OC_T);
+        CHECK(get(OC_AUTO) == OC_AUTO_AUTOLAND, "%.1f s late: the autoland refused: %.0f", w.late, al(OC_AL_REFUSED));
+        double hand = -1;
+        while (get(OC_T) - called < 600 && get(OC_CRASHED) == 0 && get(OC_AUTO) == OC_AUTO_AUTOLAND) {
+            if (hand < 0 && fdo(OC_FDO_HAND) > 0.5) hand = get(OC_T);
+            if (hand >= 0 && get(OC_T) >= hand + w.late + 2) break;   // two seconds to believe it, and their own lateness
+            oc_step(1);
+        }
+        CHECK(hand >= 0, "%.1f s late: never told a hand could fly on", w.late);
+        oc_controls(0, 0, 0, 0.5, 0, 0, 0, 1, 0);
+        oc_auto(OC_AUTO_OFF);
+        taken = get(OC_T);
+        // down the path: the hold the cue names, and the stick and the lever toward the velocity asked for, as they saw it `late` ago
+        struct Seen { double valid, hold, slow, climb, aside; };
+        std::vector<Seen> seen;
+        int sas = -1, blind = 0;
+        while (get(OC_T) - taken < 400 && get(OC_CRASHED) == 0 && !oc::g.deck.onDeck) {
+            seen.push_back({al(OC_AL_FD_VALID), fdo(OC_FDO_HOLD), al(OC_AL_FD_ALONG) - dk(OC_DECK_ALONG), oc::clampd(al(OC_AL_FD_VERTICAL), -7, 7), al(OC_AL_FD_ACROSS) - dk(OC_DECK_ACROSS)});
+            const Seen& s = seen[seen.size() > (size_t)d ? seen.size() - 1 - d : 0];
+            if ((int)s.hold > 0 && (int)s.hold != sas) { sas = (int)s.hold; oc_sas(sas); }
+            const double stick = s.slow > 0 ? oc::clampd(0.12 * s.slow, 0, 0.85) : oc::clampd(0.5 * s.slow, -1, 0);
+            const double lever = std::fabs(s.climb) < 0.05 ? 0.5 : 0.5 + 0.5 * (std::copysign(0.12, s.climb) + s.climb / 8 * 0.88);
+            oc_controls(stick, oc::clampd(-0.1 * s.aside, -0.5, 0.5), 0, lever, 0, 0, 0, 1, 0);
+            oc_step(1);
+            blind += !oc::g.deck.onDeck && (get(OC_FD_VALID) < 0.5 || al(OC_AL_FD_VALID) < 0.5 || fdo(OC_FDO_LEG) != OC_FD_LEG_WAY_IN);
+        }
+        oc_step(200);
+        const Landing l{oc::g.deck.onDeck != 0, get(OC_CRASHED) > 0, (int)dk(OC_DECK_TD_VERDICT), dk(OC_DECK_TD_SINK), dk(OC_DECK_TD_OFF), get(OC_T) - t0, get(OC_PROP)};
+        std::printf("  %.1f s late, on %s: at the hold point (%.0f m off it) at %.0f s, the autoland called; a hand could fly on from %.0f s, taken at %.0f s; %s at %.0f s, sinking %.2f m/s, "
+                    "%.2f m from the pad's centre, %.0f kg left; %d steps without a cue\n", w.late, w.keys ? "the keys" : "a stick", atHold, said - t0, hand - t0, taken - t0,
+                    l.crashed ? "CRASHED" : l.down ? "down" : "not down", l.took - 4, l.sink, l.off, l.prop, blind);
+        CHECK(l.down && !l.crashed && l.verdict == OC_DECK_V_LANDED, "%.1f s late: down %d, crashed %d, verdict %d", w.late, l.down, l.crashed, l.verdict);
+        CHECK(blind == 0, "%.1f s late: %d steps of the way down without a cue", w.late, blind);
+        CHECK(fdo(OC_FDO_ARRIVED) == 1, "%.1f s late: down on a pad, and not arrived", w.late);
+    }
+}
+
 struct Test { const char* name; void (*fn)(); };
 const Test tests[] = {
     {"readouts_block", readoutsBlock},
@@ -994,6 +1107,7 @@ const Test tests[] = {
     {"goal_does_not_flicker", goalDoesNotFlicker},
     {"docked_by_the_cues", dockedByTheCues},
     {"leaves_the_ring_by_the_cues", leavesTheRingByTheCues},
+    {"landed_in_the_ring_by_the_cues", landedInTheRingByTheCues},
 };
 
 }   // namespace

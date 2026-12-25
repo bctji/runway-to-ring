@@ -53,7 +53,8 @@ enum {
     OC_FD_PH_AL_DESCEND, /* over the pad, and down */
     OC_FD_PH_DK_TRANSFER, /* to the dock: on the small thrusters to the hold point, round the Ring if it must */
     OC_FD_PH_DK_ALIGN,   /* on the axis: lining up, rolling into phase with the port's key, turning with it */
-    OC_FD_PH_DK_CLOSE    /* closing on the port */
+    OC_FD_PH_DK_CLOSE,   /* closing on the port */
+    OC_FD_PH_AL_TRANSFER /* to a pad: on the small thrusters to the hold point, where the autoland's way in begins */
 };
 
 /* The goal: what the person flying has said they mean to reach. From then on the director follows whichever of the
@@ -94,7 +95,20 @@ enum {
     OC_FD_NO_WAY_YET,     /* no law flies this stretch yet: from an orbit out of the approach's reach to the Ring */
     OC_FD_NO_CUE_YET,     /* a crew can fly this stretch, and the director does not shadow it yet */
     OC_FD_NO_CRASHED,
-    OC_FD_NO_ACT          /* nothing to fly: one thing to do, which the leg names (let go of the port) */
+    OC_FD_NO_ACT,         /* nothing to chase: one thing to do, which OC_FDO_ACT names */
+    OC_FD_NO_PROPELLANT   /* the law that leads there would not have the propellant for it (the autoland's reserve, OC_AL_RESERVE_KG) */
+};
+
+/* the one thing to do where there is nothing to chase (OC_FD_NO_ACT). The last four are stretches only a crew can fly:
+   out from the hub into the wheel and to the fix, and back, the drive is swivelled through the seats and pushed along a
+   plan, which no stick does; the director says to call that crew, and takes the person up again where a hand can fly */
+enum {
+    OC_FD_ACT_NONE = 0,
+    OC_FD_ACT_LET_GO,        /* let go of the port (oc_undock) */
+    OC_FD_ACT_CALL_AUTOLAND, /* call the autoland (oc_auto(OC_AUTO_AUTOLAND)): it flies out to the fix; from the fix the cues are a person's again */
+    OC_FD_ACT_CALL_DECK,     /* the Ring roofed: call the deck's landing (oc_auto(OC_AUTO_DECK)) */
+    OC_FD_ACT_CALL_WAY_OUT,  /* on a pad of the open Ring: call the way out (oc_autoland_depart), to the hold point */
+    OC_FD_ACT_CALL_TAKEOFF   /* on a pad of the roofed Ring: call the take-off (oc_auto(OC_AUTO_TAKEOFF)), to the hold point */
 };
 
 /* indices into oc_fd_out(): the goal's readouts (the cues themselves are oc_out's OC_FD_*) */
@@ -103,6 +117,8 @@ enum {
     OC_FDO_LEG,           /* OC_FD_LEG_* */
     OC_FDO_NO,            /* OC_FD_NO_* */
     OC_FDO_ARRIVED,       /* 1 once the goal is reached, while it stays so */
+    OC_FDO_ACT,           /* OC_FD_ACT_*: the one thing to do, while OC_FDO_NO is OC_FD_NO_ACT */
+    OC_FDO_HAND,          /* while a crew flies: 1 where a person taking the craft now would have cues to the goal from here; 0 on a stretch only the crew can fly */
     /* On a leg flown by the small thrusters, while OC_FD_VALID is 1 (all nought on any other). The nose is no longer the
        whole of the cue there: it is which way to push, and how fast to be closing. */
     OC_FDO_HOLD,          /* OC_SAS_*: the hold that flies the cue's attitude with the hands off (3: the nose on the Ring; 4: on the port, turning with it); 0 none */

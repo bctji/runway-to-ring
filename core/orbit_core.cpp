@@ -710,6 +710,8 @@ void approach(State& s, const Local& L, double* throttle) {
     rateLoop(s, L, point(s, L, ringPos(t) - s.r, 1.0, 0.15));
 }
 
+void approachCrew(State& s, const Local& L, double* throttle) { approach(s, L, throttle); }   // by a name of its own: the flight home has an approach too
+
 // ---- the pilot ----------------------------------------------------------------------------------
 
 V3 holdRates(State& s, const Local& L, Q hold, double gain, double limit) {
