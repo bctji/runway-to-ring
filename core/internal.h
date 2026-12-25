@@ -14,6 +14,7 @@
 #include "orbit_guard.h"
 #include "orbit_job.h"
 #include "orbit_nerve.h"
+#include "orbit_rendezvous.h"
 #include "orbit_return.h"
 #include "orbit_rig.h"
 #include "orbit_ring_air.h"
@@ -163,6 +164,7 @@ struct Controls { double pitch, roll, yaw, throttle, tx, ty, tz; int gearDown; d
 #include "stones_state.h"   // oc::StonesState: stones.cpp's own
 #include "nerve_state.h"    // oc::NerveState: nerve.cpp's own
 #include "job_state.h"      // oc::JobState: job.cpp's own
+#include "rendezvous_state.h"   // oc::RdvState: rendezvous.cpp's own
 
 namespace oc {
 
@@ -209,6 +211,7 @@ struct State {
     StonesState stones;
     NerveState nerve;
     JobState job;
+    RdvState rdv;
 };
 
 struct Site { double lat, lon, hdg; V3 e, n, u, p0; };   // the start point, Earth-fixed
@@ -475,6 +478,13 @@ void jobHash(const State& s, unsigned& h);         // folds nothing in with no j
 void seaWriteOut(const State& s);
 void rigWriteOut(const State& s);                  // rig.cpp: the platform's (orbit_rig.h)
 void seaHash(const State& s, unsigned& h);         // folds nothing in until the great wave has been let go
+
+// rendezvous.cpp: the crew's rendezvous (OC_AUTO_RENDEZVOUS; orbit_rendezvous.h; rendezvous.h for the law itself).
+void rdvReset(State& s);
+void rdvEngage(State& s, int was);                 // oc_auto(OC_AUTO_RENDEZVOUS); refused, it sets s.autoMode back to was and says why
+void rdvCrew(State& s, const Local& L, double* throttle);   // a step's commands
+void rdvWriteOut(const State& s);
+void rdvHash(const State& s, unsigned& h);         // folds nothing in until it is first asked for
 
 void writeOut();   // orbit_core.cpp: every readouts block, from the state as it stands
 void startFlight();   // orbit_core.cpp: the flight as it begins, on the runway at the start point there is; oc_reset's, and a scene's (scene.cpp)

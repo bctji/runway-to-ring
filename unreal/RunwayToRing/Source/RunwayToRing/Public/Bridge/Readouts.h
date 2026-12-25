@@ -20,6 +20,7 @@
 #include "orbit_guard.h"
 #include "orbit_hover.h"
 #include "orbit_job.h"
+#include "orbit_rendezvous.h"
 #include "orbit_nerve.h"
 #include "orbit_range.h"
 #include "orbit_return.h"
@@ -74,6 +75,7 @@ struct Snapshot {
     double nerveActs[2 * OC_ACT_COUNT] = {};                     // and each act's count and best
     double job[OC_JOB_OUT_COUNT] = {};                           // what the flight is asked (orbit_job.h), and
     double jobRows[OC_JOB_ROWS * 3] = {};                        // how each row of it stands
+    double rdv[OC_RDV_COUNT] = {};                               // the crew's rendezvous (orbit_rendezvous.h)
     double boom[OC_BOOM_COUNT] = {};
     double ears[OC_BOOM_EARS * OC_BOOM_EAR_COUNT] = {};   // the sonic boom's listeners, one after another (orbit_boom.h)
     double parts[OC_CRAFT_COUNT] = {};                    // what the craft's own surfaces and thrusters are doing (orbit_craft.h)
