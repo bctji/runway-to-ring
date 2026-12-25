@@ -40,6 +40,7 @@ const double LAT = 32.91569901, LON = -97.02600098, HDG = 180.3;   // KDFW 17C, 
 
 double head(int i) { return oc_stones_out()[i]; }
 double of(int i, int k) { return oc_stones_out()[OC_STONES_HEAD + i * OC_STONE_FIELDS + k]; }
+double k_miss(int i) { return of(i, OC_STONE_MISS); }
 
 void port(bool guard = true) {
     static bool have = false;
@@ -108,7 +109,7 @@ void aPushIsWhatThePlumeHas() {
     const V3 left = falling(was.r, was.v, 4);
     const double gained = norm(is.v - left), craft = norm(oc::g.v - left);
     std::printf("  %.1f m, %.0f t: %.2f m/s from four seconds of the drive, begun 30 m off, and the craft %.0f the other way; %.1f %% of the plume at the most\n", is.radius, is.mass / 1000, gained, craft, 100 * most);
-    CHECK(gained > 0.3 && gained < 4 && craft > 40, "%.2f and %.1f m/s", gained, craft);
+    CHECK(gained > 1 && gained < 8 && craft > 40, "%.2f and %.1f m/s", gained, craft);
     CHECK(gained * is.mass < craft * (oc::M_DRY + 12000), "the stone took more than the craft gave: %.3g and %.3g", gained * is.mass, craft * 42000);
     CHECK(most < 0.2 && least < 0.02, "the share it stops, from %.4f to %.4f", least, most);
     // the shape: half at the cone's edge, nothing before the craft, and a quarter at twice as far
@@ -129,7 +130,7 @@ void aPushIsWhatThePlumeHas() {
         oc_step(1);
         return oc::g.stones.s[0].push;
     };
-    const double on = push(300, 0, true), edge = push(300, OC_STONE_CONE_DEG, true), twice = push(600, 0, true), before = push(300, 0, false);
+    const double on = push(150, 0, true), edge = push(150, OC_STONE_CONE_DEG, true), twice = push(300, 0, true), before = push(150, 0, false);
     CHECK(std::fabs(edge / on - 0.5) < 0.02, "at the cone's edge %.3f of it", edge / on);
     CHECK(std::fabs(twice / on - 0.25) < 0.02, "at twice as far %.3f of it", twice / on);
     CHECK(before == 0, "before the nose %.5f", before);
@@ -140,18 +141,28 @@ void theHoldsPointByTheNext() {
     oc_stones(3, 420, 40, 7);
     const int next = (int)head(OC_STONES_NEXT) - 1;
     CHECK(next >= 0, "none to see to");
-    oc_sas(OC_SAS_TARGET);
-    for (int k = 0; k < 40 * 50; ++k) oc_step(1);
     const auto nose = [&](V3 way) { return std::acos(oc::clampd(oc::dot(oc::rot(oc::g.q, V3{1, 0, 0}), oc::unit(way)), -1, 1)) / oc::D2R; };
     const oc::Stone& k = oc::g.stones.s[next];
-    CHECK(nose(k.r - oc::g.r) < 5, "the nose is %.1f degrees off it", nose(k.r - oc::g.r));   // it leans against what it slides by
-    oc::hands.throttle = 0.6;
-    for (int i = 0; i < 2 * 50; ++i) oc_step(1);
+    const auto slides = [&] { const V3 to = oc::unit(k.r - oc::g.r), goes = oc::g.v - k.v; return norm(goes - to * oc::dot(goes, to)); };
+    // from rest beside the hub, the nose at it
+    oc_sas(OC_SAS_TARGET);
+    for (int i = 0; i < 40 * 50; ++i) oc_step(1);
+    CHECK(nose(k.r - oc::g.r) < 5 && head(OC_STONES_NOSE_OFF) < 1, "the nose is %.1f degrees off it, and %.1f off where the hold has it", nose(k.r - oc::g.r), head(OC_STONES_NOSE_OFF));
+    CHECK(head(OC_STONES_COME) > 8 && head(OC_STONES_COME) <= 40 && std::fabs(head(OC_STONES_LACKS) - (head(OC_STONES_COME) - of(next, OC_STONE_CLOSING))) < 1, "to come at %.1f m/s, closing at %.1f, it lacks %.1f", head(OC_STONES_COME), of(next, OC_STONE_CLOSING), head(OC_STONES_LACKS));
+    // sliding past it at nine metres a second, the nose is held where the drive takes that out with the rest: and the drive, until nothing is lacking, leaves the craft on its way in
+    oc::g.v = oc::g.v + oc::unit(oc::cross(k.r - oc::g.r, V3{0.3, 0.1, 0.9})) * 9.0;
+    for (int i = 0; i < 20 * 50; ++i) oc_step(1);
+    CHECK(slides() > 7 && nose(k.r - oc::g.r) > 15 && head(OC_STONES_NOSE_OFF) < 1.5, "sliding by at %.1f m/s, the nose is %.1f degrees off it and %.1f off where the hold has it", slides(), nose(k.r - oc::g.r), head(OC_STONES_NOSE_OFF));
+    oc::hands.throttle = 1;
+    for (int i = 0; i < 6 * 50 && head(OC_STONES_LACKS) > 0.3 * oc::T_MAX / (oc::M_DRY + oc::g.prop); ++i) oc_step(1);   // the drive pushes on a little after it is shut
     oc::hands.throttle = 0;
+    for (int i = 0; i < 2 * 50; ++i) oc_step(1);
+    std::printf("  after the drive it slides past at %.2f m/s and closes at %.1f, to come at %.1f\n", slides(), of(next, OC_STONE_CLOSING), head(OC_STONES_COME));
+    CHECK(slides() < 1.2 && std::fabs(of(next, OC_STONE_CLOSING) - head(OC_STONES_COME)) < 3, "it slides past at %.2f m/s and closes at %.1f, to come at %.1f", slides(), of(next, OC_STONE_CLOSING), head(OC_STONES_COME));
     oc_sas(OC_SAS_RETROGRADE);
-    for (int i = 0; i < 16 * 50; ++i) oc_step(1);
-    CHECK(nose(k.v - oc::g.v) < 3 && nose(oc::g.r - k.r) < 8, "turned about, it is %.1f degrees off against its way past the stone, and the bells %.1f off the stone", nose(k.v - oc::g.v), nose(oc::g.r - k.r));
-    CHECK(of(next, OC_STONE_CLOSING) > 15, "closing at %.1f m/s", of(next, OC_STONE_CLOSING));
+    for (int i = 0; i < 20 * 50; ++i) oc_step(1);
+    CHECK(nose(k.v - oc::g.v) < 6 && nose(oc::g.r - k.r) < 8 && head(OC_STONES_BELLS_OFF) < 3, "turned about, it is %.1f degrees off against its way past the stone, the bells %.1f off the stone, and %.1f off where the hold has it", nose(k.v - oc::g.v), nose(oc::g.r - k.r), head(OC_STONES_BELLS_OFF));
+    CHECK(of(next, OC_STONE_CLOSING) > 8, "closing at %.1f m/s", of(next, OC_STONE_CLOSING));
     // and with none there they mean what they did
     oc_stones(0, 0, 0, 0);
     oc_sas(OC_SAS_RETROGRADE);
@@ -179,51 +190,51 @@ void aTouchIsATouch() {
     }
 }
 
-// By the holds and the drive alone, ten lots of three: the nose at the next, two seconds of the drive, about, and braked as near it as the hand dares; and on to the one after.
+// By the holds and the drive alone, twenty lots of three, as the page's line under the job has it (web/src/stones-shape.js): the nose where the hold has it, the drive until
+// the craft's way lacks nothing, about, braked from where that stops it forty metres off, and the drive kept on until the stone is off its way; and on to the next.
 void threeBlownAwayByBraking() {
     int done = 0;
-    for (unsigned seed = 1; seed <= 10; ++seed) {
+    double longest = 0;
+    for (unsigned seed = 1; seed <= 20; ++seed) {
         port();
         oc_stones(3, 400, 40, seed);
-        int stage = 0, passes = 0, was = -1;
+        int stage = 0, was = -1;
         double t = 0, since = 0;
-        const auto nose = [&](V3 way) { return std::acos(oc::clampd(oc::dot(oc::rot(oc::g.q, V3{1, 0, 0}), oc::unit(way)), -1, 1)) / oc::D2R; };
+        const double had = oc::g.prop;
         for (; t < 400 && !oc::g.crashed && !oc::g.stones.struck; t += OC_DT) {
             const int next = (int)head(OC_STONES_NEXT) - 1;
             if (next < 0) break;
-            const oc::Stone& k = oc::g.stones.s[next];
-            const double range = of(next, OC_STONE_RANGE) + oc::TAIL_X, closing = of(next, OC_STONE_CLOSING), push = oc::T_MAX / (oc::M_DRY + oc::g.prop);
+            const double range = of(next, OC_STONE_RANGE), closing = of(next, OC_STONE_CLOSING), push = oc::T_MAX / (oc::M_DRY + oc::g.prop), lags = 0.27 * push;
             if (next != was) { was = next; stage = 0; since = t; }
             oc::hands.throttle = 0;
-            const double want = std::fmin(45, std::fmax(4, (range - 30) / 17));   // it takes thirteen seconds to turn about, and two or three to stop
-            if (stage == 0) {   // the nose at it; or straight about, where the craft is on its way there as fast as it should be
-                if (closing > 0.8 * want) { stage = 2; oc_sas(OC_SAS_RETROGRADE); ++passes; }
+            if (stage == 0) {   // the nose where the hold has it; or straight about, where the craft is on its way in already, or stands beside the stone
+                if (head(OC_STONES_LACKS) < 0.2 * head(OC_STONES_COME) + 1 || (range < 110 && std::fabs(closing) < 3)) { stage = 2; oc_sas(OC_SAS_RETROGRADE); }
                 else if (oc::g.sas != OC_SAS_TARGET) oc_sas(OC_SAS_TARGET);
-                else if (t - since > 1 && norm(oc::g.w) < 0.02) { stage = 1; since = t; }   // it has stopped turning
+                else if (t - since > 1 && head(OC_STONES_NOSE_OFF) < 3) stage = 1;
             } else if (stage == 1) {
-                oc::hands.throttle = closing < want ? 1 : 0;
-                if (closing >= want || t - since > 5) { stage = 2; oc_sas(OC_SAS_RETROGRADE); ++passes; }
-            } else {   // tail first: braked when what is left is what it takes and a dozen metres
-                const bool turned = nose(oc::g.r - k.r) < 12, late = range < closing * closing / (2 * 0.92 * push) + 14 + 0.4 * closing;
-                if (stage == 2 && turned && late) stage = 3;
-                if (stage == 3) {   // and left on past the stop, until it is off: which is what blows it off
-                    const bool over = closing <= -34 || (closing <= 0 && k.miss > 170);
+                oc::hands.throttle = head(OC_STONES_LACKS) > lags;
+                if (!oc::hands.throttle) { stage = 2; oc_sas(OC_SAS_RETROGRADE); }
+            } else {   // tail first: braked when what is left is what it takes, and the bells thirty-four metres off it
+                const bool turned = head(OC_STONES_BELLS_OFF) < 12, late = range < closing * closing / (2 * 0.92 * push) + 34 + 17 + 0.27 * std::fmax(0, closing);
+                const bool beside = range < 110 && std::fabs(closing) < 3;   // at rest beside it: blown at from there
+                if (stage == 2 && turned && (late || beside)) stage = 3;
+                else if (stage == 2 && closing < 1 && !beside) was = -1;   // past it: again
+                if (stage == 3) {   // and left on past the stop, until it is off: or the craft too far from it for more
+                    const bool over = closing <= -20 + lags || (closing <= lags && k_miss(next) > 170);
                     oc::hands.throttle = !over;
                     if (over) was = -1;
                 }
-                if (stage == 2 && closing < 1) was = -1;
             }
             oc_step(1);
         }
-        std::printf("  seed %u: %d stops, %.0f s, %.1f t burnt; they pass by %.0f, %.0f and %.0f m\n", seed, passes, t, (14000 - oc::g.prop) / 1000, of(0, OC_STONE_MISS), of(1, OC_STONE_MISS), of(2, OC_STONE_MISS));
+        std::printf("  seed %u: %.0f s, %.1f t burnt; they pass by %.0f, %.0f and %.0f m\n", seed, t, (had - oc::g.prop) / 1000, of(0, OC_STONE_MISS), of(1, OC_STONE_MISS), of(2, OC_STONE_MISS));
         const bool all = !oc::g.crashed && head(OC_STONES_NEXT) == 0 && head(OC_STONES_STRUCK) == 0;
         done += all;
-        if (all) CHECK(passes <= 5, "seed %u: %d stops for three stones", seed, passes);
+        if (all) longest = std::fmax(longest, t);
     }
-    // so simple a hand, that never looks where the last stop has sent it, ends in a stone now and then
-    // and which of them is a matter of the last bits: natively six lots of the ten, as WebAssembly four (seeds 2, 3, 8, 9), for a stop a metre nearer or farther blows a
-    // stone twice as hard or half. So the bound is what both give; a job is given a lot that its own pilots do (web/test/game.test.mjs).
-    CHECK(done >= 4, "%d lots of ten", done);
+    std::printf("  %d lots of twenty, the longest in %.0f s\n", done, longest);
+    CHECK(done >= 20, "%d lots of twenty", done);
+    CHECK(longest < 300, "the longest took %.0f s", longest);
 }
 
 void noneAndNothingChanges() {
