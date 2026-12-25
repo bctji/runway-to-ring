@@ -76,6 +76,23 @@ test('flown, the effects come when the flight calls for them and go when it does
     out.elevon = [...o.craft.state.elevon];
     return out;
   });
+  // the share of the picture that is black to the bit: by day nothing is, but what some sum has made not a number
+  const black = (p) => p.evaluate(async () => {
+    const o = window.orbitSketch, pipe = o.pipeline, gl = o.renderer.getContext(), was = pipe.render;
+    let n = -1;
+    pipe.render = function render(draw) {
+      was.call(this, draw);
+      const W = o.renderer.domElement.width, H = o.renderer.domElement.height, px = new Uint8Array(4 * W * H);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, px);
+      n = 0;
+      for (let i = 0; i < px.length; i += 4) if (px[i] + px[i + 1] + px[i + 2] === 0) n++;
+      n /= W * H;
+    };
+    await window.frame_();
+    delete pipe.render;
+    return n;
+  });
   try {
     const { p, said } = await open(browser, 'q=medium');
     let s = await now(p);
@@ -117,6 +134,8 @@ test('flown, the effects come when the flight calls for them and go when it does
     });
     s = await now(b.p);
     assert.ok(s.mist && s.ribbons, `pulled hard: ${JSON.stringify(s)}`);
+    const dark = await black(b.p);
+    assert.ok(dark >= 0 && dark < 0.002, `${(100 * dark).toFixed(1)} % of the picture through the mist is black: something in it is not a number`);
     assert.deepEqual(b.said, []);
     await b.p.close();
     // coming home
@@ -128,6 +147,53 @@ test('flown, the effects come when the flight calls for them and go when it does
     s = await now(c.p);
     assert.ok(!s.sheath && s.tiles < 700, `below it: ${JSON.stringify(s)}`);
     assert.deepEqual(c.said, []);
+  } finally {
+    await browser.close();
+  }
+});
+
+test('a crash is more than a stop, on the ground and on the Ring\'s deck, from outside and from the seat, and a start again clears it', { skip: why, timeout: 900000 }, async () => {
+  const browser = await chromium.launch({ args: ARGS });
+  try {
+    const { p, said } = await open(browser, 'q=low&guard=off');   // nor the guard to save it
+    // struck: by hand, with these controls, from this start point
+    const strike = (scene, hands) => p.evaluate(async ([scene, hands]) => {
+      const o = window.orbitSketch, F = o.ctx.fx, H = { pitch: 0, roll: 0, yaw: 0, throttle: 0, tx: 0, ty: 0, tz: 0, gear: false, brake: 0, ...hands };
+      o.command(`scene-${scene}`); await window.frame_();
+      const clear = F.crash === null && o.craft.state.wreck === null;
+      o.core.auto(0);
+      o.core.sas(0);   // no hold to catch it
+      let last = 1e9;
+      for (let i = 0; i < 2500 && !(o.core.s.crashed > 0); i++) {
+        Object.assign(o.ctx.input.hands, H); o.core.controls(H);
+        const h = scene === 'hover' ? o.core.ringAir.height : o.core.s.alt;
+        o.core.step(h > 60 ? 10 : 1);
+        if (h < 60) await new Promise((d) => requestAnimationFrame(d));
+        last = h;
+      }
+      const crashed = o.core.s.crashed;
+      for (let i = 0; i < 25; i++) { o.core.step(5); await new Promise((d) => requestAnimationFrame(d)); }
+      const c = F.crash, at = [o.ctx.P[0], o.ctx.P[1]];
+      const out = { clear, crashed, last, seen: Boolean(c), pieces: c ? c.run.bodies.length : 0, blow: c ? c.run.blow : 0, floor: Boolean(c && c.floor), air: c ? c.air : -1, wreck: o.craft.state.wreck !== null, smoke: (scene === 'hover' ? F.parts.spray : F.parts.smoke).mesh.visible, jets: F.parts.plumes.mesh.visible };
+      o.state.view = o.ctx.VIEWS.indexOf('cockpit');   // the crew's seat goes with the cabin
+      for (let i = 0; i < 8; i++) { o.core.step(5); await new Promise((d) => requestAnimationFrame(d)); }
+      out.eye = Math.hypot(...o.ctx.cam.map((v, k) => v - o.ctx.P[k])) - Math.hypot(10.5, 1.45);
+      o.state.view = 0;
+      await window.frame_();
+      out.went = scene === 'hover' ? 0 : Math.hypot(o.ctx.P[0] - at[0], o.ctx.P[1] - at[1]);
+      return out;
+    }, [scene, hands]);
+    const ground = await strike('final', { pitch: -0.25 });
+    assert.ok(ground.clear && ground.crashed === 1 && ground.seen && ground.wreck, JSON.stringify(ground));
+    assert.ok(ground.pieces >= 6 && ground.floor && ground.air > 0.9 && ground.smoke && !ground.jets, JSON.stringify(ground));
+    assert.ok(ground.went < 0.05, `the wreck slides away over the ground: ${ground.went.toFixed(1)} m in a second`);
+    assert.ok(Number.isFinite(ground.eye) && Math.abs(ground.eye) > 0.5, 'the seat stays where the craft struck and not with the cabin');
+    const deck = await strike('hover', { gear: true });
+    assert.ok(deck.clear && deck.crashed === 1 && deck.seen && deck.pieces >= 2 && deck.floor && deck.air > 0.8, `dropped on the deck: ${JSON.stringify(deck)}`);
+    assert.ok(deck.blow > 14 && deck.blow < 19, `twenty metres' fall is ${deck.blow.toFixed(1)} m/s, not the 17 it comes down at`);
+    const after = await p.evaluate(async () => { const o = window.orbitSketch; o.command('reset'); await window.frame_(); return { crash: o.ctx.fx.crash === null, whole: o.craft.state.wreck === null, soot: o.craft.uniforms.uChar.value }; });
+    assert.deepEqual(after, { crash: true, whole: true, soot: 0 });
+    assert.deepEqual(said, []);
   } finally {
     await browser.close();
   }
