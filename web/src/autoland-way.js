@@ -141,3 +141,6 @@ export class Foretold {
     return { first, came: { in: d.tdT - first.t, sink: d.tdSink, off: d.tdOff }, n: this.n, used: al.propUsed, at, end: d.tdT, say: story(at) };
   }
 }
+
+// How often the way has been solved, beside the word SOLVED on the instrument: "276×", for a bare 276 there was a number of nobody knew what.
+export const solvedTimes = (n) => `${Math.round(n)}×`;
