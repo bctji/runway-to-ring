@@ -269,6 +269,7 @@ test('down the path by hand is an approach; about the deck is a hover, its words
   for (const [toGo, speed] of [[0, 0], [10, -7.8], [34, 0], [200, 8], [400, -40]]) assert.ok(aboutTheDeck(pilot, at(toGo, speed)), `${toGo} m off at ${speed} m/s is flying about`);
   assert.equal(autolandStatus(pilot, at(10, -7.8), { along: 7.8 }), null, 'the deck hold\'s line stands');
   assert.match(autolandStatus(pilot, at(600, 43.2, 50), { along: -43 }).line, /^HAND · ON THE APPROACH · pad 2 600 m$/);
+  assert.ok(aboutTheDeck(pilot, at(-80, 4, 95)), 'and so is a climb straight up over the pad, out of its air');
   assert.equal(phaseOf(pilot, at(34, 0)), AL_PH.hover);
   assert.ok(!aboutTheDeck({ ...pilot, auto: AUTO.autoland }, at(0, 0)), 'the autoland\'s own hover is the autoland\'s');
 });
@@ -433,7 +434,7 @@ test('the status line and the HUD follow the phases, and a person flying the pat
   assert.equal(autolandStatus(crew, { ...A, phase: AL_PH.descend, height: 7.5, sink: 0.92 }, D).line, 'AUTOLAND · DOWN · pad 2 · 4.5 m · 0.9 m/s');
   assert.match(autolandStatus(crew, { ...A, phase: AL_PH.waveoff, waved: AL_WO.speed }, D).line, /WAVE-OFF · too fast/);
   assert.match(autolandStatus(crew, { ...A, phase: AL_PH.waveoff, waved: AL_WO.pad }, D).line, /WAVE-OFF · called off$/);
-  const hand = { ...S, auto: AUTO.off, sas: SAS.deck }, flying = { ...A, phase: AL_PH.none, toGo: 1312, fdValid: 1 };
+  const hand = { ...S, auto: AUTO.off, sas: SAS.deck }, flying = { ...A, phase: AL_PH.none, toGo: 1312, speed: 57, height: 80, fdValid: 1 };
   assert.ok(byHand(hand, flying) && onApproach(hand, flying) && !onApproach(hand, { ...flying, fdValid: 0 }));
   assert.equal(autolandStatus(hand, flying, D).line, 'HAND · ON THE APPROACH · pad 2 1.31 km');
   assert.match(autolandStatus(hand, flying, D).hint, /Space: the autoland/);

@@ -23,6 +23,19 @@ The Core owns every number that moves. Unreal draws the Snapshot and turns the p
 Commands. Nothing in Unreal is read back into the Core. This is the canon's L1 and ADR 001, and the
 Booster Lander's rule, "precompute in, telemetry out, always" (R3).
 
+### As built (2026-12-23)
+
+`orbit/unreal` is this document made into a plugin, `RunwayToRing`, as far as that can be done without the engine. It
+departs from what follows in five places. Where they differ, this is what the code does.
+
+| here it says | the plugin | why |
+|---|---|---|
+| §0, §2.1: the core a static library built by CMake, in an External module | the core's files compiled in the plugin's own module, from `core/` where they stand, by a file of two includes each | nothing to build first, no library to match to a compiler and a run-time library, one step for the owner. What §2.1 fears is met: the module asks for precise floating point, with no precompiled header, which is the condition the page gives [U1], and a core compiled otherwise is an `#error` |
+| §1, §2.2: stepped on the game thread | on a thread of its own; `rtr.Thread 0` for the game's | a step is 8 µs on the average, but a crew's plan is made inside one: 22 ms on the deck, 51 ms on the way home (measured, `orbit/unreal/README.md`) |
+| §2.2: drawn between the last two steps by the debt left over | the same, and carried on past the last for up to five steps where the next is late | the thread, above |
+| §5: the field always at the engine's origin | what is near stands still: the field, then the craft, then the Ring's centre; `rtr.Still 0` for the field | at the Ring everything goes past the field at 7 km/s. That an engine's kept shadows and light would suffer is expected from Epic's pages [U7], not seen |
+| §5: Cesium's globe and its georeference | a sphere of the core's radius, made by code | the first day needs no data, and no plugin that does not come with the engine. §5's Earth is still the way to a real one |
+
 ## 1. In the engine's process, or beside it
 
 | | in-process (recommended for the slice) | a separate process (Booster Lander's way, R3) |

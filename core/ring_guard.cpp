@@ -693,19 +693,44 @@ void leaveIn(State& s, bool band, bool wing) {
     if (s.sas == OC_SAS_DECK) s.deck.armed = 0;
 }
 
-// Whether a crew can take the craft up as it goes: their laws begin from the attitude and the way they are handed.
+// The craft in order: stopped on its wheels, hovering, or coasting clear, and not turning. If a crew cannot fly even from there, it
+// cannot.
 bool orderly(const State& s) {
     const Frame f = frameAt(timeOf(s));
     const Over o = overOf(s.r, s.v, f);
-    if (s.deck.onDeck) return norm(o.u) < 0.5 && (s.nozzle > 85 * D2R || (!s.guard.flying && !dockWithin(s, 3)));   // stopped; and by a wall, or if it had to be stopped, with the drive swung down: a take-off brings that up as it swings, and rolls the craft ahead
-    if (!overBand(s, o)) return norm(s.w) < 0.1 && coasts(s, f) == OC_DOCK_HIT_NONE;
+    if (s.deck.onDeck) return norm(o.u) < 0.5 && s.nozzle > 85 * D2R;   // and the drive swung down: a take-off brings it up as it swings, and rolls the craft ahead
+    if (!overBand(s, o)) return norm(s.w) < 0.1 && (coasts(s, f) == OC_DOCK_HIT_NONE || (norm(s.v - f.vc) < 0.5 && dockRests(s) > 0.5));
     return norm(s.w - irot(s.q, f.y * o.psid)) < 0.15 && std::fabs(o.hd) < 4 && std::hypot(o.us, o.u.y) < 20 && dot(rot(s.q, {0, 0, 1}), fromRing(f, o.out)) > 0.94 && s.nozzle > 60 * D2R && o.h - under(s, o) > 6;
+}
+
+// Whether the crew that is called can fly from here: the core flies it on, on a copy, by its own laws and with its own contacts, for
+// CREW_STEPS; what it does there is what it will do. (Judged by how the craft lay, a crew called just off the port was held for ever,
+// the hub being so near, and an autoland given back on its way in was held until it fell out.) The autoland looks for itself, all the
+// way to the pad, when it is called with the craft in order; called otherwise it leaves the looking to here (autolandEngage), and
+// that is as far as it goes: a landing, or it cannot.
+const int CREW_STEPS = 1000, WAY_STEPS = 15000;   // 20 s; and at most as long as the autoland looks
+const int CREW_AGAIN = 25;     // steps: while it waits it is asked twice a second; the autoland, whose look is long, only with the craft in order
+const int CREW_WAITS = 500;    // steps, in order all the while: after that it is the pilot's again
+bool crewClears(State s) {
+    const bool lands = s.autoMode == OC_AUTO_AUTOLAND && !s.autoland.out;
+    if (lands && orderly(s)) return true;
+    const int crew = s.autoMode;
+    s.guard.on = 0;
+    s.fd.on = 0;
+    for (int i = 0; i < (lands ? WAY_STEPS : CREW_STEPS); ++i) {
+        stepOnce(s);
+        if (s.crashed) return false;
+        if (s.dock.held) return true;
+        if (s.autoMode != crew) return !lands || (s.deck.phase == OC_DECK_PH_LANDED && s.deck.verdict == OC_DECK_V_LANDED);   // there; or let go, and the guard has it again
+    }
+    return !lands;
 }
 
 // A crew that has waited begins from where the craft is now, as if it were called here (oc_auto); refused, the craft is the pilot's.
 void crewBegins(State& s, const Local& L) {
     takesUpAfresh(s, L);
     switch (s.autoMode) {
+        case OC_AUTO_RETURN: returnEngage(s); break;
         case OC_AUTO_DOCK: dockEngage(s); break;
         case OC_AUTO_DECK: deckEngage(s); break;
         case OC_AUTO_TAKEOFF: deckTakeoff(s); break;
@@ -778,18 +803,34 @@ bool ringGuardHas(const State& s) {
     return d < NEAR_M || d < NEAR_M + std::fmin((followed(s, norm(u)) > COAST_S ? FAR_S : COMING_S) * std::fmax(0.0, -dot(p, u) / d), 300000.0);
 }
 
-// Whether a crew called now by the pilot would wait for the craft until the guard has brought it to order (ringGuardPilot).
+// Whether the craft is out of order, so that a crew called now by the pilot is flown ahead by the guard, and waits for it if it cannot fly
+// from here (ringGuardPilot).
 bool ringGuardHolds(const State& s) { return s.guard.on && s.guard.minds == 1 && !s.crashed && !s.dock.held && ringGuardHas(s) && !orderly(s); }
 
 void ringGuardPilot(State& s, const Local& L, double* throttle) {
     GuardState& k = s.guard;
     RingGuardState& r = s.ringGuard;
-    const bool called = s.autoMode != OC_AUTO_OFF, ends = s.crashed || s.dock.held;
-    if (!called) k.minds = 1;
-    // A crew called with the craft out of order, by whoever was throwing it about, waits until it is brought to order. (Eleven of 130
-    // flights by hands that called crews at random ended in a wreck, each under a crew that had been handed a craft that tumbled or fell.)
-    const bool waits = called && !ends && k.minds == 1 && !orderly(s);
-    if (called && !waits && k.flying && !ends) { handBack(s, L); crewBegins(s, L); }   // and from there the flight is the crew's own (INVARIANTS.md, GK8)
+    const bool ends = s.crashed || s.dock.held;
+    // A crew a person has called has the craft at once if it can fly from here; if not it waits until the craft is where it can, and
+    // begins from there. (Eleven of 130 flights by hands that called crews at random ended in a wreck, each under a crew that had been
+    // handed a craft that tumbled or fell.)
+    if (s.autoMode == OC_AUTO_OFF) k.minds = 1;
+    bool waits = s.autoMode != OC_AUTO_OFF && !ends && k.minds == 1;
+    if (waits && !k.flying) waits = !crewClears(s);
+    else if (waits && (s.n - k.since) % CREW_AGAIN == CREW_AGAIN - 1) {
+        const bool order = orderly(s), asks = order || s.autoMode != OC_AUTO_AUTOLAND;
+        State then = s;
+        if (asks) { handBack(then, L); crewBegins(then, L); }
+        if (asks && then.autoMode != OC_AUTO_OFF && crewClears(then)) { s = then; waits = false; }
+        else if (order && (then.autoMode == OC_AUTO_OFF || s.n - k.since > CREW_WAITS)) {   // refused from there, or not to be flown even so
+            const Over o = overOf(s.r, s.v, frameAt(timeOf(s)));
+            s = then;
+            s.autoMode = OC_AUTO_OFF;
+            leaveIn(s, overBand(s, o), false);
+            waits = false;
+        }
+    }
+    const bool called = s.autoMode != OC_AUTO_OFF;
     k.silent = ends ? OC_GUARD_NO_WRECK : called && !waits ? OC_GUARD_NO_CREW : OC_GUARD_NO_NONE;
     if (k.silent) {
         if (k.flying) handBack(s, L);
@@ -815,7 +856,7 @@ void ringGuardPilot(State& s, const Local& L, double* throttle) {
     integrate(then);
     ++then.n;
     Way w = held(s);
-    Look l;
+    Look l{false, false, 1e9, WIDE, OC_DOCK_HIT_NONE, 0};
     const Frame f = frameAt(timeOf(then));
     const Over o = overOf(then.r, then.v, f);
     if (!waits && findWay(then, true, bareOf(was), false, TRIES, &r.looked, &w, &l) && !dry(then, o)) {

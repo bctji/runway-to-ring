@@ -42,6 +42,10 @@ export const CHOICES = ['auto', ...TIERS];
 //   earth.homes          how far round a low eye the houses and trees stand up, m (0: painted only; earth-standing.js)
 //   earth.resolution     the share of the picture's size, each way, at which the air and the ground are
 //                        worked out, the rest brought up to full size by the composite (earth.js)
+//   field.grass, step, blades   the tufts a side of the square of grass that stands up before a low eye on the airfield (0: painted
+//                        only), m from one to the next, blades in each (airfield-view.js); a smaller step costs no less a tuft, and is finer
+//   field.mist           the rings the morning's ground mist is hung on; none at low, where six of them were a fifth of a frame on the runway
+//   field.damp           the sky in the damp concrete (0: dry)
 //   ring.around          segments round the Ring
 //   ring.texture         the Ring's painted textures' longer side, texels
 //   ring.normalMaps      relief on the hull, the walls and the hub
@@ -62,6 +66,7 @@ export const SETTINGS = {
     msaa: 0, edges: 0, hdr: false, bloom: 0, bloomDivide: 4,
     shadowMap: 0, envMap: 0, envEvery: 0, anisotropy: 2, stars: 2500,
     earth: { mask: 2048, cities: 2048, map: 1024, weather: 512, grain: 32, country: 768, skyWidth: 48, skyRows: 80, viewSteps: 16, bands: 3, cloudShadows: 0, glitter: false, cumulusSteps: 0, cumulusShare: 0.33, lights: 0.2, homes: 0, resolution: 0.5 },
+    field: { grass: 0, step: 0.5, blades: 0, mist: 0, damp: 0 },
     ring: { around: 192, texture: 512, normalMaps: false, struts: false, bay: 280, rimBay: 240, ribs: 120, lights: 180, lightRings: 2, city: 1 },
     craft: { detail: 0, plumeSteps: 5 },
   },
@@ -71,6 +76,7 @@ export const SETTINGS = {
     msaa: 4, edges: 1, hdr: true, bloom: 0.4, bloomDivide: 2,
     shadowMap: 1024, envMap: 64, envEvery: 45, anisotropy: 8, stars: 5000,
     earth: { mask: 4096, cities: 4096, map: 2048, weather: 1024, grain: 64, country: 1024, skyWidth: 64, skyRows: 128, viewSteps: 24, bands: 5, cloudShadows: 1, glitter: true, cumulusSteps: 40, cumulusShare: 0.5, lights: 0.6, homes: 1900, resolution: 1 },
+    field: { grass: 140, step: 0.42, blades: 5, mist: 15, damp: 1 },
     ring: { around: 384, texture: 1024, normalMaps: true, struts: true, bay: 140, rimBay: 120, ribs: 240, lights: 360, lightRings: 4, city: 2 },
     craft: { detail: 1, plumeSteps: 14 },
   },
@@ -80,6 +86,7 @@ export const SETTINGS = {
     msaa: 4, edges: 1, hdr: true, bloom: 0.5, bloomDivide: 1,
     shadowMap: 2048, envMap: 128, envEvery: 15, anisotropy: 16, stars: 9000,
     earth: { mask: 8192, cities: 4096, map: 2048, weather: 1024, grain: 64, country: 1536, skyWidth: 96, skyRows: 192, viewSteps: 32, bands: 6, cloudShadows: 1, glitter: true, cumulusSteps: 64, cumulusShare: 0.6, lights: 1, homes: 2600, resolution: 1 },
+    field: { grass: 270, step: 0.28, blades: 6, mist: 24, damp: 1 },
     ring: { around: 512, texture: 2048, normalMaps: true, struts: true, bay: 70, rimBay: 60, ribs: 240, lights: 720, lightRings: 5, city: 2 },
     craft: { detail: 2, plumeSteps: 26 },
   },
@@ -93,12 +100,13 @@ SETTINGS.ultra = {
   pixels: 8.9e6,   // every pixel of a 4K screen
   msaa: 8, shadowMap: 4096, envMap: 256, envEvery: 6, stars: 14000,
   earth: { ...SETTINGS.high.earth, country: 2048, skyWidth: 128, skyRows: 256, viewSteps: 48, bands: 7, cumulusSteps: 160, cumulusShare: 0.75, homes: 3800 },
+  field: { ...SETTINGS.high.field, grass: 380, step: 0.24, blades: 7, mist: 36 },
   ring: { ...SETTINGS.high.ring },
   craft: { ...SETTINGS.high.craft, plumeSteps: 40 },
 };
 
 // Settings where a smaller number is the dearer one.
-export const INVERSE = ['bloomDivide', 'envEvery', 'ring.bay', 'ring.rimBay'];
+export const INVERSE = ['bloomDivide', 'envEvery', 'field.step', 'ring.bay', 'ring.rimBay'];
 
 const SOFTWARE = /swiftshader|llvmpipe|softpipe|software|basic render|lavapipe/i;
 const PHONE_GPU = /adreno|mali|powervr|xclipse|immortalis|videocore|vivante|tegra|maleoon/i;

@@ -20,8 +20,8 @@
 // TEST: the_walk_from_outside
 // TEST: walls_are_solid_where_drawn
 // TEST: the_ring_guard_minds_the_tank
-// DEFECT: no_push_past_the_pitots
-// DEFECT: edge_on_there_is_one_force
+// TEST: no_push_past_the_pitots
+// TEST: edge_on_there_is_one_force
 
 #include "../core/boom_ray.h"
 #include "../core/internal.h"
@@ -183,24 +183,23 @@ void the_wheel_from_outside() {
     CHECK(fell < 1e-3 && worst < 1e-9, "fell %.2e m apart, readouts %.2e", fell, worst);
 }
 
-// What the spin holds of the layer, and what the field must. Air of one temperature turning with the Ring thins toward the axis as
-// exp(-w^2 (R^2 - r^2) / 2 R T): from the floor to the axis by a quarter, and in 30 m by a third of a per cent. So of the floor's
-// 101,325 Pa the spin's pull on the air under 30 m makes 359, and the field, at the foot of its skin, presses down with the rest.
+// What the spin holds of the open Ring's air, and what the field must. That air is still in the turning frame, so it presses on the
+// floor with whatever holds it down: its own weight there, which is the spin's pull on all of it, and the field's push. The weight,
+// summed here from the density the core gives, is under a hundredth of the floor's 101,325 Pa. Held by the spin alone, air of one
+// temperature would thin toward the axis as exp(-w^2 (R^2 - r^2) / 2 R T): in 30 m by a third of a per cent, where this thins by a
+// third, and all the way to the hub by a quarter.
 void what_the_spin_holds() {
-    double worst = 0, a[OC_AIR_FIELDS];
-    const double RT = 287.05287 * 288.15;
-    for (double h = 0; h <= 30; h += 0.5) {
-        oc_ring_air(h, 0, a);
-        const double r = RF - h;
-        worst = std::max(worst, std::fabs(a[OC_AIR_PRESSURE] / (101325 * std::exp(-W * W * (RF * RF - r * r) / 2 / RT)) - 1));
-    }
+    double weight = 0, a[OC_AIR_FIELDS];
+    const double RT = 287.05287 * 288.15, dh = 0.005;
+    const auto spun = [&](double h) { return std::exp(-W * W * (RF * RF - (RF - h) * (RF - h)) / 2 / RT); };
+    for (double h = dh / 2; h < 400; h += dh) { oc_ring_air(h, 0, a); weight += a[OC_AIR_RHO] * W * W * (RF - h) * dh; }
+    oc_ring_air(0, 0, a);
+    const double floor = a[OC_AIR_PRESSURE], alone = spun(RF);
     oc_ring_air(30, 0, a);
-    const double field = a[OC_AIR_PRESSURE], alone = std::exp(-W * W * RF * RF / 2 / RT);
-    oc_ring_air(50, 0, a);
-    std::printf("  to 30 m the spin's own air, to %.1e; the field carries %.0f Pa of the floor's 101,325; without it the air would fill the wheel, %.0f %% as thick at the hub\n", worst, field, 100 * alone);
-    CHECK(worst < 1e-7, "the plateau is not the spin's own: %.1e", worst);
-    CHECK(std::fabs(field - 100966) < 1 && std::fabs(alone - 0.7434) < 1e-3, "%.1f Pa, %.4f", field, alone);
-    CHECK(a[OC_AIR_PRESSURE] == 0, "%.3f Pa at 50 m", a[OC_AIR_PRESSURE]);
+    std::printf("  of the floor's %.0f Pa the air's own weight is %.0f and the field's push %.0f; 30 m up it is %.3f of the floor's, where the spin alone would leave %.4f; without the field it would fill the wheel, %.0f %% as thick at the hub\n",
+                floor, weight, floor - weight, a[OC_AIR_SIGMA], spun(30), 100 * alone);
+    CHECK(floor == 101325 && std::fabs(weight - 824) < 1, "%.1f Pa on the floor, %.2f of it weight", floor, weight);
+    CHECK(std::fabs(a[OC_AIR_SIGMA] - 0.670) < 1e-3 && std::fabs(spun(30) - 0.9965) < 1e-4 && std::fabs(alone - 0.7434) < 1e-3, "%.4f, %.5f, %.4f", a[OC_AIR_SIGMA], spun(30), alone);
 }
 
 // Ten seconds of gliding in the layer, 110 m/s against the spin, the drive off: in the frame that turns, the energy u^2/2 - w^2 r^2/2
@@ -587,11 +586,11 @@ void the_ring_guard_minds_the_tank() {
     }
 }
 
-// ---- what the core gets wrong today -----------------------------------------------------------------------------------------
+// ---- what the core got wrong, and has right ----------------------------------------------------------------------------------
 
 // The most a stream can push square to a plate: the stagnation pressure behind a normal shock on all of its face (Rayleigh's pitot formula;
-// Ames, NACA Report 1135, equation 100) and vacuum at its back. Measured plates come to four fifths of that. The core keeps a slender
-// wing's low-speed vortex lift, 3 sin^2 of the attack, whole up to Mach 1.5 and fades it to Newton's by Mach 5.
+// Ames, NACA Report 1135, equation 100) and vacuum at its back. Measured plates come to four fifths of that. The core kept a slender
+// wing's low-speed vortex lift, 3 sin^2 of the attack, whole up to Mach 1.5 at any attack: 3.4 at Mach 1.5 and 75 degrees.
 void no_push_past_the_pitots() {
     for (const double M : {1.5, 2.0, 3.0, 4.0}) {
         const double g = 1.4, q = g * M * M / 2, pitot = std::pow((g + 1) * (g + 1) * M * M / (4 * g * M * M - 2 * (g - 1)), g / (g - 1)) * (1 - g + 2 * g * M * M) / (g + 1);
@@ -607,7 +606,7 @@ void no_push_past_the_pitots() {
 }
 
 // Flying sideways past the speed of sound, a hair's turn of the wind from the belly's side to the nose's cannot change the push on the
-// craft: the air does not know the angle of attack, which has no meaning edge-on.
+// craft: the air does not know the angle of attack, which has no meaning edge-on. (It jumped by 2 to 3 of a coefficient.)
 void edge_on_there_is_one_force() {
     for (const double M : {0.8, 1.5, 3.0, 8.0}) {
         const double b = 89.95 * PI / 180;
@@ -634,8 +633,8 @@ const Test tests[] = {
     {"the_walk_from_outside", the_walk_from_outside, false},
     {"walls_are_solid_where_drawn", walls_are_solid_where_drawn, false},
     {"the_ring_guard_minds_the_tank", the_ring_guard_minds_the_tank, false},
-    {"no_push_past_the_pitots", no_push_past_the_pitots, true},
-    {"edge_on_there_is_one_force", edge_on_there_is_one_force, true},
+    {"no_push_past_the_pitots", no_push_past_the_pitots, false},
+    {"edge_on_there_is_one_force", edge_on_there_is_one_force, false},
 };
 
 }   // namespace

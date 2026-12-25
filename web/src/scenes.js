@@ -8,12 +8,14 @@ import { CHALLENGES, medal } from './challenges.js';
 import { CARDS, SCENE, cardOf, handsFor, reachesOrbit, sceneAsked, sceneNames } from './scenes-cards.js';
 import { drawArt } from './scenes-art.js';
 import { ret } from './return-view.js';
+import { sky } from './sky.js';
 import { tour } from './tour.js';
 
 export { SCENE } from './scenes-cards.js';
 
 const nameOf = (scene) => Object.keys(SCENE).find((k) => SCENE[k] === scene);
-const keyOf = (i) => String((i + 1) % 10);   // the cards' keys, in their order: 1 to 9, then 0
+const KEYS = '1234567890-=';
+const keyOf = (i) => KEYS[i];   // the cards' keys, in their order: the keyboard's top row
 
 const CSS = `
   #scenes { position: fixed; inset: 0; z-index: 7; display: none; pointer-events: auto; align-items: center; justify-content: center;
@@ -31,7 +33,7 @@ const CSS = `
   #scenes header p { margin: 0; flex: 1; color: var(--dim); font-size: 12.5px; }
   #scenes .close { flex: none; font: 600 11px/1 var(--sans); letter-spacing: 0.06em; color: var(--ink); background: var(--glass); border: 1px solid var(--line);
     border-radius: 5px; padding: 9px 12px; cursor: pointer; }
-  #scenes .cards { display: grid; gap: 10px; grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  #scenes .cards { display: grid; gap: 10px; grid-template-columns: repeat(6, minmax(0, 1fr)); }
   #scenes .card { display: flex; flex-direction: column; text-align: left; padding: 0; overflow: hidden; color: var(--ink); background: rgba(9, 13, 20, 0.94);
     border: 1px solid var(--line); border-radius: 7px; cursor: pointer; font: 12px/1.38 var(--sans); }
   #scenes .card:hover { border-color: rgba(124, 199, 255, 0.75); background: rgba(16, 23, 34, 0.96); }
@@ -100,12 +102,14 @@ export const scenes = {
       try { ctx.command('reset'); } finally { this.placing = false; }
     }
     const there = core.m._oc_scene(scene) === 1;
+    sky.begin(ctx, there ? nameOf(scene) : 'runway');   // each at the hour chosen for its light (hours.js)
     core.read();
     this.current = there ? scene : SCENE.runway;
     if (!there) { ctx.say(`${card ? card.name : 'That start point'}: not built yet`); return false; }
     Object.assign(ctx.input.hands, handsFor(core.s, core.deck, ctx.SAS));
     Object.assign(ctx.state, { warp: 1, debt: 0, skipping: false, heading: null, flier: undefined, cut: true, view: Math.max(0, ctx.VIEWS.indexOf(card.view)) });
     Object.assign(ctx.input.look, card.look);
+    if (ctx.opening) ctx.opening.rest = { ...card.look };   // as it starts is nobody's doing: a crew called from here has its own shots
     // CREW, from a pilot on the way home, is the crew flying home (return-view.js, homewardNext)
     Object.assign(ret, { homeward: !!card.homeward, homePhase: 0, lastT: core.s.t, skipping: false, announce: false });
     document.getElementById('help')?.classList.remove('shown');
@@ -214,7 +218,7 @@ export const scenes = {
     for (const t of this.tabs) t.button.setAttribute('aria-selected', String(t.page === page));
     for (const [name, box] of Object.entries(this.pages)) box.hidden = name !== page;
     this.words.textContent = page === 'places'
-      ? (this.touch ? 'Tap one and the flight begins again there. RESTART comes back to it.' : 'Press its number, or click. The flight begins again there; Backspace comes back to it.')
+      ? (this.touch ? 'Tap one and the flight begins again there. RESTART comes back to it.' : 'Press its key, or click. The flight begins again there; Backspace comes back to it.')
       : (this.touch ? 'Flown by hand, against a mark: gold from 900. RESTART is another go.' : 'Flown by hand, against a mark: gold from 900, and the best of each is kept. Backspace is another go.');
     for (const { best, task } of this.tasks) {
       const n = this.bests[task.id];
@@ -230,7 +234,7 @@ export const scenes = {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     const cards = this.shown(), at = cards.findIndex((c) => c.button === document.activeElement), across = this.across();
     const move = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -across, ArrowDown: across }[e.key];
-    const pick = /^[0-9]$/.test(e.key) ? (Number(e.key) + 9) % 10 : -1;
+    const pick = e.key.length === 1 ? KEYS.indexOf(e.key) : -1;
     e.stopImmediatePropagation();
     if (e.key === 'Escape' || e.key === '\\') { e.preventDefault(); if (!e.repeat) ctx.input.commands.push('scenes'); }
     else if (e.key.toLowerCase() === 'c' && !e.repeat) this.turn(this.page === 'places' ? 'challenges' : 'places');

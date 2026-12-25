@@ -14,6 +14,7 @@ import { DECK_OUT, DECK_V } from '../src/deck-hud.js';
 import { DOCK_OUT } from '../src/dock-hud.js';
 import { deckNoon } from '../src/autoland-math.js';
 import { inSight, scale, add } from '../src/frames.js';
+import { hourOf } from '../src/hours.js';
 import { RING_AIR_OUT, WORLD } from '../src/ring-air.js';
 import { LANDING, ORDER, RET_PH, TURN, snapshot, tourStep } from '../src/tour-plan.js';
 
@@ -32,10 +33,11 @@ async function fly(first, limit) {
   for (const [key, names] of [['dock', DOCK_OUT], ['deck', DECK_OUT], ['ret', RET_OUT], ['autoland', AUTOLAND_OUT]]) core.addBlock(key, `_oc_${key === 'ret' ? 'return' : key}_out`, `_oc_${key === 'ret' ? 'return' : key}_out_len`, names);
   const seen = { stages: [first], titles: [], views: new Set(), commands: [], touch: null };
   let stage = first, memory = {}, wall = 0, walking = false, warp = 1, skip = null, debt = 0;
+  const hour = (name) => { core.m._oc_sky_set_epoch(hourOf(name)); core.m._oc_step(0); };   // as the page has it (sky.js, begin): the Sun is the start point's own
   const give = (c) => {
     seen.commands.push(c);
     const s = core.s;
-    if (c === 'reset') core.reset();
+    if (c === 'reset') { hour('runway'); core.reset(); }
     else if (c === 'world-open') { assert.equal(core.m._oc_world(WORLD.open), WORLD.open, 'the Ring opens, the craft far from it'); core.read(); }
     else if (c === 'dock') { if (core.dock.docked > 0.5) { core.m._oc_undock(); core.read(); } else core.auto(AUTO.dock); }
     else if (c === 'approach') core.auto(AUTO.approach);
@@ -44,7 +46,7 @@ async function fly(first, limit) {
     else if (c === 'takeoff') core.auto(AUTO.takeoff);
     else if (c === 'crew') core.auto(AUTO.crew);
     else if (c === 'orbit') { core.auto(AUTO.crew); skip = 'orbit'; }
-    else if (c === 'scene-port') { if (typeof core.m._oc_scene === 'function') core.m._oc_scene(5); core.read(); }
+    else if (c === 'scene-port') { if (typeof core.m._oc_scene === 'function') core.m._oc_scene(5); hour('port'); core.read(); }
     else if (c === 'return') { if (Math.round(s.auto) === AUTO.return) skip = 'burn'; else core.auto(AUTO.return); }
     else assert.fail(`the tour gave ${c}, which this test does not know`);
   };
@@ -83,7 +85,7 @@ test('the whole tour flies: runway, orbit, the hub, the floor, down into the ope
   assert.ok(Math.abs(r.core.ret.stopOff) < 23, 'on the runway');
   assert.equal(Math.round(r.touch.tdVerdict), DECK_V.landed, 'and landed on a pad on the way');
   // the page's title gives its length in words: put right there when it changes
-  const minutes = ['twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen'][Math.round(r.wall / 60) - 12];
+  const minutes = ['nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen'][Math.round(r.wall / 60) - 9];
   assert.ok(readFileSync(join(here, '..', 'index.html'), 'utf8').includes(`home again in ${minutes} minutes`), `it takes ${(r.wall / 60).toFixed(1)} minutes, and the title says otherwise`);
   const autoland = Math.round(r.core.autoland.refused) !== AL_NO.built;
   if (autoland) {
