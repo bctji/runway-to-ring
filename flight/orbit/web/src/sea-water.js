@@ -10,6 +10,7 @@ import { PRINT_GLSL, SKY_VIEW_GLSL } from './earth-sky.js';
 import { RE } from './frames.js';
 import { FoamMap } from './sea-foam.js';
 import { CARRIED, GREAT, GREAT_LONG, GULF, REACH, SEA_WAVES, STEEPNESS, TO_SHORE } from './sea-level.js';
+import { SHORE_CALM_GLSL } from './shore-level.js';
 import { SmallWaves } from './sea-small.js';
 import { FINEST } from './sea-spectrum.js';
 
@@ -80,11 +81,13 @@ export const WAVES_GLSL = /* glsl */ `
   #define WAVES ${SEA_WAVES}
   uniform vec4 uWave[WAVES];     // the way each goes, rad/m east and north; m tall; its phase under the eye now
   uniform vec2 uSeaEye;          // the eye on the Gulf's level, m
+  ${SHORE_CALM_GLSL}
   float seaShare(vec2 g) {
     vec2 at = uSeaEye + g;
     float to = dot(at, vec2(${f(TO_SHORE[0].toFixed(9))}, ${f(TO_SHORE[1].toFixed(9))}));
     return (1.0 - smoothstep(${f(REACH.full)}, ${f(REACH.gone)}, length(at))) * (1.0 - smoothstep(${f(REACH.shoal)}, ${f(REACH.shore)}, to))
-      * smoothstep(${f(REACH.west)}, ${f(REACH.westFull)}, at.x) * (1.0 - smoothstep(${f(REACH.northFull)}, ${f(REACH.north)}, at.y));
+      * smoothstep(${f(REACH.west)}, ${f(REACH.westFull)}, at.x) * (1.0 - smoothstep(${f(REACH.northFull)}, ${f(REACH.north)}, at.y))
+      * shoreCalm(vec2(to, at.x * ${f(TO_SHORE[1].toFixed(9))} - at.y * ${f(TO_SHORE[0].toFixed(9))}));   // the island takes what comes to it (shore-level.js)
   }
   ${GREAT_GLSL}
   // The height at g, m, where the mesh's corners stand so far apart: a wave they cannot carry is left to the colour.
