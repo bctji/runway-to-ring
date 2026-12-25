@@ -73,6 +73,9 @@ const double LAT = 32.91569901, LON = -97.02600098, HDG = 180.3;   // KDFW 17C, 
 
 double hover(int i) { return oc_hover_out()[i]; }
 
+// Never two draws among one call's arguments, nor either side of one operator: their order there is the compiler's own, and the
+// native build and WebAssembly flew different tries. Where there were, they are drawn one at a time (a9 before a1: last argument
+// first, as the native build drew them, so that its tries are the ones it always flew).
 // SplitMix64, so that every build throws the same hands about.
 struct Dice {
     std::uint64_t s;
@@ -167,7 +170,7 @@ void toAStandFromFlight() {
     for (int i = 0; i < 36; ++i) {
         Dice d(4100 + i);
         const double speed = 15 * std::pow(20, (i % 12) / 11.0);   // 15 to 300 m/s, each three times
-        put(d(-9000, 9000), d(5000, 12000), 60 * std::pow(60, d(0, 1)), speed, d(0, 2 * PI), i % 3 == 0 ? 1500 : d(1500, 30000));
+        { const auto a6 = i % 3 == 0 ? 1500 : d(1500, 30000); const auto a5 = d(0, 2 * PI); const auto a3 = 60 * std::pow(60, d(0, 1)); const auto a2 = d(5000, 12000); const auto a1 = d(-9000, 9000); put(a1, a2, a3, speed, a5, a6); }
         oc_wind(i, i % 3);
         fly(0.2);
         CHECK(oc_hover(1) == 1, "refused at %.0f m/s: %.0f", speed, hover(OC_HOVER_WHY));
@@ -189,7 +192,7 @@ void fromAnyAttitude() {
     Tally f;
     for (int i = 0; f.flights < 40; ++i) {
         Dice d(4200 + i);
-        put(d(-9000, 9000), d(5000, 12000), 150 * std::pow(20, d(0, 1)), d(30, 280), d(0, 2 * PI), d(1500, 30000));
+        { const auto a6 = d(1500, 30000); const auto a5 = d(0, 2 * PI); const auto a4 = d(30, 280); const auto a3 = 150 * std::pow(20, d(0, 1)); const auto a2 = d(5000, 12000); const auto a1 = d(-9000, 9000); put(a1, a2, a3, a4, a5, a6); }
         const Keys k{d(0, 1) < 0.5 ? 1.0 : -1.0, d(0, 1) < 0.7 ? (d(0, 1) < 0.5 ? 1.0 : -1.0) : 0, d(0, 1) < 0.3 ? 1.0 : 0, d(0, 1)};
         fly(d(0.5, 5), k);
         if (g.crashed || g.guard.flying) continue;
@@ -277,7 +280,8 @@ void whereItSaysItWillStand() {
     double worst = 0;
     for (int i = 0; i < 12; ++i) {
         Dice d(4300 + i);
-        if (!held(80, d(2000, 30000), d(0, 2 * PI))) { CHECK(false, "no hold"); return; }
+        const double course = d(0, 2 * PI), tank = d(2000, 30000);
+        if (!held(80, tank, course)) { CHECK(false, "no hold"); return; }
         const double a = d(0, 2 * PI);
         fly(d(0.5, 9), {std::sin(a) > 0 ? 1.0 : -1.0, std::cos(a), 0, 0.5});
         step({});
@@ -476,7 +480,7 @@ void anyKeysAmongTowers() {
     double least = 1e9;
     for (int i = 0; flights < 16; ++i) {
         Dice d(4400 + i);
-        put(21143 + d(-450, 450), -14922 + d(-450, 450), d(50, 220), d(0, 35), d(0, 2 * PI), d(8000, 30000));
+        { const auto a6 = d(8000, 30000); const auto a5 = d(0, 2 * PI); const auto a4 = d(0, 35); const auto a3 = d(50, 220); const auto a2 = -14922 + d(-450, 450); const auto a1 = 21143 + d(-450, 450); put(a1, a2, a3, a4, a5, a6); }
         if (offTheTowers() < 25 || oc::guardLook(g) < 20) continue;
         ++flights;
         oc_wind(i, i % 3);
@@ -495,7 +499,7 @@ void anyKeysInTheMountains() {
         Dice d(4500 + i);
         oc_reset(LAT, LON, HDG);
         if (!oc_scene(OC_SCENE_RANGE)) { CHECK(false, "there are no mountains"); return; }
-        put(d(-12000, 12000), d(0, 22000), d(40, 300), d(0, 40), d(0, 2 * PI), d(8000, 28000), false);
+        { const auto a6 = d(8000, 28000); const auto a5 = d(0, 2 * PI); const auto a4 = d(0, 40); const auto a3 = d(40, 300); const auto a2 = d(0, 22000); const auto a1 = d(-12000, 12000); put(a1, a2, a3, a4, a5, a6, false); }
         if (oc::guardLook(g) < 25) continue;
         ++flights;
         oc_wind(i, i % 3);
@@ -581,7 +585,7 @@ void ontoThePlatform() {
     double least = 1e9;
     for (int i = 0; i < 12; ++i) {
         Dice d(5000 + i);
-        overTheDeck(d(-60, 60), d(-60, 60), d(80, 130), d(9000, 30000), d(0, 2 * PI));
+        { const auto a5 = d(0, 2 * PI); const auto a4 = d(9000, 30000); const auto a3 = d(80, 130); const auto a2 = d(-60, 60); const auto a1 = d(-60, 60); overTheDeck(a1, a2, a3, a4, a5); }
         if (offTheTowers() < 15) continue;
         oc_wind(i, i % 3);
         oc_hover(1);
@@ -750,7 +754,7 @@ void looksNoMoreThanItMust() {
     long long steps = 0, flown = 0;
     for (int i = 0; i < 6; ++i) {
         Dice d(4900 + i);
-        put(21143 + d(-300, 300), -14922 + d(-300, 300), d(60, 160), 20, d(0, 2 * PI), 15000);
+        { const auto a5 = d(0, 2 * PI); const auto a3 = d(60, 160); const auto a2 = -14922 + d(-300, 300); const auto a1 = 21143 + d(-300, 300); put(a1, a2, a3, 20, a5, 15000); }
         if (offTheTowers() < 25) continue;
         oc_hover(1);
         fly(20);
