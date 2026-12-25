@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { MOODS, moodOf } from '../src/score.js';
 import { SCENE } from '../src/scenes-cards.js';
-import { SEA_OUT, REACH, alongShore, crestAhead } from '../src/sea-level.js';
+import { GULF, SEA_OUT, alongShore, crestAhead } from '../src/sea-level.js';
 import { RIG_OUT } from '../src/rig-shape.js';
 import { mix, newInputs, newMix } from '../src/sound-mix.js';
 import { SINKS, newSea, seaHeard } from '../src/sound-sea.js';
@@ -66,9 +66,9 @@ test('it is less the further to its side, and beyond its end there is none; from
 });
 
 test('it goes on over the beach, where the Gulf\'s own waves have ended; and from orbit there is no sea', { skip }, async () => {
-  // sixty metres over the ground a kilometre and a half inland, from when its crest is six kilometres off, a look a second: the core has it come as a bore, slower and slower
-  const L = await gulf(), mem = newSea(), at = 61000, [ex, ey] = alongShore(1, 0), heard = [];
-  assert.ok(at > REACH.shore + 1000); assert.equal(L.core.m._oc_wave(30), 1); for (let k = 0; k < 400 && L.core.sea.waveCrest < at - 6000; k++) L.core.step(250);
+  // sixty metres over the still sea a kilometre and a half behind the island's beach, in its lee, from when its crest is six kilometres off, a look a second: the core has it come as a bore, slower and slower
+  const L = await gulf(), mem = newSea(), at = GULF.shoreM + 1500, [ex, ey] = alongShore(1, 0), heard = [];
+  assert.equal(L.core.m._oc_wave(30), 1); for (let k = 0; k < 400 && L.core.sea.waveCrest < at - 6000; k++) L.core.step(250);
   for (let k = 0; k < 900 && L.core.sea.waveCrest < at + 400; k++) {
     L.core.step(50); const s = L.core.sea, h = L.core.m._oc_wave_at(at, 0, L.core.s.t);
     heard.push({ off: at - s.waveCrest, h, ...seaHeard({ ...s, near: 0, x: at * ex, y: at * ey, over: 60 - Math.max(0, h), height: h, waveAway: at - s.waveCrest }, null, 1, mem) });

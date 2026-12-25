@@ -1533,8 +1533,18 @@ side. In the deep it is the solitary wave of a hundred and fifty metres of water
 crest, nowhere steeper than 24°. So nothing about it hurries: over the deck's height it takes the last five seconds, and the minutes before are the line on the horizon that is a little too thick. The water it
 passes is lifted and carried on some three hundred metres, by the wave's own volume over the depth, and the other waves ride on that water, drawn together up its face and let out again down its back. The sea draws down
 sixteen metres before it, twenty-one seconds ahead, and shows the braces between the legs; **that is chosen**, for the wonder of it: a tsunami may come trough first, a solitary wave does not. Off the shore the ground
-rises: it steepens, stands 124 m high 7.7 km from the beach, breaks, and is on the beach 22 minutes after the platform, 25 m of white water. That run in is chosen too, after what such waves are seen to do on such a slope.
+rises: it steepens, stands 124 m high 7.7 km from the beach, breaks, and is on the island's beach 9 minutes after the platform, 25 m of white water. That run in is chosen too, after what such waves are seen to do on such a slope.
 Where it has been over the platform there are six legs and a bent deck, and nothing to land on.
+
+**The island** the wave comes to lies twenty kilometres shoreward of the platform, across the wave's way (`core/shore.cpp`, `orbit_shore.h`): seven kilometres of it dry, some six hundred metres through. From the sea:
+a shoal three hundred metres off, half a metre to three metres under the still water; a beach that rises a metre in twenty to a berm; dunes, in ridges, to twenty metres; flats; a lee shore with a harbour's basin dug
+into it; and among the dunes the knoll a lighthouse is to stand on. Either end sinks into spits and shallows. It was to be sixty kilometres off, at the mainland; it is at twenty so that it is over the horizon of
+somebody on the platform's deck, forty metres up, and of the Gulf's start point, and so that the wave is at it nine minutes after the platform and not twenty-two.
+
+It is ground, part of the one ground: the craft stands on the beach and lands along it (at 62 and at 75 m/s it rolls out in 550 and 760 m of sand), a craft flown level into a dune is a wreck, and the guard keeps a craft it
+watches off it. Where it stands out of the water there is no sea; where the water is over it the water counts, and what is under bears wheels as any sea's floor would, so the wave's draw-down lays the shoal bare. Its height
+is a function of the place alone, flat between the corners of a ten-metre lattice, so that what the page draws on those corners is where the ground is. The sea's own waves die toward it as waves do that feel the bottom:
+on the shoal there is 38 % of them, at the waterline a tenth, which runs some twenty metres up and down the beach; in its lee the water lies still.
 
 It is solid, and the guard sees it coming, for it looks where the water will be when the craft is there. Fly at it, along it or away from it, or all but hang before it with the hands off: the craft is taken over it. It stands
 before the Sun, and its shadow comes up the platform's legs first; the light comes through its top, green where it is thin.
