@@ -15,8 +15,8 @@
 //
 // Over the roofed Ring's flight deck the craft is in vacuum (the deck's roof is open): the swivelled drive, the
 // hover's load, the nose's lift jet, the roll posts and the gear on the plating are all the structure's. Over the
-// open Ring's it is in vacuum until the last fifty metres and in air for them (sound-ring.js): then the roar
-// arrives, and when the drive stops, the place it stopped in is heard (sound-land.js).
+// open Ring's it comes down out of a vacuum into air that thickens all the way (sound-ring.js): the roar arrives over a
+// minute, and when the drive stops, the place it stopped in is heard (sound-land.js).
 // Inside the Ring's rooms the walk's own readouts say what is heard (sound-walk.js, sound-rooms.js).
 //
 // Every level is a share of the drive's roar at full power at sea level, heard from the chase view, which is 1: the
@@ -24,6 +24,7 @@
 // REF_LUFS), so a level here is a loudness, not a voltage.
 // docs/provenance.md, 1h, "The map and the sound", names where the ideas come from.
 
+import { OPEN } from './sound-range.js';
 import { plumeNote, washAt } from './sound-ring.js';
 import { SHARE } from './sound-rooms.js';
 
@@ -43,7 +44,7 @@ export const LEVEL = {
   roar: 1.0,           // the drive through the air: full power, sea level, 70 m behind it
   tear: 0.3,           // its edge: the small eddies at the plume's lip, heard from the side
   crackle: 0.5,        // its shocklets
-  wash: 0.75,          // its flow striking a deck, in air
+  wash: 1.3,           // its flow striking a deck, in air: more of it is noise there than in the open
   vib: 0.42,           // the drive through the structure: rumble
   hum: 0.2,            // and its machinery's hum
   shear: 0.04,         // and its metallic shear
@@ -51,6 +52,7 @@ export const LEVEL = {
   kick: 0.3,           // the throttle moving: the hull is struck by the change
   wind: 0.5,           // the air over the skin at the highest dynamic pressure of the ascent
   windLow: 0.34,       // the same, through the skin
+  edge: 0.25,          // the thin notes it draws from the craft's edges, in the open Ring's quiet
   eyeWind: 0.3,        // the air going by the ear itself, where the ear is a camera flying along outside
   buffet: 0.64,        // a wing past its smooth angle
   plasma: 0.66,        // an entry at its hottest
@@ -59,9 +61,9 @@ export const LEVEL = {
   roll: 0.4,           // the tyres at take-off speed
   joint: 1.0,          // the runway's joints, each a knock: its strength at speed
   brake: 0.2,
-  cabin: 0.07,         // the cabin: heard, never noticed
+  cabin: 0.125,        // the cabin: heard, never noticed
   rattle: 0.06,        // a loose panel, when everything shakes
-  hover: 0.16,         // the flight deck, through the structure: the hover's loaded thrum, all the thrust through the swivel
+  hover: 0.24,         // the flight deck, through the structure: the hover's loaded thrum, all the thrust through the swivel
   duct: 0.16,          // the drive's flow turned down in the swivel's duct, full power, straight down
   whine: 0.05,         // the nose's lift jet, under the cockpit
   posts: 0.08,         // the roll posts, working hard
@@ -79,8 +81,21 @@ export const LEVEL = {
   draught: 0.06,       // the wind where a lift's doors stand open
   rush: 0.1,           // a lift's car at its cruise: the air in the tube, the rails
   lift: 0.12,          // a spoke's lift, moving: its motor, aboard the car
+  hands: 0.3,          // the guard about to take the craft: its two notes, as they meet
+  river: 0.3,          // the Range's river at its whitest, beside it
+  cataract: 0.55,      // and at the foot of its falls
+  swash: 0.14,         // the Gulf: the swell about one, close over it
+  drain: 0.42,         // the water going down a platform's legs before the great wave
+  dread: 0.5,          // the wave's note under hearing, as its crest comes
+  growl: 0.09,         // and its overtones from the sixth to the eleventh, in which an ear finds that note where a small loudspeaker has none so low
+  hill: 1.5,           // the wave itself, its crest overhead: louder than a drive at full power, and still far under a sonic boom
+  by: 2.4,             // something solid going by, a hand's breadth off: over the drive itself, which it throws back in one's face
 };
 
+export const ROCK = 5.2, FAR_ROCK = 0.6;   // how strongly rock gives back what reaches it, a face that stands square, and how that falls with the way there and back (chosen; what comes of it in flight is in README.md)
+export const NEAR_BY = 9;          // m from a wall at which what it throws back is not half of what it would be at none (chosen)
+export const BAY_M = 7;            // m from one pillar of it to the next (chosen: a street's bays are six to nine)
+export const EDGE_M = 0.012;       // m: how thick a probe on the craft's nose is (chosen)
 export const Q_REF = 36600;        // Pa: the ascent's highest dynamic pressure (flight/orbit/README.md)
 export const HEAT_REF = 5.0e5;     // W/m2: a returning orbiter's peak, to which the plasma is scaled
 export const NOSE_RADIUS = 1.0;    // m, for the heating
@@ -290,6 +305,11 @@ export function newInputs() {
     canal: 0,        // 0..1, the roofed band's canal, as heard from here (canalHeard)
     canalPan: 0,     // -1..1, from which side
     draught: 0,      // 0..1, the wind at an open lift door, as near it as the ear is
+    valleyLeft: 1e9, valleyRight: 1e9, valleyLeftSquare: 0, valleyRightSquare: 0, valleyPan: 0,   // the rock on either side: m, 0..1, -1..1 (sound-range.js)
+    river: 0, riverPan: 0, cataract: 0, cataractPan: 0,
+    swash: 0, drain: 0, dread: 0, dreadHz: 24, hill: 0, hillOpen: 0, seaOver: 0, sea: 0,   // the Gulf's, 0..1 each, and Hz (sound-sea.js)
+    byGap: 999, byPast: 0, byPan: 0,   // the nearest solid thing: m off, m/s past it, and on which side (sound-nerve.js)
+    hands: 0, handsLow: 196, handsHigh: 441,   // the guard's two notes: 0..1, and Hz (sound-alerts.js, handsOf)
     warp: 1,         // the clock's rate
     skipping: 0,
     volume: 0.7,     // the master
@@ -299,14 +319,14 @@ export function newInputs() {
 
 export const MIX_KEYS = [
   'roar', 'roarRate', 'tear', 'tearRate', 'crack', 'crackRate', 'wash', 'vib', 'hum', 'humHz', 'shear', 'shearHz', 'shearDev', 'spool', 'spoolHz', 'hullQ', 'kick',
-  'wind', 'windRate', 'windLow', 'eyeWind', 'eyeWindRate', 'buffet', 'buffetRate', 'plasma', 'plasmaRate', 'plasCrack',
+  'wind', 'windRate', 'windLow', 'edge', 'edgeHz', 'eyeWind', 'eyeWindRate', 'buffet', 'buffetRate', 'plasma', 'plasmaRate', 'plasCrack',
   'rcs', 'rcsPan', 'roll', 'rollRate', 'joint', 'brake', 'cabin', 'rattle',
   'hover', 'hoverHz', 'duct', 'whine', 'whineHz', 'posts', 'postsPan', 'actuator', 'actuatorHz',
-  'room', 'airy', 'canal', 'canalPan', 'draught', 'rush', 'rushHz', 'lift', 'liftHz', 'verbBand', 'verbHub', 'verbCar', 'verbOpen',
+  'room', 'airy', 'canal', 'canalPan', 'draught', 'rush', 'rushHz', 'lift', 'liftHz', 'verbBand', 'verbHub', 'verbCar',
   'leaves', 'leavesPan', 'water', 'waterPan', 'falls', 'fallsPan', 'town', 'townPan', 'tram', 'tramPan', 'tramRate', 'launch', 'launchPan', 'crickets', 'wheel', 'turning', 'place', 'placeAboard',
   'hullView', 'cabinView', 'jetAboard', 'skinAboard', 'hullAir', 'cabinAir', 'out', 'outX', 'outY', 'outZ', 'knocksAir', 'outDelay', 'outHz',
   'floorOut', 'floorDelay', 'skyOut', 'skyDelay', 'hall', 'hallOut', 'hallAboard',
-  'ring', 'life', 'master', 'ui',
+  'answerLeft', 'answerRight', 'lateLeft', 'lateRight', 'valleyPan', 'valleyIn', 'valleyOut', 'valleyAboard', 'river', 'riverPan', 'cataract', 'cataractHz', 'cataractPan', 'swash', 'drain', 'dread', 'growl', 'dreadHz', 'hill', 'hillHz', 'gulf', 'gulfAboard', 'by', 'byLate', 'byBeat', 'byDeep', 'byPan', 'byHz', 'byRate', 'hands', 'handsLow', 'handsHigh', 'ring', 'life', 'master', 'ui',
 ];
 
 export function newMix() {
@@ -369,9 +389,17 @@ export function mix(i, out) {
   const qn = Math.min(1.3, q / Q_REF), stall = grounded ? 0 : Math.max(smooth(14, 28, Math.abs(num(i.alpha))), sat(num(i.burst)));
   const transonic = num(i.barrier) > 0.5 ? Math.exp(-(((mach - 1) / 0.12) ** 2)) * Math.min(1, q / 15000) : 0;
   const gearOut = !grounded && num(i.gear) > 0.5 ? Math.min(1, q / 6000) : 0;   // the legs in the stream
-  out.wind = LEVEL.wind * Math.min(1.1, Math.pow(qn, 0.72) * (1 - 0.35 * stall) + 0.16 * gearOut);
+  // (Down into the open Ring's air a craft comes out of a long silence at a walking pace of dynamic pressure, a fiftieth of the ascent's at most.
+  // An ear that has had nothing to hear hears there what it would not notice elsewhere, so a little of it counts for fourteen times as much: still out of
+  // nothing at the top, then a thread, and a rush by the time the wings carry.)
+  const rush = Math.pow(qn, 0.72), windy = open ? (14 * rush) / (1 + 13 * rush) : rush;
+  out.wind = LEVEL.wind * Math.min(1.1, windy * (1 - 0.35 * stall) + 0.16 * gearOut);
   out.windRate = 0.5 + 0.85 * Math.min(1, tas / 330) + 0.25 * Math.min(1, mach / 4);
-  out.windLow = LEVEL.windLow * Math.min(1, 0.6 * Math.pow(qn, 0.72) + 0.8 * transonic + 0.4 * gearOut);
+  // the thread itself: a stream sings behind a round edge as many times a second as a fifth of its speed over the edge's width (Strouhal). A
+  // probe is a finger thick: at 80 m/s it whistles on E, and the note falls as the craft slows
+  out.edge = open && flight ? LEVEL.edge * windy : 0;
+  out.edgeHz = clamp((0.2 * tas) / EDGE_M, 60, 6000);
+  out.windLow = LEVEL.windLow * Math.min(1, 0.6 * windy + 0.8 * transonic + 0.4 * gearOut);
   out.buffet = LEVEL.buffet * stall * Math.min(1, Math.pow(q / 8000, 0.45));
   out.buffetRate = clamp(tas / 100, 0.35, 2.2);
 
@@ -440,7 +468,6 @@ export function mix(i, out) {
   out.verbBand = band ? SHARE.band : 0;
   out.verbHub = hub ? SHARE.hub : 0;
   out.verbCar = car ? SHARE.car : 0;
-  out.verbOpen = land ? SHARE.open * rEar : 0;
 
   // where the ear is: aboard, or with a camera outside, which hears the craft only through the air: its
   // drive, and its hull and its cabin as they sound through the skin, all late by the way, thinned by it,
@@ -496,6 +523,57 @@ export function mix(i, out) {
   out.place = there && (outside || land) ? rEar * hushed : 0;
   out.placeAboard = there && flight && !outside ? WALL.place * rSkin * hushed : 0;
   out.ring = inRing ? 1 : 0;
+
+  const sub = 1 - mach * mach;
+  // Rock on either side: each gives the drive back as late as the way to it and back is long, while the craft goes on, and past Mach 1 never; the weaker the further, and the more the squarer
+  // its face there stands; and each gives the other's back again. Lifted (ROCK, FAR_ROCK), for a loudspeaker has not an ear's range
+  const wallAt = (m) => Math.max(4, Number.isFinite(m) ? m : 1e9), heardOff = flight ? smooth(0.02, 0.3, sub) : 0, slow = c * Math.sqrt(Math.max(0.3, sub));
+  const back = (m, square) => heardOff * (1 - smooth(0.75 * OPEN, OPEN, wallAt(m))) * ROCK * Math.pow(SPREAD_REF / Math.hypot(SPREAD_REF, 2 * wallAt(m)), FAR_ROCK) * (0.08 + 0.92 * sat(num(square)));
+  out.answerLeft = back(i.valleyLeft, i.valleyLeftSquare);
+  out.answerRight = back(i.valleyRight, i.valleyRightSquare);
+  const walls = out.answerLeft + out.answerRight > 0;   // with none, nothing more is sent out to them, and what still goes to and fro is let die away at once
+  out.valleyIn = walls ? 1 : 0;
+  out.lateLeft = walls ? clamp((2 * wallAt(i.valleyLeft)) / slow, 0.02, 2.9) : 0.02;
+  out.lateRight = walls ? clamp((2 * wallAt(i.valleyRight)) / slow, 0.02, 2.9) : 0.02;
+  out.valleyPan = 0.95 * clamp(num(i.valleyPan), -1, 1);
+  out.valleyOut = walls && outside ? OUTSIDE * rEar : 0;
+  out.valleyAboard = walls && !outside ? 0.8 * WALL.jet * rSkin : 0;
+  out.river = flight ? LEVEL.river * (outside ? 1 : WALL.place) * rEar * sat(num(i.river)) : 0;
+  out.riverPan = 0.8 * clamp(num(i.riverPan), -1, 1);
+  const cataract = flight ? sat(num(i.cataract)) : 0;
+  out.cataract = LEVEL.cataract * (outside ? 1 : WALL.place) * rEar * cataract;
+  out.cataractHz = 320 * Math.pow(20, Math.sqrt(cataract));   // from far off its weight alone
+  out.cataractPan = 0.8 * clamp(num(i.cataractPan), -1, 1);
+
+  // The Gulf: the air's, all but the wave's low note, which goes through a cabin's wall as if it were not there. The hill opens as it comes: dark far off, white overhead.
+  // It does not stop for a wreck, and a wreck has no wall against it; and with the water over one's head all of it is dull.
+  const gulf = flight && num(i.sea) > 0.5, drowned = sat(num(i.seaOver));
+  out.swash = gulf ? LEVEL.swash * sat(num(i.swash)) * (1 - drowned) : 0;
+  out.drain = gulf ? LEVEL.drain * sat(num(i.drain)) * (1 - drowned) : 0;
+  out.dread = gulf ? LEVEL.dread * sat(num(i.dread)) : 0;
+  out.growl = gulf ? LEVEL.growl * Math.pow(sat(num(i.dread)), 0.45) : 0;   // it comes sooner and grows less
+  out.dreadHz = clamp(num(i.dreadHz), 16, 60);
+  out.hill = gulf ? LEVEL.hill * clamp(num(i.hill), 0, 1.6) : 0;
+  out.hillHz = 90 * Math.pow(60, sat(num(i.hillOpen)) * (1 - drowned) + 0.2 * drowned);
+  out.gulf = gulf && (outside || !alive) ? 1 : 0;
+  out.gulfAboard = gulf && !out.gulf ? 0.75 : 0;
+
+  // Something solid going by, near: the craft's own noise thrown back from it, on its side, late by the way there and back, which grows as the
+  // craft gets away from its own sound and past Mach 1 is not made at all; and beaten by what the thing is made of, its floors and its windows, as fast as they go by
+  const off = Math.max(0, Number.isFinite(i.byGap) ? i.byGap : 999), past = num(i.byPast);
+  const nearBy = flight && !grounded && off < 60 && sub > 0.02 ? Math.pow(NEAR_BY / (NEAR_BY + off), 1.2) * smooth(60, 42, off) : 0;
+  out.by = LEVEL.by * (outside ? 1.3 : 1) * nearBy * Math.min(1, Math.hypot(Math.pow(thr, 0.8) * rJet, 1.2 * Math.sqrt(qn))) * smooth(20, 80, past);
+  out.byLate = clamp((2 * off) / (c * Math.sqrt(Math.max(0.02, sub))), 0.003, 0.4);
+  out.byBeat = clamp(past / BAY_M, 0, 60);
+  out.byDeep = 0.9 / (1 + (off / 14) ** 2);
+  out.byPan = 0.85 * clamp(num(i.byPan), -1, 1);
+  out.byHz = (outside ? 9000 : 4500) * Math.sqrt(12 / (12 + off));
+  out.byRate = 0.75 + 0.5 * Math.min(1, past / 200);
+
+  // the guard's hands, closing: only at a clock near real time, as the moments are
+  out.hands = flight && num(i.warp) > 0 && num(i.warp) <= 2 && !(num(i.skipping) > 0.5) ? LEVEL.hands * sat(num(i.hands)) * alive : 0;
+  out.handsLow = clamp(num(i.handsLow), 60, 2000);
+  out.handsHigh = clamp(num(i.handsHigh), 60, 2000);
 
   // after a crash, silence; the clock's rate; the master
   out.life = alive;

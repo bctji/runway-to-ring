@@ -4,7 +4,6 @@
 
 import * as THREE from 'three';
 import { AUTO } from './core.js';
-import './game-sound.js';
 import { add, dot, scale, sub } from './frames.js';
 import { CALLS_OUT, DONE_OUT, END, NERVE, NERVE_OUT, NerveNews, actWords, keepBest, loadBest, points } from './game-nerve.js';
 

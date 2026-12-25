@@ -21,32 +21,36 @@
 //             everything the mix keeps sounding step back while it does (sound-bus.js)
 //   master    a limiter, a soft ceiling, the volume
 
-import { SAYINGS } from './sound-alerts.js';
+import { MEET, SAYINGS } from './sound-alerts.js';
 import { BEDS, Bakery, PLACE_BEDS, fillNoise, rng } from './sound-beds.js';
 import { FAR, HULL, MAX_DELAY, SHEAR_RATIO } from './sound-mix.js';
-import { C_OPEN, GIVES_BACK, TOP_M, inBand } from './sound-ring.js';
+import { BELL_WAYS, C_OPEN, SKY_HZ, inBand } from './sound-ring.js';
 import { C_RING, ROOMS, answerOf } from './sound-rooms.js';
 
 // A voice asked for 1 comes out of the instrument at REF_LUFS, ahead of the volume, by its ordinary way to the ear: the
 // drive at full power as the chase view hears it. TRIM is each voice's gain to make that so, measured by rendering the
 // voice alone (test/sound-render.test.mjs holds every one of them to it).
 export const REF_LUFS = -16;
+// But the craft's own, aboard and outside, stand CRAFT_DB under that, whatever they are: its drive at full power is the loudest of
+// what goes on, and room is left over it for what happens once, the sound barrier above all (boom-sound.js, which goes past the limiter to a
+// ceiling of its own and has the rest step back).
+export const CRAFT_DB = -5;
 export const TRIM = {
   // the drive, outside
   roar: 0.1, tear: 0.107, crack: 0.0993, wash: 0.1,
   // through the structure
-  vib: 0.404, hum: 0.163, shear: 0.272, spool: 0.165, kick: 17.7, windLow: 0.547, eyeWind: 0.129, buffet: 0.268, rcs: 3.23, hover: 0.276, duct: 0.644, whine: 0.0886, posts: 1.58, actuator: 0.234, roll: 0.682, brake: 7.97, wheel: 0.22,
+  vib: 0.404, hum: 0.163, shear: 0.272, spool: 0.165, kick: 17.7, windLow: 0.546, edge: 8, eyeWind: 0.129, buffet: 0.268, rcs: 3.23, hover: 0.276, duct: 0.644, whine: 0.0886, posts: 1.58, actuator: 0.234, roll: 0.682, brake: 7.97, wheel: 0.22,
   // the air at the skin, and the cabin
-  wind: 0.115, plasma: 0.0982, plasCrack: 0.0975, cabin: 0.108, rattle: 0.0785,
+  wind: 0.114, plasma: 0.0982, plasCrack: 0.0975, cabin: 0.108, rattle: 0.0785,
   // the open Ring's place, and the rooms
-  tram: 0.113, launch: 0.0993, crickets: 0.073, leaves: 0.0813, water: 0.108, falls: 0.104, town: 0.12, room: 0.141, airy: 0.11, canal: 0.16, draught: 0.17, rush: 0.144, lift: 0.186,
+  tram: 0.113, launch: 0.0993, crickets: 0.073, leaves: 0.0813, water: 0.108, falls: 0.104, town: 0.12, room: 0.141, airy: 0.11, canal: 0.16, draught: 0.17, rush: 0.144, lift: 0.186, hands: 0.1, by: 0.0556, river: 0.076, cataract: 0.0688, swash: 0.0821, drain: 0.0643, dread: 0.39, growl: 0.0908, hill: 0.072,
   // the ways to the ear: through the cabin's wall, to a camera outside; the limiter's own gain taken off
   wall: 1.38, out: 1, makeup: 0.74,
   // what a knock, the tyres and the brakes send to a camera outside
   strikeAir: 0.0791, rollAir: 0.16, brakeAir: 0.4,
   // moments, by their peaks
   strike: 56.8, joint: 2.69, thump: 0.451, screech: 3.83, motor: 0.0242, hiss: 0.228, step: 0.299, door: 1.1,
-  pad: 0.271, puff: 0.516, boom: 1.77, chime: 0.0291, ball: 0.151, clunk: 0.168, tick: 0.12, creak: 0.35, bell: 0.072, speak: 0.35, breath: 0.12, heart: 0.13, song: 0.067, cry: 0.15, bleat: 0.29,
+  pad: 0.271, puff: 0.516, boom: 1.77, chime: 0.0291, ball: 0.151, clunk: 0.168, tick: 0.12, creak: 0.35, bell: 0.072, speak: 0.35, held: 0.09, whip: 0.5, swept: 0.4, breath: 0.12, heart: 0.13, song: 0.067, cry: 0.15, bleat: 0.29,
 };
 
 // What a steady note gives the hull's modes. A note is felt through the structure directly; the modes are
@@ -61,17 +65,18 @@ const FOLLOW = {
   kick: [0.01, 0.16], rcs: [0.006, 0.05], rcsPan: [0.03, 0.03], master: [0.12, 0.12], life: [0.3, 0.6], hullQ: [0.4, 1.6],
   spool: [0.35, 2.6], spoolHz: [0.5, 2.4],
   outX: [0.08, 0.08], outY: [0.08, 0.08], outZ: [0.08, 0.08],
-  wind: [0.25, 0.25], windLow: [0.25, 0.25], eyeWind: [0.25, 0.25], buffet: [0.12, 0.2], plasma: [0.3, 0.3], plasCrack: [0.3, 0.3], rattle: [0.2, 0.2],
+  wind: [0.25, 0.25], windLow: [0.25, 0.25], edge: [0.4, 0.3], eyeWind: [0.25, 0.25], buffet: [0.12, 0.2], plasma: [0.3, 0.3], plasCrack: [0.3, 0.3], rattle: [0.2, 0.2],
   hullView: [0.15, 0.15], cabinView: [0.15, 0.15], jetAboard: [0.15, 0.15], skinAboard: [0.15, 0.15], out: [0.15, 0.15],
   floorOut: [0.15, 0.15], skyOut: [0.15, 0.15], knocksAir: [0.3, 0.3], outDelay: [0.12, 0.12], floorDelay: [0.12, 0.12], skyDelay: [0.12, 0.12], outHz: [0.15, 0.15],
   hall: [0.1, 0.1], hallOut: [0.15, 0.15], hallAboard: [0.15, 0.15], place: [3.2, 0.3], placeAboard: [3.2, 0.3],
   leaves: [1.2, 1.2], water: [1.2, 1.2], falls: [1.2, 1.2], town: [1.5, 1.5], wheel: [1.5, 1.5], leavesPan: [0.6, 0.6], waterPan: [0.6, 0.6], fallsPan: [0.6, 0.6], townPan: [0.6, 0.6],
   tram: [0.2, 0.2], tramPan: [0.1, 0.1], tramRate: [0.1, 0.1], launch: [0.4, 0.4], launchPan: [0.3, 0.3], crickets: [3, 1.5],
   room: [0.6, 0.6], airy: [0.6, 0.6], ring: [0.5, 0.5],
-  lift: [0.25, 0.4], brake: [0.12, 0.2], default: [0.06, 0.06], hz: [0.1, 0.1], rate: [0.12, 0.12],
+  answerLeft: [0.05, 0.09], answerRight: [0.05, 0.09], lateLeft: [0.25, 0.25], lateRight: [0.25, 0.25], valleyPan: [0.2, 0.2], valleyIn: [0.05, 0.05], valleyOut: [0.4, 0.4], valleyAboard: [0.4, 0.4], river: [0.6, 0.6], riverPan: [0.3, 0.3], cataract: [0.6, 0.6], cataractHz: [0.6, 0.6], cataractPan: [0.3, 0.3],
+  swash: [0.6, 0.6], drain: [0.4, 0.8], dread: [1.5, 0.2], growl: [1.5, 0.2], dreadHz: [1, 1], hill: [0.25, 0.4], hillHz: [0.2, 0.4], by: [0.025, 0.06], byLate: [0.03, 0.03], byBeat: [0.05, 0.05], byDeep: [0.03, 0.03], byPan: [0.05, 0.05], byHz: [0.03, 0.05], hands: [0.08, 0.12], lift: [0.25, 0.4], brake: [0.12, 0.2], default: [0.06, 0.06], hz: [0.1, 0.1], rate: [0.12, 0.12],
   hover: [0.25, 0.5], duct: [0.15, 0.3], whine: [0.12, 0.25], posts: [0.03, 0.12], postsPan: [0.03, 0.03], actuator: [0.03, 0.06],
   hullAir: [0.15, 0.15], cabinAir: [0.15, 0.15], canal: [0.4, 0.4], canalPan: [0.3, 0.3], draught: [0.6, 0.9], rush: [0.3, 0.3],
-  verbBand: [0.5, 0.5], verbHub: [0.5, 0.5], verbCar: [0.15, 0.3], verbOpen: [0.5, 0.5],
+  verbBand: [0.5, 0.5], verbHub: [0.5, 0.5], verbCar: [0.15, 0.3],
 };
 const BELL_M = 9;        // m from a bell where it is as loud as TRIM.bell says
 const SLOWER = 0.8541;   // the second round's speed over the first's (twice)
@@ -217,9 +222,11 @@ export class Engine {
     const hullIn = this.rest(this.hullIn), hullOut = this.rest(this.hullOut), jet = this.rest(this.jet), skin = this.rest(this.skin), cabin = this.rest(this.cabin);
     // (around: what stands about a camera or a walker, and the breeze at the ear: beside ext, the craft's way to that ear, which the
     // sound barrier's part shuts while someone on the ground is listening)
-    const aboard = gainOf(ac, 1), ext = gainOf(ac, 1), around = gainOf(ac, 1), life = gainOf(ac, 1), mixBus = gainOf(ac, 1);
+    const aboard = gainOf(ac, 1), ext = gainOf(ac, 1), around = gainOf(ac, 1), life = gainOf(ac, 1), mixBus = gainOf(ac, 1), craft = gainOf(ac, Math.pow(10, CRAFT_DB / 20));
     // what a knock, a thump or the tyres send out through the air to a camera: as much as there is air to carry it
     const knocks = gainOf(ac, 1);
+    this.beyond = gainOf(ac, 1);   // what goes on whatever becomes of the craft: the great wave does not stop for a wreck
+    this.beyond.connect(mixBus);
     this.mixBus = mixBus; this.ext = ext; this.around = around; this.aboard = aboard; this.life = life; this.knocks = knocks;
 
     // ---- the hull: the structure's modes, and under them the push itself. Under the drive's load each mode's
@@ -279,6 +286,34 @@ export class Engine {
     wire(gWind, filter(ac, 'bandpass', 2100, 0.45), gainOf(ac, 0.3), cabin);
     this.follow('windRate', this.loop('wind').playbackRate);
     this.voice('windLow', this.loop('rumble', 'windLow', 1.4), hullIn);
+    // the stream's thin notes behind an edge and behind another half as thick again, a fifth under it, each swelling and sinking by itself
+    const edges = gainOf(ac, 1), wires = [];
+    for (const [ratio, g, hz] of [[1, 1, 0.23], [2 / 3, 0.8, 0.37]]) {
+      const note = filter(ac, 'bandpass', 1300 * ratio, 22), swell = gainOf(ac, 0.62 * g), depth = gainOf(ac, 0.38 * g);
+      wire(note, swell, edges);
+      wire(depth, swell.gain);
+      wires.push([nA, note], [oscillator(ac, 'sine', hz), depth]);
+      this.follow('edgeHz', note.frequency, ratio);
+    }
+    this.voice('edge', edges, cabin, wires);
+    // Something solid going by: the craft's noise, and itself again a moment later, so that the notes in which the two agree slide as the thing
+    // comes near and goes off; let through in beats, short and hard, as its pillars go by.
+    {
+      const crests = Float32Array.from({ length: 257 }, (_, k) => 1.6 * ((k / 256) ** 3 - 0.3125));   // of a sine, narrowed: as much over nothing as under it
+      const byIn = gainOf(ac, 1), late = ac.createDelay(0.5), beaten = gainOf(ac, 1), pulse = oscillator(ac, 'sine', 20), hard = shaper(ac, crests), deep = gainOf(ac), side = panner(ac, 0), tone = filter(ac, 'lowpass', 4000, 0.6);
+      wire(byIn, filter(ac, 'highpass', 190, 0.5), beaten);
+      wire(byIn, late, filter(ac, 'highpass', 190, 0.5), gainOf(ac, 0.85), beaten);
+      wire(hard, deep, beaten.gain);
+      wire(beaten, tone);
+      this.voice('by', tone, side, [[this.loop('roar', 'thrown back', 1.7), byIn], [this.loop('wind', 'thrown back too', 0.9), byIn], [pulse, hard]]);
+      side.connect(this.rest(ext));
+      this.follow('byLate', late.delayTime);
+      this.follow('byBeat', pulse.frequency);
+      this.follow('byDeep', deep.gain);
+      this.follow('byPan', side.pan);
+      this.follow('byHz', tone.frequency);
+      this.follow('byRate', this.loop('wind', 'thrown back too').playbackRate, 0.9);
+    }
     this.voice('eyeWind', this.loop('wind', 'eyeWind'), this.rest(around));
     this.follow('eyeWindRate', this.loop('wind', 'eyeWind').playbackRate);
     const gBuffet = this.voice('buffet', this.loop('buffet'), hullIn);
@@ -410,13 +445,15 @@ export class Engine {
     for (const way of ['floor', 'sky']) {
       const d = ac.createDelay(MAX_DELAY + 0.5), g = gainOf(ac);
       d.delayTime.value = 0.2;
-      wire(low, d, g, absorb);
+      if (way === 'sky') wire(low, filter(ac, 'lowpass', SKY_HZ, 0.6), d); else low.connect(d);   // the sky gives back only the deepest
+      wire(d, g, absorb);
       this.follow(`${way}Out`, g.gain, TRIM.out);
       this.follow(`${way}Delay`, d.delayTime);
     }
     this.join('out', [[outIn, low]]);
-    wire(aboard, life, mixBus);
-    ext.connect(life);
+    wire(aboard, craft, life, mixBus);
+    this.craft = craft;   // for a sound of the craft's that another part makes: it stands with the rest of them
+    ext.connect(craft);
     around.connect(life);
     this.follow('life', life.gain);
 
@@ -437,6 +474,11 @@ export class Engine {
     this.ui = gainOf(ac);
     this.ui.connect(ac.destination);
     this.follow('ui', this.ui.gain);
+    // the guard's two hands, closing about the craft's way (sound-alerts.js, handsOf): a soft note under and one over
+    const hands = filter(ac, 'lowpass', 900, 0.6), under = oscillator(ac, 'triangle', 196), upper = oscillator(ac, 'triangle', 441);
+    this.voice('hands', hands, this.ui, [[under, hands], [upper, hands]]);
+    this.follow('handsLow', under.frequency);
+    this.follow('handsHigh', upper.frequency);
   }
 
   // Plain noise in stereo, for a voice of another part's to cut its own sound from; made if one asks.
@@ -557,6 +599,85 @@ export class Engine {
     this.hallRoom = conv;
   }
 
+  // The mountains', built the first time there is rock near on either side: what the drive sends out comes back from the left and from the right, and what has come back from the one goes over
+  // to the other, a little duller each time. `valley` is where another part's sound may go in, to roll round it.
+  openValley() {
+    if (this.valley) return;
+    const ac = this.ac, into = gainOf(ac, 1), sent = gainOf(ac), gOut = gainOf(ac), gIn = gainOf(ac), both = gainOf(ac, 1), sides = ['Left', 'Right'].map((side, k) => {
+      const late = ac.createDelay(3), dull = filter(ac, 'lowpass', 2600, 0.4), g = gainOf(ac), over = gainOf(ac, 0.52), p = panner(ac, 0);
+      wire(late, dull, g, p, both);
+      dull.connect(over);
+      into.connect(late);
+      this.follow(`answer${side}`, g.gain, TRIM.out);
+      this.follow(`late${side}`, late.delayTime);
+      this.follow('valleyPan', p.pan, k ? 1 : -1);
+      return { late, over };
+    });
+    sides[0].over.connect(sides[1].late);
+    sides[1].over.connect(sides[0].late);
+    sent.connect(into);
+    this.follow('valleyIn', sent.gain, 1, [[this.jet, sent]]);
+    gOut.connect(this.rest(this.ext));
+    gIn.connect(this.rest(this.wall));
+    // (each is let go some seconds after there is no more rock, longer than the delays are: they are empty then, and nothing old comes back out of them the next time)
+    this.follow('valleyOut', gOut.gain, 1, [[both, gOut]]);
+    this.follow('valleyAboard', gIn.gain, 1 / TRIM.out, [[both, gIn]]);
+    this.valley = into;
+  }
+  // The river, white water and the lumps of it.
+  openRiver() {
+    if (this.riverBuilt) return;
+    this.riverBuilt = true;
+    const ac = this.ac, p = panner(ac, 0), body = filter(ac, 'lowpass', 3800, 0.4);
+    this.voice('river', body, p, [[this.loop('falls', 'white water', 0.7), body], [this.loop('water', 'its lumps', 0.6), body]]);
+    this.follow('riverPan', p.pan);
+    p.connect(this.rest(this.around));
+  }
+
+  // The falls: the weight of the water coming down, which is what is heard from afar, and the white of it.
+  openFalls() {
+    if (this.fallsBuilt) return;
+    this.fallsBuilt = true;
+    const ac = this.ac, p = panner(ac, 0), body = filter(ac, 'lowpass', 1000, 0.4), weight = gainOf(ac, 0.9);
+    this.voice('cataract', body, p, [[this.loop('falls', 'the cataract', 0.42), body], [this.loop('falls', 'the white of it', 0.9), body], [this.loop('rumble', 'its weight', 1.4), weight]]);
+    weight.connect(body);
+    this.follow('cataractHz', body.frequency);
+    this.follow('cataractPan', p.pan);
+    p.connect(this.rest(this.around));
+  }
+
+  // The Gulf's, built the first time one comes to it: the swell's wash, slow and heavy; the water sucked down past steel; the wave's low note, which beats against itself every few
+  // seconds and never quite the same, with a trace of its overtones; and the wave, a roar behind a filter that opens as it comes.
+  openSea() {
+    if (this.seaBuilt) return;
+    this.seaBuilt = true;
+    const ac = this.ac, gulf = gainOf(ac, 1), gOut = gainOf(ac), gIn = gainOf(ac);
+    const swashIn = filter(ac, 'lowpass', 1500, 0.5), drainIn = gainOf(ac, 1), throat = filter(ac, 'bandpass', 620, 0.8), hiss = filter(ac, 'highpass', 1500, 0.6), low = gainOf(ac, 1), hillIn = filter(ac, 'lowpass', 200, 0.6);
+    this.voice('swash', swashIn, gulf, [[this.loop('falls', 'the swell', 0.4), swashIn], [this.loop('water', 'at the legs', 0.5), swashIn]]);
+    wire(throat, gainOf(ac, 1.6), drainIn);
+    wire(hiss, gainOf(ac, 0.5), drainIn);
+    this.voice('drain', drainIn, gulf, [[this.loop('falls', 'down the legs', 0.8), throat], [this.loop('water', 'and gurgling', 0.75), throat], [this.loop('falls', 'down the legs'), hiss]]);
+    const upper = gainOf(ac, 1), all = this.rest(this.beyond), tones = (into, list) => list.map(([ratio, a]) => { const o = oscillator(ac, 'sine', 24 * ratio), g = gainOf(ac, a); g.connect(into); this.follow('dreadHz', o.frequency, ratio); return [o, g]; });
+    this.voice('dread', low, all, tones(low, [[1, 1], [1.0125, 0.5], [0.9921, 0.45], [2, 0.2], [3.01, 0.085]]));
+    this.voice('growl', upper, all, tones(upper, [[6, 0.5], [7.004, 0.8], [8, 1], [9.005, 0.9], [10, 0.7], [11.006, 0.5]]));
+    this.voice('hill', hillIn, gulf, [[this.loop('rumble', 'the hill', 0.9), hillIn], [this.loop('falls', 'its face', 0.34), hillIn], [this.loop('wind', 'the air it shoves', 0.62), hillIn]]);
+    this.follow('hillHz', hillIn.frequency);
+    gOut.connect(all);
+    gIn.connect(this.rest(this.wall));
+    this.follow('gulf', gOut.gain, 1, [[gulf, gOut]]);
+    this.follow('gulfAboard', gIn.gain, 1, [[gulf, gIn]]);
+  }
+  // The platform swept away: a blow that goes on, and its steel going, piece by piece, over three seconds.
+  swept(t, strength = 1) {
+    const k = fin(strength, 1), r = rng(0x5e4);
+    this.thump(t, k, 74, 24, 1.6);
+    this.thump(t + 0.18, 0.8 * k, 58, 26, 1.8);
+    for (let j = 0; j < 22; j++) {
+      const at = t + 0.05 + 3 * r() ** 1.8, hz = 130 * 5 ** r(), loud = k * (0.35 + 0.65 * r()) * Math.exp(-(at - t) / 2) * TRIM.swept;
+      this.parts(at, [[1, 1, 0.22], [1.72, 0.6, 0.15], [2.89, 0.4, 0.09], [4.6, 0.2, 0.05]].map(([ratio, peak, decay]) => ({ tone: hz * ratio, to: 0.94 * hz * ratio, peak, attack: 0.003, decay })), this.beyond, loud);
+    }
+  }
+
   // The Ring's rooms, built the first time one is wanted. Their air: everything far off in the roofed band, the
   // air handling, the canal, the draught at an open lift door, a car's ride and its motor.
   // What happens near the ear (footsteps, a ball, doors) comes in two ways: dry, thinned by its distance, and
@@ -597,7 +718,7 @@ export class Engine {
     this.follow('rushHz', rushBP.frequency);
     // the rooms' answers, each made the first time the ear is in that room (roomFor)
     this.rooms = {};
-    for (const [name, key] of [['band', 'verbBand'], ['hub', 'verbHub'], ['car', 'verbCar'], ['open', 'verbOpen']]) {
+    for (const [name, key] of [['band', 'verbBand'], ['hub', 'verbHub'], ['car', 'verbCar']]) {
       const conv = ac.createConvolver(), send = gainOf(ac);
       conv.normalize = false;
       wire(send, conv, out);
@@ -616,10 +737,10 @@ export class Engine {
   // The room the ear is in, for a scene (1 the band, 2 the hub's lobby, 3 a car), its answer made if it is not yet: a tenth of a
   // second's work or two, done once, in a page between its frames; until it is there the room is dry.
   roomFor(scene, open = false) {
-    const name = ['', open ? 'open' : 'band', 'hub', 'car'][Math.round(scene)];
+    const name = ['', open ? 'outdoors' : 'band', 'hub', 'car'][Math.round(scene)];
     if (!name) return;
     this.ring();
-    if (name === 'open') this.openAir();
+    if (name === 'outdoors') { this.openAir(); return; }   // no room, and no answer (sound-rooms.js)
     if (!this.asked.has(name)) { this.asked.add(name); this.answer(this.rooms[name], name); }
   }
 
@@ -637,11 +758,11 @@ export class Engine {
     const room = ROOMS[name], fs = this.ac.sampleRate, n = Math.floor(room.seconds * (this.fine || room.seconds < 2 ? 1 : 0.5) * fs);
     return this.bakery.add(`${name}'s answer, ${n} at ${fs}`, { fs, make: () => answerOf(new Float32Array(n), new Float32Array(n), fs, room) });
   }
-  // What a craft near the Ring will want before long, asked for now: the open band's answer or none, and the place's beds; and what someone
-  // who has landed or docked will walk into.
+  // What a craft near the Ring will want before long, asked for now: the open band's answer to its drive or none, and the place's beds; and the
+  // rooms that someone who has landed or docked will walk into.
   soon(open, walk) {
     this.openAir(open);
-    this.bakery.want([...Object.keys(PLACE_BEDS), ...(walk ? ['hub', 'car', open ? 'open' : 'band'].map((n) => this.answerOf(n)) : [])]);
+    this.bakery.want([...Object.keys(PLACE_BEDS), ...(walk ? ['hub', 'car', ...(open ? [] : ['band'])].map((n) => this.answerOf(n)) : [])]);
   }
 
   // ---- the others' voices (sound-bus.js says what each part of a bus is for)
@@ -662,7 +783,7 @@ export class Engine {
     const ac = this.ac, gains = [], input = (into) => { const g = gainOf(ac, 1); g.connect(into); gains.push(g.gain); return g; };
     const ear = input(this.ext);
     return {
-      name, ac, where, ear, hull: input(this.hullIn), body: input(this.hullOut), cabin: input(this.cabin), skin: input(this.skin),
+      name, ac, where, ear, hull: input(this.hullIn), body: input(this.hullOut), cabin: input(this.cabin), skin: input(this.skin), over: input(this.rest(this.ui)),
       now: () => ac.currentTime + 0.005,
       at: (dir) => {
         const g = gainOf(ac, 1), p = placer(ac), d = unitDir(dir, [0, 0, -1]);
@@ -919,7 +1040,7 @@ export class Engine {
 
   // The airframe taking a load: a joint sticks and slips, a run of small knocks close enough to be a groan, its pitch their pace,
   // sounding through the frames about it.
-  creak(t, strength = 0.5) {
+  creak(t, strength = 0.5, into = null) {
     const ac = this.ac, k = fin(strength, 0.5, 0.1), len = 0.16 + 0.3 * this.random(), pace = 26 + 34 * this.random(), o = ac.createOscillator(), g = gainOf(ac), body = 300 + 420 * this.random();
     o.type = 'sawtooth';
     o.frequency.setValueAtTime(pace, t);
@@ -928,15 +1049,14 @@ export class Engine {
     g.gain.setTargetAtTime(k * TRIM.creak, t, 0.02);
     g.gain.setTargetAtTime(0, t + 0.7 * len, 0.12 * len);
     for (const [ratio, a, q] of [[1, 1, 11], [1.63, 0.6, 13], [2.9, 0.3, 15]]) wire(o, filter(ac, 'bandpass', body * ratio, q), gainOf(ac, a), g);
-    g.connect(this.hullOut);
-    wire(g, gainOf(ac, TOUCH), this.hullIn);
+    if (into) g.connect(into); else { g.connect(this.hullOut); wire(g, gainOf(ac, TOUCH), this.hullIn); }
     o.start(t);
     o.stop(t + len + 0.25);
   }
 
   // A bell a long way off in the open Ring, d m from the ear and to one side: struck at t, heard when the sound has come. It comes
-  // straight, and by the top of the air, up and down again more times the later: each way longer, each weaker, upside down
-  // every other time. That is what makes a far bell swim. Its high notes stay behind. How loud: by the band's own law (inBand), and what is
+  // straight, and then off the one rim wall and the other, each way longer and weaker: that is what makes a far bell swim. Its high notes
+  // stay behind. How loud: by the band's own law (inBand), and what is
   // far nearer the level of what is near than it is, as with all the place's sounds (sound-mix.js, FAR).
   bell(t, ratio = 1, d = 1000, pan = 0, strength = 1) {
     this.openAir(false);
@@ -945,7 +1065,7 @@ export class Engine {
       if (!buf) { buf = ac.createBuffer(1, bed.channels[0].length, bed.fs); buf.getChannelData(0).set(bed.channels[0]); this.buffers.set('bell', buf); }
       const far = filter(ac, 'lowpass', Math.min(9000, 9000 * Math.pow(300 / Math.max(300, d), 0.85)), 0.6), side = panner(ac, Math.max(-0.9, Math.min(0.9, pan)));
       wire(far, side, this.place);
-      const at = Math.max(t, ac.currentTime + 0.01), near = Math.max(BELL_M, d), ways = [0, 1, 2, 3, 4].map((n) => Math.hypot(near, 2 * n * TOP_M)), by = ways.map((w, n) => GIVES_BACK.sky ** n * (near / w));
+      const at = Math.max(t, ac.currentTime + 0.01), near = Math.max(BELL_M, d), ways = BELL_WAYS.map((x) => Math.hypot(near, x)), by = ways.map((w, n) => (n ? 0.7 : 1) * (near / w));
       const loud = (strength * TRIM.bell * Math.pow(inBand(near, BELL_M), FAR)) / Math.sqrt(by.reduce((a, v) => a + v * v, 0));   // all its ways together
       for (const [n, way] of ways.entries()) {
         const s = ac.createBufferSource(), g = gainOf(ac, loud * by[n]);
@@ -1053,6 +1173,37 @@ export class Engine {
     }
   }
 
+  // The edge of something solid arrives beside the craft: the air between them struck, a hard short rush that falls in pitch as it goes by.
+  whip(t, strength = 0.5, pan = 0) {
+    const ac = this.ac, k = fin(strength, 0.5), g = gainOf(ac), f = filter(ac, 'bandpass', 1900, 0.9), p = panner(ac, fin(pan, 0, -0.9, 0.9));
+    f.frequency.setValueAtTime(1900, t);
+    f.frequency.exponentialRampToValueAtTime(420, t + 0.16);
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(k * TRIM.whip, t + 0.012);
+    g.gain.setTargetAtTime(0, t + 0.02, 0.045);
+    wire(this.noise(t, 0.3), f, g, p, this.ext);
+    this.thump(t + 0.01, 0.35 * k, 90, 52, 0.12);
+  }
+
+  // The guard takes the craft: something large and soft closes round it, and a chord that says it is held. And gives it back: two notes, rising.
+  caught(t) {
+    this.thump(t, 0.4, 96, 58, 0.22);
+    for (const [hz, a, at] of [[MEET / 2, 1, 0], [(MEET * 3) / 4, 0.7, 0.02], [MEET, 0.8, 0.04], [(MEET * 5) / 4, 0.55, 0.06]]) this.held(t + at, hz, a, 0.05, 1.1);
+  }
+  freed(t) { this.held(t, MEET, 1.5, 0.012, 0.16); this.held(t + 0.17, (MEET * 3) / 2, 1.5, 0.012, 0.4); }
+  // A soft note over the world, `loud` of TRIM.held: up in `rise` s, and gone in a few times `fall`.
+  held(t, hz, loud, rise, fall) {
+    const ac = this.ac, o = ac.createOscillator(), g = gainOf(ac);
+    o.type = 'triangle';
+    o.frequency.value = hz;
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(loud * TRIM.held, t + rise);
+    g.gain.setTargetAtTime(0, t + rise, fall / 3);
+    wire(o, filter(ac, 'lowpass', 1400, 0.6), g, this.ui);
+    o.start(t);
+    o.stop(t + rise + 3 * fall);
+  }
+
   // The port's latches home, the craft hard against the hub: one heavy knock, and the whole of it one structure.
   seated(t) { this.strike(t, 0.7, 420); this.thump(t, 0.75, 64, 34, 0.7); this.strike(t + 0.06, 0.35, 240); }
 
@@ -1089,8 +1240,8 @@ export class Engine {
 
   // One's own breath, drawn in or let go: a throat's noise shaped by the mouth, open and high going in, lower coming out. It is heard in
   // the head, so in any air or in none.
-  breathe(t, draw, strength = 0.5, seconds = 1) {
-    this.ring();
+  breathe(t, draw, strength = 0.5, seconds = 1, into = null) {   // into: over the world, for a pilot's; else a walker's, near by
+    if (!into) this.ring();
     const ac = this.ac, k = fin(strength, 0.5), n = fin(seconds, 1, 0.2, 4), g = gainOf(ac), src = this.long(t, 1.4 * n);
     g.gain.setValueAtTime(0, t);
     g.gain.setTargetAtTime(k * TRIM.breath, t, 0.24 * n);
@@ -1101,7 +1252,7 @@ export class Engine {
       f.frequency.linearRampToValueAtTime(1.12 * hz, t + n);
       wire(src, f, gainOf(ac, a), g);
     }
-    g.connect(this.near);
+    g.connect(into || this.near);
   }
 
   // And one's own heart: two soft thuds, the second a little higher and sooner than half a beat after.
@@ -1213,6 +1364,10 @@ export const CUES = {
   sing: (e, t, p) => e.sing(t, fin(p.whose, 0.5), fin(p.distance, 20, 1, 500), fin(p.pan, 0, -1, 1)),
   cry: (e, t, p) => e.cry(t, fin(p.whose, 0.5), fin(p.distance, 60, 1, 2000), fin(p.pan, 0, -1, 1)),
   bleat: (e, t, p) => e.bleat(t, fin(p.whose, 0.5), fin(p.distance, 20, 1, 1000), fin(p.pan, 0, -1, 1)),
+  swept: (e, t, p) => e.swept(t, fin(p.strength, 1)),
+  whip: (e, t, p) => e.whip(t, fin(p.strength, 0.5), fin(p.pan, 0, -1, 1)),
+  caught: (e, t) => e.caught(t),
+  freed: (e, t) => e.freed(t),
   speak: (e, t, p) => e.speak(t, Object.hasOwn(SAYINGS, p.what) ? p.what : 'prop', fin(p.strength, 1)),
   chime: (e, t) => e.chime(t),
 };

@@ -75,7 +75,7 @@ test('the key a button shows gives the same command, and is in the help', () => 
     input.held.clear();
     return input.commands.splice(0);
   };
-  const own = { tour: '0', 'tour-landing': 'shift-0', show: 'f4', map: 'n', sound: 'y', replay: '[' };   // kept by their own parts (tour.js, tv-show.js, map.js, sound.js, replay-view.js)
+  const own = { tour: '0', 'tour-landing': 'shift-0', show: 'f4', map: 'n', sound: 'y', music: 'shift-y', replay: '[' };   // kept by their own parts (tour.js, tv-show.js, map.js, sound.js, score-view.js, replay-view.js)
   const caps = HELP.flatMap(([k]) => k.split(/[\s,]+/)).concat(',', '.', '/');
   for (const [c, key] of Object.entries(KEYS)) {
     if (own[c]) assert.equal(key.toLowerCase(), own[c]);

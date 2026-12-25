@@ -14,7 +14,7 @@ import { HELP_PAGES, HELP_TOUCH, HELP_TOUCH_PAGES, helpHtml } from './input.js';
 import { RET_PH, canReturn } from './return-view.js';
 import { HAND_KEYS, tour } from './tour.js';
 
-const SHORT = { Backspace: '⌫', 'Shift-C': '⇧C', 'Shift-G': '⇧G', 'Shift-T': '⇧T', Enter: '↵' };   // a key's name, where it must fit on a button
+const SHORT = { Backspace: '⌫', 'Shift-C': '⇧C', 'Shift-G': '⇧G', 'Shift-T': '⇧T', 'Shift-Y': '⇧Y', Enter: '↵' };   // a key's name, where it must fit on a button
 const ALONE_S = 3.5;                                             // and so long after the mouse was last moved, a hand flying by keys, and the buttons do
 const QUIET_S = 6;                                               // so long with no hand on anything, a crew flying, and the panels step back
 const EVERY_MS = 150;                                            // how often what is shown is looked at again

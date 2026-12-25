@@ -10,6 +10,10 @@
 // has held for a moment, says itself once, and says itself again only if the reason stands, each time after twice as
 // long, three times at most; then it is quiet until the reason has been gone for a while. Two never speak at once, and
 // the one that kills soonest speaks first (the order above).
+//
+// And the guard (orbit_guard.h), which keeps a person's flight off the ground, sounds as its sign looks: a pair of hands closing
+// about the way the craft goes. Two soft notes, one over and one under, that come together as the seconds run out in which the pilot
+// could still pull out first, and meet as it takes the craft; a warm chord as it has it; two notes rising as it gives it back.
 
 import { ilsDeviation, ilsShown } from './fd-hud.js';
 
@@ -97,6 +101,20 @@ export function watchFor(watch, s, d, flying) {
     watch.saying = k === 'path' ? (now.path < 0 ? 'path low' : 'path high') : k === 'prop' && now.prop === 2 ? 'prop last' : k;
   }
   return watch.saying;
+}
+
+// The guard's two notes: where they meet, Hz, and how far off each begins, a fifth. g: orbit_guard.h's readouts, or null; mem: what it was
+// handed back: { held, level: 0 to 1, low, high: Hz, said: 'caught', 'freed' or '' }. flying: a person has the controls. jumped: the flight's
+// time went back or on by more than a frame, to another start point, say: then nothing was taken or given back.
+export const MEET = 294, APART = 3 / 2;
+export function newHands() { return { held: false, level: 0, low: MEET / APART, high: MEET * APART, said: '' }; }
+export function handsOf(g, flying, mem, jumped = false) {
+  const held = Boolean(g && g.on > 0.5 && g.flying > 0.5), c = g && g.on > 0.5 && flying && !held ? Math.min(1, Math.max(0, num(g.close))) : 0;
+  mem.level = c * c;
+  if (c > 0) { mem.low = MEET * APART ** (c - 1); mem.high = MEET * APART ** (1 - c); }   // let go of, they fade where they are
+  mem.said = held === mem.held || !g || jumped ? '' : held ? 'caught' : flying ? 'freed' : '';
+  mem.held = held;
+  return mem;
 }
 
 // What each sounds like. A voice without words: a glottis's buzz shaped by two resonances, as a mouth shapes one, so

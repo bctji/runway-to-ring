@@ -11,7 +11,7 @@ import { MIX_KEYS } from '../src/sound-mix.js';
 import { BELLS, bellArc } from '../src/sound-ring.js';
 import { WalkCore } from '../src/walk-core.js';
 import { reach, voice } from './fake-audio.mjs';
-import { AUTO, DECK_PH, WORLD, add, cross, dot, ringPlace, scale, skip, stand, sub, unit } from './sound-stand.mjs';
+import { AUTO, DECK_PH, WORLD, add, airAt, cross, dot, ringPlace, scale, skip, stand, sub, unit } from './sound-stand.mjs';
 
 const names = (L, name) => L.events.filter((e) => e.name === name);
 const finite = (L) => L.sent.every(([, v, t]) => Number.isFinite(v) && Number.isFinite(t));
@@ -56,17 +56,17 @@ test('the flight\'s moments are each played once, as they happen: the drive lit 
   assert.equal(names(D, 'crash').length, 1);
 });
 
-test('over the Ring\'s deck: the gear on the plating once, and in the open Ring the roar comes with the plume into the air though the chase view looks down from over it', { skip }, async () => {
+test('over the Ring\'s deck: the gear on the plating once, and in the open Ring the roar comes with the plume\'s first of the air though the chase view looks down from over the craft', { skip }, async () => {
   for (const world of [WORLD.roofed, WORLD.open]) {
     const L = await stand({ view: 'chase' });
     L.orbit();
     L.core.m._oc_world(world);
     L.core.auto(AUTO.deck);
     const d = L.core.deck;
-    L.until(() => d.phase >= DECK_PH.glide && d.height < 75, 5);
+    L.until(() => d.phase >= DECK_PH.glide && d.height < 330, 5);
     L.watch('pad', 'swivelStop', 'touchdown', 'shutdown');
     let first = NaN;
-    for (let k = 0; k < 90 * 60 && !(d.onDeck > 0.5 && L.core.s.throttle < 0.003); k++) {
+    for (let k = 0; k < 200 * 60 && !(d.onDeck > 0.5 && L.core.s.throttle < 0.003); k++) {
       L.frame();
       const m = L.ctx.sound.targets;
       if (Number.isNaN(first) && m.out * (m.roar + m.wash) > 0) first = d.height;
@@ -74,9 +74,31 @@ test('over the Ring\'s deck: the gear on the plating once, and in the open Ring 
     L.fly(1);
     assert.ok(d.onDeck > 0.5 && !(L.core.s.crashed > 0));
     assert.equal(names(L, 'pad').length, 1); assert.equal(names(L, 'touchdown').length, 0); assert.equal(names(L, 'shutdown').length, 1);
-    if (world === WORLD.open) assert.ok(first > 45 && first < 55, `first heard outside with the craft ${first.toFixed(1)} m up`);
+    if (world === WORLD.open) assert.ok(first > 270 && first <= 300, `first heard outside with the craft ${first.toFixed(1)} m up`);
     else assert.ok(Number.isNaN(first), `heard outside in the vacuum, ${first} m up`);
   }
+});
+
+test('down to the open Ring by the autoland, from the pilot\'s seat: the structure alone, a thread of wind out of nothing, the wings\' rush, the plume\'s voice over it, the deck\'s answer; each in its turn, over a minute', { skip }, async () => {
+  const L = await stand({ view: 'cockpit' }), d = L.core.deck;
+  start(L, SCENE.approach, WORLD.open);
+  L.core.auto(AUTO.autoland);
+  const when = {}, once = (k, on) => { if (on && !(k in when)) when[k] = { t: L.core.s.t, h: d.height }; };
+  let most = 0, mostAt = 0, was = null;
+  for (let k = 0; k < 400 * 60 && !(d.onDeck > 0.5); k++) {
+    L.frame();
+    const m = L.ctx.sound.targets, roar = m.roar * m.jetAboard, wash = m.wash * m.jetAboard;
+    if (L.core.ringAir.sigma === 0) assert.equal(m.wind + roar + wash, 0, `${d.height.toFixed(0)} m up, where there is no air`);
+    once('structure', m.vib > 0.02); once('thread', m.wind > 0.05); once('rush', m.wind > 0.13); once('plume', roar > m.wind); once('deck', wash > 0.1);
+    if (m.wind > most) { most = m.wind; mostAt = d.height; }
+    // nothing of the air's comes in with a bump: no frame is louder than the last by half a decibel, once it is loud enough to be heard at all
+    if (was) for (const [k2, v] of Object.entries({ wind: m.wind, roar })) if (was[k2] > 0.02) assert.ok(v < 1.06 * was[k2], `${k2} jumps at ${d.height.toFixed(0)} m`);
+    was = { wind: m.wind, roar };
+  }
+  const { structure, thread, rush, plume, deck } = when, told = JSON.stringify(when, (k, v) => (typeof v === 'number' ? Math.round(v) : v));
+  assert.ok(structure.t <= thread.t && thread.t < rush.t && rush.t < plume.t && plume.t < deck.t, told);
+  assert.ok(deck.t - structure.t > 50, `all in ${(deck.t - structure.t).toFixed(0)} s: ${told}`);
+  assert.ok(rush.h > 80 && mostAt > 40 && mostAt < 110 && L.ctx.sound.targets.wind < 0.03 * most, `the rush is greatest ${mostAt.toFixed(0)} m up, and over by the touch`);
 });
 
 test('the drive is heard from where it is, and what stands on the Ring\'s floor from its own side, from a camera and on foot', { skip }, async () => {
@@ -136,6 +158,41 @@ test('the craft speaks when a person flies it with the wheels up on short final,
   }
 });
 
+test('flown at the ground with the guard on: its two notes close for some seconds, it takes the craft with one chord and gives it back with two notes, and says nothing else', { skip }, async () => {
+  const L = await stand({ view: 'cockpit' }), g = L.core.guard;
+  L.until((s) => s.alt > 7000, 10);
+  L.core.auto(AUTO.off);
+  L.core.m._oc_guard(1);
+  L.watch('caught', 'freed', 'speak');
+  Object.assign(L.ctx.input.hands, { throttle: 0.4, gear: false, pitch: -0.6 });
+  L.after = (core) => { if (g.flying > 0.5) core.s.prop = 1400; };   // while it has the craft there would be something else to say: it waits
+  const heard = [];
+  let taken = NaN;
+  for (let k = 0; k < 90 * 60 && !(g.saves > 0 && !(g.flying > 0.5) && g.since > 1); k++) {
+    if (g.flying > 0.5 && Number.isNaN(taken)) taken = L.core.s.t;
+    if (L.core.s.vs < -160 || g.saves > 0) L.ctx.input.hands.pitch = g.saves > 0 ? 0.1 : 0;   // down, and left at it
+    L.frame();
+    const m = L.ctx.sound.targets;
+    if (m.hands > 0) heard.push([L.core.s.t, m.hands, m.handsHigh / m.handsLow]);
+  }
+  assert.ok(g.saves === 1 && !(L.core.s.crashed > 0), `taken ${g.saves} times`);
+  const before = heard.filter(([t]) => t <= taken);
+  assert.ok(before.length > 1.5 * 60 && before.at(-1)[0] - before[0][0] < 6, `${(before.length / 60).toFixed(1)} s of warning`);
+  assert.ok(before.length >= 0.97 * 60 * (before.at(-1)[0] - before[0][0]), `heard on ${before.length} frames of ${(60 * (before.at(-1)[0] - before[0][0])).toFixed(0)}`);
+  assert.ok(before.at(-1)[1] > 4 * before[Math.floor(before.length / 3)][1] && before.at(-1)[2] < 1.25 && before[0][2] > 1.9, `from ${before[0][2].toFixed(2)} apart to ${before.at(-1)[2].toFixed(2)}`);
+  assert.deepEqual(names(L, 'caught').length, 1); assert.deepEqual(names(L, 'freed').length, 1); assert.deepEqual(names(L, 'speak').map((e) => e.args[0]), []);
+  // taken once more, and another start point chosen in the middle of it, where a person flies: nothing was given back
+  L.ctx.input.hands.pitch = -0.6;
+  for (let k = 0; k < 120 * 60 && !(g.flying > 0.5); k++) L.frame();
+  L.fly(0.1);
+  assert.equal(names(L, 'caught').length, 2);
+  assert.equal(L.core.m._oc_scene(SCENE.final), 1); L.core.m._oc_guard(1); L.core.read();
+  Object.assign(L.ctx.input.hands, { pitch: 0, throttle: 0.3 });
+  L.fly(1);
+  assert.ok(Math.round(L.core.s.auto) === AUTO.off && !(g.flying > 0.5));
+  assert.equal(names(L, 'freed').length, 1, 'a new start is no rescue');
+});
+
 test('muted, nothing is let through, the pilot\'s alerts among it; a hidden page is a silent one, and wakes when it is seen again', { skip }, async () => {
   const L = await stand({ view: 'cockpit' }), e = L.ctx.sound.engine;
   L.fly(0.2);
@@ -184,6 +241,59 @@ test('a readout that is not a number for a moment is a moment\'s loss: every one
   L.after = turn; L.fly(12);
   assert.ok(names(L, 'creak').length > 3 && finite(L));
   assert.equal(L.ctx.sound.state, 'running'); assert.deepEqual(L.said, []);
+});
+
+test('and in the open Ring\'s air, coming down, landed and on foot: a place or an attitude that is no number is a moment\'s loss too, and no fault', { skip }, async () => {
+  const L = await stand({ view: 'chase' }), was = console.error, faults = [];
+  console.error = (m, e) => { faults.push(`${m} ${e && e.message}`); };
+  try {
+    start(L, SCENE.approach, WORLD.open);
+    L.core.auto(AUTO.autoland);
+    L.until(() => L.core.deck.height < 60, 5);
+    const spoil = (block, name) => {
+      const keys = Object.keys(block).filter((k) => typeof block[k] === 'number');
+      for (const k of keys) {
+        const good = block[k];
+        L.after = () => { block[k] = NaN; }; L.fly(0.034);
+        L.after = null; block[k] = good; L.fly(0.034);
+        for (const m of MIX_KEYS) assert.ok(Number.isFinite(L.ctx.sound.targets[m]), `${m} after ${name}.${k}`);
+        assert.deepEqual(faults, [], `${name}.${k}`);
+      }
+      return keys.length;
+    };
+    assert.ok(spoil(L.core.s, 's') + spoil(L.core.ringAir, 'ringAir') + spoil(L.core.deck, 'deck') > 110);
+    start(L, SCENE.deck, WORLD.open);
+    const w = on(L, 2);
+    w.put(3700, 260);
+    L.fly(0.3);
+    assert.ok(spoil(L.core.s, 's') + spoil(w.o, 'walk') > 110);
+    assert.ok(finite(L));
+  } finally { console.error = was; }
+  assert.equal(L.ctx.sound.state, 'running'); assert.deepEqual(L.said, []);
+});
+
+test('a fast screen hears what a slow one does: the core steps fifty times a second, and on a frame without a step nothing is put out', { skip }, async () => {
+  const heard = {};
+  for (const fps of [50, 144]) {
+    const L = await stand({ view: 'cockpit' }), sum = { kick: 0, brake: 0, actuator: 0, posts: 0 }, gone = { kick: 0, brake: 0 }, fly = (seconds, each) => { for (let k = 0; k < seconds * fps; k++) { L.frame(1 / fps); each(L.ctx.sound.targets); } };
+    L.until((s) => s.t > 5, 10);
+    L.core.auto(AUTO.off);
+    const hands = Object.assign(L.ctx.input.hands, { throttle: 0, brake: 0 });
+    L.fly(0.2);
+    for (let k = 0; k < fps; k++) { hands.throttle = k / fps; L.frame(1 / fps); const m = L.ctx.sound.targets; if (k > 0.2 * fps) { sum.kick += m.kick / fps; if (!(m.kick > 0)) gone.kick++; } }   // the throttle opened over a second
+    fly(9, () => {});
+    Object.assign(hands, { throttle: 0, brake: 1 });
+    fly(1.5, () => {});
+    assert.ok(L.core.s.onGround > 0.5 && L.core.s.tas > 25);
+    fly(2, (m) => { sum.brake += m.brake / fps; if (!(m.brake > 0)) gone.brake++; });
+    // thrust vectoring's gimbals and, over the Ring's deck, the roll posts
+    start(L, SCENE.hover, WORLD.open);
+    L.fly(1);
+    for (let k = 0; k < 3 * fps; k++) { hands.roll = Math.sin((6 * k) / fps); L.frame(1 / fps); sum.posts += L.ctx.sound.targets.posts / fps; }
+    heard[fps] = { sum, gone };
+  }
+  assert.deepEqual(heard[144].gone, { kick: 0, brake: 0 }, 'frames with nothing in them');
+  for (const k of ['kick', 'brake', 'posts']) { const a = heard[50].sum[k], b = heard[144].sum[k]; assert.ok(a > 0.01 && Math.abs(b / a - 1) < 0.2, `${k}: ${b.toFixed(3)} against ${a.toFixed(3)}`); }
 });
 
 test('a fault in the sound is said and does not stop the flight; after the third the sound is off and says why', { skip }, async () => {
@@ -253,7 +363,7 @@ test('the wheel is heard turning in every place inside it, and the open band\'s 
   for (const k of ['leaves', 'water', 'wheel', 'eyeWind']) assert.ok(gate(L, k) > 0, `the place's ${k}`);
 });
 
-test('a climb out of the air by the mast: a rung every thirty centimetres, the place thinning away below, and then one\'s own breath and heart, faster as the breath goes, and the way back down into the air', { skip }, async () => {
+test('a climb into thin air by the mast: a rung every thirty centimetres, the place thinning away below, and then one\'s own breath and heart, faster as the breath goes, and the way back down', { skip }, async () => {
   const L = await stand({ view: 'chase' });
   start(L, SCENE.deck, WORLD.open);
   L.watch('step', 'breathe', 'heart');
@@ -267,11 +377,13 @@ test('a climb out of the air by the mast: a rung every thirty centimetres, the p
   const low = place(), rungs = names(L, 'step');
   assert.ok(rungs.every((e) => e.args[0] === 'rung') && Math.abs(rungs.length - w.o.h / 0.3) < 3, `${rungs.length} rungs in ${w.o.h.toFixed(1)} m`);
   assert.equal(names(L, 'breathe').length + names(L, 'heart').length, 0, 'in good air nobody hears themselves');
-  while (w.o.breath > 0.3) L.frame(0.02);
-  assert.ok(w.o.sigma < 0.1 && place() < 0.3 * low, `the place at ${(place() / low).toFixed(2)} of itself, ${w.o.h.toFixed(0)} m up`);
+  for (let k = 0; k < 330 * 50 && w.o.breath > 0.3; k++) L.frame(0.02);   // five minutes and a half up there
+  assert.ok(w.o.breath < 0.62, `a breath of ${w.o.breath.toFixed(2)} left`);
+  assert.ok(Math.abs(place() / low - Math.sqrt(w.o.sigma / airAt(L.core, 12).sigma)) < 0.08 && place() < 0.9 * low, `the place at ${(place() / low).toFixed(2)} of itself, ${w.o.h.toFixed(0)} m up`);
   const n = names(L, 'heart').length, beats = names(L, 'heart').map((e) => e.at), pace = (a, b) => (beats.slice(a, b).at(-1) - beats[a]) / (beats.slice(a, b).length - 1);
-  assert.ok(n > 8 && names(L, 'breathe').length > 4 && pace(n - 5, n) < 0.8 * pace(0, 5), `${n} beats, from ${pace(0, 5).toFixed(2)} s apart to ${pace(n - 5, n).toFixed(2)}`);
-  for (let k = 0; k < 60 * 50 && !(w.o.breath > 0.98 && w.o.h < 32); k++) L.frame(0.02);
+  assert.ok(n > 8 && names(L, 'breathe').length > 4 && pace(n - 5, n) < 0.85 * pace(0, 5), `${n} beats, from ${pace(0, 5).toFixed(2)} s apart to ${pace(n - 5, n).toFixed(2)}`);
+  L.after = () => { w.controls({ ...still, fwd: w.o.h > 20 ? -1 : 0 }); w.step(1); };   // down to where a breath comes back
+  for (let k = 0; k < 90 * 50 && !(w.o.breath > 0.98); k++) L.frame(0.02);
   const quiet = names(L, 'heart').length;
   assert.ok(w.o.breath > 0.98, 'down again, and breathing');
   for (let k = 0; k < 50; k++) L.frame(0.02);

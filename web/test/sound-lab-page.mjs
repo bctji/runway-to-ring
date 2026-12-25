@@ -4,13 +4,20 @@
 
 import { AL_PH, AUTOLAND, AUTOLAND_OUT } from '../src/autoland-hud.js';
 import { BOOM_OUT } from '../src/boom-hud.js';
+import { LET_GO, airOf } from '../src/boom-math.js';
+import { BoomSound } from '../src/boom-sound.js';
 import { AUTO, Core, DT, PH, RING, SAS, START } from '../src/core.js';
 import { DECK_OUT, DECK_PH } from '../src/deck-hud.js';
 import { DOCK_OUT } from '../src/dock-hud.js';
-import { RE, add, bodyAxes, unit } from '../src/frames.js';
+import { RE, add, bodyAxes, scale, unit } from '../src/frames.js';
 import { SETTINGS } from '../src/quality.js';
+import { RIG_OUT } from '../src/rig-shape.js';
 import { RING_AIR_OUT, WORLD, airAt } from '../src/ring-air.js';
+import { SEA_OUT } from '../src/sea-level.js';
+import { Conductor } from '../src/score-play.js';
+import { joinSound, leaveAll } from '../src/sound-bus.js';
 import { sound } from '../src/sound.js';
+import { LEVEL } from '../src/sound-mix.js';
 import { TV_OUT } from '../src/tv-hud.js';
 import { PLACE, WHERE, WalkCore } from '../src/walk-core.js';
 import { FS, loudnessCurve, measure } from './loudness.mjs';
@@ -24,7 +31,7 @@ async function freshCore() {
   built = built || await globalThis.createOrbitCore();
   const core = new Core(built);
   core.reset(START);
-  for (const [key, names, fn] of [['dock', DOCK_OUT, 'dock'], ['deck', DECK_OUT, 'deck'], ['ringAir', RING_AIR_OUT, 'ring_air'], ['autoland', AUTOLAND_OUT, 'autoland'], ['tv', TV_OUT, 'tv'], ['boom', BOOM_OUT, 'boom']]) {
+  for (const [key, names, fn] of [['dock', DOCK_OUT, 'dock'], ['deck', DECK_OUT, 'deck'], ['ringAir', RING_AIR_OUT, 'ring_air'], ['autoland', AUTOLAND_OUT, 'autoland'], ['tv', TV_OUT, 'tv'], ['sea', SEA_OUT, 'sea'], ['rig', RIG_OUT, 'rig'], ['boom', BOOM_OUT, 'boom']]) {
     core.addBlock(key, `_oc_${fn}_out`, `_oc_${fn}_out_len`, names);
   }
   core.m._oc_world(WORLD.roofed);
@@ -33,7 +40,8 @@ async function freshCore() {
 }
 
 // Play a moment and render it. spec: { moment (a name in MOMENTS), view ('chase', 'cockpit', 'from the Ring', 'deck'),
-// tier, seconds, volume, samples (give them back), args (the moment's own), deaf (fly it and leave the sound's part out) }.
+// tier, seconds, volume, samples (give them back), args (the moment's own), deaf (fly it and leave the sound's part out), music (true: the score too; 'chain': a chain of nerve's alone;
+// 'strokes': its acts' alone), warp (the clock's rate), level (levels to try in place of sound-mix.js's LEVEL, by name: 0 to leave a voice out) }.
 // Gives { measures, curve, said, log, seconds, ms, hash (the flight's, at its end) }.
 export async function render(spec) {
   const moment = MOMENTS[spec.moment];
@@ -49,7 +57,7 @@ export async function render(spec) {
     core, get s() { return core.s; }, VIEWS, AUTO, PH, SAS, START, DT, RE, dt: 0, now: 0, cam: null, P: null, axes: null, up: null, alt: 0,
     camera: { matrixWorldInverse: { elements: viewMatrix({ eye: [0, 0, 0], target: [0, 1, 0], up: [0, 0, 1] }) } },
     input: { hands: { pitch: 0, roll: 0, yaw: 0, throttle: 0, tx: 0, ty: 0, tz: 0, gear: true, brake: 1 }, touch: { active: false }, held: new Set(), look: { az: 0, el: 0.2, dist: 70 } },
-    state: { warp: 1, view: Math.max(0, VIEWS.indexOf(spec.view || 'chase')), skipping: false }, quality: SETTINGS[spec.tier || 'high'], say: (t) => said.push(t),
+    state: { warp: spec.warp || 1, view: Math.max(0, VIEWS.indexOf(spec.view || 'chase')), skipping: false }, quality: SETTINGS[spec.tier || 'high'], say: (t) => said.push(t),
   };
   const L = {
     ctx, core, spec, args: spec.args || {}, AUTO, PH, SAS, DECK_PH, AL_PH, AUTOLAND, RING, WORLD, PLACE, WHERE, WalkCore, airAt: (h, y) => airAt(core, h, y), log: (...a) => log.push(a.join(' ')),
@@ -57,6 +65,12 @@ export async function render(spec) {
     until(ok, step = 50, most = 4e6) { let n = 0; while (!ok(core.s) && n < most) { core.step(step); n += step; if (core.s.crashed > 0) break; } return core.s; },
     toOrbit() { return L.until((s) => s.phase >= PH.orbit, 500); },
   };
+  const boom = moment.boom ? new BoomSound(ctx) : null;   // the sound barrier's own part, where the moment goes through it
+  if (boom) { ctx.boom = boom; ctx.state.running = 1; }
+  leaveAll();
+  const LEVELS = { ...LEVEL };
+  Object.assign(LEVEL, spec.level);
+  if (spec.music) { let c = null; joinSound({ name: 'score', always: true, build: (bus) => { c = new Conductor(bus); }, frame: (bus, x) => { c.frame(x, spec.music === true, spec.music !== 'strokes'); if (spec.moods && c.m.mood !== L.mood) { L.mood = c.m.mood; L.log(`${x.s.t.toFixed(1)} s: ${L.mood} ${c.m.amount.toFixed(2)}`); } } }); }
   try {
     sound.init(ctx);
     ctx.sound.volume(spec.volume ?? 0.7);
@@ -82,6 +96,7 @@ export async function render(spec) {
       Object.assign(ctx, { cam: pose.eye, P, axes, up, alt: s.alt });
       ctx.camera.matrixWorldInverse.elements = viewMatrix(pose);
       if (spec.deaf) return;
+      if (boom) through(boom, ctx, L);
       sound.update(ctx);
       if (raf) { const f = raf; raf = null; f(ctx.now); }
     };
@@ -93,9 +108,33 @@ export async function render(spec) {
     if (spec.samples) out.samples = channels.map(base64);
     return out;
   } finally {
+    Object.assign(LEVEL, LEVELS);
     globalThis.AudioContext = wasAC;
     globalThis.requestAnimationFrame = wasRAF;
   }
+}
+
+// The sound barrier's part (boom-sound.js), told of a passage as boom-view.js tells it, less its picture: when Mach 1 is to come, and
+// then the two shells, the nose's and the tail's, each let go where that end of the craft then is, going out at the speed of sound: over a
+// camera outside as they get to it, aboard as they leave the hull.
+function through(boom, ctx, L) {
+  const b = ctx.core.boom, t = ctx.s.t, view = ctx.VIEWS[ctx.state.view], aboard = view === 'cockpit', B = (L.boom ||= { mach: b.mach, t, rate: 0, crossings: b.crossings, shells: [] });
+  if (t > B.t) { B.rate += (Math.min(1, (t - B.t) / 0.25)) * ((b.mach - B.mach) / (t - B.t) - B.rate); B.mach = b.mach; B.t = t; }
+  boom.update(ctx, { view, ears: null, spot: null, to: b.mach < 1 && B.rate > 2e-3 ? (1 - b.mach) / B.rate : Infinity });
+  if (b.crossings !== B.crossings) {
+    B.crossings = b.crossings;
+    B.shells = LET_GO.map((h) => ({ ...h, t: b.crossT + h.after, hard: h.k * airOf(b.crossQbar, ctx.alt) }));
+    L.log(`through Mach 1 at ${b.crossT.toFixed(2)}, q ${(b.crossQbar / 1000).toFixed(1)} kPa`);
+  }
+  B.shells = B.shells.filter((h) => {
+    if (t < h.t) return true;
+    if (!h.c) h.c = add(ctx.P, scale(ctx.axes.fwd, h.at));
+    const from = [0, 1, 2].map((k) => h.c[k] - ctx.cam[k]);
+    if (!aboard && Math.hypot(...from) >= b.sound * (t - h.t)) return true;
+    boom.blow(ctx, { t, which: h.which, k: h.hard, aboard, from: aboard ? ctx.axes.fwd : from });
+    L.log(`the ${h.which}'s at ${t.toFixed(3)}, ${h.hard.toFixed(2)}`);
+    return false;
+  });
 }
 
 function base64(x) {

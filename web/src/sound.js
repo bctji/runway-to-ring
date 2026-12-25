@@ -13,7 +13,10 @@ import { heightOf } from './frames.js';
 import { AIR_TOP_M, airAt, airTable, sigmaIn } from './ring-air.js';
 import { LAND_PLAN, landHeard, newPlace } from './sound-land.js';
 import { lifeHeard, newLife, ringLife, sunAt } from './sound-life.js';
-import { needleOf, newWatch, watchFor } from './sound-alerts.js';
+import { handsOf, newHands, needleOf, newWatch, watchFor } from './sound-alerts.js';
+import { goingBy, newBy } from './sound-nerve.js';
+import { Mountains, OPEN, newValley } from './sound-range.js';
+import { newSea, seaHeard } from './sound-sea.js';
 import { rng } from './sound-beds.js';
 import { joinSound, joined, onJoin, taken } from './sound-bus.js';
 import { CUES, Engine, FIRST_BEDS, SHARED, fin } from './sound-engine.js';
@@ -68,9 +71,14 @@ const st = {
   stepAt: 0, stepSide: 1, sleep: 0, meter: null, scratch: null, warned: {},
   walking: false, ticked: false, canal: new Float64Array(2), liftOut: new Float64Array(2), ear: new Float64Array(3), bubbleDebt: 0,
   buses: new Map(),    // each joined voice's bus, by its name; null for one that failed
-  hot: 0, g: 1, dg: 0, passed: 0,        // the drive's bells, 0..1; the load factor and how fast it changes; s lived since the last frame
+  hot: 0, g: 1, dg: 0, passed: 0, idle: 0,        // the drive's bells, 0..1; the load factor and how fast it changes; s lived since the last frame; s of the page's since the core last stepped
   struck: NaN, rung: [],                 // the spoke the Sun stood over (bells), and which were struck
   wind: { hard: 0, breaths: 0, beats: 0 }, breathAt: 0, heartAt: 0,   // a walker's own breath and heart, and when the next is due
+  saidTill: 0,          // the craft is speaking to its pilot until then
+  hands: newHands(),    // the guard's (sound-alerts.js)
+  by: newBy(),          // what goes by (sound-nerve.js)
+  mountains: null, valley: newValley(),   // the core's, once one is near; and what is heard of them (sound-range.js)
+  sea: newSea(), sweptAt: -1,   // the Gulf (sound-sea.js), and when its platform went
   watch: newWatch(), needle: { deck: null, tv: null, dots: NaN }, field: null,
   random: rng(0x50),   // what varies from one moment to the next, the same in every run
 };
@@ -204,9 +212,13 @@ function setVolume(v) {
 function listen(ctx, owned) {
   const s = ctx.s, i = st.inputs, hands = ctx.input.hands;
   const dt = st.simT >= 0 ? s.t - st.simT : 0, lived = dt > 0 && dt <= 1;
+  // A page draws oftener than the core steps, which is every 20 ms: on a fast screen two frames of three have no step in them. On those what was
+  // worked out from the last step's difference stands; only after a quarter of a second without one does the clock stand still.
+  st.idle = dt === 0 && st.simT >= 0 ? st.idle + Math.max(0, ctx.dt || 0) : 0;
+  const idle = dt === 0 && st.simT >= 0 && st.idle < 0.25;
   airOf(s, st.air);
   i.thr = s.throttle;
-  i.thrRate = lived ? (s.throttle - st.thr) / dt : 0;
+  if (!idle) i.thrRate = lived ? (s.throttle - st.thr) / dt : 0;
   i.rho = st.air.rho; i.jetAir = NaN; i.earAir = NaN;
   i.sound = st.air.sound;
   i.tas = s.tas; i.mach = s.mach; i.qbar = s.qbar; i.alpha = s.alpha;
@@ -218,7 +230,7 @@ function listen(ctx, owned) {
   if (lived && s.onGround > 0.5) st.rolled += Math.max(0, held(s.tas)) * dt;
   // the brakes, from the speed lost along the runway
   const slowing = lived && s.onGround > 0.5 ? (st.tas - s.tas) / dt : 0;
-  st.decel = held(st.decel + (slowing - st.decel) * Math.min(1, lived ? dt / 0.25 : 1));
+  if (!idle) st.decel = held(st.decel + (slowing - st.decel) * Math.min(1, lived ? dt / 0.25 : 1));
   i.decel = st.decel;
   // the small thrusters: the pilot's hands or the crew's, and the craft's turning
   const pilot = Math.round(s.auto) === ctx.AUTO.off;
@@ -238,20 +250,20 @@ function listen(ctx, owned) {
       if (!Number.isFinite(st.acc[k])) st.acc[k] = 0;
     }
     st.w0.set(st.w1);
-  } else { i.att = 0; st.acc.fill(0); }
+  } else if (!idle) { i.att = 0; st.acc.fill(0); }
   st.q0.set(st.q1);
   st.haveQ = true;
   // the flight deck's swivel, where the deck's readouts are
   const nozzle = deck && Number.isFinite(deck.nozzle) ? deck.nozzle : 0;
   i.nozzle = nozzle;
-  i.nozzleRate = lived && Number.isFinite(st.nozzle) ? (nozzle - st.nozzle) / dt : 0;
+  if (!idle) i.nozzleRate = lived && Number.isFinite(st.nozzle) ? (nozzle - st.nozzle) / dt : 0;
   st.nozzle = nozzle;
   jetWork(st.acc[0], st.acc[1], jetBorne(s.throttle, nozzle), st.work);
   i.posts = st.work[0]; i.postsSide = st.work[1]; i.liftJet = st.work[2];
   // thrust vectoring: how far the plume is swung and how fast, and what the wing does past its smooth angle
   const tv = ctx.core.tv, gp = tv && Number.isFinite(tv.gimbalPitch) ? tv.gimbalPitch : 0, gy = tv && Number.isFinite(tv.gimbalYaw) ? tv.gimbalYaw : 0;
   const swung = lived ? Math.hypot(gp - st.gimbal[0], gy - st.gimbal[1]) / dt : 0;
-  st.gimbalRate = held(st.gimbalRate + (swung - st.gimbalRate) * Math.min(1, lived ? dt / 0.03 : 1));
+  if (!idle) st.gimbalRate = held(st.gimbalRate + (swung - st.gimbalRate) * Math.min(1, lived ? dt / 0.03 : 1));
   st.gimbal[0] = gp; st.gimbal[1] = gy;
   i.gimbal = Math.hypot(gp, gy);
   i.gimbalRate = s.throttle > 0.003 ? st.gimbalRate : 0;
@@ -342,6 +354,19 @@ function listen(ctx, owned) {
   i.lift = st.set.lift;
   i.car = 0; i.canal = 0; i.draught = 0;
   i.barrier = taken('transonic') || ctx.boom ? 0 : 1;
+  const g = handsOf(owned ? null : ctx.core.guard, piloted(ctx, i), st.hands, dt < 0 || dt > 1);   // the guard's two, not the pilot's
+  i.hands = g.level; i.handsLow = g.low; i.handsHigh = g.high;
+  const by = goingBy(owned ? null : ctx.core.nerve, ctx.camera && ctx.camera.matrixWorldInverse ? ctx.camera.matrixWorldInverse.elements : null, st.ac.currentTime, st.by);
+  i.byGap = by.gap; i.byPast = by.past; i.byPan = by.pan;
+  st.mountains = st.mountains || new Mountains(ctx.START);
+  const v = st.valley, range = !owned && s.alt < 5000 ? st.mountains.near(ctx.core.m, s, 60e3) : null;
+  if (range) range.at(s.lat, s.lon, s.alt, ctx.camera && ctx.camera.matrixWorldInverse ? ctx.camera.matrixWorldInverse.elements : null, v); else if (v.closed + v.river + v.falls > 0 || v.left < 1e9 || v.right < 1e9) Object.assign(v, newValley());
+  i.valleyLeft = v.left; i.valleyRight = v.right; i.valleyLeftSquare = v.leftSquare; i.valleyRightSquare = v.rightSquare; i.valleyPan = v.pan;
+  i.river = v.river; i.riverPan = v.riverPan; i.cataract = v.falls; i.cataractPan = v.fallsPan;
+  if (!idle) {   // the Gulf moves with the flight's time
+    const sea = seaHeard(owned ? null : ctx.core.sea, ctx.core.rig || null, dt, st.sea);
+    i.sea = sea.on ? 1 : 0; i.swash = sea.swash; i.drain = sea.drain; i.dread = sea.dread; i.dreadHz = sea.dreadHz; i.hill = sea.hill; i.hillOpen = sea.open; i.seaOver = sea.under;
+  }
   i.warp = owned ? 1 : ctx.state.running ?? ctx.state.warp;   // as it runs: a part of the page may hold the time back
   i.skipping = ctx.state.skipping ? 1 : 0;
   i.volume = st.volume;
@@ -376,7 +401,7 @@ function rightHand(s, view, arc) {
 // the approach's speed the drive is over it), onto the mix's inputs.
 function landFor(arc, y, h, right, breeze, i) {
   const now = st.ac.currentTime;
-  if (!(now - st.placeAt < 0.25) || now < st.placeAt) {
+  if (Number.isFinite(arc + y + h) && (!(now - st.placeAt < 0.25) || now < st.placeAt)) {   // a place that is no number for a moment: what was heard last
     st.placeAt = now;
     landHeard(LAND_PLAN, arc, y, Math.max(0, h), right, breeze, st.place);
   }
@@ -409,15 +434,23 @@ function lifeFor(ctx, arc, y, h, right, i) {
 const CALL = { song: 'sing', flock: 'cry', sheep: 'bleat' };
 function calls(t, span) { for (const c of st.lives.calls) st.engine[CALL[c.what]](t + c.at * span, c.own, c.d, c.pan); }
 
+// Whether a person has the controls, of a craft that can still be flown.
+const piloted = (ctx, i) => Math.round(ctx.s.auto) === ctx.AUTO.off && !i.docked && !(i.crashed > 0.5);
+
 // One frame of sound: the mix onto the instrument, and the moments that happened since the last.
 function play(ctx, owned) {
   const e = st.engine, i = listen(ctx, owned);
   soon(ctx, i);
   if (i.scene > 0.5) e.roomFor(i.scene, i.open > 0.5);
   if (i.open > 0.5 || i.onRing > 0) e.openAir(i.open > 0.5);
+  if (i.sea > 0.5) e.openSea();
+  if (Math.min(i.valleyLeft, i.valleyRight) < OPEN) e.openValley();
+  if (i.river > 0.01) e.openRiver();
+  if (i.cataract > 0.005) e.openFalls();
   bakeSoon();
   const now = st.ac.currentTime;   // read when whatever had to be built is built: a moment is for now, not for before it
   e.apply(mix(i, st.mix), now);
+  others(ctx, true);
   const ev = detect(st.memory, ctx.s, st.extra, st.events);
   const dv = detectDeck(st.deckMemory, ctx.core.deck || null, ctx.s, st.work[0], st.work[1], st.deckEvents);
   if (owned || !(i.warp > 0 && i.warp <= 2) || i.skipping) return;   // moments are for a clock near real time
@@ -449,9 +482,25 @@ function play(ctx, owned) {
   if (st.random() < creakRate(ctx.s.g, st.dg) * st.passed && !(ctx.s.onGround > 0.5)) e.creak(t, Math.min(1, 0.25 + 0.12 * Math.abs(ctx.s.g) + 0.1 * Math.abs(st.dg)));
   if (i.open > 0.5) { bells(ctx.s, st.earAt.arc, st.earAt.y, st.right, t); calls(t, Math.min(0.1, Math.max(0, ctx.dt || 0))); }
   else st.struck = NaN;
-  const said = watchFor(st.watch, ctx.s, needles(ctx), Math.round(ctx.s.auto) === ctx.AUTO.off && !i.docked && !(i.crashed > 0.5));
-  if (said) e.speak(t, said);
-  for (const v of joined()) { const bus = st.buses.get(v.name); if (bus && v.frame) hearOut(v, () => v.frame(bus, ctx)); }
+  if (st.by.whip > 0) e.whip(t, st.by.whip, st.by.pan);
+  if (st.sea.taken > 0 && !(st.sweptAt === ctx.s.t)) { st.sweptAt = ctx.s.t; e.swept(t, st.sea.taken); }   // once, though two frames show one step
+  if (st.sea.groans > 0 && st.random() < st.sea.groans * st.passed) e.creak(t, 0.34 + 0.34 * st.random(), e.beyond);   // the platform's steel, in the air
+  if (st.hands.said) {
+    e[st.hands.said](t);
+    if (piloted(ctx, i)) {   // everything stops for a breath, drawn in as the guard takes the craft; and let go as it gives it back
+      const caught = st.hands.said === 'caught';
+      e.breathe(t + (caught ? 0.02 : 0.12), caught, caught ? 1 : 0.85, caught ? 0.45 : 1.2, e.ui);
+      if (caught) e.duck({ t, depth: 14, attack: 0.05, hold: 0.55, release: 1.1 });
+    }
+  }
+  const said = watchFor(st.watch, ctx.s, needles(ctx), piloted(ctx, i) && !st.hands.held);   // the guard has it: no use telling the pilot
+  if (said) { e.speak(t, said); st.saidTill = now + 1.8; }
+  others(ctx, false);
+}
+
+// The others' voices, each its frame: those that are for the flight as it is lived, or those that are for always (sound-bus.js).
+function others(ctx, always) {
+  for (const v of joined()) { const bus = st.buses.get(v.name); if (bus && v.frame && Boolean(v.always) === always) hearOut(v, () => v.frame(bus, ctx)); }
 }
 
 // The air at a walker's head over sea level's: the walk's own word for it where it has one, else the core's by the height.
@@ -514,6 +563,7 @@ function playWalk(ctx, walk) {
   bakeSoon();
   const now = st.ac.currentTime;
   e.apply(mix(i, st.mix), now);
+  others(ctx, true);
   const ev = detectWalk(st.walkMemory, o, st.walkEvents, v.place || null);
   if (!(v.warp > 0 && v.warp <= 2)) return;   // moments are for a clock near real time
   const t = now + 0.005, span = Math.min(0.1, Math.max(0.005, ctx.dt || 1 / 60));
@@ -647,6 +697,8 @@ const api = {
   get on() { return audible(); },
   get state() { return st.failed ? `failed: ${st.failed}` : !st.ac ? (st.wanted ? 'waiting for a key or a tap' : 'off') : st.wanted ? st.ac.state : 'muted'; },
   get context() { return st.ac; },
+  get valley() { return st.valley; },   // the mountains about one (sound-range.js)
+  get speaking() { return Boolean(st.ac) && st.ac.currentTime < st.saidTill; },   // the craft, to its pilot
   get making() { return { left: SHARED.queue.length, longest: SHARED.longest }; },   // the beds still to be made, and the longest a frame waited for one, ms
   get engine() { return st.engine; },   // the instrument, for the page's tests to watch
   get targets() { return st.mix; },
@@ -708,7 +760,7 @@ export const sound = {
     for (const type of GESTURES) window.addEventListener(type, gesture, { capture: true, passive: true });
     window.addEventListener('keydown', (e) => {
       if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || (e.target && e.target.tagName === 'INPUT')) return;
-      if (e.key === 'y' || e.key === 'Y') toggle();
+      if ((e.key === 'y' || e.key === 'Y') && !e.shiftKey) toggle();   // (with Shift it is the score's: score-view.js)
     });
     document.addEventListener('visibilitychange', () => {   // a hidden page is a silent one
       if (!st.ac || st.ac.state === 'closed') return;
