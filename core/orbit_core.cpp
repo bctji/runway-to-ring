@@ -24,6 +24,7 @@ Ring ring;
 V3 sunEci;
 Controls hands;
 Aim aim;
+Drift drift;
 
 namespace {
 double out[OC_COUNT];
@@ -702,6 +703,7 @@ void approach(State& s, const Local& L, double* throttle) {
     const double speed = std::fmin(40.0, std::fmin(std::sqrt(2 * 0.25 * d), 0.1 * d));
     const V3 want = d > 1e-3 ? dr * (-speed / d) : V3{0, 0, 0};
     const V3 acc = (want - dv) * 0.5;
+    drift = {1, want, dv, holdPoint(t)};   // for the flight director (fd.cpp)
     const V3 body = irot(s.q, acc);
     s.rcs = {clampd(body.x, -RCS_ACC, RCS_ACC), clampd(body.y, -RCS_ACC, RCS_ACC), clampd(body.z, -RCS_ACC, RCS_ACC)};
     rateLoop(s, L, point(s, L, ringPos(t) - s.r, 1.0, 0.15));
