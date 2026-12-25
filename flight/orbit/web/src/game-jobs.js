@@ -191,19 +191,19 @@ export function noseHand(stand, asked, m) {
   const off = stand.off, rate = Math.min(30, Math.sqrt(20 * Math.abs(off)));
   return Math.abs(off) < 0.6 ? 0 : (Math.sign(off) * rate) / 30;
 }
-// The line for each of those: with keys, and for a thumb. %: the place's name.
+// The line for each of those: with keys, and for a thumb, which is short enough to stand in one row of a phone held on its side with the time left after it. %: the place's name.
 export const STAND_LINES = {
-  stops: ['Hands off: it stops by itself, and turns to %', 'Hands off: it stops by itself, and turns to %'],
+  stops: ['Hands off: it stops by itself, and turns to %', 'Hands off: it stops and turns to %'],
   turns: ['Hands off: it turns its nose to %', 'Hands off: it turns its nose to %'],
-  left: ['% is to your left: Q turns the nose to it', '% is to your left: turn the nose to it'],
-  right: ['% is to your right: E turns the nose to it', '% is to your right: turn the nose to it'],
+  left: ['% is to your left: Q turns the nose to it', '% is to your left: turn to it'],
+  right: ['% is to your right: E turns the nose to it', '% is to your right: turn to it'],
   behind: ['% is behind you: Q or E turns the nose', '% is behind you: turn the nose round'],
-  short: ['W to %: let go when the ring is on it', 'Stick forward to %: let go when the ring is on it'],
+  short: ['W to %: let go when the ring is on it', 'Stick forward until the ring is on %'],
   past: ['S: back, the ring is past %', 'Stick back: the ring is past %'],
   leftward: ['A: left, the ring is beside %', 'Stick left: the ring is beside %'],
   rightward: ['D: right, the ring is beside %', 'Stick right: the ring is beside %'],
-  on: ['Hands off: it comes to a stand over %', 'Hands off: it comes to a stand over %'],
-  blocked: ['Something stands in the way: = up, and over it', 'Something stands in the way: THR up, and over it'],
+  on: ['Hands off: it comes to a stand over %', 'Hands off: it stops over %'],
+  blocked: ['Something stands in the way: = up, and over it', 'Something is in the way: THR up, over it'],
 };
 const standLine = (stand, own, mark, touch) => {
   const is = (stand.is === 'left' || stand.is === 'right') && !own ? 'turns' : (stand.is === 'left' || stand.is === 'right') && Math.abs(stand.off) > 120 ? 'behind' : stand.is, line = STAND_LINES[is][touch ? 1 : 0].replace('%', mark);
