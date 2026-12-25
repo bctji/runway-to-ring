@@ -100,6 +100,10 @@ Object.assign(SHOTS, {
   'see-over': { ...wave(60), eye: { of: 'rig', from: [-2300, 0, 337], to: [-4300, 0, 0] } },
   'see-behind': { ...wave(60), eye: { of: 'rig', from: [-3900, 300, 120], to: [-2990, -300, 60] } },
   'see-deck': { ...wave(20), eye: { of: 'rig', from: [-20, 25, 44], to: [-200, -20, 62] } },
+  'see-flecks': { ...wave(60), eye: { of: 'rig', from: [-1990, 0, 61], to: [-2500, 120, 0] } },   // the water before the wave, which mirrors it: black flecks stood on it
+  'see-chase': { ...wave(60), run: 2, stage: { at: [-7077, 8434], up: 61, course: 140, nose: 6, fast: 205, mach: 0.6, lever: 0.3 }, eye: { of: 'craft', from: [-37, 44, 12], to: [64, -77, 0] } },   // as a stranger flew at it: 61 m up, the eye behind the craft, a kilometre before the crest
+  'see-young': { do: 'o.ctx.sea.letGo(o.ctx, 120); o.core.sas(0)', at: 15, eye: { of: 'rig', from: [-4230, 0, 61], to: [-5230, 60, 30] } },   // a quarter of a minute after it was let go, half risen
+  'see-chase-g': { do: 'const st = gulf.stage; gulf.stage = (q) => { st(q); const r = c.read.bind(c); c.read = () => { const s = r(); s.g = 3; s.alpha = 13; return s; }; c.read(); }; o.ctx.sea.letGo(o.ctx, 120); o.core.sas(0)', at: 60, run: 3, stage: { at: [-7077, 8434], up: 61, course: 140, nose: 10, fast: 205, mach: 0.6, lever: 0.3 }, eye: { of: 'craft', from: [-37, 44, 12], to: [64, -77, 0] } },   // and pulling 3 g, in its own mist
   'see-deck-60': { ...wave(60), eye: { of: 'rig', from: [-20, 25, 44], to: [-200, -20, 50] } },
 });
 
