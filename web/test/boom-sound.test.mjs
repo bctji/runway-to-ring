@@ -103,8 +103,9 @@ import * as M from ${JSON.stringify(join(here, '..', 'src', 'sound-mix.js'))};
 import * as S from ${JSON.stringify(join(here, '..', 'src', 'sound.js'))};
 import { BoomSound } from ${JSON.stringify(join(here, '..', 'src', 'boom-sound.js'))};
 const FS = 48000, FPS = 50;
-window.fly = async (seconds, view, make) => {
+window.fly = async (seconds, view, make, hook) => {
   const ac = new OfflineAudioContext(2, Math.floor(seconds * FS), FS), e = new S.Engine(ac), mix = M.newMix(), inputs = M.newInputs();
+  if (hook) hook(e, ac);
   const ctx = {
     s: { t: 0, qbar: 0, throttle: 1, alt: 300, tas: 340 }, core: { boom: { buffetG: 0, mach: 1.2, crossings: 1, sound: 340 } }, state: { running: 1, view: 0 }, VIEWS: [view],
     P: [0, 0, 300], cam: [0, 0, 0], alt: 300, camera: { matrixWorldInverse: { elements: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1] } }, sound: { on: true, engine: e },
@@ -223,6 +224,17 @@ test('rendered: silence, the double boom where the core says, the drive behind i
     // (one to two seconds after the second, when the booms are over and the drive is not back: with no roll it is 15 dB under the drive there)
     assert.ok(db(rolls[1]) > db(drive) - 8 && rolls[0] > 1.3 * rolls[1], `no roll after it, or it does not go away: ${rolls.map((v) => db(v).toFixed(1))}`);
     assert.ok(Math.abs(db(rolls[2]) - db(drive)) < 2.5, 'the drive is not back');
+
+    // The buffet stands at the level of the craft's other sounds, where the engine keeps one (engine.craft); and between mountains, once somebody has been
+    // there, the walls have the booms to hand on (engine.valley): here a level of a half, and a wall half a second off. The booms are as loud as they were.
+    const quieter = await page.evaluate(`window.fly(4, 'cockpit', (ctx) => (t) => { Object.assign(ctx.core.boom, { buffetG: 0.2, mach: 0.97, crossings: 0 }); ctx.s.qbar = 36600; return { mix: ${CLIMB} }; }, (e, ac) => { e.craft = ac.createGain(); e.craft.gain.value = 0; e.craft.connect(e.limiter); })`);
+    // (most of it goes by the hull, which has the engine's level by itself; what goes by this one is the skin's part, 30 dB under full scale)
+    const skin = rms(quieter[0].map((v, i) => (v + quieter[1][i]) / 2), 1, 4);
+    assert.ok(skin < 0.985 * hard, `the buffet does not go by the craft's level: ${db(skin).toFixed(1)} dBFS with it shut, ${db(hard).toFixed(1)} with it open`);
+    const ONE = "(ctx, boom) => (t) => { if (t >= 1 && !ctx.done) { ctx.done = true; boom.blow(ctx, { t, which: 'nose', k: 1, from: [0, 1, 0] }); } return {}; }", WALL = '(e, ac) => { const d = ac.createDelay(2), g = ac.createGain(); d.delayTime.value = 1.5; g.gain.value = 0.3; d.connect(g); g.connect(ac.destination); e.valley = d; }';
+    const open = await page.evaluate(`window.fly(4, 'chase', ${ONE})`), walls = await page.evaluate(`window.fly(4, 'chase', ${ONE}, ${WALL})`), echo = [open, walls].map((x) => rms(x[0], 2.51, 2.61)), first = [open, walls].map((x) => rms(x[0], 1.01, 1.11));
+    console.log(`  a wall: ${echo.map((v) => db(v).toFixed(1)).join(' dBFS without one and ')} with, a second and a half after a boom of ${db(first[0]).toFixed(1)}`);
+    assert.ok(echo[1] > 3 * echo[0] && Math.abs(db(first[1]) - db(first[0])) < 0.2, 'the walls are not given the booms, or the booms are changed by it');
 
     // and the shocks that stand on the craft, over an eye it flies away from later: 0.16 s apart there
     const camera = await page.evaluate(`window.fly(4, 'chase', (ctx, boom) => (t) => {

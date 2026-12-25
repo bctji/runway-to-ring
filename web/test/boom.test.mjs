@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { BOOM_OUT, EARS, EAR_OUT, KIND, ears } from '../src/boom-hud.js';
 import {
   CALM, Flown, GAP, LENGTH, LET_GO, MODES, NEAR_AT, NOSE, NearShocks, SECTIONS, SHAKE_MOST, SHOCKS, SPECKS, TABLE, TAIL, airOf, airy, blowOf, boomLines, condense, discOf, draw, flashOf, floorUnder, footOf, frontGrid, gone, grown, grownBy, hides, holds, indexStep, j1,
-  machWords, mistTable, nearShocks, reach, ringOf, scatter, sections, shake, shellOf, shockOf, shudder, spread, strikes, water, lampsOf,
+  machWords, mistTable, nearShocks, reach, ringOf, scatter, sections, shake, shellOf, shockOf, shudder, spread, strikes, water, lampsOf, letGoIn, until,
 } from '../src/boom-math.js';
 import { Core, START } from '../src/core.js';
 import * as S from '../src/craft-shape.js';
@@ -163,6 +163,20 @@ test('the shells: two, from the nose and the tail, a third to half a second apar
   for (const a of [295, 340]) for (const t of [0.1, 0.5, 1, 1.5]) assert.ok(Math.abs(shellOf(t, a).r / (a * t) - 1) < 1e-12);
   assert.ok(shellOf(1, 310).r > 300 && shellOf(1, 310).bend > 0.1 && shellOf(0.2, 310).k > shellOf(1, 310).k && shellOf(1.95, 310).k === 0 && shellOf(0, 310).k === 0 && shellOf(0.5, 310, 0).bend === 0);
   assert.ok(shudder(0) === 0 && shudder(0.095) > 0.8 && shudder(0.2) > shudder(0.095) && shudder(0.2) < 2, `a tenth of a g is drawn as ${shudder(0.1).toFixed(2)}`);
+});
+
+test('the two come to an eye as far apart as they should, wherever it is: beside, behind, or level behind a craft that climbs steeply', () => {
+  const a = 310, V = 312;
+  // when a shell let go of at `go` from where `from` was then is over an eye that goes at ve, by the way it has: found by halves, not as the page does
+  const hour = (from, go, eye0, ve) => { let lo = 0, hi = 3; for (let i = 0; i < 60; i++) { const x = (lo + hi) / 2, far = Math.hypot(...from.map((p, k) => p - eye0[k] - ve[k] * (go + x))); if (a * x < far) lo = x; else hi = x; } return go + lo; };
+  for (const [name, up, eye, ve] of [['beside, and stopping', 0, [-34, 54, 9], 0.5], ['behind', 0, [-70, 0, 15], 1], ['level behind, the craft at 51 degrees', 51, [-68, 0, 14], 1]]) {
+    const c = Math.cos(up / 57.3), s = Math.sin(up / 57.3), way = [c, 0, s], v = way.map((x) => V * x), e = v.map((x) => x * ve), at = (x, t) => way.map((w, k) => w * x + v[k] * t), from = (x) => at(x, 0).map((q, k) => q - eye[k]);
+    const first = hour(at(NOSE, 0), 0, eye, e), go = letGoIn(until(from(NOSE), 0, e, a), from(TAIL), v, e, a), second = hour(at(TAIL, go), go, eye, e), plain = hour(at(TAIL, GAP), GAP, eye, e);
+    console.log(`  ${name}: ${(second - first).toFixed(2)} s apart, let go ${go.toFixed(2)} s after Mach 1 (at ${GAP} it would be ${(plain - first).toFixed(2)})`);
+    assert.ok(Math.abs(until(from(NOSE), 0, e, a) - first) < 0.002, `${name}: the first comes after ${first.toFixed(3)} s and is looked for after ${until(from(NOSE), 0, e, a).toFixed(3)}`);
+    assert.ok(Math.abs(second - first - GAP) < 0.01 && go > 0.05, `${name}: ${(second - first).toFixed(2)} s apart, let go ${go.toFixed(2)} s after`);
+  }
+  assert.equal(until([300, 0, 0], 0, [-400, 0, 0], a), 1.5, 'an eye that outruns it is never struck');
 });
 
 test('the moment is lit by the hour: white at noon, gold at sunrise and nowhere brighter than noon has it; and what blinds is less in the dark, and never nothing', () => {

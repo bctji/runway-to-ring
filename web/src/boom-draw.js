@@ -444,7 +444,7 @@ export class Shells {
                 float along = dot(q, uWay), belt = exp(-along * along * 34.0);
                 vec3 e = normalize(q - uWay * along);
                 float gone = uTear + 0.42 * (1.0 - belt) + 0.20 * (1.0 - x) + 0.16 * smoothstep(0.55, 1.0, x);
-                float thread = textureLod(uNoise, e * 2.6 + vec3(uSeed, along * 0.35, r * 0.004), 0.0).r;
+                float sway = textureLod(uNoise, q * 0.9 + uSeed * 3.0, 0.0).r - 0.5, thread = textureLod(uNoise, e * 2.6 + sway * vec3(0.10, -0.09, 0.09) + vec3(uSeed, along * 0.8, r * 0.006), 0.0).r;   // (they waver, or beside the eye they are the rungs of a ladder)
                 if (thread * 0.55 + 0.36 < gone) continue;   // what else is in it never makes up for that
                 vec3 z = q * 0.60 + uSeed;
                 float big = textureLod(uNoise, z, 0.0).r, n = thread * 0.55 + big * 0.25 + (FINE == 1 ? textureLod(uNoise, z * 5.1, 0.0).r * 0.20 : 0.10), some = smoothstep(gone - 0.08, gone + 0.34, n) * (1.0 - smoothstep(0.50, 1.0, x)) * smoothstep(0.0, 5.0, high);   // its outline is eaten by its own folds
@@ -536,12 +536,13 @@ export class Vapour {
         vec3 craft(float x) { float s = clamp(${n1(NOSE)} - x, 0.0, ${(SECTIONS - 1.001).toFixed(3)}); int i = int(s); return mix(uShape[i], uShape[i + 1], s - float(i)); }
         // the cloud at q: how much of its full thickness (x), how far from the shoulder to the shock (y), and how far out its flank is (z)
         float fold_, streak_;   // the big folds' own noise, and the streaks', where they were last looked up
+        float slab_ = 0.1;      // how far along the craft one step of the march goes, m: the cloud's back is a knife's edge, and a step counts by the part of it that is inside (all or nothing, it was a speckle)
         vec3 cloud(vec3 q) {
           vec2 a = vec2(q.y - ${n1(MID)}, q.z);
           float r = length(a), x = r / uWide;
           // where there can be none of it, nothing is looked up: most of a ray's way is there
           float u0 = (${n1(SHOULDER)} - q.x) / (${n1(SHOULDER)} - uShock + uSweep * r);
-          bool here = u0 > 0.0 && q.x > uShock - uSweep * r - uRag * (0.10 + x) * 2.6 && r < 3.6 + (uReach - 2.6) * pow(clamp(u0 * 1.12 + 0.03, 0.0, 1.0), uBell), first_ = uCollar > 0.01 && q.x > 5.6 && r < 3.6 + 5.0 * uCollar;
+          bool here = u0 > 0.0 && q.x > uShock - uSweep * r - uRag * (0.10 + x) * 2.6 - 0.5 * slab_ && r < 3.6 + (uReach - 2.6) * pow(clamp(u0 * 1.12 + 0.03, 0.0, 1.0), uBell), first_ = uCollar > 0.01 && q.x > 5.6 && r < 3.6 + 5.0 * uCollar;
           if ((!here && !first_) || (uAlone > 0.5 && r < uHole - 7.6)) return vec3(0.0);
           vec3 h = craft(q.x);
           vec2 b = vec2(q.y - h.x, q.z);
@@ -550,17 +551,18 @@ export class Vapour {
           vec2 n = textureLod(uNoise, vec3((q.x + uRun) * 0.011, a * 0.030), 0.0).rg, s = textureLod(uNoise, vec3(a / max(r, 0.6) * 0.95, (r * 0.30 - uRun * 0.5) * 0.014), 0.0).rg;
           float fine = textureLod(uNoise, vec3(a / max(r, 0.6) * 2.9, (r * 0.22 - uRun * 0.5) * 0.017), 0.0).r, thread = mix(fine, s.x, 0.30 + 0.70 * uTear);
           float face = uShock - uSweep * r + uRag * (0.10 + x) * 5.0 * (n.x - 0.5);
-          float u = (${n1(SHOULDER)} - q.x) / (${n1(SHOULDER)} - face);
+          float u = min((${n1(SHOULDER)} - q.x) / (${n1(SHOULDER)} - face), 1.0), back = clamp((q.x - face) / max(slab_, 0.05) + 0.5, 0.0, 1.0);
           float some = 0.0;
-          if (u > 0.0 && u <= 1.0) {
+          if (u > 0.0 && back > 0.0) {
             float rim = uWide * (1.0 + (0.05 + 0.41 * uTear) * (thread - 0.5) + 0.08 * uRag * (n.y - 0.5)), flank = skin + 0.4 + max(rim - skin, 0.0) * pow(max(u, 0.0), uBell), out_ = (r - skin) / max(flank - skin, 0.3);
             some = (1.0 - smoothstep(0.80, 1.01, out_)) * smoothstep(0.0, 0.10, u) * mix(0.11, 0.44, smoothstep(0.10, 0.95, u));
             // most of it is in its wall, so that the craft is seen through it
             some *= mix(uWall, 1.0, smoothstep(0.35, 0.85, out_));
             // and just ahead of the shock's face, where the air is coldest, a plate of it out to the rim, that goes to streaks there
-            float plate = smoothstep(0.0, 0.5, q.x - face) * (1.0 - smoothstep(1.2, 1.2 + 2.6 * uBell, q.x - face)) * (1.0 - smoothstep(0.90, 1.0, r / max(rim, 1.0))) * smoothstep(0.8, 1.25, uBell);
+            float plate = (1.0 - smoothstep(1.2, 1.2 + 2.6 * uBell, q.x - face)) * (1.0 - smoothstep(0.90, 1.0, r / max(rim, 1.0))) * smoothstep(0.8, 1.25, uBell);
             some = max(some, plate * mix(uWall, 1.0, smoothstep(0.35, 0.80, x)) * mix(1.0, smoothstep(0.24, 0.58, thread), smoothstep(0.55, 1.0, x)));
             some *= mix(1.0, smoothstep(0.18, 0.66, thread + 0.25 * (u - 0.5)) + 0.12, smoothstep(0.08, 0.40, x));   // rays of it, out from the craft and back
+            some *= back;
           }
           // the canopy's own, smaller and ahead of it
           float v = (10.8 - q.x) / 5.2;
@@ -592,7 +594,8 @@ export class Vapour {
           vec2 at0 = o2 + d2 * t0, at1 = o2 + d2 * t1;
           float in_ = uHole - 7.6;
           if (uAlone > 0.5 && in_ > 0.0 && max(dot(at0, at0), dot(at1, at1)) < in_ * in_) discard;
-          float dt = (t1 - t0) / float(STEPS), t = t0 + dt * (0.25 + 0.5 * speck()), clear = 1.0, tau = 0.0;
+          float dt = (t1 - t0) / float(STEPS), t = t0 + dt * (0.36 + 0.28 * speck()), clear = 1.0, tau = 0.0;
+          slab_ = dt * abs(d.x);
           float row = (sqrt(acos(clamp(dot(d, uSun), -1.0, 1.0)) / 3.14159265) * ${(TABLE.up - 1).toFixed(1)} + 0.5) / ${TABLE.up.toFixed(1)}, s2 = max(dot(uSun.yz, uSun.yz), 0.05);
           vec3 sum = vec3(0.0);
           for (int i = 0; i < STEPS; i++, t += dt) {
@@ -651,7 +654,7 @@ export class Vapour {
     u.uSun.value.copy(body(new THREE.Vector3(...sun)));
     for (const [k, v] of [['uThick', look.thick], ['uReach', R], ['uWide', look.wide], ['uBell', look.bell], ['uSweep', look.sweep], ['uShock', look.shock], ['uRag', look.rag], ['uCollar', look.collar], ['uWall', look.wall], ['uTear', look.tear], ['uHole', look.hole], ['uFlash', look.flash], ['uAlone', alone ? 1 : 0], ['uRun', run % 4000]]) u[k].value = v;
     u.uLow.value.set(look.shock - look.sweep * R - 3.5 * look.rag * 1.3 - 0.5, MID - R, -R);
-    u.uHigh.value.set(look.collar > 0.01 ? 11 : alone ? Math.min(SHOULDER, look.shock + 7) : SHOULDER, MID + R, R);   // (of what is left behind there is only its back plate to see)
+    u.uHigh.value.set(look.collar > 0.01 ? 11 : alone ? Math.min(SHOULDER, look.shock + 5.5) : SHOULDER, MID + R, R);   // (of what is left behind there is only its back plate to see)
     u.uSunLight.value.setRGB(...light);
     u.uSky.value.setRGB(...sky);
     u.uGlare.value.setRGB(glare[0], 0.93 * glare[1], 0.82 * glare[2]);
