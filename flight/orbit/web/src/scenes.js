@@ -24,6 +24,7 @@ const CSS = `
     padding: calc(12px + env(safe-area-inset-top, 0px)) calc(12px + env(safe-area-inset-right, 0px)) calc(12px + env(safe-area-inset-bottom, 0px)) calc(12px + env(safe-area-inset-left, 0px));
     background: rgba(2, 4, 8, 0.62); backdrop-filter: blur(5px); -webkit-backdrop-filter: blur(5px); }
   #scenes.shown { display: flex; }
+  body:has(#scenes.shown) #first { display: none !important; }   /* the title goes at once when the menu comes over it: fading, its words stood through the menu's */
   #scenes .panel { width: 100%; max-width: 1240px; max-height: 100%; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; scrollbar-width: thin; }
   #scenes header { display: flex; align-items: baseline; gap: 14px; margin: 0 2px 10px; }
   #scenes .tabs { display: flex; gap: 6px; margin: 0; }
