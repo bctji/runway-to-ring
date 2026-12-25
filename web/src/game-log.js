@@ -73,7 +73,9 @@ const CSS = `
   #ending .keys button:hover, #ending .keys button:focus-visible { border-color: #fff; outline: none; }
   #ending .keys kbd { display: block; margin-top: 3px; font: 500 11.5px/1.4 var(--mono); color: #a9b6c4; }
   body.ended #hud > :not(#ending) { visibility: hidden !important; }
-  @media (pointer: coarse) { #ending .keys kbd { display: none; } #job { bottom: 34vh; max-width: calc(100vw - 40px); } }
+  @media (pointer: coarse) { #ending .keys kbd { display: none; } #job { bottom: auto; top: calc(var(--edge-t, 10px) + 76px); max-width: calc(100vw - 40px); } }
+  /* on a phone the name stands over the craft's head, under the line, and not on the craft, which the hands have from the first second; on its side, in the left half */
+  @media (pointer: coarse) and (orientation: landscape) { #job { top: calc(var(--edge-t, 10px) + 58px); max-width: 42vw; } #job h2 { font-size: 28px; margin: 0 0 5px; } #job p { font-size: 12.5px; line-height: 1.38; } #job .caps { margin-top: 7px; font-size: 12px; } }
   @media (max-height: 520px) { #job h2 { font-size: 34px; } #ending h2 { font-size: 24px; margin: 2px 0 8px; } #ending .marks, #ending ul, #ending .nerve { margin-bottom: 9px; } #ending ul { font-size: 12.5px; gap: 2px; } #ending .nerve b { font-size: 19px; } }
 `;
 const BEHIND = { far: 60, cos: 0.34 };   // m, and the cosine of 70 degrees from straight behind: farther off than that and more behind than that, the line says to turn round
