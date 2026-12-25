@@ -87,7 +87,7 @@ const FRAGMENT = /* glsl */ `
       albedo = mix(albedo, vec3(0.34, 0.315, 0.275) * (0.88 + 0.2 * mix(0.5, hash12(floor(vAt.xz / vec2(0.9, 0.75)) + own * 40.0), near)), edge(vAt.z - 2.2, pz));
       // By night a lawn is no greener than the meadow beyond its hedge, nor a bed of flowers redder: the plot keeps its pattern, as
       // lighter and darker, and takes the colour of the land it is set in (the map under the plot itself is painted as a garden).
-      vec3 land = textureLod(uColour, planUv(vBeyond), 2.0).rgb;
+      vec3 land = textureLod(uColour, planUv(vBeyond), 0.0).rgb;
       float mine = dot(albedo, vec3(0.3, 0.55, 0.15)), lands = max(dot(land, vec3(0.3, 0.55, 0.15)), 0.01);
       albedo = mix(albedo, land * clamp(mine / lands, 0.6, 1.15), 0.85 * night);
     } else if (vPart < 1.5) {
