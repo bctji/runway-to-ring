@@ -53,9 +53,9 @@ What the pilots cannot do is theirs, not the guard's: under 25 m the page's play
 
 ## What is left
 
-- **The bend at speed** (INVARIANTS GK14): the 7 false takes left in the Range. Tried and taken out again: a way out that goes on with the turn the craft is
+- **The bend at speed** (INVARIANTS GK14): the 11 false takes left in the Range. Tried and taken out again: a way out that goes on with the turn the craft is
   in (its own push to the side kept for three seconds, then the first way's pull; one more of `WAYS[]`, the turn kept in `GuardState`). It changed none
-  of the seven: the made-up pilots are taken before they have begun to turn, for they look a second and a half ahead and the guard's ways out need more.
+  of them (seven, as the look then was): the made-up pilots are taken before they have begun to turn, for they look a second and a half ahead and the guard's ways out need more.
   What would let them be is the way along the valley (`ALONG`) flown at the speed the craft has: it is flown at `ALONG_SPEED`, 170 m/s, and from
   240 m/s its look comes to the wall by a hair (-0.1 m in the one I traced, 160 m over the river past the bridge), where the pilot's own turn at 7.6 g
   clears it by 14 m. `ALONG` is the other lane's.

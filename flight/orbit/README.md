@@ -3384,7 +3384,7 @@ the craft a little sooner than a turn away would need (`INVARIANTS.md`, GK1 to G
 on from the same state with the guard off, misses everything by the three metres the guard itself keeps. Made-up pilots, steady and bold, were flown along
 what a player is asked to fly along: six streets each way in Dallas, the whole of the Range's Way at 26 to 176 m over the river and the ice, the Gulf's
 platform, ship, sea and wave, 17C by hand. In the Range the guard took the craft 810 times, 793 of them falsely, 540 within five seconds of the last time;
-with four mends it is 34 times, 7 falsely. What was wrong, in `guard.cpp`'s own terms:
+with four mends it is 32 times, 11 falsely, 10 within five seconds of the last. What was wrong, in `guard.cpp`'s own terms:
 
 - `past`: what a look does not count on (a fiftieth of the way gone, among mountains) came off the most clearance it asks after, sixty metres, and not off
   the room there was. A recovery that eased a steep climb for five kilometres came out fifty metres under ground it was three kilometres over.
