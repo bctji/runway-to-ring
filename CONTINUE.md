@@ -6,7 +6,7 @@ up to date at each milestone; the newest state is under **Now**. When the push i
 
 ## Now
 
-*2026-12-25, 00:10 UTC.*
+*2026-12-25, 00:50 UTC.*
 
 **If you are the integrating session and your memory has just been summarised, do this first, in this order:** (1) read this whole file, the
 design and the briefs in `handoff/` (THE_GAME first; BOOM, DEEP_AIR, FREE_HANDS, MOUNTAINS, OCEAN) and `.lane/BRIEF.md`, and the owner's own words since the push began: `python3 -I
@@ -14,18 +14,11 @@ design and the briefs in `handoff/` (THE_GAME first; BOOM, DEEP_AIR, FREE_HANDS,
 asked for**; (2) `cd /home/user/a32x-cbt && git status -sb && git log --oneline -8`; (3) `ReadNotifications` until none remain; (4) `git fetch origin` and
 look at the lanes' heads, newest first (`git for-each-ref --sort=-committerdate refs/remotes/origin | head -16`); (5) go on at **Next**.
 If anything here and the summary differ, git decides.
-The work is on the local branch `integration/wip`, which is pushed at every commit; `orbit-sketch`, the pull request's branch, is moved up to it only when both
-suites are green (`git push origin integration/wip:orbit-sketch`, then `git branch -f orbit-sketch origin/orbit-sketch`).
+The work is on the local branch `next` in `/home/user/a32x-cbt`, pushed at every commit (`git push origin next:integration/wip`). It is built and tested in the worktree `<scratchpad>/sky` (`git merge --ff-only next` there, then `round2.sh`).
+`orbit-sketch`, the pull request's branch, is moved up only with a release: both suites green, the page looked at and updated, the zip made and tried (`git push origin next:orbit-sketch`).
 
-**The owner is here** (on a laptop, without their graphics PC; they cannot see into this machine: pictures and films go into the chat). Today they
-asked for four things, numbers 11 to 14 below. Each has a brief in `handoff/`, and lanes at work on it since 19:50:
-
-| what | brief | who |
-|---|---|---|
-| a boom that booms, every time, nose and tail | `handoff/BOOM.md` | sonic-boom leads; sound, craft-fx |
-| the Ring's air deep, and a landing solved as it is flown | `handoff/DEEP_AIR.md` | ring-air (its function is pushed: c1041a3), autoland, autoland-display, sound, ring-scenery, craft-fx |
-| hands like a fighter's, and still no crash | `handoff/FREE_HANDS.md` | thrust-vectoring; the guard is looked after here |
-| pictures | | this session |
+**The owner is here** (on a laptop, without their graphics PC; they cannot see into this machine: pictures and films go into the chat, and they like them). All they have asked for is in the list below, with the brief of each. They have been
+asked to try the wave on their own machine and to say three things: whether it runs smoothly, whether the wave moves them, and where they were bored. What they answer goes before everything else here.
 
 **Released at 00:05 on 2026-12-25** (`orbit-sketch` 8b5bf3c; the page is version 1798157095-3176, built at aefe9f3; its zip is made, tried offline and sent, and so is the guard's fix for the guest's package, `Spaceplane-guard-fix.zip`): mountains (plain), the Gulf with the great wave and the platform, free hands, people, the guard's work of the evening.
 Native 598 of 600 (red: `unreal.words`, `unreal.readouts`, the plugin alone, mended on lane/unreal 99b0fc7); page files all green but `earth-half` and `ring-far`; 650 attack flights of eight kinds with free hands, none lost.
@@ -36,37 +29,38 @@ at 0b483af: 204 s here). And the newest core: the one in the first package was w
 forces. What is not to be counted against the guard, as told to it: a tank that is or runs empty (under 15 s of thrust it plans a glide), and hopeless at the first step; apart: wheels down (sea and slopes count as a place to land), and what the core was never told of.
 What that project is stays out of this repository.
 
-**In hand:** nothing unmerged of this session's own. The local branch is `next` (= `integration/wip` = `orbit-sketch`), worked on in `/home/user/a32x-cbt`; the worktree `<scratchpad>/sky` has the same built.
+**On `integration/wip` since that release: 644e188.** Merged, built, started and looked at: unreal's package maker (99b0fc7), look's kit of people whole (6c89aa8), **the new sound barrier** (sonic-boom ce0c0e4 and d8009dd5, with this session's `unreal/tools/boom-export.mjs`), and
+**the game** (d102252b: nerve; the log with jobs 1, 2, 3, 7, 8 and 11, their cards, marks, endings and replays; a street of Dallas to start in; the towers from close by; the new title). Pictures of the people, the title, a chain and an ending are with the owner.
+Its whole ctest (642) runs since 00:37: `<scratchpad>/v2-round/ctest.log`.
 **The guard, tonight** (all in `core/guard.cpp`): it sees a wave that comes to a craft hanging still (`comesUp`); its look ahead takes shorter steps over 400 m/s (`STEP_SWIFT`: in steps of 0.3 s it saw two g too many, and of 766 dives at 900 to 2,600 m/s nine struck; now none of 723), keeps more clear over 900 m/s (`KEEP_SWIFT`), goes broadside only for falls from space
 (`FROM_SPACE`: low down that way's promise is noise), and between walls has one more way out, wings level first (`LEVEL_FIRST`, playtest's find: rolls in a street were taken 63 times in 132, now 41, of which some 23 must be). Test `held_forward_at_mach_five`; tools `city.cpp roll`, `mach5.cpp`.
 
 **Three rules paid for today.** (1) Merge the commit a lane has reported, never its branch's head: it goes on working there. (2) Before a push to `integration/wip`: build whole (`round2.sh <orbit> <folder> 2 build`), then **start the page and look**: `probe.cjs "q=low" x.png`, and each new place (`&scene=range`, `&scene=gulf`), with
 `look-page.html` copied from `build-web/index.html`. `why.cjs <page> [query]` prints what it says while it fails. Three times today everybody pulled a head that did not build or did not start. (3) Nothing heavy beside a round.
 
-**Waiting to be merged, in this order:** unreal 99b0fc7 (words, readouts, `tools/package-craft.mjs`, which makes the guest's whole zip; my `boom-export.mjs` and the new boom go into it: that is the last edition to send); look's kit of people (6814d4f fit to merge; its last touches and pictures due); speed 35e81e8 (its page suite runs); the game lane's first handover (nerve, four jobs, the log: played by playtest, who wants another go at the street; sound df8576c has nerve by ear and goes with it); sonic-boom (its gate runs; a film of it, climb and low pass, is with the owner);
-ring-air's deep air (30ad2ab, handed over) with autoland's live way (79c4bd8, 36 of 37 tests green), autoland-display a2a2562 and craft-fx 1e195ab; the mountains' second coat (2c7548d); ocean's third (657fbae: spray, the white walls at Mach 1; marks for the wave and the platform; a shore, for north Louisiana is under water); speed (7bc851c).
-**Small things to do:** with a dry tank and the wheels up the guard glides the craft down perfectly, onto its belly: it could lower the wheels; the guard's step near a host's steep ground is up to 60 ms (mountains is to bound it); HEIGHT over the ground in the Range.
+**Waiting to be merged, in this order:**
 
-- To do before it is released: the README's numbers of the guard; attacks over the Range and the Gulf (a host's hills: 9 flights, none lost, a step 1.8 ms on the mean and 59 at the most: mountains is to bound it); the page is 7.7 MB (the land sits in both cores).
+1. **speed**: 35e81e8 is ready and green, but rewrites the same drawing of Mach 1 as the boom (`boom-draw.js`, `boom-view.js`, `main.js`): that lane has been asked (00:21, 00:37) to merge 644e188 into its own branch, keep the boom's pictures whole and make them its way, a step a frame, nobody waiting at Mach 1. **The next release waits for this.**
+2. **mountains**: the second coat and the place (bridge, village, huts, falls, clouds, wind) finished at a4ef612, merged with the main line at a0d613a (00:36), its gate next. It says when.
+3. **thrust-vectoring's hover** (d30c143, half its gate): asked at 00:37 to merge 644e188 and hand over what holds. **Twenty Seconds** (the game's best job) waits for it alone; the game lane has flown it on d30c143 already.
+4. **ocean**: nine people on the platform (5fab81b), a supply ship (ad32d78), then an island for a shore (in the core, not drawn). It conflicts in `core/sea.*`, `skyline.cpp`, `orbit_core.cpp`: let it merge the main line itself and say a commit.
+5. **the deep air whole**: autoland dd8c454 has ring-air's (30ad2ab) and the display's (a2a2562) in it, 597 of 603 at its last count; asked at 00:12 what it still loses, in which wind. With it craft-fx 1e195ab and sound (df8576c and later: it carries ring-air's deep air, so it cannot go in before).
+   When sound comes: `score` after `sound` in `features.js`; delete `game-sound.js`, its import in `game-view.js` and `noteOf` in `game.test.mjs`; both 'Shift-T' and 'Shift-Y' in `front.js` and `front-view.js`.
+6. **unreal**: one script that makes the guest's whole zip (321b477, f46c891), the boom's bytes listened to; the last edition to send, with the new boom, and with START_HERE's promise about the hash made right (each compiler its own).
+
+**Small things to do:** with a dry tank and the wheels up the guard glides the craft down perfectly, onto its belly: it could lower the wheels; the guard's step near a host's steep ground is up to 60 ms (mountains is to bound it); HEIGHT over the ground in the Range; the ending's replay shows white slits in the belly's tiles
+(asked of game); of the stall README says "let go: the nose falls and it flies again", and with the drive shut from 8 km at 45 t it does not within 50 s (asked of thrust-vectoring).
 
 **Next**
 
-1. Finish and release what is in hand (above); then the game lane's first handover (nerve, four jobs: due), the new boom, the deep air with its live autoland.
-2. **The boom's first film was sent to the owner at 20:27** (sonic-boom goes on with my list: streaks, torn cloud, the ring over the clouds, the camera's kick, then the other views). **Two pictures of the deep air's landing at 20:38**
-   (autoland-display a2a2562 on ring-air 53df024, taken with `web/tools/rehearse.mjs out.png 27` and `64`; the solver's numbers in them are staged and the owner has been told). It waits for the autoland's readouts.
-   **The game** (`handoff/THE_GAME.md`): lanes 21 mountains, 22 game, 23 ocean were begun at 20:50; first handovers due 22:20 to 22:50. The game lane builds on the other two and on thrust-vectoring's hover.
-   As lanes report: judge by film and picture, merge, run the round, update the page, send pictures. A merge order for the deep air: ring-air,
-   autoland, autoland-display, sound, ring-scenery, craft-fx. For the boom: sonic-boom with sound and craft-fx's part; its film is to
-   lie at `.lane/boom/film.mp4` on its branch, for the owner (see it and hear it first).
-3. The guard with the new hands (thrust-vectoring's) has to be attacked again, every kind, before it goes to the owner.
-4. Also at work: playtest, speed, audit, look (first reports due from 20:25). Not merged yet: ring-scenery bb902f0 and its six files, autoland-display
-   6aee47f (a wind on the page), autoland 05cb3c8 (departure, carrier's approach), unreal 2b98491 (fit to merge).
+1. The next release, as soon as speed is in: ctest here (alone on the machine), the page files in halves with audit and playtest on their own machines, attacks with free hands over town, Range and Gulf, then page, zip, pictures (the owner has been promised: missions, the new boom, a smoother start).
+2. Then mountains' second coat, the hover with Twenty Seconds, ocean; then the deep air with its landing solved as it is flown, which the owner has waited for since the afternoon of the 24th. Each a release of its own if it is good, with a picture or a film.
+3. The guest's last package; then thrust-vectoring's, the guard's and the compiler's lists that come back from there.
+4. A stranger's eyes on the whole game when the seas and the mountains are in it (playtest has done its rounds; a new session is cheaper than waking a full one).
 5. The manual, once look has settled the picture and the deep air is in: its text on the air, the guard, the hands and the boom changes too.
 6. At the very end: README, the pull request's words, the lanes' notes out, `orbit-standalone`, the `runway-to-ring` repository.
 
-**State of the tests** on what is released (bd0f5b3): native ctest 413 of 413; page files 91 of 93. Known red, both the look of the phones' tier only:
-`earth-half.test.mjs` (the Earth from half size), `ring-far.test.mjs` (the Ring's night at low 3 parts of 255 warmer than its green, not the 6 it
-promises).
+**Known red**, both the look of the phones' tier only: `earth-half.test.mjs` (the Earth from half size), `ring-far.test.mjs` (the Ring's night at low 3 parts of 255 warmer than its green, not the 6 it promises). In WebAssembly alone: `free.not_set_down_spinning` (18 come down on their wheels, more than 20 wanted), `walk.step_out_and_board` (a last bit).
 
 **Known and open:** on a take-off flown by hand the drawn bells go 2.2 m into the runway half a second after lift-off, 0.5 m on the crew's (thrust-vectoring has the first;
 the second is fixed to the bit, so only the drawing or the camera can help); nothing has run on a real graphics card or through Direct3D; the readouts' panel covers the craft in a small window (`]` clears
@@ -136,6 +130,10 @@ them anew at their tops):
 19. (2026-12-24, 22:17) Keep going; the updated page when it is ready, and more screenshots.
 20. (2026-12-24, 22:27 and 22:36) For the guest's project: the airport, the boom and the paint as files, and one complete reply to paste (sent 22:51).
 
+22. (2026-12-25, 00:40) The allowance may run out soon: a zip of everything there is, and everything pushed to GitHub that can be. Done as far as it goes: `Runway-to-Ring-newest.zip` (the page of 644e188, tried offline) and `Runway-to-Ring-everything.zip` (both pages, the source, every branch with
+   its history as a git bundle, pictures and films, START HERE). Every lane at work was told at 00:41 to push what it has, begin nothing new, and hand over what holds.
+21. (2026-12-25, 00:13) Of the picture of the crew running from the wave: a studio's quality of some five years ago. So the bar is held there: what goes out is looked at as a stranger would.
+
 Still open from November: a public repository of its own, `runway-to-ring`. The owner said yes. Only the owner can create it,
 in a form that the `offer_new_repository` tool shows them; then push `orbit-standalone:main` to it.
 
@@ -144,31 +142,31 @@ in a form that the `offer_new_repository` tool shows them; then push `orbit-stan
 Each has its own cloud machine and pushes only to its own branch, `lane/<name>`. Sessions open at `https://claude.ai/code/<session>`; talk to
 them with the `send_message` tool. A session that has stopped wakes when it gets a message. The rules they share are in `.lane/BRIEF.md`.
 
-| # | lane | session | merged | now (2026-12-24, 19:58) |
+| # | lane | session | merged | now (2026-12-25, 00:45) |
 |---|---|---|---|---|
-| 1 | ring-air | session_01E4nrbB2KEE26PEMHHnLJgg | 4cc1b34 | **at work**: the deep air; the function is c1041a3, the rest of the core follows |
-| 2 | autoland | session_01E4nrbABJgyGwqfFi4VRmtQ | b6d5657 | **at work**: the way down solved as it is flown lands in still air (185 s, 592 kg, 0.25 m/s); in the strongest wind some go wild still |
-| 3 | thrust-vectoring | session_01E4nrb6cgKRBmS38BYLKFSs | 0e8878f | **at work**: free hands; then a hover anywhere on the Earth |
+| 1 | ring-air | session_01E4nrbB2KEE26PEMHHnLJgg | 4cc1b34 | handed over the deep air at **30ad2ab**, stopped; O21's roofed fingerprint is 2d4b082d there |
+| 2 | autoland | session_01E4nrbABJgyGwqfFi4VRmtQ | b6d5657 | **at work**: dd8c454, the way solved as it is flown with its display in |
+| 3 | thrust-vectoring | session_01E4nrb6cgKRBmS38BYLKFSs | 0e8878f | **at work**: the hover anywhere (d30c143) |
 | 4 | ring-scenery | session_01E4nrb9jXtxspXPP985d1FG | 1bf6184 | **waits for the owner's yes, typed in that session**: its machine will not let it commit its six files (the low tier's speed-ups, the walls in eight pieces) on anybody else's word, and nobody works round that; after it, the air as it is seen. The owner has been told |
-| 5 | craft-fx | session_01E4nrb6rdTbMdLaobe5Dcyk | cd51bde | **at work**: the vapour at Mach 1, the plume through the deep air |
+| 5 | craft-fx | session_01E4nrb6rdTbMdLaobe5Dcyk | cd51bde | stopped; **1e195ab** goes in with the deep air; notes in `web/NOTES-craft-fx.md` |
 | 6 | earth | session_01E4nrb8YHhHC3RePXa1nM1N | 60d4943 | stopped |
-| 7 | autoland-display | session_01E4nrb9JLqSwN4d6mFhN3Uo | ac06cfe | **at work**: the landing seen being solved |
+| 7 | autoland-display | session_01E4nrb9JLqSwN4d6mFhN3Uo | ac06cfe | **at work**: on autoland's head, its page suite again |
 | 8 | pads-scenes | session_01E4nrbA6v29CCkPbjikqQbt | 5370ef2 | stopped |
-| 9 | sound | session_01E4nrb9ZLjcwoCDTpYNsGpV | dcda1b7 | **at work**: room for the boom, the air arriving |
+| 9 | sound | session_01E4nrb9ZLjcwoCDTpYNsGpV | dcda1b7 | **at work**: nerve by ear (df8576c), the wave and the gorge (3b7e5e2); goes in with the deep air |
 | 10 | walk | session_01E4nrb7xTUXuszxzTx8LkQH | 4d8f433 | stopped; the mast's words at its top have to change with the deep air |
-| 11 | unreal | session_01E4nrbAnG99q7Nr5mTBbGnU | | **at work** since 20:15: the craft's package (`handoff/CRAFT_PACKAGE.md`); 2b98491 fit to merge (a new `core/*.cpp` needs `cmake -P flight/orbit/unreal/tools/wrap-core.cmake`; new readouts go into `Bridge/Readouts.h`) |
-| 12 | sonic-boom | session_01E4nrb97s3Tc5VtX94nDMrR | 991d1aa | **at work**: the boom again |
+| 11 | unreal | session_01E4nrbAnG99q7Nr5mTBbGnU | 99b0fc7 | **at work**: one script for the guest's whole zip (`unreal/tools/package-craft.mjs`), the airport and the boom in it; a proposal for water under a host's ground |
+| 12 | sonic-boom | session_01E4nrb97s3Tc5VtX94nDMrR | d8009dd5 | done; its film at `git show 5151a1c0:.lane/boom/film.mp4`; left: no stranger has seen it, a speckle at the cloud's edges at low and medium |
 | 13 | manual | session_01E4nrb6jMecBbKohFskD4im | | stopped; a02f996, the second edition half written |
 | 14 | ring-ground | session_01E4nrb7GX99GQTfLy2YDb4D | 3233ad3 | stopped; asks whether to go on |
 | 15 | guard | session_01E4nrb7gbyqMdk1kogj667y | 72a19cc | stopped, its memory nearly full: dear to wake; the integrating session keeps its files |
 | 16 | flight-deck | session_01E4nrbATKNBmwwGquDLXvwL | 6ae4633 | stopped |
-| 17 | playtest | session_01E4nrb9a5sW3DPM6uo1nvgR | 2af028e | done; plays the game lane's first four jobs when they come, then stops |
-| 18 | speed | session_01E4nrb85Pw8JSTDqMZUnL9M | | **at work**: cost per tier and place against 8acf1c7, a laptop's medium above all |
-| 19 | audit | session_01E4nrb7YgEcUTaWdtS8Mftp | 178a1c9 | done and stopped; left open: G91, G92 (the air past the stall over Mach 1, with thrust-vectoring), G93 (which wing is the craft's, 150 or 283 m2), three old numbers in the manual (`guide/guide.html` 312, 390, 417) |
-| 20 | look | session_01E4nrbBAKBnMPZSn7q5yziA | 2346eac | **at work**: one kit of people for deck, town, mountains and sea; then it stops |
-| 21 | mountains | session_01E4nrb6UUTLowTRLNwG9URK | 75aa94a | **at work** since 20:50: the Range, `handoff/MOUNTAINS.md` |
-| 22 | game | session_01E4nrb8yDe111BcNmJphWvv | | **at work** since 20:50: nerve and the log of jobs, `handoff/THE_GAME.md`; it has `scenes*.js`, `front*.js`, `challenges*.js`, `core/scene.cpp` now |
-| 23 | ocean | session_01E4nrb8M6kpxhESAZd2w3Un | c94880b | **at work** since 20:50: the sea, the platform, the great wave, then the storm, `handoff/OCEAN.md` |
+| 17 | playtest | session_01E4nrb9a5sW3DPM6uo1nvgR | a7e547f | done and stopped; can run half of the page files on its machine |
+| 18 | speed | session_01E4nrb85Pw8JSTDqMZUnL9M | | **at work**: the merge with the boom (above), then the low tier's three places |
+| 19 | audit | session_01E4nrb7YgEcUTaWdtS8Mftp | 178a1c9 | done and stopped; can run half of the page files; left open: G91, G92 (the air past the stall over Mach 1), G93 (which wing is the craft's, 150 or 283 m2), old numbers in the manual (`guide/guide.html` 312, 390, 417, 621, 636) |
+| 20 | look | session_01E4nrbBAKBnMPZSn7q5yziA | 6c89aa8 | done and stopped: people for any place (`ctx.folk`), pictures at 2594bc0 `.lane/look/` |
+| 21 | mountains | session_01E4nrb6UUTLowTRLNwG9URK | 75aa94a | **at work**: the second coat finished at a4ef612, its gate; `handoff/MOUNTAINS.md` |
+| 22 | game | session_01E4nrb8yDe111BcNmJphWvv | d102252b | **at work**: its page gate, then Twenty Seconds; `handoff/THE_GAME.md`; it has `scenes*.js`, `front*.js`, `challenges*.js`, `game-*.js`, `core/scene.cpp`, `core/nerve.*`, `core/job.*` |
+| 23 | ocean | session_01E4nrb8M6kpxhESAZd2w3Un | c94880b | **at work**: people and a ship at the platform, then a shore; `handoff/OCEAN.md` |
 
 Who owns which file is in every lane's brief: ring-air has `core/ring_air.*`, `core/dock.cpp`, `deckBand()` and the gear's
 contact in `core/deck.cpp`, the air in `localOf` and `deriv`; autoland `core/autoland.*`, the rest of `core/deck.cpp`,
