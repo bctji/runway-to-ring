@@ -128,10 +128,98 @@ export const HALL_GLSL = /* glsl */ `
   }
   vec3 hallLight(vec3 p, vec3 n) {
     float r = length(p.xz), ndu = dot(n, upAt(p));
-    vec3 light = uLobbyLight * (0.5 + 0.42 * ndu) + vec3(0.02);
+    float lamp = pow(clamp(RL / max(r, 20.0), 1.0, 7.5), 0.55);   // nearer the axis and its lamps, brighter
+    vec3 light = uLobbyLight * (0.5 + 0.42 * ndu) * lamp + vec3(0.02) + uSunLight * 0.012;
     float ndl = dot(n, uSun);
     if (ndl > 0.0 && uSunLight.r + uSunLight.g > 0.0) light += uSunLight * ndl * hallSun(p + n * 0.05, uSun);
     light += (uFillSky * 0.12 + uEarthLight) * smoothstep(RL + 0.2, RL + 4.0, r);
     return light;
   }
 `;
+
+// ---- how the hall is painted ------------------------------------------------------------------------------------------
+
+// Each well looks down on one country of the wheel, always the same one, since the hub turns with it (ring-land.js's
+// REACHES, in their order from spoke 1): its colour is on the floor beside the well and on the sign over it. Chosen.
+export const REACH_COLOURS = [[0.22, 0.48, 0.80], [0.04, 0.42, 0.50], [0.74, 0.55, 0.10], [0.72, 0.26, 0.13], [0.09, 0.36, 0.16], [0.66, 0.20, 0.44]];
+
+// The floor and the end walls, for walk-world.js's shader of boxes, after its lines() and hash(). The floor: rubber tile
+// to hold a sole by, plate round the wells, a line round each well's glass and the colour of the country under it. An end
+// wall: a dado one can find with a hand, a lit line over it, two rows of windows of the rooms behind (most lit: people work
+// here), then panels up to the axis.
+export const HALL_PAINT_GLSL = /* glsl */ `
+  const vec3 REACH_COLOUR[6] = vec3[6](${REACH_COLOURS.map((c) => `vec3(${c.map(f).join(', ')})`).join(', ')});
+  vec3 hallFloor(vec3 p, float th) {
+    float s = th * RL, c = p.y, fs = length(vec2(fwidth(p.x), fwidth(p.z))), fc = fwidth(p.y), fw = max(fs, fc);
+    bool belt = c > 58.0;
+    float size = belt ? 2.0 : 1.0;
+    vec3 col = belt ? vec3(0.2, 0.21, 0.23) : vec3(0.125, 0.13, 0.145);
+    col *= 0.86 + 0.14 * hash(floor(vec2(s, c) / size));
+    col *= 1.0 - 0.4 * max(lines(s, size, 0.02, fs), lines(c, size, 0.02, fc));
+    float k = th / ${f(SECTOR)}, fr = k - floor(k);
+    int reach = int(mod(floor(k), 6.0));
+    float off = min(abs(fr - 0.25), abs(fr - 0.75)) * ${f(SECTOR * HALL.r)};
+    float d = max(off - ${f(WELL_HALF)}, max(${f(HALL.wellC0)} - c, c - ${f(HALL.wellC1)}));   // m outside the nearest well's glass
+    col = mix(col, vec3(0.72, 0.52, 0.07), lines(d - 0.5, 1000.0, 0.09, fw));
+    col = mix(col, REACH_COLOUR[reach], step(abs(d - 1.5), 0.4) * step(c, ${f(HALL.wellC0)}) * step(off, ${f(WELL_HALF)}));
+    col = mix(col, vec3(0.5), lines(c - 58.0, 1000.0, 0.05, fc));
+    col *= 0.7 + 0.3 * smoothstep(0.0, 2.5, min(c - ${f(HALL.c0)}, ${f(HALL.c1)} - c));   // dimmer in the corner under a wall
+    return col;
+  }
+  vec3 hallWall(vec3 p, float th, float r, out vec3 emit) {
+    emit = vec3(0.0);
+    float h = RL - r, fh = fwidth(r), fa = length(vec2(fwidth(p.x), fwidth(p.z)));
+    vec3 col = vec3(0.46, 0.44, 0.40);
+    float ray = 6.2831853 / 24.0, offa = abs(th - ray * floor(th / ray + 0.5)) * r;
+    col *= 1.0 - 0.3 * max(lines(r, 15.0, 0.12, fh), lines(offa, 1000.0, 0.12, fa) * step(22.0, r));
+    if (r < 21.0) col = vec3(0.12, 0.125, 0.135);
+    if (h < 3.2) {
+      col = vec3(0.04, 0.115, 0.135) * (0.9 + 0.1 * hash(vec2(floor(th * RL / 1.2), 1.0)));
+      col *= 1.0 - 0.35 * lines(th * RL, 1.2, 0.015, fa);
+      col *= 0.55 + 0.45 * smoothstep(0.0, 0.4, h);
+    }
+    emit += vec3(1.0, 0.72, 0.42) * 2.5 * lines(h - 3.3, 1000.0, 0.05, fh);
+    // the rooms behind: two storeys of windows, a room three panes wide, most rooms lit, each as bright as its own lamp
+    float row = max(step(abs(h - 7.0), 0.85), step(abs(h - 10.6), 0.85));
+    float n = th / 6.2831853 * 720.0, room = floor(n / 3.0) + (h > 8.8 ? 311.0 : 0.0);
+    float pane = step(abs(fract(n) - 0.5), 0.42), on = step(hash(vec2(room, 5.0)), 0.6);
+    vec3 glow = mix(vec3(1.0, 0.7, 0.4), vec3(0.55, 0.78, 1.0), step(0.88, hash(vec2(room, 9.0)))) * (0.35 + 0.65 * hash(vec2(room, 2.0)));
+    float near = 1.0 - smoothstep(0.4, 1.6, fa);   // far off, the windows as their average
+    col = mix(col, vec3(0.03, 0.035, 0.04), row * pane * near);
+    col *= 1.0 - 0.25 * step(abs(h - 8.8), 2.9) * (1.0 - row);   // the band they are set in
+    emit += glow * 0.9 * row * mix(0.5, pane * on, near);
+    col *= 0.8 + 0.2 * smoothstep(0.0, 14.0, h);
+    return col;
+  }
+`;
+
+// ---- who is in the hall ------------------------------------------------------------------------------------------------
+
+export const HALL_MOST = { low: 5, medium: 12, high: 18, ultra: 18 };
+const ROUND = TAU * HALL.r, RL = HALL.r;
+const seeded = (i, k) => { const x = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return x - Math.floor(x); };
+
+// Who is in the hall at t (s), at most `most` of them: [{ kind, s, c, to (rad round from spinward toward +c), does, since, ... }], the
+// nearest the hatch first. A greeter by the hatch who waves at whoever comes aboard and then stands; the desk's clerk; somebody
+// on the bench; people at the wells' rails looking down at their country, one of them pointing; one holding on; and those
+// who go round the belt at a walk, both ways, as people do who have a wheel to look after.
+export function hallPeople(t, most = 18) {
+  const fixed = [
+    { kind: 'crew', s: 1.5, c: HALL.c0 + 5.5, to: -Math.PI / 2 - 0.5, does: t < 9 ? 'wave' : 'stand', since: t, own: 0.31 },
+    { kind: 'shirt', s: 9, c: HALL.c0 + 1.6, to: Math.PI / 2, does: 'stand', since: t, own: 0.45, looks: true },
+    { kind: 'dress', s: -8, c: HALL.c0 + 0.45, to: Math.PI / 2, does: 'sit', since: t, own: 0.2 },
+  ];
+  const atWells = [], walkers = [];
+  [0, 1, 11, 3, 6, 8].forEach((w, i) => {
+    const mid = WELLS[w] * RL, end = i % 2 ? 1 : -1, s = mid + end * (WELL_HALF + 0.95), c = HALL.wellC0 + 4 + 14 * seeded(w, 1);
+    atWells.push({ kind: ['pack', 'shirt', 'dress', 'crew'][i % 4], s, c, to: end > 0 ? Math.PI : 0, does: i === 1 ? 'point' : i === 4 ? 'hold' : 'look', since: t, own: seeded(w, 2), well: mid, grip: [0.38, 1.02, -0.2] });
+    if (i < 2) atWells.push({ kind: i ? 'shirt' : 'dress', s: s + end * 0.1, c: c + 1.1, to: end > 0 ? Math.PI : 0, does: 'stand', since: t, own: seeded(w, 3), well: mid });
+  });
+  // round the belt, on the line between the lifts and the wells
+  for (let i = 0; i < 7; i++) {
+    const way = i % 2 ? 1 : -1, pace = 0.9 + 0.35 * seeded(i, 4), s = ((seeded(i, 5) * ROUND + way * pace * t) % ROUND + ROUND) % ROUND;
+    walkers.push({ kind: ['doctor', 'crew', 'shirt', 'pack', 'crew', 'dress', 'shirt'][i], s, c: 55.5 + 2.2 * seeded(i, 6), to: way > 0 ? 0 : Math.PI, does: 'walk', pace, since: t + 9 * seeded(i, 7), own: seeded(i, 8) });
+  }
+  // so that whatever the tier has room for is some of each
+  return [fixed[0], fixed[1], atWells[0], atWells[1], walkers[0], fixed[2], walkers[1], ...atWells.slice(2, 4), walkers[2], ...atWells.slice(4), ...walkers.slice(3)].slice(0, most);
+}

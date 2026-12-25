@@ -4,7 +4,7 @@
 // Playwright and its Chromium. MIT.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 
@@ -55,6 +55,8 @@ test('from the hub\'s hall the wheel is seen through the floor, at low on a phon
         stand(20, 22, 90, -80);      // and down at the floor there
         out.floor = { ...seen(), sky: v.skyWindow };
         out.exposure = o.renderer.toneMappingExposure;
+        out.people = v.world.hallFolk.folk.n;
+        out.rails = v.world.lobby.userData.fine.visible;
         return out;
       });
       assert.deepEqual(errors, [], q);
@@ -68,9 +70,46 @@ test('from the hub\'s hall the wheel is seen through the floor, at low on a phon
       assert.ok(r.floor.dark < 0.02 && r.floor.spread < r.well.spread / 2, `${q}: the floor by the hatch: ${(100 * r.floor.dark).toFixed(0)} % dark, spread ${r.floor.spread.toFixed(0)} (through the glass ${r.well.spread.toFixed(0)})`);
       console.log(`${q}: through the glass ${(100 * r.well.dark).toFixed(0)} % space, spread ${r.well.spread.toFixed(0)}; the floor ${(100 * r.floor.dark).toFixed(0)} %, ${r.floor.spread.toFixed(0)}`);
       assert.ok(Math.abs(r.exposure - 1.4) < 1e-6, `${q}: the hall's exposure is its own, ${r.exposure}`);
+      assert.equal(r.people, q === 'q=low' ? 5 : 18, `${q}: people in the hall`);
+      assert.equal(r.rails, q !== 'q=low', `${q}: the rails and their posts are left out at the lowest tier, and nowhere else`);
       await p.close();
     }
   } finally {
     await browser.close();
   }
+});
+
+// As speed-page.test.mjs has it: the compiler acted out as slow as Windows', and whoever is kept waiting for a shader named.
+test('off the craft into the hall, and a look down a well: nobody waits for a shader', { skip: why, timeout: 600000 }, async () => {
+  const METER = readFileSync(new URL('../../tools/gl-meter.js', import.meta.url), 'utf8');
+  const browser = await chromium.launch({ args: ARGS });
+  try {
+    const p = await browser.newPage({ viewport: { width: 640, height: 360 } }), errors = [];
+    p.setDefaultTimeout(240000);
+    p.on('pageerror', (e) => errors.push(e.message));
+    await p.addInitScript({ content: `${METER}\nglMeter.dry = true; glMeter.keep = 20000; glMeter.slow({ threads: 4, share: 0.3, other: (chars) => 30 + chars / 40 });` });
+    await p.goto(`${page.href}?q=medium&warm&scene=port&res=fixed`, { timeout: 240000 });
+    await p.waitForFunction(() => window.orbitSketch || /^Failed/.test((document.querySelector('#status') || {}).textContent || ''), null, { timeout: 240000 });
+    const waits = () => p.evaluate(() => window.glMeter.blocked.map((b) => `${b.who || b.name}, ${Math.round(b.ms)} ms, frame ${b.frame}`));
+    assert.ok(await p.evaluate(async () => {
+      const next = () => new Promise((done) => requestAnimationFrame(done)), o = window.orbitSketch;
+      window.idle = async (n) => { for (let i = 0; i < n; i++) await next(); };
+      let n = 0; await next(); await next(); while ((o.state.held || o.state.whole === false) && n++ < 6000) await next(); return n < 6000;
+    }), 'off the port, drawn');
+    assert.deepEqual(await waits(), [], 'the first picture, off the hub\'s port');
+    const on = await p.evaluate(async () => {
+      const w = window.orbitSketch.ctx.walk, on = w.start(0);
+      await window.idle(60);
+      // down a well, and up at the far side
+      const o = w.v.core.o;
+      w.v.look = { heading: o.heading, pitch: -1.3 };
+      await window.idle(30);
+      w.v.look = { heading: o.heading + 2, pitch: 1.2 };
+      await window.idle(30);
+      return [on !== false, w.v.on, Math.round(w.v.core.o.where), w.v.world.hallFolk.folk.n > 0];
+    });
+    assert.deepEqual(on, [true, true, 0, true], 'in the hall, with its people');
+    assert.deepEqual(await waits(), [], 'into the hall');
+    assert.deepEqual(errors, []);
+  } finally { await browser.close(); }
 });

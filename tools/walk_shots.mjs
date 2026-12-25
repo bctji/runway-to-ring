@@ -61,7 +61,7 @@ export const SHOTS = {
   },
   // the hub's lobby, in either world (--set hub): s round its drum of 150 m, the lifts every 157 m of it from 0
   hub: {
-    'hub-hatch': { hub: true, s: 0, c: 14, to: 90, up: 6, hour: 'day' },
+    'hub-hatch': { hub: true, s: 0, c: 10.6, to: 90, up: 6, hour: 'day' },
     'hub-along': { hub: true, s: 0, c: 75, to: 6, up: 10, hour: 'day' },
     'hub-well': { hub: true, s: 12, c: 56, to: 48, up: -28, hour: 'day' },
     'hub-down': { hub: true, s: 39, c: 75, to: 90, up: -80, hour: 'evening' },
