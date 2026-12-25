@@ -72,8 +72,8 @@ const FOLLOW = {
   leaves: [1.2, 1.2], water: [1.2, 1.2], falls: [1.2, 1.2], town: [1.5, 1.5], wheel: [1.5, 1.5], leavesPan: [0.6, 0.6], waterPan: [0.6, 0.6], fallsPan: [0.6, 0.6], townPan: [0.6, 0.6],
   tram: [0.2, 0.2], tramPan: [0.1, 0.1], tramRate: [0.1, 0.1], launch: [0.4, 0.4], launchPan: [0.3, 0.3], crickets: [3, 1.5],
   room: [0.6, 0.6], airy: [0.6, 0.6], ring: [0.5, 0.5],
-  answerLeft: [0.4, 0.4], answerRight: [0.4, 0.4], lateLeft: [0.25, 0.25], lateRight: [0.25, 0.25], valleyPan: [0.2, 0.2], valleyOut: [0.4, 0.4], valleyAboard: [0.4, 0.4], river: [0.6, 0.6], riverPan: [0.3, 0.3], cataract: [0.6, 0.6], cataractHz: [0.6, 0.6], cataractPan: [0.3, 0.3],
-  swash: [0.6, 0.6], drain: [0.4, 0.8], dread: [1.5, 1.5], growl: [1.5, 1.5], dreadHz: [1, 1], hill: [0.25, 0.4], hillHz: [0.2, 0.4], by: [0.025, 0.06], byLate: [0.03, 0.03], byBeat: [0.05, 0.05], byDeep: [0.03, 0.03], byPan: [0.05, 0.05], byHz: [0.03, 0.05], hands: [0.08, 0.12], lift: [0.25, 0.4], brake: [0.12, 0.2], default: [0.06, 0.06], hz: [0.1, 0.1], rate: [0.12, 0.12],
+  answerLeft: [0.05, 0.09], answerRight: [0.05, 0.09], lateLeft: [0.25, 0.25], lateRight: [0.25, 0.25], valleyPan: [0.2, 0.2], valleyIn: [0.05, 0.05], valleyOut: [0.4, 0.4], valleyAboard: [0.4, 0.4], river: [0.6, 0.6], riverPan: [0.3, 0.3], cataract: [0.6, 0.6], cataractHz: [0.6, 0.6], cataractPan: [0.3, 0.3],
+  swash: [0.6, 0.6], drain: [0.4, 0.8], dread: [1.5, 0.2], growl: [1.5, 0.2], dreadHz: [1, 1], hill: [0.25, 0.4], hillHz: [0.2, 0.4], by: [0.025, 0.06], byLate: [0.03, 0.03], byBeat: [0.05, 0.05], byDeep: [0.03, 0.03], byPan: [0.05, 0.05], byHz: [0.03, 0.05], hands: [0.08, 0.12], lift: [0.25, 0.4], brake: [0.12, 0.2], default: [0.06, 0.06], hz: [0.1, 0.1], rate: [0.12, 0.12],
   hover: [0.25, 0.5], duct: [0.15, 0.3], whine: [0.12, 0.25], posts: [0.03, 0.12], postsPan: [0.03, 0.03], actuator: [0.03, 0.06],
   hullAir: [0.15, 0.15], cabinAir: [0.15, 0.15], canal: [0.4, 0.4], canalPan: [0.3, 0.3], draught: [0.6, 0.9], rush: [0.3, 0.3],
   verbBand: [0.5, 0.5], verbHub: [0.5, 0.5], verbCar: [0.15, 0.3],
@@ -225,6 +225,8 @@ export class Engine {
     const aboard = gainOf(ac, 1), ext = gainOf(ac, 1), around = gainOf(ac, 1), life = gainOf(ac, 1), mixBus = gainOf(ac, 1), craft = gainOf(ac, Math.pow(10, CRAFT_DB / 20));
     // what a knock, a thump or the tyres send out through the air to a camera: as much as there is air to carry it
     const knocks = gainOf(ac, 1);
+    this.beyond = gainOf(ac, 1);   // what goes on whatever becomes of the craft: the great wave does not stop for a wreck
+    this.beyond.connect(mixBus);
     this.mixBus = mixBus; this.ext = ext; this.around = around; this.aboard = aboard; this.life = life; this.knocks = knocks;
 
     // ---- the hull: the structure's modes, and under them the push itself. Under the drive's load each mode's
@@ -597,24 +599,27 @@ export class Engine {
     this.hallRoom = conv;
   }
 
-  // The mountains', built the first time one is between their walls: what the drive sends out comes back from the left one and from the right, and what has come back from the one goes over
-  // to the other, a little duller each time. `valley` is where another part's sound goes in, to roll round it: a boom's.
+  // The mountains', built the first time there is rock near on either side: what the drive sends out comes back from the left and from the right, and what has come back from the one goes over
+  // to the other, a little duller each time. `valley` is where another part's sound may go in, to roll round it.
   openValley() {
     if (this.valley) return;
-    const ac = this.ac, into = gainOf(ac, 1), gOut = gainOf(ac), gIn = gainOf(ac), both = gainOf(ac, 1), sides = ['Left', 'Right'].map((side, k) => {
+    const ac = this.ac, into = gainOf(ac, 1), sent = gainOf(ac), gOut = gainOf(ac), gIn = gainOf(ac), both = gainOf(ac, 1), sides = ['Left', 'Right'].map((side, k) => {
       const late = ac.createDelay(3), dull = filter(ac, 'lowpass', 2600, 0.4), g = gainOf(ac), over = gainOf(ac, 0.52), p = panner(ac, 0);
       wire(late, dull, g, p, both);
       dull.connect(over);
       into.connect(late);
-      this.follow(`answer${side}`, g.gain, TRIM.out, k ? null : [[this.jet, into]]);
+      this.follow(`answer${side}`, g.gain, TRIM.out);
       this.follow(`late${side}`, late.delayTime);
       this.follow('valleyPan', p.pan, k ? 1 : -1);
       return { late, over };
     });
     sides[0].over.connect(sides[1].late);
     sides[1].over.connect(sides[0].late);
+    sent.connect(into);
+    this.follow('valleyIn', sent.gain, 1, [[this.jet, sent]]);
     gOut.connect(this.rest(this.ext));
     gIn.connect(this.rest(this.wall));
+    // (each is let go some seconds after there is no more rock, longer than the delays are: they are empty then, and nothing old comes back out of them the next time)
     this.follow('valleyOut', gOut.gain, 1, [[both, gOut]]);
     this.follow('valleyAboard', gIn.gain, 1 / TRIM.out, [[both, gIn]]);
     this.valley = into;
@@ -652,12 +657,12 @@ export class Engine {
     wire(throat, gainOf(ac, 1.6), drainIn);
     wire(hiss, gainOf(ac, 0.5), drainIn);
     this.voice('drain', drainIn, gulf, [[this.loop('falls', 'down the legs', 0.8), throat], [this.loop('water', 'and gurgling', 0.75), throat], [this.loop('falls', 'down the legs'), hiss]]);
-    const upper = gainOf(ac, 1), all = this.rest(this.around), tones = (into, list) => list.map(([ratio, a]) => { const o = oscillator(ac, 'sine', 24 * ratio), g = gainOf(ac, a); g.connect(into); this.follow('dreadHz', o.frequency, ratio); return [o, g]; });
+    const upper = gainOf(ac, 1), all = this.rest(this.beyond), tones = (into, list) => list.map(([ratio, a]) => { const o = oscillator(ac, 'sine', 24 * ratio), g = gainOf(ac, a); g.connect(into); this.follow('dreadHz', o.frequency, ratio); return [o, g]; });
     this.voice('dread', low, all, tones(low, [[1, 1], [1.0125, 0.5], [0.9921, 0.45], [2, 0.2], [3.01, 0.085]]));
     this.voice('growl', upper, all, tones(upper, [[6, 0.5], [7.004, 0.8], [8, 1], [9.005, 0.9], [10, 0.7], [11.006, 0.5]]));
     this.voice('hill', hillIn, gulf, [[this.loop('rumble', 'the hill', 0.9), hillIn], [this.loop('falls', 'its face', 0.34), hillIn], [this.loop('wind', 'the air it shoves', 0.62), hillIn]]);
     this.follow('hillHz', hillIn.frequency);
-    gOut.connect(this.rest(this.around));
+    gOut.connect(all);
     gIn.connect(this.rest(this.wall));
     this.follow('gulf', gOut.gain, 1, [[gulf, gOut]]);
     this.follow('gulfAboard', gIn.gain, 1, [[gulf, gIn]]);
@@ -669,7 +674,7 @@ export class Engine {
     this.thump(t + 0.18, 0.8 * k, 58, 26, 1.8);
     for (let j = 0; j < 22; j++) {
       const at = t + 0.05 + 3 * r() ** 1.8, hz = 130 * 5 ** r(), loud = k * (0.35 + 0.65 * r()) * Math.exp(-(at - t) / 2) * TRIM.swept;
-      this.parts(at, [[1, 1, 0.22], [1.72, 0.6, 0.15], [2.89, 0.4, 0.09], [4.6, 0.2, 0.05]].map(([ratio, peak, decay]) => ({ tone: hz * ratio, to: 0.94 * hz * ratio, peak, attack: 0.003, decay })), this.ext, loud);
+      this.parts(at, [[1, 1, 0.22], [1.72, 0.6, 0.15], [2.89, 0.4, 0.09], [4.6, 0.2, 0.05]].map(([ratio, peak, decay]) => ({ tone: hz * ratio, to: 0.94 * hz * ratio, peak, attack: 0.003, decay })), this.beyond, loud);
     }
   }
 

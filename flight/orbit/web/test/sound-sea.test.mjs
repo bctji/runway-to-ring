@@ -4,9 +4,11 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { MOODS, moodOf } from '../src/score.js';
 import { SCENE } from '../src/scenes-cards.js';
-import { SEA_OUT, alongShore, crestAhead } from '../src/sea-level.js';
+import { SEA_OUT, REACH, alongShore, crestAhead } from '../src/sea-level.js';
 import { RIG_OUT } from '../src/rig-shape.js';
+import { mix, newInputs, newMix } from '../src/sound-mix.js';
 import { SINKS, newSea, seaHeard } from '../src/sound-sea.js';
+import { reach, voice } from './fake-audio.mjs';
 import { skip, stand } from './sound-stand.mjs';
 
 const db = (v) => 20 * Math.log10(v);
@@ -29,7 +31,7 @@ async function standing({ x = 0, y = 0, up = 42, before = 170, after = 80 } = {}
     L.core.step(25);
     const s = L.core.sea, h = L.core.m._oc_wave_at(x, y, L.core.s.t);
     // the way along and aside, turned back into east and north
-    Object.assign(s, { near: 1, x: x * ex + y * ey, y: x * ey - y * ex, over: Math.max(2, up - h), height: h, waveAway: s.wave > 0.5 ? x - s.waveCrest - crestAhead(y) : 0 });
+    Object.assign(s, { near: 1, x: x * ex + y * ey, y: x * ey - y * ex, over: up - h, height: h, waveAway: s.wave > 0.5 ? x - s.waveCrest - crestAhead(y) : 0 });
     out.push({ T: before + 5 - (k + 1) / 2 + x / 49.9, h, ...seaHeard(s, L.core.rig, 0.5, mem) });
   }
   return out;
@@ -60,6 +62,45 @@ test('it is less the further to its side, and beyond its end there is none; from
   assert.ok(top(side, 'hill').hill < 0.6 * top(mid, 'hill').hill && top(side, 'hill').hill > 0.05, `${top(side, 'hill').hill.toFixed(2)} of ${top(mid, 'hill').hill.toFixed(2)}`);   // (its crest is bowed: there it comes a quarter of a minute later)
   assert.ok(past.every((q) => q.hill === 0 && q.dread === 0 && q.drain === 0));
   assert.ok(top(high, 'dread').dread > 0.5 * top(mid, 'dread').dread && top(high, 'hill').hill < 0.2 * top(mid, 'hill').hill && top(high, 'swash').swash < 0.05);
+  assert.ok(top(mid, 'drain').drain > 0.8 && top(high, 'drain').drain < 0.05 && top(high, 'taken').taken < 0.45 * top(mid, 'taken').taken, `its legs, from 1,200 m over them: ${top(high, 'drain').drain.toFixed(2)}`);
+});
+
+test('it goes on over the beach, where the Gulf\'s own waves have ended; and from orbit there is no sea', { skip }, async () => {
+  // sixty metres over the ground a kilometre and a half inland, from when its crest is six kilometres off, a look a second: the core has it come as a bore, slower and slower
+  const L = await gulf(), mem = newSea(), at = 61000, [ex, ey] = alongShore(1, 0), heard = [];
+  assert.ok(at > REACH.shore + 1000); assert.equal(L.core.m._oc_wave(30), 1); for (let k = 0; k < 400 && L.core.sea.waveCrest < at - 6000; k++) L.core.step(250);
+  for (let k = 0; k < 900 && L.core.sea.waveCrest < at + 400; k++) {
+    L.core.step(50); const s = L.core.sea, h = L.core.m._oc_wave_at(at, 0, L.core.s.t);
+    heard.push({ off: at - s.waveCrest, h, ...seaHeard({ ...s, near: 0, x: at * ex, y: at * ey, over: 60 - Math.max(0, h), height: h, waveAway: at - s.waveCrest }, null, 1, mem) });
+  }
+  const loud = top(heard, 'hill'), from = (m) => heard.reduce((a, b) => (Math.abs(b.off - m) < Math.abs(a.off - m) ? b : a)).hill;
+  assert.ok(Math.abs(loud.off) < 60 && loud.hill > 0.5 && heard.every((q) => q.swash === 0), `${loud.hill.toFixed(2)}, ${loud.off.toFixed(0)} m before its crest`);
+  assert.ok(from(5000) > 0.01 && from(5000) < 0.1 && from(1000) > 2 * from(5000) && from(1000) < 0.4, `from five kilometres ${from(5000).toFixed(3)}, from one ${from(1000).toFixed(3)}`);
+  assert.ok(!hear({ over: 5e5 }).on && hear({ over: 5000 }).on);
+});
+
+test('it does not stop for a wreck: whoever stood on the platform hears it come over them, outside and in the seat; dull with the water over one\'s head, and it opens again as it goes by', { skip }, async () => {
+  const run = (over) => mix(Object.assign(newInputs(), { onGround: 1, thr: 0, outside: 0, delay: 0.2, path: 70, sea: 1, hill: 1, hillOpen: 0.75, drain: 0.5, dread: 1 }, over), newMix());
+  for (const outside of [0, 1]) { const m = run({ outside, crashed: 1 }); assert.ok(m.gulf === 1 && m.gulfAboard === 0 && m.hill === run({ outside }).hill && m.dread > 0 && m.life === 0); }
+  assert.ok(run({}).gulf === 0 && run({}).gulfAboard > 0.5 && run({ outside: 1 }).gulf === 1, 'and through the wall while there is one');
+  assert.ok(run({ crashed: 1, seaOver: 1 }).hillHz < 300 && run({ crashed: 1 }).hillHz > 1500 && run({ seaOver: 1 }).drain === 0);
+  const l = await standing({ before: 30, after: 20 }), under = l.filter((q) => q.under > 0.5); assert.ok(under.length > 8 && under.length < 30 && under.every((q) => q.h > 42), `${under.length / 2} s under it`);
+  // in the page: the craft put on the platform, which is a wreck once the water is over the deck, as the core has it
+  const L = await gulf('chase'), e = L.ctx.sound; let lost = false;
+  L.after = (core) => {
+    const k = core.sea, h = core.m._oc_wave_at(0, 0, core.s.t); lost = lost || h > 38;
+    Object.assign(core.s, { onGround: 1, tas: 0, mach: 0, qbar: 0, vs: 0, throttle: 0, auto: 0, crashed: lost ? 1 : 0 });
+    Object.assign(k, { near: 1, x: 0, y: 0, height: h, over: 42 - h, waveAway: k.wave > 0.5 ? -k.waveCrest - crestAhead(0) : 0 });
+  };
+  L.fly(0.5); L.watch('swept', 'creak', 'crash'); assert.equal(L.core.m._oc_wave(45), 1);
+  L.fly(35); const gate = (key) => { const i = e.engine.keys.indexOf(key); return e.engine.params[i].value; };
+  assert.ok(L.events.filter((v) => v.name === 'creak').length > 4 && !lost, 'the steel groans while there is a platform');
+  L.fly(9.5); assert.ok(lost && L.events.filter((v) => v.name === 'swept').length === 1 && L.events.filter((v) => v.name === 'crash').length === 1, L.events.map((v) => v.name).join());
+  assert.ok(reach(voice(e.engine, 'hill'), L.ac.destination) > 0 && reach(voice(e.engine, 'dread'), L.ac.destination) > 0 && reach(voice(e.engine, 'cabin'), L.ac.destination) === 0, 'past what a wreck shuts');
+  assert.ok(gate('life') === 0 && gate('gulf') === 1 && gate('hill') > 0 && L.ctx.sound.targets.hillHz < 400, 'the craft is silent, the wave is not');
+  // and begun again on the runway, its note is gone in a moment
+  L.after = null; L.sent.length = 0; L.core.reset(L.ctx.START); L.core.read(); L.fly(0.1);
+  const i = e.engine.keys.indexOf('dread'), low = e.engine.params[i]; assert.ok(low.value === 0 && L.sent.some(([, v, , tau]) => v === 0 && tau <= 0.2) && e.engine.down[i] <= 0.2 && e.engine.down[e.engine.keys.indexOf('growl')] <= 0.2);
 });
 
 test('with no wave the swell is heard near the water, by its own rise and fall; away from the Gulf there is nothing; and what is no number is no sound', () => {
@@ -76,7 +117,6 @@ test('in the page: the Gulf\'s voices are made there and nowhere else; the wave 
   const L = await gulf('cockpit');
   L.fly(0.5);
   assert.ok(L.ctx.sound.engine.seaBuilt && L.ctx.sound.targets.swash > 0 && L.ctx.sound.targets.dread === 0);
-  L.watch('swept', 'creak');
   assert.equal(L.core.m._oc_wave(45), 1);
   L.core.read(); L.fly(3);
   const m = L.ctx.sound.targets;

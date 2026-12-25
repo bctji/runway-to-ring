@@ -24,6 +24,7 @@
 // REF_LUFS), so a level here is a loudness, not a voltage.
 // docs/provenance.md, 1h, "The map and the sound", names where the ideas come from.
 
+import { OPEN } from './sound-range.js';
 import { plumeNote, washAt } from './sound-ring.js';
 import { SHARE } from './sound-rooms.js';
 
@@ -91,7 +92,7 @@ export const LEVEL = {
   by: 2.4,             // something solid going by, a hand's breadth off: over the drive itself, which it throws back in one's face
 };
 
-export const ROCK = 2.4;            // what a wall of rock is taken to give back of what reaches it: four fifths, and three times that (chosen)
+export const ROCK = 5.2, FAR_ROCK = 0.6;   // how strongly rock gives back what reaches it, a face that stands square, and how that falls with the way there and back (chosen; what comes of it in flight is in README.md)
 export const NEAR_BY = 9;          // m from a wall at which what it throws back is not half of what it would be at none (chosen)
 export const BAY_M = 7;            // m from one pillar of it to the next (chosen: a street's bays are six to nine)
 export const EDGE_M = 0.012;       // m: how thick a probe on the craft's nose is (chosen)
@@ -304,8 +305,9 @@ export function newInputs() {
     canal: 0,        // 0..1, the roofed band's canal, as heard from here (canalHeard)
     canalPan: 0,     // -1..1, from which side
     draught: 0,      // 0..1, the wind at an open lift door, as near it as the ear is
-    valley: 0, valleyLeft: 1e9, valleyRight: 1e9, valleyPan: 0, river: 0, riverPan: 0, cataract: 0, cataractPan: 0,   // the Range's: 0..1, m to either wall, -1..1 (sound-range.js)
-    swash: 0, drain: 0, dread: 0, dreadHz: 24, hill: 0, hillOpen: 0, sea: 0,   // the Gulf's, 0..1 each, and Hz (sound-sea.js)
+    valleyLeft: 1e9, valleyRight: 1e9, valleyLeftSquare: 0, valleyRightSquare: 0, valleyPan: 0,   // the rock on either side: m, 0..1, -1..1 (sound-range.js)
+    river: 0, riverPan: 0, cataract: 0, cataractPan: 0,
+    swash: 0, drain: 0, dread: 0, dreadHz: 24, hill: 0, hillOpen: 0, seaOver: 0, sea: 0,   // the Gulf's, 0..1 each, and Hz (sound-sea.js)
     byGap: 999, byPast: 0, byPan: 0,   // the nearest solid thing: m off, m/s past it, and on which side (sound-nerve.js)
     hands: 0, handsLow: 196, handsHigh: 441,   // the guard's two notes: 0..1, and Hz (sound-alerts.js, handsOf)
     warp: 1,         // the clock's rate
@@ -324,7 +326,7 @@ export const MIX_KEYS = [
   'leaves', 'leavesPan', 'water', 'waterPan', 'falls', 'fallsPan', 'town', 'townPan', 'tram', 'tramPan', 'tramRate', 'launch', 'launchPan', 'crickets', 'wheel', 'turning', 'place', 'placeAboard',
   'hullView', 'cabinView', 'jetAboard', 'skinAboard', 'hullAir', 'cabinAir', 'out', 'outX', 'outY', 'outZ', 'knocksAir', 'outDelay', 'outHz',
   'floorOut', 'floorDelay', 'skyOut', 'skyDelay', 'hall', 'hallOut', 'hallAboard',
-  'answerLeft', 'answerRight', 'lateLeft', 'lateRight', 'valleyPan', 'valleyOut', 'valleyAboard', 'river', 'riverPan', 'cataract', 'cataractHz', 'cataractPan', 'swash', 'drain', 'dread', 'growl', 'dreadHz', 'hill', 'hillHz', 'gulf', 'gulfAboard', 'by', 'byLate', 'byBeat', 'byDeep', 'byPan', 'byHz', 'byRate', 'hands', 'handsLow', 'handsHigh', 'ring', 'life', 'master', 'ui',
+  'answerLeft', 'answerRight', 'lateLeft', 'lateRight', 'valleyPan', 'valleyIn', 'valleyOut', 'valleyAboard', 'river', 'riverPan', 'cataract', 'cataractHz', 'cataractPan', 'swash', 'drain', 'dread', 'growl', 'dreadHz', 'hill', 'hillHz', 'gulf', 'gulfAboard', 'by', 'byLate', 'byBeat', 'byDeep', 'byPan', 'byHz', 'byRate', 'hands', 'handsLow', 'handsHigh', 'ring', 'life', 'master', 'ui',
 ];
 
 export function newMix() {
@@ -523,15 +525,19 @@ export function mix(i, out) {
   out.ring = inRing ? 1 : 0;
 
   const sub = 1 - mach * mach;
-  // Between two walls of rock: each gives the drive back as late as the way to it and back, and as weak as that way is long, and each gives the other's back again. Lifted (ROCK), for a loudspeaker has not an ear's range
-  const between = flight ? sat(num(i.valley)) : 0, slow = c * Math.sqrt(Math.max(0.4, sub)), wallAt = (m) => Math.max(4, Number.isFinite(m) ? m : 1e9), back = (m) => (between * ROCK * SPREAD_REF) / Math.hypot(SPREAD_REF, 2 * wallAt(m));
-  out.answerLeft = between > 0 ? back(i.valleyLeft) : 0;
-  out.answerRight = between > 0 ? back(i.valleyRight) : 0;
-  out.lateLeft = clamp((2 * wallAt(i.valleyLeft)) / slow, 0.02, 2.9);   // the craft goes on meanwhile, as below
-  out.lateRight = clamp((2 * wallAt(i.valleyRight)) / slow, 0.02, 2.9);
-  out.valleyPan = 0.9 * clamp(num(i.valleyPan), -1, 1);
-  out.valleyOut = between > 0 && outside ? OUTSIDE * rEar : 0;
-  out.valleyAboard = between > 0 && !outside ? WALL.jet * rSkin : 0;
+  // Rock on either side: each gives the drive back as late as the way to it and back is long, while the craft goes on, and past Mach 1 never; the weaker the further, and the more the squarer
+  // its face there stands; and each gives the other's back again. Lifted (ROCK, FAR_ROCK), for a loudspeaker has not an ear's range
+  const wallAt = (m) => Math.max(4, Number.isFinite(m) ? m : 1e9), heardOff = flight ? smooth(0.02, 0.3, sub) : 0, slow = c * Math.sqrt(Math.max(0.3, sub));
+  const back = (m, square) => heardOff * (1 - smooth(0.75 * OPEN, OPEN, wallAt(m))) * ROCK * Math.pow(SPREAD_REF / Math.hypot(SPREAD_REF, 2 * wallAt(m)), FAR_ROCK) * (0.08 + 0.92 * sat(num(square)));
+  out.answerLeft = back(i.valleyLeft, i.valleyLeftSquare);
+  out.answerRight = back(i.valleyRight, i.valleyRightSquare);
+  const walls = out.answerLeft + out.answerRight > 0;   // with none, nothing more is sent out to them, and what still goes to and fro is let die away at once
+  out.valleyIn = walls ? 1 : 0;
+  out.lateLeft = walls ? clamp((2 * wallAt(i.valleyLeft)) / slow, 0.02, 2.9) : 0.02;
+  out.lateRight = walls ? clamp((2 * wallAt(i.valleyRight)) / slow, 0.02, 2.9) : 0.02;
+  out.valleyPan = 0.95 * clamp(num(i.valleyPan), -1, 1);
+  out.valleyOut = walls && outside ? OUTSIDE * rEar : 0;
+  out.valleyAboard = walls && !outside ? 0.8 * WALL.jet * rSkin : 0;
   out.river = flight ? LEVEL.river * (outside ? 1 : WALL.place) * rEar * sat(num(i.river)) : 0;
   out.riverPan = 0.8 * clamp(num(i.riverPan), -1, 1);
   const cataract = flight ? sat(num(i.cataract)) : 0;
@@ -540,16 +546,17 @@ export function mix(i, out) {
   out.cataractPan = 0.8 * clamp(num(i.cataractPan), -1, 1);
 
   // The Gulf: the air's, all but the wave's low note, which goes through a cabin's wall as if it were not there. The hill opens as it comes: dark far off, white overhead.
-  const gulf = flight && num(i.sea) > 0.5;
-  out.swash = gulf ? LEVEL.swash * sat(num(i.swash)) : 0;
-  out.drain = gulf ? LEVEL.drain * sat(num(i.drain)) : 0;
+  // It does not stop for a wreck, and a wreck has no wall against it; and with the water over one's head all of it is dull.
+  const gulf = flight && num(i.sea) > 0.5, drowned = sat(num(i.seaOver));
+  out.swash = gulf ? LEVEL.swash * sat(num(i.swash)) * (1 - drowned) : 0;
+  out.drain = gulf ? LEVEL.drain * sat(num(i.drain)) * (1 - drowned) : 0;
   out.dread = gulf ? LEVEL.dread * sat(num(i.dread)) : 0;
   out.growl = gulf ? LEVEL.growl * Math.pow(sat(num(i.dread)), 0.45) : 0;   // it comes sooner and grows less
   out.dreadHz = clamp(num(i.dreadHz), 16, 60);
   out.hill = gulf ? LEVEL.hill * clamp(num(i.hill), 0, 1.6) : 0;
-  out.hillHz = 90 * Math.pow(60, sat(num(i.hillOpen)));
-  out.gulf = gulf && outside ? 1 : 0;
-  out.gulfAboard = gulf && !outside ? 0.75 : 0;
+  out.hillHz = 90 * Math.pow(60, sat(num(i.hillOpen)) * (1 - drowned) + 0.2 * drowned);
+  out.gulf = gulf && (outside || !alive) ? 1 : 0;
+  out.gulfAboard = gulf && !out.gulf ? 0.75 : 0;
 
   // Something solid going by, near: the craft's own noise thrown back from it, on its side, late by the way there and back, which grows as the
   // craft gets away from its own sound and past Mach 1 is not made at all; and beaten by what the thing is made of, its floors and its windows, as fast as they go by

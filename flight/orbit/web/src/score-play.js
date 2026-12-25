@@ -7,7 +7,8 @@ import { Nearing } from './score-near.js';
 import { CHORDS, Composer, LOWEST, MOODS, WAVE, moodOf, room } from './score.js';
 import { START } from './core.js';
 import { LEVEL } from './sound-mix.js';
-import { Range } from './sound-range.js';
+import { Mountains } from './sound-range.js';
+import { crestIn } from './sound-sea.js';
 
 const AHEAD = 0.6;             // s before a bar begins that it is set
 export const LOUD = 0.054;     // the held notes' gain with the score at its loudest, set by measuring it (sound-moments.test.mjs)
@@ -231,6 +232,7 @@ export class Conductor {
     this.player = new Player(bus, seed);
     this.chain = new ChainPlayer(bus);
     this.nearing = new Nearing(START);
+    this.mountains = new Mountains(START);
     this.near = new NearPlayer(bus);
     this.chainAt = -1e9;       // when a chain of nerve last stood: the score leaves it the room
     this.x = { dock: null, deck: null, autoland: null, tv: null, air: null, aside: 0, walking: false, breath: 1, still: 0, flown: false, heat: 0, way: 0, climbing: false, sunk: 0, wave: Infinity, onRig: false, onRing: false };
@@ -256,7 +258,7 @@ export class Conductor {
     x.sunk = Number.isNaN(this.sankAt) ? 0 : s.t - this.sankAt;
     x.dock = core.dock || null; x.deck = core.deck || null; x.autoland = core.autoland || null; x.tv = core.tv || null; x.air = core.ringAir || null;
     x.aside = (s.siteE - s.ringE) * s.ringAxE + (s.siteN - s.ringN) * s.ringAxN + (s.siteU - s.ringU) * s.ringAxU;
-    const k = core.sea; x.wave = k && k.near > 0 && k.wave > 0.5 ? k.waveAway / Math.max(5, k.wavePace) : Infinity;
+    x.wave = crestIn(core.sea);
     x.onRig = Boolean(core.rig && core.rig.onDeck > 0.5); x.onRing = held || (down && s.ringRange < 5000);
     x.walking = Boolean(walk); x.breath = walk && Number.isFinite(walk.o.breath) ? walk.o.breath : 1;
     const m = ctx.sound.targets;
@@ -273,8 +275,8 @@ export class Conductor {
     this.player.frame(this.m.mood, wanted && !after ? this.m.amount : 0, room(loud) * (1 - 0.8 * warned), warned > 0 ? 0.12 : wanted && !after ? 0.9 : 0.3);
     // coming nearer: silent on foot, in a wreck, while anything is said or the guard has its hands on the craft, in a chain of nerve and for a while after it, before the great wave, between walls that answer,
     // and when the clock runs; and what would be drowned is left out, as is anything with the drive more than half open, however thick the hull. With the score on there is only what rings, out of the score's own chord, for it has its homes itself
-    const space = room(Math.max(loud, 0.5 * s.throttle)), hush = !figure || walk || s.crashed > 0.5 || warned > 0 || now - this.chainAt < 8 || Math.abs(x.wave) < WAVE || m.valleyOut + m.valleyAboard > 0 || !(rate > 0 && rate <= 10);
-    if (!this.surveyed && core.m) { this.surveyed = true; this.nearing.survey(Range.of(core.m, START)); }
+    const space = room(Math.max(loud, 0.5 * s.throttle)), hush = !figure || walk || s.crashed > 0.5 || warned > 0 || now - this.chainAt < 8 || Math.abs(x.wave) < WAVE || (ctx.sound.valley && ctx.sound.valley.closed > 0.5) || !(rate > 0 && rate <= 10);
+    if (!this.surveyed && core.m && s.alt < 40e3) { const range = this.mountains.near(core.m, s, 600e3); if (range) { this.surveyed = true; this.nearing.survey(range); } }
     const due = this.nearing.frame(s, x, dt, ctx.camera && ctx.camera.matrixWorldInverse ? ctx.camera.matrixWorldInverse.elements : null);
     this.near.to(hush ? 0 : space > 0.5 ? 0.75 + 0.25 * Math.min(1, loud / 0.2) : 0.3, warned > 0 ? 0.12 : 0.4);
     if (!due || hush || !(space > 0.5) || now < this.near.till) return;
