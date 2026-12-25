@@ -66,7 +66,7 @@ three marks (`web/test/game.test.mjs`), a person's hand for each in `web/test/pl
 - A job that can be flown out of has to end there (`OC_ASK_INSIDE`), and a readout has to stop being a number when the number means nothing.
 - "Hold W to keep going" was false: W at its stop is faster. Words that tell a pilot what to do have to be flown by a hand that does only what they say; that
   test is in `ring-jobs-page.test.mjs`, and it failed the first two wordings.
-- The free-flight menu has twelve keys: the floor's card is written (it was in `scenes-cards.js` for an hour) and waits for a thirteenth place.
+- The free-flight menu had twelve keys and twelve cards. The floor's is the thirteenth now, with the key left of 1, so that the twelve keep theirs.
 
 ## Traps paid for
 
@@ -82,7 +82,7 @@ three marks (`web/test/game.test.mjs`), a person's hand for each in `web/test/pl
 ## Files of others touched
 
 `core/scene.cpp`, `core/orbit_scene.h`, `test/test_scene.cpp` (the start point); the Unreal bridge's `Desk.cpp` and `Words.cpp` (its view and its words);
-`web/src/scenes-cards.js`, `scenes-art.js` (its card off the menu and its picture); `game-jobs.js`, `game-log.js`, `game-reel.js` (the jobs' flow);
+`web/src/scenes-cards.js`, `scenes-art.js` (its card and its picture), `scenes.js` (a key for each card, and thirteen laid out: a block of its own in the styles); `game-jobs.js`, `game-log.js`, `game-reel.js` (the jobs' flow);
 `boom-view.js` (two lines); `ring-deck-view.js` (`out`); `autoland-view.js` (two conditions); `hours.js` (`JOB_HOURS`); `web/tools/game-shots.mjs`.
 
 ## Red before this lane began, and still
@@ -96,10 +96,14 @@ Done: both jobs, the ghost, the landing lamps' pool, nerve about the Ring, the b
 lost when nothing is flown and lost out of the wheel (`OC_ASK_INSIDE`); Night Shift's line by how far the hold takes to stop, and its word
 for down beside the pad; the darker land, the first lap's word, the name card's shade.
 
-Half done: the floor's card on the free-flight menu. It stands whole in `OFF_MENU` (`scenes-cards.js`, "Over the floor") and its picture in
-`scenes-art.js`. The menu is twelve: `KEYS = '1234567890-='` in `scenes.js`, two rows of six by its media queries, and `scenes.test.mjs`
-asks `CARDS.length <= 12`. A thirteenth wants: seen without scrolling at 1280 x 720 and 1366 x 641 (by the cards' height or their pictures',
-not a scroll), every card keeping its key, its own the key left of 1 if the menu leaves it free; then the test holds thirteen; and a look on a phone.
+Done since: the floor's card on the free-flight menu ("Over the floor", after "On the deck"). Thirteen places stand seven and six where a window is
+wide enough, each card with its key (`cardKeys`, `scenes-cards.js`: the top row from 1, and a card's own where it has one). All thirteen are seen at
+once at 1280 x 720 and 1366 x 641, none under a scroll and none cut (`scenes.test.mjs`, "thirteen places on a laptop…"). How it was made to fit, in
+`scenes.js`'s styles: in a short window the rows stand closer; in one short and wide the panel takes the width, on all three pages; in one short and
+no wider than the panel the pictures are lower; under 1200 px wide what a key does runs on under its key.
+
+Half done there: at 1100 x 700 the last 8 px of the second row are under a scroll (twelve fitted there with 42 px over). The fourteenth cell, at the
+bottom right, is empty. The card's picture (`scenes-art.js`, `floor`) is older than the Ring's river and woods, and shows a chequered floor.
 
 Not kept: the one condition in `fd-view.js` (no flight director by hand in the Ring's open air). It went when the lane moved onto this line;
 the director's lane has the question.
@@ -110,4 +114,4 @@ the director's lane has the question.
 - The guard at the yokes (GJ5): told to the integrating session; the guard's lane has it.
 - The Earth's picture of the boom inside the wheel (GJ6): the cloud, the flash, the shells; the boom lane's files, and a frame of their own for them.
 - The ghost of somebody else: a lap is 9 kB of text, and could be pasted.
-- On a phone both are flown by the tests' hands put on the page's own, and fit (J26); no thumb has flown either.
+- On a phone both are flown by the tests' hands put on the page's own, and fit (J29); no thumb has flown either.
