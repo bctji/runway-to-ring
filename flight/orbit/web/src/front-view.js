@@ -6,7 +6,7 @@
 import { autoland } from './autoland-view.js';
 import { AUTO, PH } from './core.js';
 import { fd } from './fd-view.js';
-import { GROUPS, KEYS, SHOWS, lit, offers, thumbs, waitLine } from './front.js';
+import { GROUPS, KEYS, SHOWS, lit, offers, pointsAt, thumbs, waitLine } from './front.js';
 import { log } from './game-log.js';
 import { JOBS, nextJob } from './game-jobs.js';
 import { coach } from './hud.js';
@@ -39,7 +39,14 @@ export const front = {
     this.touchedAt = 0;
     for (const what of ['pointermove', 'pointerdown', 'keydown', 'wheel', 'focusin']) window.addEventListener(what, () => { this.touchedAt = performance.now(); this.quiet(false); }, { capture: true, passive: true });
     this.pointedAt = performance.now();
-    for (const what of ['pointermove', 'pointerdown', 'wheel', 'focusin']) window.addEventListener(what, () => { this.pointedAt = performance.now(); }, { capture: true, passive: true });
+    // (a drag of the picture to look round is no hand come for the buttons: front.js, pointsAt)
+    const look = ctx.input.look, picture = ctx.renderer.domElement;
+    for (const what of ['pointermove', 'pointerdown', 'wheel', 'focusin']) window.addEventListener(what, (e) => {
+      const now = performance.now();
+      if (look.dragging) this.draggedAt = now;
+      if (pointsAt(what, { onPicture: e.target === picture, dragging: Boolean(look.dragging), since: (now - (this.draggedAt ?? -1e9)) / 1000 })) this.pointedAt = now;
+    }, { capture: true, passive: true });
+    window.addEventListener('pointerup', () => { if (look.dragging) this.draggedAt = performance.now(); }, { capture: true, passive: true });
     this.ctx = ctx;
     ctx.front = this;
     this.pressed(ctx.renderer.domElement);

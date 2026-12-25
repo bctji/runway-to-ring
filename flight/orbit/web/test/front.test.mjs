@@ -11,7 +11,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { AUTO, Core, PH, SAS } from '../src/core.js';
 import { DECK_OUT } from '../src/deck-hud.js';
 import { DOCK_OUT } from '../src/dock-hud.js';
-import { GROUPS, KEYS, SHOWS, lit, offers, thumbs, waitLine } from '../src/front.js';
+import { GROUPS, KEYS, SHOWS, lit, offers, pointsAt, thumbs, waitLine } from '../src/front.js';
 import { LIFT_MS, coach, status } from '../src/hud.js';
 import { HELP, HELP_PAGES, HELP_TOUCH, Input, helpHtml } from '../src/input.js';
 import { SCENE } from '../src/scenes-cards.js';
@@ -289,4 +289,18 @@ test('no title over an address that says where to begin', () => {
   const where = new RegExp(said[1]);
   for (const q of ['?at=60', '?scene=orbit', '?challenge=pad', '?job=first-light', '?tour', '?tour=landing', '?q=low&tour', '?walk=floor', '?sticks', '?bare']) assert.ok(where.test(q), q);
   for (const q of ['', '?q=low', '?world=roofed', '?date=2026-11-12', '?perf', '?volume=0.5']) assert.ok(!where.test(q), q);
+});
+
+test('a hand come for the buttons brings them forward; a drag of the picture to look round does not', () => {
+  // the mouse moved, a button pressed or reached by Tab: a hand for the buttons
+  for (const what of ['pointermove', 'pointerdown', 'wheel', 'focusin']) assert.equal(pointsAt(what), true, what);
+  // a press on the picture begins a look round, the wheel on it zooms, and every move while it is dragged is the look
+  assert.equal(pointsAt('pointerdown', { onPicture: true }), false);
+  assert.equal(pointsAt('wheel', { onPicture: true }), false);
+  assert.equal(pointsAt('pointermove', { onPicture: true, dragging: true }), false);
+  assert.equal(pointsAt('pointermove', { dragging: true }), false, 'dragged on over a panel, it is still the look');
+  // nor the hand's tremble as the button is let go; a second later a move is a move
+  assert.equal(pointsAt('pointermove', { onPicture: true, since: 0.3 }), false);
+  assert.equal(pointsAt('pointermove', { onPicture: true, since: 1.2 }), true);
+  assert.equal(pointsAt('pointerdown', { since: 0.3 }), true, 'a button pressed at once is pressed');
 });
