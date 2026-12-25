@@ -47,6 +47,8 @@ const CSS = `
   #radio.shown { opacity: 1; } #radio b { font: 600 11.5px/1.4 var(--mono); letter-spacing: 0.1em; color: var(--target); }
   @media (max-width: 1040px) { #radio { bottom: 128px; max-width: calc(100vw - 60px); } }
   @media (pointer: coarse) { #radio { bottom: auto; top: calc(var(--edge-t, 10px) + 86px); max-width: calc(100vw - 40px); font-size: 14.5px; } }
+  @media (pointer: coarse) and (orientation: landscape) { #radio { left: auto; right: 12px; transform: none; top: calc(var(--edge-t, 10px) + 62px); max-width: calc(100vw - 384px); } }   /* beside the readouts, which stand at the left there: across the middle it was written through them */
+  @media (pointer: coarse) and (orientation: portrait) { #radio { top: calc(var(--edge-t, 10px) + 176px); } }   /* and under them */
   #ghost-gap { position: absolute; left: 50%; top: calc(var(--edge-t, 10px) + 64px); transform: translateX(-50%); pointer-events: none; display: none; text-align: center; color: var(--target); text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85), 0 0 18px rgba(0, 0, 0, 0.5); font: 600 11px/1.3 var(--mono); letter-spacing: 0.12em; text-transform: uppercase; }
   #ghost-gap b { display: block; font: 300 clamp(26px, 3vw, 40px)/1.05 var(--sans); letter-spacing: 0; text-transform: none; font-variant-numeric: tabular-nums; color: #fff; }
   #ghost-gap.ahead b { color: #9df0a6; } #ghost-gap.behind b { color: var(--target); } body.naming #ghost-gap, body.ended #ghost-gap { display: none !important; }
