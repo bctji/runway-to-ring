@@ -1393,7 +1393,7 @@ solid as they are; the page builds it by code round the same boxes, and the shad
 twenty-one metres of air under the decks, and a hand that can flies through between the legs at a hundred metres a second. PATIENCE is painted on it.
 
 **Nine people work on it,** in orange, and `core/rig.cpp` counts them, so that a flight flown again carries the same ones. A craft that stands still on the landing deck with its drive all but idle is one they come to: out of the door, across the deck and up the ladder under its nose, one behind the other. From the
-deck's middle the ninth is in after 20.4 seconds. A craft that moves, or opens its drive, leaves whoever is not in it standing there; and set down on firm ground they get out again. Whoever is left when the wave is fifteen seconds away goes down in the lifeboat, eight if a craft is still standing there for them, and
+deck's middle the ninth is in after 20.4 seconds. A craft that moves, or opens its drive, leaves whoever is not in it standing there; and set down on firm ground they get out again. Whoever is left when the wave is fifteen seconds away goes down in the lifeboat, thirteen if a craft is still standing there for them (a craft that lifts off the deck later than some ten seconds before the crest is not over it in time), and
 rides up over it in that: nobody is on the platform when it goes. (`OC_RIG_ABOARD`, `_COMING`, `_BOAT`, `_WENT`, `_HOME`; on the page `web/src/rig-crew.js`, with the look lane's figure, `folk-shape.js`.)
 
 **A supply ship,** seventy-three metres long, lies beside it with its bow to the sea (`shipAt`, `core/rig.cpp`; `web/src/ship-shape.js`). It floats on the mean of the very waves the core is solid at, pitches as they lean under it from stem to stern and rolls four times as far as they do across, eight degrees at the most. Its boxes go with it, and are as
@@ -3207,6 +3207,65 @@ back at 50 m/s, against 9.9 for the normal law's best of 728 ways, which never s
 It is a sketch's idea of the thing: no real craft's aerodynamics are in it, and it is kinder than a real one. Its vortices
 burst at once and the same on both sides; a real wing's lag the nose, and a real nose at 50° pulls to one side by itself
 (`INVARIANTS.md`, GV1 to GV10).
+
+### The hover
+
+Key 6 (HOVER on a phone), anywhere on the Earth under 15 km and slower than sound: the craft comes to a stand by itself and holds
+over a spot; the key again, and it flies away (`core/hover.cpp`, `orbit_hover.h`; on the page `web/src/hover-view.js`,
+`hover-hud.js`). At the Ring the key is the deck's own hold, as it was (`OC_SAS_DECK`), and the hover says so there. The drive is
+swivelled down under the craft, and lifts 1.2 times the full craft and 2.4 times the empty one (`dry`: 20 % over the weight full,
+140 dry).
+
+**Coming to a stand** has three parts, by how hard the air pushes. Fast, it loses speed as a fighter does, in a hard level turn;
+then it stands up across the wind and brakes on its whole underside; slow, the swivel goes out and the nose comes down as the drive
+takes the weight. From 15 to 300 m/s, 36 starts of 36 are in the hold, after 15 s at the middle and 31 at the most, 434 m from where
+the key was struck at the middle; thrown about first, 40 of 40, in 44 s at the most (`test_hover` `to_a_stand_from_flight`,
+`from_any_attitude`). The way there has nobody's hands in it, so all of it is flown on a copy before it is begun, and again as the
+wind changes; the guard sleeps only while that copy has come to its stand clear of everything.
+
+**Held,** W A S D ask for a way over the ground in the nose's axes: a tap of half a second is 0.6 to 0.7 m; held four seconds,
+8.5 m/s; let go, it stands 5.5 to 6.2 s later, 26 or 27 m on, where the ring on the ground said it would (within 2.9 m, let go at
+anything up to 20 m/s). Held at its stop the stick asks for more, up to 40 m/s. Q and E turn the nose on the spot: 115 degrees in
+four seconds, within 0.07 m of it. = and − are height, 8 m/s at the lever's stops (5.5 down, full: no faster than it can stop);
+let go, the lever goes back to its middle and the height is kept. In up to 31 m/s of wind it stays within 0.10 m of its place and
+0.03 m of its height, leaning three degrees.
+
+**Down:** under 25 m the wheels come out by themselves, the sink is eased by the height left, and it touches at 0.5 m/s, within
+0.31 m of its spot in a wind, 11 to 13 s from 60 m; on a deck that heaves, at 0.7 to 1.0 m/s against it. On its wheels the drive
+is at rest; = held lifts it off again, once the swivel is down (ten metres up after 10 s from the runway, never more than 0.03 m
+from where it stood). It sets itself down on nothing that does not bear it: over water it stays up (its middle never nearer than
+8.8 m in a minute of the lever held down), and on a slope or a rock it stops over what more than its wheels would touch.
+
+**What is solid** it goes no nearer to than a few metres: nose or wing first at a cliff it stops 3.7 to 4.2 m off and holds there
+(2.4 m at the least on the way); among a downtown's towers 16 flights of 75 s of any keys end with nothing nearer than 3.6 m, and
+in the Range 14 with no part of the craft nearer than 1.4 m to the ground but on its wheels; it climbs a slope of 80 in a hundred
+at 291 m in forty seconds, never nearer than 2 m. Every tenth of a second it flies what the hands ask on a copy, and then the stop
+from there, and does it only if that stop is clear: 21 steps on a copy for each of the flight's between towers, on the mean, and
+none in the open. The great wave it climbs over by itself: from 13 m over the water a crest of 115 m passes 11.5 m under its
+middle, and off the platform's deck one of 110 m passes 12 m under the full craft and 27 under the light one.
+
+**Away:** ahead and up, the swivel coming aft as the wing takes the weight: flying after 18 s at the most, and from the hold
+without a dip. A crew called takes it from the hold; out of propellant it lets go and says so (it said 142 s were in the tank, and
+let go after 147).
+
+**Tried where its lane had not flown it** (2026-12-25, on the core as the page has it, by keys; no test holds these but where one
+is named):
+
+| where | what came of it |
+|---|---|
+| the Range's gorge, a moderate wind (strength 2: 16 to 19 m/s where it stood), the guard on | in the hold 16.5 s after the key, 140 m over the river; held aside into either wall it stops and says NO NEARER; with − held for 40 s it comes down to 10 m over the river and its bank and no lower, for neither bears it; away, it is flying after 49 s, the guard having taken it over the gorge's side |
+| the Range, where `?scene=range` begins, the guard off | in the hold after 20.3 s; **away, it flies into the valley's side 15.7 s after the key, at 70 m/s** (below, and INVARIANTS GHV1). With the guard on it lives, and flies after 25 to 31 s (`web/test/hover.test.mjs`) |
+| a street of Dallas, 84 m up at 160 m/s (`?scene=streets`), the guard on or off | it does not turn between the towers: it stands up at once and is in the hold 18.3 s later, **468 m over the street**. 70 s of − bring it down into the street and onto its wheels there, the wheels out at 24 m; away from 268 m, flying after 12.8 s |
+| over the runway, from the final approach (`?scene=final`, 125 m/s at 750 m), wheels up or down | in the hold after 18 s, at 908 m; down at 8 m/s, the wheels out by themselves at 24.5 m, on the ground after 122 s. With the wheels down from the start, the same flight |
+| the Ring's deck (`?scene=hover`) | refused, and nothing changes: 6 there is the deck's hold |
+| 3 km up at 200 m/s; Mach 0.95, 150 m over the Gulf; Mach 1.1 | in the hold after 20.1 s; after 28.5 s; refused (faster than sound) |
+| the Gulf's platform at 200 m/s, the key struck at different distances from it | from 350 m to 2 km out it stands 850 m to 1.7 km from the platform, for the hard turn takes it round and past; **at 200 to 300 m it stands up at once and is in the hold a kilometre over the deck**; nearer, the guard has the craft first. Slower it stands nearer: from 90 m/s, 500 m out, 62 m off |
+
+What it does not do, each in INVARIANTS.md (GHV1 to GHV6): flying away it looks 60 m and four seconds ahead and no further;
+asked for close before something that stands, at speed, its way out is straight up, hundreds of metres; it never stands where it
+was asked but where its stop ends; it turns its nose by nothing but the pedals, so the place one came for may lie behind; over
+water it will not go lower than five metres over the highest crest there can be, so nothing is picked up from the sea; and the
+last ten seconds before a wave of 110 m it cannot outclimb from a deck 40 m up.
 
 ### The guard
 
