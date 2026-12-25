@@ -3,7 +3,7 @@
 // was banked, a job's ending, and the Milk Run in the gorge and at the hut. The craft is flown by the tests' made-up pilots (test/player.mjs) put into the page: the hands are theirs, the rest is
 // the page's own. The clock is tools/play.mjs's. MIT.
 //
-//   NODE_PATH=$(npm root -g) node flight/orbit/web/tools/game-shots.mjs [--q low|medium|high] [--size 1366x641] [--only chain,saved,banked,ending,gorge,hut,round,sound,lap,ghost,night,lamps] [--out <folder>]
+//   NODE_PATH=$(npm root -g) node flight/orbit/web/tools/game-shots.mjs [--q low|medium|high] [--size 1366x641] [--only chain,saved,banked,ending,gorge,hut,round,sound,lap,ghost,night,lamps,wheel] [--out <folder>]
 //
 // Some twenty seconds each at low, drawn in software.
 
@@ -54,7 +54,7 @@ const FLOOR = (bold) => `floorHand(o.core.deck, o.core.ringAir, h, m, ${bold ? '
 const ENDED = "document.querySelector('#ending').classList.contains('shown')";
 // Night Shift, in the deck's hold, by the hand that flies it there (player.mjs, holdHand).
 const NIGHT = 'holdHand(o.core.deck, h);';
-const JOB = { night: 'night-shift', lamps: 'night-shift', round: 'once-round', sound: 'once-round', lap: 'once-round', ghost: 'once-round', gorge: 'the-milk-run', hut: 'the-milk-run', far: 'twenty-seconds', deck: 'twenty-seconds', aboard: 'twenty-seconds', crest: 'twenty-seconds', over: 'twenty-seconds' };
+const JOB = { wheel: 'once-round', night: 'night-shift', lamps: 'night-shift', round: 'once-round', sound: 'once-round', lap: 'once-round', ghost: 'once-round', gorge: 'the-milk-run', hut: 'the-milk-run', far: 'twenty-seconds', deck: 'twenty-seconds', aboard: 'twenty-seconds', crest: 'twenty-seconds', over: 'twenty-seconds' };
 const SHOTS = {
   // the Gulf: the platform and what is behind it; down on the deck with half of them in; the crest going by under
   far: async (g) => { await seat(g.p, PLATFORM); await g.run(24); return g.shot('far'); },
@@ -110,6 +110,21 @@ const SHOTS = {
     await g.until('c.deck.sectorS < 30', 90, 0.25); await g.shot('lamps-3');
     await g.until('c.deck.height < 8 && c.deck.sectorS < 4', 90, 0.25);
     return g.shot('lamps-4');
+  },
+  // through Mach 1 inside the wheel: a third of a second after, a second after; looking back at the rings on the floor behind; and as the boom that went the
+  // other way round the wheel is met again
+  wheel: async (g) => {
+    await seat(g.p, FLOOR(true));
+    await g.until('s.mach >= 1', 60, 0.05);
+    await g.run(0.3); await g.shot('wheel-0');
+    await g.run(0.7); await g.shot('wheel-1');
+    await g.run(1.2);
+    await g.p.evaluate(() => { window.orbitSketch.ctx.input.look.az = Math.PI; window.orbitSketch.ctx.input.look.el = 0.3; });
+    await g.run(0.3); await g.shot('wheel-2');
+    await g.p.evaluate(() => { window.orbitSketch.ctx.input.look.az = 0; window.orbitSketch.ctx.input.look.el = 0.14; });
+    await g.until("document.getElementById('say').textContent.startsWith('Your own boom')", 70, 0.05);
+    await g.run(0.12);
+    return g.shot('wheel-3');
   },
   gorge: async (g) => { await seat(g.p, MILK); await g.until('c.job.next > 1', 200, 0.5); await g.run(6); return g.shot('gorge'); },
   hut: async (g) => { await seat(g.p, MILK); await g.until('c.job.next > 3', 260, 0.5); await g.run(37); return g.shot('hut'); },
