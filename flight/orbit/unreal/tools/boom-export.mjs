@@ -71,15 +71,21 @@ async function core(file) {
   m._oc_reset(32.91569901, -97.02600098, 180.3);
   return { m, at };
 }
-// The double boom straight under a craft that flies level at so many metres and that Mach number: null where none comes down.
-function under(c, height, mach) {
-  if (typeof c.m._oc_begin !== 'function') return null;
+// A flight begun in the air, level, and one step on. The core refuses what is too slow to be held up so high, and the craft is then still on the
+// runway, whose air is another: so its answer is looked at. (It was not, until 2026-12-25: from 20 km up these tables had the runway's speed of sound.)
+function begun(c, height, speed) {
   c.m._oc_reset(32.91569901, -97.02600098, 180.3);
-  c.m._oc_begin(30, -100, 90, height, 200, 15000);
+  const there = c.m._oc_begin(30, -100, 90, height, speed, 15000);
   c.m._oc_step(1);
-  const sound = c.at('sound');
-  c.m._oc_begin(30, -100, 90, height, mach * sound, 15000);
-  c.m._oc_step(1);
+  return there === 1;
+}
+const FAST = 900;   // m/s: holds it up anywhere here, to ask the air there
+// The double boom straight under a craft that flies level at so many metres and that Mach number: null where none comes down, undefined where it cannot fly so.
+function under(c, height, mach) {
+  if (typeof c.m._oc_begin !== 'function') return undefined;
+  if (!begun(c, height, FAST)) throw new Error(`the core begins no flight at ${height} m and ${FAST} m/s`);
+  if (!begun(c, height, mach * c.at('sound'))) return undefined;
+  if (Math.abs(c.at('mach') - mach) > 0.01) throw new Error(`at ${height} m Mach ${mach} was asked for and Mach ${c.at('mach')} flown`);
   return c.at('reaches') > 0.5 ? { mach: c.at('mach'), dp: c.at('groundDp'), dur: c.at('groundDur'), later: c.at('groundT') - c.m.HEAPF64[c.m._oc_out() / 8] } : null;
 }
 
@@ -126,9 +132,9 @@ export async function write(out, file) {
   csv('air-share-by-height', ['height_m', 'share_at_9_kpa'], range(0, 22000, 500).map((h) => [h, M.airOf(9000, h)]));
   if (c && typeof c.m._oc_begin === 'function') {
     const air = [];
-    for (let h = 0; h <= 30000; h += 500) { c.m._oc_reset(32.91569901, -97.02600098, 180.3); c.m._oc_begin(30, -100, 90, Math.max(h, 30), 250, 15000); c.m._oc_step(1); air.push([h, c.at('sound'), c.at('temp')]); }
+    for (let h = 0; h <= 30000; h += 500) { if (!begun(c, Math.max(h, 30), FAST)) throw new Error(`the core begins no flight at ${h} m`); air.push([h, c.at('sound'), c.at('temp')]); }
     csv('air', ['height_m', 'speed_of_sound_m_s', 'temperature_k'], air);
-    for (const h of [200, 300, 500, 1000, 2000, 3000, 5000, 8000, 10000, 12000, 15000, 20000, 25000, 30000]) for (const mach of [1.05, 1.15, 1.3, 1.6, 2, 3]) { const w = under(c, h, mach); ground.push([h, mach, w ? w.dp : 0, w ? w.dur : 0, w ? w.later : 0]); }
+    for (const h of [200, 300, 500, 1000, 2000, 3000, 5000, 8000, 10000, 12000, 15000, 20000, 25000, 30000]) for (const mach of [1.05, 1.15, 1.3, 1.6, 2, 3]) { const w = under(c, h, mach); if (w !== undefined) ground.push([h, mach, w ? w.dp : 0, w ? w.dur : 0, w ? w.later : 0]); }
     csv('ground', ['height_m', 'mach', 'pascals', 'seconds_between_the_two', 'seconds_until_it_is_heard'], ground);
   }
   put('curves/timeline.json', `${JSON.stringify({
