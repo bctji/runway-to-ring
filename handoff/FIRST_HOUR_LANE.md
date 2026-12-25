@@ -1,0 +1,35 @@
+# The first hour: what a stranger met, and what was mended
+
+The brief: a stranger played release 1 for an hour and wrote down, picture by picture, what was wrong (the owner's gallery of forty pictures, and
+`CONTINUE.md` under **Now**). This lane mended the small things on that list that a newcomer meets in the first hour, in the order they meet them,
+each with a test where a test can hold it and a still before and after where it is a picture. INVARIANTS T9 to T19 are its promises.
+
+## What was found, and what was done
+
+| the stranger saw | the cause | the mend | held by |
+|---|---|---|---|
+| 14 m up, "Hold S at the end of the numbers: lift off" | the row stands until 25 m, and its line was one for all of that; "the numbers" were the runway's painted 17 | an `air` line once the wheels are off; plain words | `game.test.mjs` |
+| on a phone the line asks for the S key | one line for keys and thumbs | `thumb`, `hoverThumb` on every line that names a key; `namesKey` | `game.test.mjs` |
+| T−00:17 while rolling; "in 1:43" beside T+01:23 | the clock was the crew's count of twenty seconds to the brakes | in a job it counts from the job's start | `hud.test.mjs` |
+| a box with 212 in it; SOLVED 276; jobs 1, 2, 3, 7, 8, 11 | no name; a bare count; the design's thirteen numbers | NERVE over it; 276×; numbered as they stand | `game`, `autoland-way` |
+| the score's box through "Dallas 18 km"; mid-sky from the ground | placed by the wing alone | `clearOf` round the marks; from afar, the picture's corner | `game.test.mjs` |
+| a white hair across the picture | the boom's ground line, 3.2 m wide, from 350 m | not drawn where its core is under some pixels | `boom.test.mjs` |
+| FD · APPROACH · GEAR DOWN in a street | the core's director is on its way home to 17C from the two Dallas start points | shown there only with the ILS, or with 8 | `fd.test.mjs` |
+| "between two of the towers" not ticked | the rule: nerve's THREADED wants a wall square on either side at once, under 105 m apart; the job's own made-up pilot was not ticked either | the row asks loosely (D): a tower square on either side within 250 m, roofs above | `test_job.cpp`, `game.test.mjs` |
+| a stray "Mach 1.00" on the card | the row's measure, in a column of its own far to the right, and the same as its words | beside its words, and only where it tells more | `game.test.mjs` |
+| the mist hides the craft as it sets down | the flight deck's own spray (`ring-deck-haze.js`), not the craft's puffs | both thinned to a veil between the eye and the craft, low on the jets | `fx.test.mjs`, the stills |
+| the buttons pop up when looking round | every move of the mouse counted as a hand come for them | not a drag of the picture | `front.test.mjs` |
+| brown trails; grey mud from the wing | vapour lit by the warm Sun as paint is; the whole depth of the wing's cloud looked along from within | `waterLight`; `mistSeen` | `fx.test.mjs` |
+| a loop from behind is only sky | nothing in the picture | a mark at the edge: ground, and how far | `view-math.test.mjs` |
+
+## Left, and why
+
+- **The craft a black cut-out on the card and from the ground**: it is the belly, which is black tile, seen from below against a dawn sky. The tiles
+  want light from the ground under them; that is the look of the craft, not a slip. Not touched.
+- **The runway mottled**: on this line it is far milder than in release 1's pictures (the stills `01-first-light-rolling`). Not touched.
+- **On foot: a marshaller's double after turning, grey squares under the craft**: see the end of this file for where that stands.
+
+## How the stills are taken
+
+A page whose clock is the script's (as `game-page.test.mjs` has it), a "before" page built from the base beside the lane's, and the job's own
+made-up pilot (`test/player.mjs`) putting its hands on the page ten times a second. The same script on both pages gives the same moment.
