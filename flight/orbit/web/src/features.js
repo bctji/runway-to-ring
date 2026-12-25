@@ -31,6 +31,7 @@ import { deck } from './deck-view.js';
 import { deckView } from './ring-deck-view.js';
 import { dock } from './dock-view.js';
 import { fd } from './fd-view.js';
+import { folk } from './folk.js';
 import { front } from './front-view.js';
 import { fx } from './fx.js';
 import { guard, guardSign } from './guard-view.js';
@@ -63,5 +64,5 @@ import { walk } from './walk-view.js';
 // tv before ret: its line stands for the hand's while the mode is on, on the way home too, and free hands' line after it, for
 // the mode's comes first; and showing after sky, for the lens. The opening's shot is the first of those that place the eye: all
 // the others are for a craft that is on its way. The mountains come after them all, for they keep the eye out of the ground wherever it
-// was put.
-export const FEATURES = [front, tour, guard, ringAir, ringView, deckView, sky, dock, opening, tv, hands, showing, ret, walk, map, deck, autoland, boom, replay, challenges, scenes, pads, sea, range, guardSign, fd, airfield, fx, sound, perf];
+// was put. The people come after every part that may have some of its own to draw (folk.js).
+export const FEATURES = [front, tour, guard, ringAir, ringView, deckView, sky, dock, opening, tv, hands, showing, ret, walk, map, deck, autoland, boom, replay, challenges, scenes, pads, sea, range, guardSign, fd, airfield, folk, fx, sound, perf];

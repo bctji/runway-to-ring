@@ -16,11 +16,15 @@ TO PLAY
 
 FIRST THINGS TO TRY
 
-0           watch the whole flight, out and home, told as it goes
-Space       take the controls (hold = for power, S to lift off)
-\           start somewhere else: ten places; C there: challenges
-\ then 2    over Dallas: press ` for thrust vectoring, hold = and S
+\ then -    into the mountains: 200 m over a valley floor. Go through the gorge
+\ then =    over the Gulf: an oil platform ahead. Then press Shift-T and look the way
+            it tells you: the great wave, 111 metres of water, two minutes away
+\ then 2    over Dallas: hold S for a loop, A or D to roll, press ` to turn on the thrust.
+            Then fly between the towers
 \ then 6    the autoland flies you into the Ring: just watch, or Space to take over
+0           watch the whole flight, out and home, told as it goes
+Space       on the runway: take the controls (hold = for power, S to lift off)
+\           every start place, twelve of them; C there: challenges
 Enter       on the Ring's deck, engine off: climb down and walk
 [           after a landing: watch it again
 ]           the view alone, every panel put away
@@ -28,17 +32,25 @@ Enter       on the Ring's deck, engine off: climb down and walk
 H           every key
 
 
+THE STICK IS FREE
+
+Loops, rolls, upside down, stalls: nothing is limited any more. Shift-F gives you
+the calm stick back, which holds a pitch and a bank for you.
+
+
 THE GUARD
 
-It is on by default: it does not let you fly into the ground. Hold the stick
-forward and see. It watches the Ring's floor and walls as well. Shift-G turns it
-off and on. It is very hard to beat, not impossible: with an empty tank it cannot
-save every landing.
+It is on by default and does not limit you: it lets you fly at the ground, a tower,
+a mountain or the wave, takes the craft at the last moment at which it can still miss,
+and gives it straight back. Shift-G turns it off and on. It is very hard to beat, not
+impossible: with an empty tank it cannot save every landing.
 
 
-THIS VERSION: 24 December 2026, 21:40 UTC. Still a work in progress.
-New in it: the towers of Dallas, Fort Worth and Las Colinas are solid, and the guard
-hauls you over them; fly between them if you dare. A new title at sunrise. The page
-no longer hides the craft behind its numbers in a small window.
+THIS VERSION: 25 December 2026, 00:10 UTC. Still a work in progress.
+New in it: mountains you can hit, a sea with waves, an oil platform to land on and
+the great wave; a fighter's free stick; people with faces on the Ring; the guard is a
+good deal better at high speed and between towers; a crew you call near the hub no
+longer keeps the craft for ever. The mountains are in their first coat: the valley
+floor is still plain. Missions and a far bigger sonic boom come next.
 
 A sketch for fun, not a model of any real vehicle. MIT licence, in LICENSE.txt.

@@ -11,7 +11,7 @@ namespace rtr {
 // Things pressed once.
 enum class Press : int {
     Crew, Approach, Orbit, Dock, Deck, Takeoff, Return, Autoland, Show,
-    Gear, Brake, Guard, NextView, Numbers, Slower, Faster,
+    Gear, Brake, Guard, Hands, NextView, Numbers, Slower, Faster,
     Hold0, Hold1, Hold2, Hold3, Hold4, Hold5, NextHold,
     Full, Cut, Restart, Director, Vectoring, World, NextScene, Tour,
     Walk, Ball,
@@ -41,6 +41,7 @@ struct HelpRow {
 RTR_API const PressKey* pressKeys(int* count);
 RTR_API const AxisKey* axisKeys(int* count);
 RTR_API const HelpRow* helpRows(int* count);
+RTR_API const HelpRow* guestHelpRows(int* count);   // for a guest (Desk.h, Options): the craft's own keys and no others
 // What p becomes with Shift held: the row of the table with p's key and Shift, if there is one, else p. An engine then
 // needs one action to a key, and asks about Shift when it is pressed.
 RTR_API Press withShift(Press p);

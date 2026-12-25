@@ -11,6 +11,8 @@
 #include "Moment.h"
 #include "Readouts.h"
 
+#include <string>
+
 namespace rtr {
 
 struct Plume {
@@ -38,6 +40,14 @@ struct PlumePlace {
     Vec3 stretch;      // along the cone, and across it
 };
 inline PlumePlace plumePlace(const Plume& p, const Pose& mouth) { return {mouth, {p.length, p.radius, p.radius}}; }
+
+// How brightly the craft's own lights shine, by the names of its materials (tools/craft/craft.mjs, GLOWS), and in what colour, which is
+// in the picture of the paint for all but the brakes: the page's numbers (web/src/fx.js, update). night: 0 in the Sun to 1 out of it.
+struct Glow {
+    double bright = 0;
+    Vec3 tint{1, 1, 1};
+};
+RTR_API Glow glowOf(const std::string& material, double throttle, double swivelRad, bool gearDown, double brakeHeat, double night);
 
 // The loudness of each voice, 0 to about 1, and the pitches that move. `aboard` 1: the ear is in the cabin, and hears
 // the structure; 0: a camera outside, which hears only what the air carries to it.

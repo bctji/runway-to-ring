@@ -23,7 +23,7 @@ else()
 endif()
 
 # One test program for each part, its tests named in lines that read "// TEST: <name>", as the core's are.
-foreach(part frames clock tape link desk effects shapes proof)
+foreach(part frames clock tape link desk guest effects shapes proof)
   set(src ${CMAKE_CURRENT_SOURCE_DIR}/test/test_${part}.cpp)
   if(NOT EXISTS ${src})
     continue()
@@ -95,6 +95,36 @@ foreach(line ${lines})
   add_test(NAME unreal.engine.${t} COMMAND rtr_test_engine ${t})
 endforeach()
 
+# The guest: the craft alone, for somebody else's project (Spaceplane/). The bridge and the core are the same files; the package's script
+# puts them all in one folder (tools/package-craft.mjs). Checked in the same way, by test/test_guest_engine.cpp.
+set(GUEST ${CMAKE_CURRENT_SOURCE_DIR}/Spaceplane/Source/Spaceplane)
+set(GUEST_GEN ${CMAKE_CURRENT_BINARY_DIR}/generated-guest)
+file(GLOB GUEST_SOURCES CONFIGURE_DEPENDS ${GUEST}/Private/*.cpp ${RTR}/Private/Bridge/*.cpp ${RTR}/Private/Core/*.cpp)
+file(GLOB_RECURSE GUEST_HEADERS CONFIGURE_DEPENDS ${GUEST}/*.h)
+execute_process(COMMAND ${RTR_NODE} ${CMAKE_CURRENT_SOURCE_DIR}/mock/uht.mjs ${GUEST} ${GUEST_GEN} OUTPUT_QUIET ERROR_VARIABLE GUEST_WRONG RESULT_VARIABLE GUEST_BAD)
+if(GUEST_BAD)
+  message(STATUS "Unreal guest: ${GUEST_WRONG}")
+endif()
+add_custom_command(OUTPUT ${GUEST_GEN}/all.gen.cpp.done
+  COMMAND ${RTR_NODE} ${CMAKE_CURRENT_SOURCE_DIR}/mock/uht.mjs ${GUEST} ${GUEST_GEN}
+  COMMAND ${CMAKE_COMMAND} -E touch ${GUEST_GEN}/all.gen.cpp.done
+  DEPENDS ${GUEST_HEADERS} ${CMAKE_CURRENT_SOURCE_DIR}/mock/uht.mjs)
+add_custom_target(rtr_guest_headers DEPENDS ${GUEST_GEN}/all.gen.cpp.done)
+add_executable(rtr_test_guest_engine test/test_guest_engine.cpp mock/Engine.cpp ${GUEST_GEN}/all.gen.cpp ${GUEST_SOURCES} ${RTR_MOCKS})
+set_source_files_properties(${GUEST_GEN}/all.gen.cpp PROPERTIES GENERATED TRUE)
+add_dependencies(rtr_test_guest_engine rtr_guest_headers)
+target_include_directories(rtr_test_guest_engine PRIVATE mock mock/Engine ${GUEST_GEN} ${GUEST}/Public ${GUEST}/Private ${RTR}/Public ${RTR}/Private ${CMAKE_CURRENT_SOURCE_DIR}/../core)
+target_compile_definitions(rtr_test_guest_engine PRIVATE SPACEPLANE_API=)
+target_compile_features(rtr_test_guest_engine PRIVATE cxx_std_20)
+target_compile_options(rtr_test_guest_engine PRIVATE -Wall -Wextra -Wshadow -Werror=shadow -Wno-unused-parameter -fno-exceptions -fno-rtti)
+target_link_libraries(rtr_test_guest_engine PRIVATE Threads::Threads)
+file(STRINGS test/test_guest_engine.cpp lines REGEX "^// TEST: [a-z0-9_]+$")
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/test/test_guest_engine.cpp)
+foreach(line ${lines})
+  string(REGEX REPLACE "^// TEST: " "" t "${line}")
+  add_test(NAME unreal.guest_engine.${t} COMMAND ${CMAKE_COMMAND} -E env RTR_PLUGIN=${CMAKE_CURRENT_BINARY_DIR}/guest-plugin $<TARGET_FILE:rtr_test_guest_engine> ${t})
+endforeach()
+
 # The checks that want something more than a C++ compiler: node (here already), PowerShell, the .NET SDK. One that is not
 # on a machine is said, not passed over in silence.
 add_test(NAME unreal.readouts COMMAND ${RTR_NODE} --test ${CMAKE_CURRENT_SOURCE_DIR}/test/readouts.test.mjs)
@@ -119,10 +149,20 @@ if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/../../web/node_modules/three)
   add_test(NAME unreal.engine.the_pages_own_shapes_are_drawn COMMAND ${CMAKE_COMMAND} -E env RTR_SHAPES=${CMAKE_CURRENT_BINARY_DIR}/plugin $<TARGET_FILE:rtr_test_engine> the_pages_own_shapes_are_drawn)
   set_tests_properties(unreal.export_for_play PROPERTIES FIXTURES_SETUP rtr_shapes)
   set_tests_properties(unreal.engine.the_pages_own_shapes_are_drawn PROPERTIES FIXTURES_REQUIRED rtr_shapes)
+  add_test(NAME unreal.guest_shapes COMMAND ${RTR_NODE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/craft/flat.mjs ${CMAKE_CURRENT_BINARY_DIR}/guest-plugin)
+  set_tests_properties(unreal.guest_shapes PROPERTIES FIXTURES_SETUP rtr_guest_shapes)
+  set_tests_properties(unreal.guest_engine.its_paint_is_used_once_it_is_made PROPERTIES FIXTURES_REQUIRED rtr_guest_shapes)
 endif()
 add_test(NAME unreal.export COMMAND ${CMAKE_COMMAND} -E env RTR_GLB_INFO=$<TARGET_FILE:rtr_glb_info> ${RTR_NODE} --test ${CMAKE_CURRENT_SOURCE_DIR}/test/export.test.mjs)
 set_tests_properties(unreal.export PROPERTIES SKIP_REGULAR_EXPRESSION "SKIP three.js is not installed")
 add_test(NAME unreal.open_ring COMMAND ${CMAKE_COMMAND} -E env RTR_GLB_INFO=$<TARGET_FILE:rtr_glb_info> ${RTR_NODE} --test ${CMAKE_CURRENT_SOURCE_DIR}/test/open-ring.test.mjs)
 set_tests_properties(unreal.open_ring PROPERTIES SKIP_REGULAR_EXPRESSION "SKIP three.js is not installed")
 add_test(NAME unreal.words COMMAND ${CMAKE_COMMAND} -E env RTR_WORDS_DUMP=$<TARGET_FILE:rtr_words_dump> ${RTR_NODE} --test ${CMAKE_CURRENT_SOURCE_DIR}/test/words.test.mjs)
+# the craft as it is given away (tools/craft); its last test paints it in a browser, where there is one
+add_test(NAME unreal.craft COMMAND ${RTR_NODE} --test ${CMAKE_CURRENT_SOURCE_DIR}/test/craft.test.mjs)
+set_tests_properties(unreal.craft PROPERTIES SKIP_REGULAR_EXPRESSION "SKIP three.js is not installed" TIMEOUT 600)
+# all of it packed for another project, unpacked, built and flown (tools/package-craft.mjs). The two bake the same paint, and so not at once
+add_test(NAME unreal.package COMMAND ${RTR_NODE} --test ${CMAKE_CURRENT_SOURCE_DIR}/test/package.test.mjs)
+set_tests_properties(unreal.package PROPERTIES SKIP_REGULAR_EXPRESSION "SKIP three.js is not installed;SKIP there is no browser" TIMEOUT 1800 PROCESSORS 4)
+set_tests_properties(unreal.craft unreal.package PROPERTIES RESOURCE_LOCK rtr_craft_paint)
 add_test(NAME unreal.rig COMMAND ${CMAKE_COMMAND} -E env RTR_RIG_DUMP=$<TARGET_FILE:rtr_rig_dump> ${RTR_NODE} --test ${CMAKE_CURRENT_SOURCE_DIR}/test/rig.test.mjs)

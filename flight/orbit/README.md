@@ -1730,6 +1730,46 @@ globe's shader has the towns' lamps to work out as well, in the old page as in t
 with how its brightness is spread, and before beside after; `tools/reel.mjs` shows the page as it moves, on a clock of its own, so
 that a slow machine shows the camera everybody else will see.
 
+### People, anywhere
+
+`web/src/folk.js` puts people wherever a part of the page wants them, by one call a frame, from its `update`:
+
+```js
+ctx.folk.put([
+  { kind: 'suit', at: [e, n, u], way: [e, n, u], does: 'run', since: 3.2, pace: 4.6, wind: [e, n, u], look: 'craft' },
+  { kind: 'climber', at, way, does: 'hold', since: 8, arm: 'shield', wind },
+]);
+ctx.folk.hatch();                                        // the craft's hatch open and its ladder down, this frame
+ctx.folk.put([ctx.folk.aboard(2.1, { kind: 'suit' })]);  // somebody 2.1 s up that ladder; .done once they are in, after 3.8 s at the 0.62 m/s they climb
+```
+
+Whoever is not asked for again is gone. `at` is where their feet are and `way` where they face (a vector, or a course in radians clockwise from north), in the
+site's axes, as everything of the core's; up is away from the Earth's middle unless it is said. `since` is how long they have been at it: a pose is a function
+of that, of a number of their own (`own`, 0 to 1) and of the wind, and nothing is kept, so a replay has the same people. `was` and `before` say what they did until then, and the one goes over into
+the other in a third of a second. On anything else, the Ring's floor say, `new Folk(parent).put(list, light, eye, when)` does the same in the parent's own axes.
+
+| | |
+|---|---|
+| `does` | `stand`, `walk`, `run`, `hold` (or `crouch`: down on a knee, a hand on the ground, or on `grip`), `climb`, `sit`; and in one word `look`, `wave`, `shield`, `helmet`, `point` |
+| `arm`, beside any of them | `wave`, `shield` (the forearm before the brow), `helmet` (a hand on it), `point` |
+| `kind` | `suit` (orange, for the sea: a waistcoat that floats, a hood, a helmet), `climber` (harness, helmet, pack, rope), `hut` (wool and a cap), `doctor` (a long coat, open, and a red pack), `crew` (the flight deck's), `shirt`, `dress`, `pack` |
+| `light`, the second argument, what is not given being what near things there are lit by | `sun`, `sunLight`, `sky`, `ground`, `lamp`, `air`, `plane` (one floor for all, so that shadows that cross are no darker), `over`; and for each person `shade`, how much of the Sun gets to them |
+
+**How they move** (`folk-pose.js`) is worked out as a skeleton of thirteen bones, in plain numbers. The feet are put where the gait has them and the legs bent to reach: on the ground a
+foot goes back exactly as fast as its owner goes forward, so it stays where it was put down; a runner at 4.6 m/s bears on each
+foot for 27 % of a stride and is off the ground for the other 46. Hands are put on a rung, on the ground, before the brow. A wind is leaned into as far as its push over their weight, and what they wear lies over with it and beats.
+
+**The drawing.** A person is a row of a small texture, bones and colours; a kind is a draw, and one more for its shadow, which is their own shape laid flat along the Sun's
+light on the ground they stand on. From 2,476 to 3,882 triangles whole, within 14 m at medium; 922 to 1,522 past that; past 32 m, 356 to 518. Twelve in suits at 50 m are 5,880 triangles, and as many
+again for their shadows, which low does not draw. In software (SwiftShader, four cores, 960×540, the middle of thirteen frames each way) low went from 86 to 93 ms a frame with them, and medium,
+shadows and all, from 457 to 441, which is to say that they are lost in its noise; working out their poses is 0.6 ms of the processor. On a graphics card it has not been timed.
+
+**To look at them**: `node flight/orbit/tools/folk.mjs --out <folder>`, nine running to the eye across the platform's deck with the great wave behind them, four at five metres, and some about the
+craft with two on its ladder; it is also the call, made three times.
+
+**What is not here.** They walk through one another and through things: whoever puts them says where they go. A foot does not feel a slope or a step. Their
+shadows fall on a plane and not on what stands on it, and nothing else's shadow falls on them but by `shade`. The two of a rope are not tied by it.
+
 ### The open Ring, as a place
 
 In the open world (`?world=open` in the address; `orbit_ring_air.h`) the Ring has no roof and no bulkheads, and what is
@@ -2632,7 +2672,8 @@ the most half of what the guard allows for between two looks, and no look came t
 those. A split S begun at 250, 400 or 700 m, which needs 1,250, becomes a pull-out that clears the ground by 12 to 21 m; the
 craft is given back within four seconds, and the hands are as free as before.
 
-ATTACKTABLE
+Flown at everything there is with these hands, apart from the tests (dives, held keys, low at Mach 1 to 3, landings, take-offs, towers, rolls between them, a child at the keys): 650 flights, 12.7
+hours, none crashed ("The guard", below).
 
 ### Thrust vectoring
 
@@ -2806,56 +2847,55 @@ it has, and says that it may not be enough.
 **The recovery.** With speed, the wing's: the lift rolled upright by the way round that has less to do, counting the roll the
 craft already has, no faster than the craft can hold itself in, and up to 9 g, the drive's swivel helping. Slow, sideways or
 tail first there are three to choose from, and it takes the best: the nose into the wind and then the pull, from two speeds,
-or the thrust pointed straight up by the least turn there is. It turns the craft on the drive's gimballed bells, as thrust
+or the thrust pointed straight up by the least turn there is. Falling out of space, faster than any pull could stop in the air there is, it goes
+broadside to the wind until it is slow enough to pull. Between walls it may level the wings first and only then pull, so that a roll in a street of
+towers stays the pilot's. It turns the craft on the drive's gimballed bells, as thrust
 vectoring does, whether that mode is on or not. It is looked at again ten times a second as it is flown.
 
 **The look ahead** is a model of the craft of its own: six degrees of freedom, the force model's own expressions, the bells with
 their travel and their rate, one evaluation a step and long steps where little changes: some fifteen of them to a look with the
-craft thrown about. Against the core flying the same recovery, over 3,600 states thrown any way and tumbling, none came lower
-than the look said by more than the clearance it keeps for its own errors: 3 m and 3 % of the height a recovery takes, 8 % for
-a slow one, more in a wind. The furthest any fell short was 9.4 m.
+craft thrown about. Its steps are shorter the faster the craft is: at Mach 5 the wing takes hold in tenths of a second. Against the core flying the same
+recovery, over 3,600 states thrown any way and tumbling, one came lower than the look said by more than the clearance it keeps for its own errors: 3 m
+and 3 % of the height a recovery takes, 8 % for a slow one, more in a wind and more over 900 m/s. The furthest any fell short was 8.9 m.
 
 **Landings are not crashes.** With the wheels down it lets the craft down onto any ground, and takes only a touch the gear would
 not bear (over 6.5 m/s of sink; the gear breaks at 8), a wing or the tail about to scrape, or a dive: a dive on its wheels is
 still a dive. A landing never flared, or 25° banked, it sets down itself. On its wheels the craft is the pilot's, but that it
 cannot be stood on its nose, sat on its tail or skidded over a wing.
 
-**What stands.** The Earth here is smooth, but not bare: from the air one sees the downtowns of Dallas, Fort Worth and Las Colinas, 136 towers to 231 m,
+**What stands.** Round Dallas the Earth is smooth, but not bare: from the air one sees the downtowns of Dallas, Fort Worth and Las Colinas, 136 towers to 231 m,
 and round the field sheds, houses and trees to 13 m. The towers are solid (`core/skyline.cpp`): a craft flown into one is a wreck. With the guard on it cannot be. The
 recovery climbs over what stands in its way, as steeply as that takes, and the look ahead follows its path past every wall and roof
 near it, with the craft's own outline; so fly at a tower as hard as you like, and half a second before the wall the craft is hauled up over the roof. Fly
 between them, down a street forty metres wide, and nobody minds: that is a stunt, not a crash. With the wheels up the craft is kept over the tops of the
 trees and the houses as well, but on the field's own ground; those are not solid, and without the guard one flies through them.
-For a host whose Earth has hills there is a door (`oc_ground_by`): it gives the ground's height at a place, and the wheels, the wreck and the
-guard go by it. This page has none to give. Tried with a made-up range of 1,800 m peaks, the craft came through it as it does between towers.
+The Range's mountains and the Gulf's water are ground that is not
+flat, and in the great wave's case ground that comes at one: the look asks how high it will be at each place by the time the craft is there, and for a
+craft that all but stands still, how fast it is coming up. A host with an Earth of its own gives its heights through a door (`oc_ground_by`), and the wheels,
+the wreck and the guard go by them.
 
 **A crew called in trouble.** Space in a dive used to be a wreck as often as not, for a crew holds the attitude it is handed. With
 the guard on, the crew waits while the craft is brought level, and is watched as the pilot was until the ground is out of its
 reach. A crew that begins its own flight is left alone, to the bit.
 
-Measured by the tests (`test/test_guard.cpp`, 24; `web/test/guard.test.mjs`, 7), the hands thrown from a seed: keys held for
-seconds, a stick anywhere, the throttle shut, wide open, the stick held forward:
+Measured by the tests (`test/test_guard.cpp`, 27, and what `test_skyline.cpp`, `test_range.cpp` and `test_sea.cpp` ask of it; `web/test/guard.test.mjs`, 7), the hands thrown from
+a seed: keys held for seconds, a stick anywhere, the throttle shut, wide open, the stick held forward:
 
 | | |
 |---|---|
-| the normal law, from 60, 200 and 1,500 m, some with the gear lever thrown too: 1,270 flights, 22 hours | none crashed, nothing touched; 0.94 m at the least, 2.99 with the wheels left up; taken 4 times a minute, flown 14 % of the time, 9.7 g at most |
-| thrust vectoring kept on, or switched on and off in the middle of it, from 60 and 200 m: 1,000 flights, 17 hours | none crashed, nothing touched; 0.44 m at the least with the gear lever thrown, 2.51 without; taken 8 times a minute, flown 25 % of the time |
-| all of it mixed, winds among it, from other seeds, flown once and apart from the tests: 1,548 flights, 48 of them ten minutes long | none crashed, nothing touched |
-| crews called and taken back at random while the craft is thrown about: 1,294 calls in 300 flights | none crashed; without the guard, 69 of 100 flights did |
-| 2,100 upsets, any attitude, tumbling, 40 to 900 m up | 1,647 saved; of the rest, 452 that nothing else tried saves either, 1 that another way would have |
-| the promise itself, over 255,633 steps of the pilot's in both laws | a recovery from there always kept 2.77 m or more |
-| the stick held forward for ten minutes, the throttle open, at 0.4, shut | 169, 92 and 113 skips; 5.0, 4.4 and 3.8 m clear at the least, 105 m up at the most |
-| until the tank is dry: 40 flights of ten minutes | none crashed; 24 ran dry, and 17 of those stand on their wheels at the end; the hardest touch 6.5 m/s |
-| winds of strength 1, 2 and 3, gusts and all | nothing touched; 5.5, 5.6 and 8.7 m at the least; 10.1, 10.6 and 10.7 g |
-| landings that crash without it: 5 and 7° never flared, the nose pushed down at the last, 25° of bank | down at 1.7 to 2.8 m/s |
-| rolling out with everything thrown about, 80 times | 55 go over without it, none with it |
-| a good pilot, light and heavy, 33 flights: level at 30, 12 and 8 m and 200 m/s, dives at 20 and 45° pulled out 60 m up, banked 75° at 40 m, approaches flared, touches at 5.5 and 6 m/s, take-offs pulled hard | never met it, and flew to the bit as without it |
-| flown at a tower, under its roof, at 60 to 460 m/s: 30 flights without the guard, 60 with it | 24 crashed; none, 3.80 m from a wall at the least, taken 0.6 s before it on the mean |
-| a child at the keys among the towers, 24 without, 48 with | 23 crashed; none, 5.78 m from a wall at the least |
-| slowly among them, in thrust vectoring, 30 | none crashed, 6.25 m |
-| down the streets of Dallas between the towers, by a hand that can, 24 | never met it, 6.46 m from a wall at the least |
-| through the made-up mountains, 16 without, 24 with | 15 crashed; none, 2.79 m over them at the least |
-| given back | the turn changes by 69 °/s² at the most, the load by 1.0 g in the next tenth of a second |
+| the normal law, from 60, 200 and 1,500 m, some with the gear lever thrown too: 1,270 flights, 22 hours | none crashed, nothing touched; 1.66 m at the least; taken 4 times a minute, flown 13 % of the time, 9.7 g at most |
+| thrust vectoring kept on, or switched on and off in the middle of it, from 60 and 200 m: 1,000 flights, 17 hours | none crashed, nothing touched; 2.76 m at the least; taken 8 times a minute, flown 22 % of the time |
+| low at 350 to 1,050 m/s: 542 flights, 9 hours | none crashed; 4.22 m at the least, 20 g at most |
+| dives at 900 to 2,600 m/s, apart from the tests: 723 | none struck; 8 m at the least |
+| straight down under full thrust from 172 to 400 km up, at up to 4,700 m/s | out at 22 km, at 35 to 83 g |
+| free hands, flown once and apart from the tests: dives, held keys, low at Mach 1 to 3, landings, take-offs, at towers, rolls between them, a child at the keys: 650 flights, 12.7 hours | none crashed |
+| re-entries by hand, all the way down | none crashed but where the tank had run dry on the way: then it glides the craft down, and that may be onto its belly |
+| flown at the towers, 60 flights, and a child at the keys among them, 48 | none crashed; 4.2 m from a wall at the least; without the guard 47 of 54 |
+| flown at the Range's mountains, 40 flights, and a child at the keys among them, 40 | none crashed; 6.0 m at the least; without the guard 41 of 44 |
+| flown at the great wave, over it, along it and before it, 120 flights, and a child at the keys, 80 | none lost; 5.3 m from the water at the least; without the guard 77 of 100 |
+| crews called and taken back at random while the craft is thrown about: 1,299 calls in 300 flights | none crashed; without the guard, 58 of 100 flights did |
+| 2,100 upsets, any attitude, tumbling, 40 to 900 m up | 1,648 saved; of the rest, 451 that nothing else tried saves either, 1 that another way would have |
+| the promise itself, over 258,381 steps of the pilot's in both laws | a recovery from there always kept 3.20 m or more |
 
 **What it costs.** Nothing it can help far from the ground: it works out how long hands could take to use up the height that is
 left, and looks again then. Level at 200 m it looks 1.7 times a second. Near the ground in thrust vectoring, where a hair can
@@ -2937,10 +2977,14 @@ MetaSounds) is compiled here against stand-ins of our own and played in them, fr
 
 `handoff/FIRST_DAY.md` has the steps on Windows, from the zip to the craft climbing out of DFW, with what to expect at
 each and what to do when one fails. `unreal/README.md` says how it is made, what each check shows and cannot show, and
-what was measured. `INVARIANTS.md` has its promises (U1 to U10) and its gaps (UG1 to UG9).
+what was measured. `INVARIANTS.md` has its promises (U1 to U15) and its gaps (UG1 to UG11).
 
 Its tests are `ctest -R unreal`; `-DORBIT_UNREAL=OFF` leaves them out. `node
 flight/orbit/unreal/tools/export-shapes.mjs` writes this page's craft and Ring as glTF files for it.
+
+**The craft alone, for another project.** `node flight/orbit/unreal/tools/package-craft.mjs` makes one zip of it: the shape with its paint baked and its pictures, the core with what
+proves it, a second plugin that is a guest in a project not its own, the ideas in plain words with their numbers, and recorded flights to hold a port against. `handoff/CRAFT_PACKAGE.md`
+says what for, `unreal/README.md` how it is made and what has been checked; `ctest -R unreal.package` unpacks it in an empty folder, builds it and flies it.
 
 ## Build and test
 
