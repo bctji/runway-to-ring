@@ -3212,14 +3212,22 @@ director is what it was, and the state's hash too.
 | the craft | orbit | the dock | a pad | home |
 |---|---|---|---|---|
 | on a runway, or in the air | the climb's cues | the climb's | the climb's | the flight home's from there: the entry, the terminal area, or the roll to a stop |
-| in orbit, within the approach's reach | arrived: the engine off | the docking's: to the hold point, onto the axis, into phase with the key, in | no cue yet (the autoland's from its capture on, in the open Ring) | the flight home's: out from the Ring on the small thrusters, the wait, the burn |
+| in orbit, within the approach's reach | arrived: the engine off | the docking's: to the hold point, onto the axis, into phase with the key, in | the approach's to the hold point; there: call the crew; from the fix the path's, down to the pad | the flight home's: out from the Ring on the small thrusters, the wait, the burn |
 | in orbit, further off | arrived | no way yet | no way yet | the flight home's |
 | docked | let go | arrived | let go | let go |
-| on a pad | no cue yet | no cue yet | arrived | no cue yet |
+| on a pad | call the crew | call the crew | arrived | call the crew |
 
-"No way yet" is a stretch no crew can fly (from an orbit out of reach to the Ring); "no cue yet" one a crew flies
-and the director does not shadow so far (the way out to the fix and the deck's landing, the way up from a pad).
-Both are read out, so that the page can say so.
+"No way yet" is a stretch no crew can fly (from an orbit out of reach to the Ring). "Call the crew" is one that
+only a crew can fly, and the director says so instead of showing a cue nobody could follow (`OC_FD_NO_ACT`, and
+`OC_FDO_ACT` names the act: let go of the port, or which crew to call). Out from the hub into the wheel and to the
+fix the autoland pushes along a plan with the drive swivelled through the seats, which no stick does (a made-up
+hand given its attitude and throttle wandered for 85 minutes between 400 m and 8 km from the hub and struck the
+Ring); so are the way out from a pad and the roofed Ring's landing and take-off. While a crew flies, `OC_FDO_HAND`
+says whether a person taking the craft now would have cues to the goal from there: at the autoland's fix it turns
+to 1, and from there to the pad the cue is the path's by the craft's place alone, flown in the deck's hold
+(`OC_FDO_HOLD` 5) toward the velocity asked for (`OC_AL_FD_*`). Within the deck's reach of the Ring the craft
+counts as at the Ring whatever its path among the stars (riding the wheel at 94 m/s its periapsis is under the
+ground: as first written the director took it for a craft that had to climb, and said nothing all the way down).
 
 Near the Ring the craft is flown by its small thrusters as much as by its nose, and so is the cue (`OC_FDO_HOLD` to
 `OC_FDO_ATT_YAW_DEG`): the hold that flies the cue's attitude with the hands off (the nose on the Ring, 3, until a
@@ -3249,7 +3257,23 @@ hundredth of a degree under the port's hold. Playing and then serious: full thru
 the hold point takes the craft 1,037 m off the axis, and following the cues again it is docked 1,427 s from the
 start; 8 s of the same 60 m from the port, 52 m off, docked at 1,402 s. (25 s of it there is into the hub at
 14.6 m/s with the hands still playing: the guard's to stop, not a cue's.) The same person pushing the other way
-along the craft is 275 km from the Ring after 2,000 s. And home said while docked: let go, then out along the axis
+along the craft is 275 km from the Ring after 2,000 s.
+
+A pad in the open Ring, by the cues (`landed_in_the_ring_by_the_cues`), from the same place: the small thrusters by
+the cue to the hold point; told there to call the autoland, they do; told at the fix that a hand can fly on, they
+take the craft two seconds and their own lateness later, set the hold the cue names, and move the stick and the
+lever toward the velocity asked for, seen late:
+
+| how late | at the hold point | a hand could fly on | taken | down | sinking | from the pad's centre | left |
+|---|---|---|---|---|---|---|---|
+| the crew, all the way | | | | 920 s | 0.25 m/s | 0.08 m | 3,709 kg |
+| 0.3 s, the keys | 727 s | 853 s | 855 s | 942 s | 0.28 m/s | 0.56 m | 3,221 kg |
+| 0.6 s, the keys | 729 s | 853 s | 855 s | 935 s | 0.28 m/s | 0.54 m | 3,354 kg |
+| 1.0 s, the keys | 736 s | 855 s | 858 s | 956 s | 0.29 m/s | 0.49 m | 3,073 kg |
+| 0.3 s, a stick | 721 s | 847 s | 850 s | 937 s | 0.28 m/s | 0.56 m | 3,222 kg |
+
+Each is the deck's own verdict of a landing, with a cue at every step from the fix to the touch. And home said
+while docked: let go, then out along the axis
 by the cue to 12 km, where the flight home's wait begins, in 658 to 662 s at up to 20 m/s, 30 to 32 m/s of the
 thrusters, at each delay on the keys and a stick. From the tests (`goal_*` in `test/test_fd.cpp`): a person flying by the
 cues to the dock is on the climb's leg from the brakes to 749.5 s, when the orbit is 500.9 × 499.5 km, and then on

@@ -17,10 +17,12 @@ struct FdState {
     // said, and then in no hash, so that a flight from before there were goals replays to the same number.
     int goal;                 // OC_FD_GOAL_*
     int leg, no, arrived;     // OC_FD_LEG_*, OC_FD_NO_*, and 1 at the goal
+    int act, hand;            // OC_FD_ACT_*; and while a crew flies, 1 where a hand could fly on from here
     int orbit, reach;         // 1 while the craft counts as in orbit, and as within the approach's reach of the Ring: each kept with a margin
 
     int dPhase;               // the docking crew's memory, in the shadow: OC_DOCK_PH_*
     double dGHold;            // and the gap it keeps while lining up, m
+    double tryAt;             // s: when the autoland is next asked for a plan from the hold point (it is dear to ask)
     // The cue for the small thrusters and the hold, on a leg flown by them (nought on any other): which hold flies the
     // attitude with the hands off, which way the law pushes, what velocity it wants less what the craft has, how fast it
     // wants to be closing on where it is making for and how fast the craft is, how far that is, and the attitude it aims at

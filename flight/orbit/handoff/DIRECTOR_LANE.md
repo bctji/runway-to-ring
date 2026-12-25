@@ -30,6 +30,11 @@ the propellant aboard; (d) cues made for a hand; (e) on the page; (f) a page for
   the tap did. Held keys with a bang-bang rule ring at 0.5 m/s2 times the delay, 0.15 m/s at 0.3 s, which is outside
   the catch; nobody flies thrusters so.
 
+- **Where no hand can fly, the director says "call the crew" and shows nothing.** Tried first: the autoland's capture
+  shown to a made-up hand as attitude and throttle. It never left the hub: the plan's pushes are the swivelled drive's and
+  the small thrusters', along a plan in time. So `OC_FDO_ACT`, and `OC_FDO_HAND` for when to take the craft back.
+- **Near the Ring the craft is at the Ring** (`whereItStands`): the orbit's numbers mean nothing inside the wheel.
+
 ## Where it stands
 
 (a) is done: `oc_fd_goal`, `legFor`, five `goal_*` tests, the Unreal bridge's `director-goal` and `Snapshot::fd`.
@@ -38,8 +43,13 @@ The hash is 7b2cae00 and the fingerprint is what it was.
 (b), first part, is done: the docking from anywhere within reach (`shadowDock`), the flight home's way out, the
 thrusters' cue (`OC_FDO_HOLD` on), `docked_by_the_cues` and `leaves_the_ring_by_the_cues`.
 
+(b), second part, is done: a pad, in the open Ring (`wayIn`) and the roofed one, the lift from a pad, the acts.
+`landed_in_the_ring_by_the_cues`.
+
 ## Next
 
-(b), second part: the pad. In the open Ring: to the hold point by the approach's law, the autoland's plan from there
-(`autolandEngage` on a copy), its capture and the path by place, which `shadowLand` has. Roofed: the deck's landing.
-And up from a pad. Then (c) to (f). The rendezvous lane's law, when it stands, is the leg `OC_FD_LEG_RENDEZVOUS`.
+(e) before (c) and (d): nothing of the goal is on the page yet, and the owner sees only the page. The goal's key and
+button, its name and one line of what comes next, the thrusters' cue in the docking display, nothing shown with no
+goal. Then (c) within reach (the climb's propellant, the glide home), (d) the cues shaped for a hand (the 38 km step,
+the flare, the reversals), (f) the page for Unreal. The rendezvous lane's law, when it stands, is the leg
+`OC_FD_LEG_RENDEZVOUS`.

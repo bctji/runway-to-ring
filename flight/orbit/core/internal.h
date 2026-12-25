@@ -273,6 +273,7 @@ V3 alongTrack(const State& s, const Local& L);
 V3 point(const State& s, const Local& L, V3 dir, double gain, double limit);
 void pegSolve(State& s, const Local& L);   // the crew's insertion guidance: sets pegF0, pegF1, pegT, pegAt
 void crew(State& s, const Local& L, double* throttle);   // the crew to orbit: a step's commands
+void approachCrew(State& s, const Local& L, double* throttle);   // the crew's approach (OC_AUTO_APPROACH): on the small thrusters to the hold point, and held there
 int crewPhaseFor(const State& s, const Local& L);        // the phase the crew picks up from, where the craft is (oc_auto)
 
 // What the step's law last aimed the craft at: an attitude (ratesToward's target), or in the air law a pitch
