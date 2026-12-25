@@ -6,7 +6,7 @@
 import { AUTO } from './core.js';
 
 // orbit_scene.h's, held equal to it by a test
-export const SCENE = { runway: 0, aerobatics: 1, final: 2, edge: 3, orbit: 4, port: 5, approach: 6, hover: 7, deck: 8, entry: 9, glide: 10, range: 11, gulf: 12 };
+export const SCENE = { runway: 0, aerobatics: 1, final: 2, edge: 3, orbit: 4, port: 5, approach: 6, hover: 7, deck: 8, entry: 9, glide: 10, range: 11, gulf: 12, streets: 13 };
 
 // What to press first. key: as a keyboard has it; touch: the same on a screen, null where a screen has no such thing; does:
 // what it does (doesTouch where a screen's words differ). For a test to press it: cmd, the page's command where it is one, and auto, who then flies; or hands, what
@@ -37,6 +37,16 @@ export const CARDS = [
     ],
     view: 'chase', look: { az: 0, el: 0.16, dist: 62 }, homeward: true,
     say: 'Over Dallas, 3 km up. Your controls',
+  },
+  {
+    scene: SCENE.streets, name: 'A street in Dallas', where: '84 m up, 160 m/s', part: 'out',
+    text: 'In line with a street, under the roofs, and four gaps in it the craft goes through by itself. Then come round again, and do better than that.',
+    press: [
+      { key: 'S D', touch: 'the stick', does: 'round the towers, on edge', hands: { pitch: 0.6, roll: 1 } },
+      { key: '= −', touch: 'THR', does: 'the power', hands: { throttle: 1 } },
+    ],
+    view: 'chase', look: { az: 0, el: 0.12, dist: 56 }, homeward: true,
+    say: 'Dallas. Between the towers, or over them',
   },
   {
     scene: SCENE.edge, name: 'The edge of space', where: '100 km up, climbing', part: 'out',
@@ -78,17 +88,6 @@ export const CARDS = [
     ],
     view: 'chase', look: { az: 0, el: 0.2, dist: 70 },
     say: 'The autoland has it: a minute and a half to the pad',
-  },
-  {
-    scene: SCENE.hover, name: 'Over the deck', where: 'hovering, 20 m up', part: 'ring',
-    text: 'Still over pad 2, the drive pointing straight down, in a hold that keeps what you leave it with. Four minutes of propellant: fly about, or set it down.',
-    press: [
-      { key: '= −', touch: 'THR', does: 'climb and sink', hands: { throttle: 0.9 } },
-      { key: 'W S A D', touch: 'the stick', does: 'fly about the deck', hands: { pitch: -1 } },
-      { key: 'C', touch: 'LAND DECK', does: 'the crew sets it down', cmd: 'deck', auto: AUTO.deck },
-    ],
-    view: 'chase', look: { az: 0, el: 0.2, dist: 62 },   // behind the nose, by the Ring's up (ring-fly.js)
-    say: 'Hovering over pad 2. Your controls, the deck hold',
   },
   {
     scene: SCENE.deck, name: 'On the deck', where: 'pad 2, at one g', part: 'ring',
@@ -146,8 +145,13 @@ export const CARDS = [
   },
 ];
 
-// The start points with no card of their own: a challenge's (challenges.js), reached from there or by ?scene=.
+// The start points with no card of their own, reached by ?scene=: over a pad, where the deck's own card is as good; and a challenge's (challenges.js).
 export const OFF_MENU = [
+  {
+    scene: SCENE.hover, name: 'Over the deck', where: 'hovering, 20 m up',
+    view: 'chase', look: { az: 0, el: 0.2, dist: 62 },   // behind the nose, by the Ring's up (ring-fly.js)
+    say: 'Hovering over pad 2. Your controls, the deck hold',
+  },
   {
     scene: SCENE.glide, name: 'The tank dry', where: '12 km from 17C, 2.7 km up',
     view: 'chase', look: { az: 0, el: 0.37, dist: 62 }, homeward: true,   // high enough to see the runway over the fins, all the way down

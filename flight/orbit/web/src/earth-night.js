@@ -5,8 +5,9 @@
 
 import * as THREE from 'three';
 import { AIR_GLSL } from './earth-air.js';
-import { DOWNTOWNS, homeLights, towers, worldLights } from './earth-lights.js';
+import { homeLights, worldLights } from './earth-lights.js';
 import { PRINT_GLSL, SKY_VIEW_GLSL } from './earth-sky.js';
+import { townsAt } from './earth-town.js';
 import { RE } from './frames.js';
 import { placesOf } from './land.js';
 
@@ -69,65 +70,6 @@ const HOME_VERTEX = /* glsl */ `
     vColour = lampTint(light.y) * b * clamp(1700.0 / d, 0.035, 1.35) * 2.6;
     gl_PointSize = uPixel * clamp(uFocal / uPixel * 1.6 / d, light.x > 0.45 ? 1.9 : 1.5, 7.0);
     gl_Position = b < 0.004 ? vec4(3.0, 3.0, 3.0, 1.0) : projectionMatrix * viewMatrix * p;
-  }
-`;
-
-// The towers: boxes in the near air, their light and their haze the globe's own.
-const TOWER_VERTEX = /* glsl */ `
-  attribute vec4 tower;        // half its width and depth, its height, a seed
-  attribute vec4 stand;        // m east and north, the turn's cosine and sine
-  varying vec3 vWorld;
-  varying vec3 vNormal;
-  varying vec3 vPlace;         // along the face, up it, m; the seed
-  const float RE = ${RE.toFixed(1)};
-  void main() {
-    vec3 box = position * vec3(1.0, 1.0, -1.0), out_ = normal * vec3(1.0, 1.0, -1.0);   // north is the picture's -z: turned about here and again below, for once would show the boxes' insides
-    vec3 s = vec3(box.x * tower.x, (box.y + 0.5) * tower.z, box.z * tower.y) * vec3(2.0, 1.0, 2.0);
-    vec2 q = vec2(s.x * stand.z - s.z * stand.w, s.x * stand.w + s.z * stand.z);
-    vec3 at = vec3(stand.x + q.x, s.y - dot(stand.xy, stand.xy) / (2.0 * RE), -(stand.y + q.y));
-    vNormal = vec3(out_.x * stand.z - out_.z * stand.w, out_.y, -(out_.x * stand.w + out_.z * stand.z));
-    vec4 w = modelMatrix * vec4(at, 1.0);
-    vWorld = w.xyz;
-    vPlace = vec3(abs(out_.x) > 0.5 ? s.z : s.x, s.y, tower.w);
-    gl_Position = projectionMatrix * viewMatrix * w;
-  }
-`;
-const TOWER_FRAGMENT = /* glsl */ `
-  precision highp float;
-  ${COMMON}
-  ${AIR_GLSL}
-  ${SKY_VIEW_GLSL}
-  ${PRINT_GLSL}
-  uniform float uSunE;
-  uniform float uDark;
-  varying vec3 vWorld;
-  varying vec3 vNormal;
-  varying vec3 vPlace;
-  float chance(vec2 c) { return fract(sin(dot(c, vec2(12.9898, 78.233))) * 43758.5453); }
-  void main() {
-    float dist = length(vWorld), mus = dot(uUp, uSun);
-    vec3 d = vWorld / dist, n = normalize(vNormal);
-    vec3 sun = airSun(0.0, mus), sky = airSky(mus);
-    // glass and stone in bands, by the building; the sky in the glass
-    float glassy = step(0.45, vPlace.z), lod = dist * 1.3 / uFocal;
-    vec2 cell = vec2(vPlace.x / 3.4, vPlace.y / 3.7), pane = abs(fract(cell) - 0.5);
-    float window = (1.0 - smoothstep(0.30, 0.42, pane.x)) * (1.0 - smoothstep(0.26, 0.38, pane.y));
-    window = mix(window, 0.42, smoothstep(0.6, 2.4, lod)) * step(abs(n.y), 0.5);
-    vec3 stone = mix(vec3(0.30, 0.27, 0.23), vec3(0.42, 0.40, 0.37), fract(vPlace.z * 7.3)), glass = vec3(0.035, 0.05, 0.06);
-    vec3 lit = mix(stone, glass, max(window, glassy * 0.75)) * (sun * max(dot(n, uSun), 0.0) + sky * (0.55 + 0.45 * n.y)) / 3.14159265;
-    vec3 back = lit + max(window, glassy * 0.75) * sky / 3.14159265 * 0.5 + max(window, glassy) * sun * 0.5 * pow(max(dot(reflect(d, n), uSun), 0.0), 60.0);
-    // the air before it, as the globe's ground has it
-    vec3 T = exp(-dist * (AIR_R * exp(-0.5 * uAlt / 8000.0) + AIR_MX * exp(-0.5 * uAlt / 1200.0))), through;
-    vec3 veil = skyLight(normalize(d - uUp * (dot(d, uUp) - 0.004)), false, dot(d, uSun), through) * (1.0 - T) / max(1.0 - through, vec3(0.02));
-    vec3 c = print(uSunE * (back * T + veil));
-    // the evening's windows, by floors and by rooms; averaged where they are too small to see
-    float room = chance(floor(cell) + vPlace.z * 91.0), floor_ = chance(vec2(floor(cell.y), vPlace.z * 57.0));
-    float on = step(0.52 - 0.3 * floor_, room);
-    on = mix(on * window * 1.4, 0.22, smoothstep(0.8, 3.0, lod)) * step(abs(n.y), 0.5);
-    c += uDark * on * mix(vec3(1.0, 0.72, 0.42), vec3(0.85, 0.92, 1.0), step(0.6, fract(vPlace.z * 13.0))) * 0.62 * exp(-dist / 42000.0);
-    gl_FragColor = vec4(c, 1.0);
-    #include <tonemapping_fragment>
-    #include <colorspace_fragment>
   }
 `;
 
@@ -245,7 +187,6 @@ export class Night {
     this.materials = {
       world: add(WORLD_VERTEX, DOT_FRAGMENT), home: add(HOME_VERTEX, DOT_FRAGMENT),
       aurora: add(AURORA_VERTEX, AURORA_FRAGMENT, { side: THREE.DoubleSide }), flash: add(FLASH_VERTEX, FLASH_FRAGMENT),
-      tower: new THREE.ShaderMaterial({ vertexShader: TOWER_VERTEX, fragmentShader: TOWER_FRAGMENT, uniforms: this.uniforms }),
     };
   }
 
@@ -284,19 +225,16 @@ export class Night {
     g.setAttribute('position', attr(new Float32Array(hang.length), 3));
     g.setIndex(index);
     this.put(this.far, 'aurora', new THREE.Mesh(g, this.materials.aurora), 13);
-    if (!this.near.children.some((c) => c.name === 'towers')) this.build();
+    this.build(q.lights >= 0.5);
   }
 
-  build() {
-    const all = DOWNTOWNS.flatMap((d) => towers({ ...d, lat0: this.start[0], lon0: this.start[1] }));
-    const box = new THREE.BoxGeometry(1, 1, 1), g = new THREE.InstancedBufferGeometry();
-    g.index = box.index;
-    g.setAttribute('position', box.attributes.position);
-    g.setAttribute('normal', box.attributes.normal);
-    g.instanceCount = all.length;
-    g.setAttribute('tower', new THREE.InstancedBufferAttribute(Float32Array.from(all.flatMap((t) => [t.w / 2, t.d / 2, t.h, t.seed])), 4));
-    g.setAttribute('stand', new THREE.InstancedBufferAttribute(Float32Array.from(all.flatMap((t) => [t.x, t.y, Math.cos(t.turn), Math.sin(t.turn)])), 4));
-    this.put(this.near, 'towers', new THREE.Mesh(g, this.materials.tower), 0);
+  // the downtowns by day and by night (earth-town.js): walls alone, or with their streets
+  build(fine) {
+    const was = this.near.children.find((c) => c.name === 'towns');
+    if (was) { this.near.remove(was); was.traverse((m) => { if (m.isMesh) { m.geometry.dispose(); m.material.dispose(); } }); }
+    const towns = townsAt(this.start, this.uniforms, fine);
+    towns.name = 'towns';
+    this.near.add(towns);
   }
 
   // The day's storms, from the weather's map.

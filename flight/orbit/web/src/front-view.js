@@ -7,12 +7,15 @@ import { autoland } from './autoland-view.js';
 import { AUTO, PH } from './core.js';
 import { fd } from './fd-view.js';
 import { GROUPS, KEYS, SHOWS, lit, offers, thumbs, waitLine } from './front.js';
+import { log } from './game-log.js';
+import { JOBS, nextJob } from './game-jobs.js';
 import { coach } from './hud.js';
 import { HELP_PAGES, HELP_TOUCH, HELP_TOUCH_PAGES, helpHtml } from './input.js';
 import { RET_PH, canReturn } from './return-view.js';
 import { HAND_KEYS, tour } from './tour.js';
 
-const SHORT = { Backspace: '⌫', 'Shift-C': '⇧C', 'Shift-G': '⇧G', 'Shift-Y': '⇧Y', Enter: '↵' };   // a key's name, where it must fit on a button
+const SHORT = { Backspace: '⌫', 'Shift-C': '⇧C', 'Shift-G': '⇧G', 'Shift-T': '⇧T', 'Shift-Y': '⇧Y', Enter: '↵' };   // a key's name, where it must fit on a button
+const ALONE_S = 3.5;                                             // and so long after the mouse was last moved, a hand flying by keys, and the buttons do
 const QUIET_S = 6;                                               // so long with no hand on anything, a crew flying, and the panels step back
 const EVERY_MS = 150;                                            // how often what is shown is looked at again
 
@@ -35,6 +38,8 @@ export const front = {
     window.addEventListener('keydown', (e) => this.key(ctx, e), true);
     this.touchedAt = 0;
     for (const what of ['pointermove', 'pointerdown', 'keydown', 'wheel', 'focusin']) window.addEventListener(what, () => { this.touchedAt = performance.now(); this.quiet(false); }, { capture: true, passive: true });
+    this.pointedAt = performance.now();
+    for (const what of ['pointermove', 'pointerdown', 'wheel', 'focusin']) window.addEventListener(what, () => { this.pointedAt = performance.now(); }, { capture: true, passive: true });
     this.ctx = ctx;
     ctx.front = this;
     this.pressed(ctx.renderer.domElement);
@@ -47,6 +52,13 @@ export const front = {
   open(ctx, title) {
     this.first = title;
     title.dataset.ready = '1';
+    queueMicrotask(() => {   // once the log has read what this browser keeps of it (game-log.js)
+      const done = Object.keys(log.done).length, way = title.querySelector('[data-first="log"]');
+      if (!done || !way) return;
+      const next = nextJob(log.done);
+      way.querySelector('b').textContent = 'The log';
+      for (const line of way.querySelectorAll('span')) line.textContent = done < JOBS.length ? `${done} of ${JOBS.length} done. Next: ${next.name}` : log.done[next.id].mark < 3 ? `All of them done, and ${next.name} could be done better` : 'All of them done, and beautifully';
+    });
     title.addEventListener('click', (e) => {
       const way = e.target.closest ? e.target.closest('button') : null;
       if (way) { e.stopPropagation(); ctx.input.commands.push(way.dataset.first); }
@@ -113,12 +125,14 @@ export const front = {
     if (this.first) {
       this.mine = c === 'crew';
       this.leave();
+      if (c === 'log' && !Object.keys(log.done).length) { this.ctx.input.commands.push(`job-${JOBS[0].id}`); return true; }   // nothing to choose between yet: the first
+      if (c === 'scenes') { this.ctx.input.commands.push('places'); return true; }   // the key it shows
     }
     if (c !== 'help') this.help.classList.remove('shown');   // what was read is being done
     if (['scenes', 'challenges', 'tour', 'tour-landing', 'show'].includes(c)) this.teaching = false;   // the first take-off's lines are not another place's
     if (c === 'clear') { this.clear(!document.body.classList.contains('clear')); return true; }
     if (c === 'numbers') { this.clear(false); this.ctx.say(this.ctx.hud.numbers()); return true; }
-    if (['help', 'scenes', 'challenges', 'pads', 'map', 'reset'].includes(c)) this.clear(false);
+    if (['help', 'scenes', 'log', 'places', 'challenges', 'pads', 'map', 'reset'].includes(c)) this.clear(false);
     return false;
   },
 
@@ -136,6 +150,9 @@ export const front = {
   update(ctx) {
     const s = ctx.s, hands = ctx.input.hands, byHand = Math.round(s.auto) === AUTO.off;
     this.quiet(!byHand && !this.first && s.crashed === 0 && !this.help.classList.contains('shown') && performance.now() - this.touchedAt > QUIET_S * 1000, ctx.dt);
+    // A hand on the keys and not on the mouse: the buttons are for the mouse, and stand between the pilot and the picture.
+    const alone = byHand && !this.touch && !this.first && performance.now() - this.pointedAt > ALONE_S * 1000 && !document.body.classList.contains('walking');
+    if (alone !== document.body.classList.contains('alone')) document.body.classList.toggle('alone', alone);
     if (this.first) {
       if (this.typed || byHand || Math.round(s.phase) !== PH.hold) this.leave();
       else {

@@ -212,6 +212,38 @@ Known gaps:
 - **GN4.** The roofed world is drawn as it was.
 - **GN5.** People walk through one another, and stop for nothing.
 
+### Nerve and the log
+
+What the game's part promises (README, "The log, and nerve"). The core's in `test_nerve` and `test_job`, the page's in `game.test.mjs` and, on the built page by
+real keys, `game-page.test.mjs`. The core was broken in 54 ways, and each is noticed; two of them (what is folded into the hash with nerve off, and with no job)
+only by the crew's flight, whose hash is the one there always was: `orbit_run 10 760` ends with 7b2cae00.
+
+| # | Invariant | Why it holds | Enforced by |
+|---|---|---|---|
+| J1 | **Nerve only looks.** A flight with it on goes where the same flight goes with it off, and with it off nothing of it is in the state's hash. | `nerveAfterStep` runs after the step and writes `s.nerve` alone. | "it changes no flight"; `orbit_run`'s hash. |
+| J2 | **The same hands earn the same score**, stepped one at a time with everything read between or five at once; and the hash knows all of it. | Whole points, worked out from the state alone, in the core's fixed step. | "played again it earns the same", six made-up children for ninety seconds each, and seven of its parts touched one at a time. |
+| J3 | **What is told is what is there.** A gap is as wide as the towers' own table has it, to 0.1 m; a wall as near on the right as on the left; the air under a floor counted from the craft's back. | The craft's outline against the same boxes it is wrecked on. | "a street told as it is", "what the acts are". |
+| J4 | **Each act is what its name says, and is called once.** High up a roll, a loop, a hard turn and Mach 1 are nothing. | One hand for each, flown. | "what the acts are", fifteen of them. |
+| J5 | **Another wall is new, and the same one is not.** A chain is worth its points times its different acts; it melts in 6 s, slower near something or in a hard pull low down, and is banked. | A list of what a chain was done at. | "another wall is new", "a chain multiplies and melts". |
+| J6 | **The guard breaks the chain and leaves what was banked; without it all counts twice, and the ground is real.** | The chain ends the step the guard takes the craft. | "the guard breaks it", "without it all counts twice". |
+| J7 | **It is a person's.** No crew earns anything, nor whoever stands on the ground, comes in to land, or is above the air. | `whyNot`; the ground does not count under a craft with its wheels down. | "not everybody's". |
+| J8 | **Whatever is pulled, whole points and numbers that are ones**, and never fewer banked than before. | | "whole and finite", ten made-up children for a hundred seconds each, with the guard and without. |
+| J9 | **A job is data, and one that asks for what there is not is refused with nothing changed.** On the page it stops the start, and says which. | Both sides check every row: `oc_job`, `readLog`. | "what it does not know it refuses"; "the log is read or refused". |
+| J10 | **It is judged as it is written:** the stages in their order, a place only as near, as fast and as leaning as asked, a frame gone through and not beside, what one may until it is over and not after, over not in the middle of something but when the chain has ended and the craft is out of the town, a rule broken lost, the wreck lost, a landing or a docking by its own numbers, and never the last one's. | Each row watched after every step. | `test_job`, eleven tests. |
+| J11 | **A job replays to the bit, and changes no flight.** | It is part of the state, and writes only itself and nerve's bank at its end. | "it replays and changes nothing"; `orbit_run`'s hash. |
+| J12 | **Each job can be done by a hand that sees what is on the screen**, and the marks are neither given nor out of reach. | Tried by made-up pilots with a late, coarse hand. | `game.test.mjs`: all there are; and `game.test.mjs` has the places they name where the towers and the Way are. |
+| J13 | **Again is one key and no words, from wherever the job begins**; any start point, the tour, a challenge or another job ends the one being flown. | The log sees a command before the start points do. | `game-page.test.mjs`. It found that only a job from the runway was begun again. |
+| J14 | **Nerve stands beside the craft and never on it**, at 1366 by 641 and at 900 by 560, with the buttons there or away. | Off the right wing, or the left where there is no room. | The same, "between the towers…". |
+| J16 | **The score tells the pilots apart**: nothing over the roofs, little for holding back, more for coming straight round than the start gives by itself, and lost by who pushes on. | Different acts multiply; the guard ends it. | "the score tells who has flown…", four hands and none. |
+| J17 | **The dispatcher speaks one line at a time and none twice, and talks over nobody.** | `Radio` keeps what it has said. | "the radio…". |
+| J15 | **Under a job's ending the core takes not a step**, and what is seen again is the tape. | `slow` gives it no time, and the page reads the tape's readouts. | The same, "a job done…": the hash before and after. |
+
+Known gaps:
+
+- **GJ1.** That it is a game anybody wants another go at is by hand and eye, not by a test.
+- **GJ2.** A tree and a house are not solid (README, "The guard"), so nerve knows nothing of them.
+- **GJ3.** Nothing keeps a tower from coming between the chase camera and the craft. In ten made-up flights among them, 500 s, hard turns and the guard's saves with them, none did: free hands' camera rides along the way the craft has come.
+
 ### People, anywhere
 
 What `folk.js` promises whoever calls it (README, "People, anywhere"). In `web/test/folk.test.mjs`, but where another file is named; each shown able to fail by the changes named, and by the test named.
@@ -249,7 +281,7 @@ another file is named; each is shown able to fail by the change named, twenty-th
 | L4 | **The first shot is framed at any shape of window**: the craft whole in it, the Sun and the city beside it where the window is half as wide again as high; the eye never under 1.8 m, never faster than 1.2 m/s while it stands. | The lens and the way it looks are worked out from the angles, not set. | "the first frame…" at nine shapes, "the eye drifts…". It found the city behind the craft's tail. |
 | L5 | **The camera nobody has touched is a function of the readouts, and a hand on it wins.** | `crewLook` reads the readouts; a turned view or a pilot's craft takes its share to nought in 1.8 s. | "the crew's shots…" along the crew's own climb; "it goes over…"; `look-page.test.mjs`, Space from the title. |
 | L6 | **The craft waits on concrete**, and nothing is drawn on the grass that is not there. | The overrun is laid out from the runway's own frame. | "the craft stands on concrete…". Able to fail: 9 m of overrun. |
-| L7 | **Nobody flying, nothing in front of the picture; a person flying loses nothing.** The buttons, the numbers and the path in the sky go six seconds after the last touch of anything while a crew flies, and are back within a frame of the next; by hand they stay however still the hands. | `front-view.js`, `quiet`, asks who flies and when anything was touched, and nothing else. | `look-page.test.mjs`, "while a crew flies and nobody touches anything…", on the built page. |
+| L7 | **Nobody flying, nothing in front of the picture; a person flying loses nothing they fly by.** The buttons, the numbers and the path in the sky go six seconds after the last touch of anything while a crew flies, and are back within a frame of the next; by hand the numbers stay however still the hands, and the buttons, which are the mouse's, go three and a half seconds after it was last moved and are back as it moves. | `front-view.js`, `quiet` and `alone`, ask who flies and when anything was touched or pointed at, and nothing else. | `look-page.test.mjs`, "while a crew flies and nobody touches anything…", on the built page. |
 
 Known gaps:
 

@@ -28,7 +28,7 @@ const double BLOCK = 95;                 // m from street to street
 
 struct Tower { double x, y, halfW, halfD, top, c, s, out, low = -1e9; };   // out: m from its middle to its corner; low: its underside, for one that stands on legs
 enum { ALWAYS, WHOLE, BROKEN };                 // when a town stands: the platform's boxes, until the great wave has been over it and after
-struct Town { double x, y, out, top; int from, to; V3 e, n, u; int when = ALWAYS; };   // e, n, u: the ways its towers are measured along, Earth-fixed
+struct Town { double x, y, out, top; int from, to; V3 e, n, u; int when = ALWAYS; double c = 1, s = 0; };   // e, n, u: the ways its towers are measured along, Earth-fixed; c, s: how a downtown's streets are turned in them
 
 const int SOLID_MOST = TOWERS_MOST + 64;
 Tower towers[SOLID_MOST];
@@ -86,7 +86,7 @@ void skylineReset(const Site& at) {
         const uint32_t seed = 1974u + (uint32_t)nearest(d.lat * 1000);
         const double turn = 0.3 * (chance(seed, 1, 2, 3) - 0.3), c = std::cos(turn), s = std::sin(turn);
         Town& town = towns[townCount++];
-        town = {X, Y, 0, 0, towerCount, towerCount, east, north, up};
+        town = {X, Y, 0, 0, towerCount, towerCount, east, north, up, ALWAYS, c, s};
         int taken[TOWERS_MOST][2];
         for (int i = 0, n = 0; n < d.count && i < d.count * 9; ++i) {
             const double a = 6.2832 * chance(seed, i, 0, 1), far = d.wide * std::pow(chance(seed, i, 0, 2), 0.75);
@@ -141,6 +141,7 @@ V3 alongTown(int town, V3 way) {
     const Town& t = towns[town];
     return {dot(way, t.e), dot(way, t.n), dot(way, t.u)};
 }
+V3 outOfTown(int town, V3 way) { return town < 0 ? way : alongStart(towns[town].e * way.x + towns[town].n * way.y + towns[town].u * way.z); }
 bool townHome(int town) { return town < 0 || towns[town].when == ALWAYS; }
 
 int townAbout(V3 place, double within, double t) {
@@ -155,6 +156,11 @@ int townAbout(V3 place, double within, double t) {
     return found;
 }
 double townTall(int town) { return towns[town].top; }
+double townWide(int town) { return towns[town].out; }
+V3 blockAt(int town, double u, double v) {
+    const Town& t = towns[town];
+    return {t.x + u * t.c - v * t.s, t.y + u * t.s + v * t.c, 0};
+}
 
 double clearOfTowers(int town, const Posed& p, double most) {
     double least = most;
@@ -210,6 +216,66 @@ bool hitsTower(const State& s) {
     p.y = alongTown(town, earthFixed(rot(s.q, {0, 1, 0}), t));
     p.z = alongTown(town, earthFixed(rot(s.q, {0, 0, 1}), t));
     return clearOfTowers(town, p, 1) < 0;
+}
+
+double reaches(V3 way) {
+    double most = 0;
+    for (const V3& h : HULL) most = std::fmax(most, dot(h, way));
+    return most;
+}
+
+Passing passing(int town, const Posed& p, V3 v, double most, double far) {
+    Passing w{most, {0, 0, 0}, -1, -1, -1, -1, most, most, 0, most, most, far};
+    double fast = std::hypot(v.x, v.y);
+    const V3 h = fast > 1 ? V3{v.x / fast, v.y / fast, 0} : unit(V3{p.x.x, p.x.y, 1e-9}), side{h.y, -h.x, 0};   // the way it goes over the ground, and square to that, to its right
+    const auto own = [&](V3 d) { return V3{dot(d, p.x), dot(d, p.y), dot(d, p.z)}; };
+    const double right = reaches(own(side)), left = reaches(own(side * -1.0)), low = p.at.z - reaches(own({0, 0, -1})), high = p.at.z + reaches(own({0, 0, 1})), speed = norm(v);
+    double wallRight = most, wallLeft = most;
+    for (int i = towns[town].from; i < towns[town].to; ++i) {
+        const Tower& t = towers[i];
+        const double dx = p.at.x - t.x, dy = p.at.y - t.y, off = std::hypot(dx, dy) - t.out;
+        if (speed > 1) {   // into it, along the way it goes: the box, by its three pairs of faces, a craft's half height and a little wider
+            const double at[3] = {t.c * dx + t.s * dy, -t.s * dx + t.c * dy, p.at.z}, go[3] = {(t.c * v.x + t.s * v.y) / speed, (-t.s * v.x + t.c * v.y) / speed, v.z / speed};
+            const double lo[3] = {-t.halfW - 5, -t.halfD - 5, t.low - 2}, hi[3] = {t.halfW + 5, t.halfD + 5, t.top + 2};
+            double in = 0, last = w.ahead;
+            for (int k = 0; k < 3 && in <= last; ++k) {
+                if (std::fabs(go[k]) < 1e-9) { if (at[k] < lo[k] || at[k] > hi[k]) in = 1e9; continue; }
+                const double a = (lo[k] - at[k]) / go[k], b = (hi[k] - at[k]) / go[k];
+                in = std::fmax(in, std::fmin(a, b));
+                last = std::fmin(last, std::fmax(a, b));
+            }
+            if (in <= last) w.ahead = std::fmin(w.ahead, std::fmax(0.0, in - HULL_OUT));
+        }
+        if (off > most + HULL_OUT) continue;
+        const double u = t.c * dx + t.s * dy, n = -t.s * dx + t.c * dy;
+        if (off < w.gap + HULL_OUT && p.at.z - t.top < w.gap + HULL_OUT && t.low - p.at.z < w.gap + HULL_OUT) {
+            for (const V3& q : HULL) {
+                const V3 o = p.x * q.x + p.y * q.y + p.z * q.z;
+                const double a = u + t.c * o.x + t.s * o.y, b = n - t.s * o.x + t.c * o.y, z = p.at.z + o.z;
+                const double fa = std::fmax(0.0, std::fabs(a) - t.halfW), fb = std::fmax(0.0, std::fabs(b) - t.halfD), fc = z > t.top ? t.top - z : z < t.low ? t.low - z : 0;
+                const double clear = std::sqrt(fa * fa + fb * fb + fc * fc);
+                if (clear >= w.gap) continue;
+                w.gap = clear;
+                const double wa = a > 0 ? -fa : fa, wb = b > 0 ? -fb : fb;
+                w.way = clear > 1e-6 ? V3{t.c * wa - t.s * wb, t.s * wa + t.c * wb, fc} * (1 / clear) : V3{0, 0, -1};
+            }
+        }
+        if (std::fabs(u) < t.halfW && std::fabs(n) < t.halfD) {
+            if (low >= t.top && low - t.top < w.over) { w.over = low - t.top; w.below = i; }
+            if (high <= t.low && t.low - high < w.under) { w.under = t.low - high; w.above = i; }
+            continue;
+        }
+        if (low >= t.top || high <= t.low) continue;
+        // the nearest of its walls to the middle of the craft: beside its way if it is more to a side than ahead or behind
+        const double cu = clampd(u, -t.halfW, t.halfW) - u, cn = clampd(n, -t.halfD, t.halfD) - n;
+        const V3 to{t.c * cu - t.s * cn, t.s * cu + t.c * cn, 0};
+        const double along = dot(to, h), across = dot(to, side);
+        if (std::fabs(across) < std::fabs(along)) continue;
+        if (across > 0 && across < wallRight) { wallRight = across; w.right = i; w.toRight = across - right; }
+        if (across < 0 && -across < wallLeft) { wallLeft = -across; w.left = i; w.toLeft = -across - left; }
+    }
+    if (w.left >= 0 && w.right >= 0) w.apart = wallLeft + wallRight;
+    return w;
 }
 
 // The same against ground that is not flat, where a wing can be in a wall that the middle of the craft is well clear of. The bells may dip as far

@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
+import { CARDS } from '../src/scenes-cards.js';
 
 const require = createRequire(import.meta.url);
 const page = new URL('../../build-web/index.html', import.meta.url);
@@ -49,7 +50,7 @@ test('the title first, then the controls and what to do with them; the help hold
     // the arrows go from way to way, and fly nothing
     await p.keyboard.press('ArrowRight');
     await p.keyboard.press('ArrowRight');
-    assert.equal(await p.evaluate(() => document.activeElement.dataset.first), 'crew');
+    assert.equal(await p.evaluate(() => document.activeElement.dataset.first), 'places');
     await p.evaluate(() => document.activeElement.blur());
 
     // the first shot stands behind the words, and the look round the craft is the page's own under it (look-page.test.mjs)
@@ -168,8 +169,8 @@ test('on a phone: three ways a thumb can hit, six buttons that go with the fligh
     clear(ways, 44);
     // where the craft stands on the screen: the ways leave it in sight
     assert.ok(Math.min(...ways.map((w) => w.t)) > 664 * 0.55, `the first way at ${ways[0].t.toFixed(0)} px`);
-    await p.tap('[data-first="scenes"]', TAP);
-    await p.waitForFunction(() => document.querySelector('#scenes').classList.contains('shown'), null, WAIT);
+    await p.tap('[data-first="places"]', TAP);
+    await p.waitForFunction((n) => document.querySelector('#scenes').classList.contains('shown') && document.querySelectorAll('#scenes .cards:not([hidden]) .card').length === n, CARDS.length, WAIT);
     await p.tap('#scenes .close', TAP);
 
     const six = async () => (await boxes('#buttons button')).sort((a, b) => a.t - b.t || a.l - b.l).map((b) => b.name);

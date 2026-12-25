@@ -13,6 +13,7 @@ import { DECK_OUT } from '../src/deck-hud.js';
 import { DOCK_OUT } from '../src/dock-hud.js';
 import { HELP, HELP_TOUCH } from '../src/input.js';
 import { CHALLENGES } from '../src/challenges.js';
+import { JOBS } from '../src/game-jobs.js';
 import { ART, drawArt } from '../src/scenes-art.js';
 import { CARDS, OFF_MENU, SCENE, cardOf, handsFor, reachesOrbit, sceneAsked } from '../src/scenes-cards.js';
 
@@ -140,7 +141,7 @@ function counting() {
 }
 
 test('every card has a picture made by code, that draws at any size and never with a number that is not one', () => {
-  assert.deepEqual(Object.keys(ART).sort(), [...new Set([...[...CARDS, ...OFF_MENU].map((c) => nameOf(c.scene)), ...CHALLENGES.map((c) => c.art)])].sort());
+  assert.deepEqual(Object.keys(ART).sort(), [...new Set([...[...CARDS, ...OFF_MENU].map((c) => nameOf(c.scene)), ...CHALLENGES.map((c) => c.art), ...JOBS.map((j) => j.art || j.scene)])].sort());
   for (const scene of Object.keys(SCENE)) {
     for (const [w, h] of [[476, 208], [139, 114], [900, 300], [40, 90]]) {
       const g = counting();
@@ -241,8 +242,12 @@ test('the menu on a phone: every card on the screen\'s width, by a tap, and from
   try {
     const { p, errors } = await open(browser, '?q=low&walk=floor', { ...devices['iPhone 13'], deviceScaleFactor: 1 });
     await until(p, () => document.body.classList.contains('walking'));
-    await p.evaluate(() => window.orbitSketch.command('scenes'));   // the walk hides the page's buttons on a phone
+    await p.evaluate(() => window.orbitSketch.command('log'));   // the walk hides the page's buttons on a phone
     await until(p, () => document.querySelector('#scenes').classList.contains('shown'));
+    const wide = await p.$$eval('#scenes .log *', (all) => all.filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && (r.left < 0 || r.right > innerWidth + 0.5); }).map((e) => `${e.tagName} ${e.className}`));
+    assert.deepEqual(wide, [], 'the log past the screen\'s edge');
+    assert.doesNotMatch(await p.$eval('#scenes', (e) => e.innerText), /Backspace|Enter|arrows|Shift|Esc/, 'a keyboard\'s words on a phone');
+    await p.evaluate(() => window.orbitSketch.command('places'));
     const off = await p.$$eval('#scenes .card', (all) => all.filter((e) => { const r = e.getBoundingClientRect(); return r.left < 0 || r.right > innerWidth + 0.5 || e.scrollWidth > e.clientWidth + 1; }).map((e) => e.dataset.scene));
     assert.deepEqual(off, [], 'cards past the screen\'s edge');
     assert.doesNotMatch(await p.$eval('#scenes', (e) => e.textContent), /Backspace|Space|Shift|Esc/, 'a keyboard\'s words on a phone');

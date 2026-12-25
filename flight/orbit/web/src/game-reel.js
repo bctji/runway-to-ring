@@ -1,0 +1,59 @@
+// game-reel.js — what is seen again behind a job's ending, without a browser: which moments of the tape (replay.js) are worth it, and the cameras they
+// are seen by. Each stands where the craft itself has been or is about to be, so that no wall is between it and the craft: over the way as it comes by,
+// ahead of its nose looking back at it, off a wing. A landing or a docking has the shots it always has (replay.js). MIT.
+
+import { RE, add, bodyAxes, cross, length, scale, sub, unit } from './frames.js';
+import { camera as touchCamera, markOf, placeOf, shotsOf } from './replay.js';
+
+const upAt = (p) => unit(add(p, [0, 0, RE]));
+const LEAD = 0.7;     // s before the moment itself, and
+const TAKES = { by: [1.7, 1.2, 0.6], nose: [1.6, 1.6, 0.7], wing: [1.8, 1.4, 0.5] };   // each camera's s before and after it, and how fast it is shown
+const ORDER = ['by', 'nose', 'wing'];
+
+// The moments: the acts that were worth most, no two within three seconds of each other, in the order they came; or, with none, how it ended.
+export function moments(acts, over, from, most = 3) {
+  const best = [];
+  for (const a of [...acts].filter((x) => x.t > from + 2 && x.t < over + 0.1).sort((x, y) => y.worth - x.worth)) if (best.length < most && best.every((b) => Math.abs(b - a.t) > 3)) best.push(a.t);
+  if (!best.length) best.push(over - 1);
+  return best.sort((a, b) => a - b);
+}
+
+// The shots, in turn: { cam, from, to, speed, at, touch }. clip: the tape cut; touch: { kind, t } if the job ended in one.
+export function reelOf(clip, acts, over, touch = null) {
+  if (touch && touch.t > clip.from + 2 && touch.t < clip.to) return shotsOf(touch.kind, touch.t, clip).map((s) => ({ ...s, at: touch.t, touch: touch.kind }));
+  return moments(acts, over, clip.from).map((at, i) => {
+    const cam = ORDER[i % ORDER.length], [before, after, speed] = TAKES[cam];
+    return { cam, at, from: Math.max(clip.from, at - LEAD - before), to: Math.min(clip.to, at - LEAD + before + after), speed };
+  }).filter((s) => s.to - s.from > 0.5);
+}
+
+// Somewhere to read the tape into besides the core.
+export const scratchFor = (clip) => ({ s: {}, ...Object.fromEntries(clip.parts.filter((p) => p.key).map((p) => [p.key, {}])) });
+
+// What stands still through a shot, worked out as it begins.
+export function setUp(shot, clip, into) {
+  if (shot.touch) {
+    clip.at(shot.at - 0.2, into);
+    const before = { ...into.s };
+    return markOf(shot.touch, clip.at(shot.at, into).s, before);
+  }
+  const at = (t) => placeOf(clip.at(Math.min(clip.to, Math.max(clip.from, t)), into).s);
+  const here = at(shot.at - LEAD), next = at(shot.at - LEAD + 0.1), way = unit(sub(next, here)), up = upAt(here), side = unit([way[1], -way[0], 0]);
+  const low = Math.hypot(here[0], here[1], here[2] + RE) - RE < 16;   // close over the ground there is no room under it
+  return { eye: add(here, add(scale(side, 5), scale(up, low ? 10 : -6.5))), up };
+}
+
+// The eye of a shot, the craft as it is now: { eye, target, up, fov }. t: the tape's time.
+export function reelCamera(shot, set, s, t) {
+  if (shot.touch) return touchCamera(shot.cam, s, set, t - shot.at);
+  const P = placeOf(s), a = bodyAxes([s.qw, s.qx, s.qy, s.qz]), up = scale(a.down, -1), sky = upAt(P);
+  if (shot.cam === 'by') return { eye: set.eye, target: length(sub(P, set.eye)) < 1 ? add(P, a.fwd) : P, up: set.up, fov: 58 };
+  if (shot.cam === 'nose') return { eye: add(P, add(scale(a.fwd, 31), add(scale(up, 3.4), scale(a.right, 6)))), target: add(P, scale(a.fwd, -6)), up: unit(add(scale(sky, 0.6), scale(up, 0.4))), fov: 52 };
+  return { eye: add(P, add(scale(a.right, 13.5), add(scale(a.fwd, -9), scale(up, 3.2)))), target: add(P, scale(a.fwd, 10)), up: unit(add(scale(sky, 0.35), scale(up, 0.65))), fov: 56 };
+}
+
+// The same eye turned so that what it looks at stands to the right in the picture, by a share of half its width: beside what is written.
+export function aside({ eye, target, up, fov }, aspect, share = 0.3) {
+  const way = sub(target, eye), right = unit(cross(unit(way), up)), k = Math.tan((fov * Math.PI) / 360) * aspect;
+  return { eye, target: add(target, scale(right, -length(way) * k * share)), up, fov };
+}
