@@ -309,7 +309,7 @@ should at any hour. Nothing is loaded. At medium, in software, the street costs 
 
 What is where: `game-view.js` nerve beside the craft (its voice is the sound's: "Nerve, by ear" below), `game-log.js` a job flown, `game-log-page.js` the book, `game-jobs.js` and
 `game-nerve.js` what of it needs no browser. `game.test.mjs` flies them all with made-up pilots; `game-page.test.mjs` goes from the title into the first by real keys on
-the built page, and `ring-jobs-page.test.mjs` flies the Ring's two there. `node web/tools/game-shots.mjs --only chain,saved,banked,ending` takes stills of it as it is played.
+the built page, and `ring-jobs-page.test.mjs` flies the Ring's two there, at a desk and in a phone's shape both ways. `node web/tools/game-shots.mjs --only chain,saved,banked,ending` takes stills of it as it is played.
 
 ### Challenges
 

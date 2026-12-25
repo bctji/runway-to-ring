@@ -62,6 +62,8 @@ three marks (`web/test/game.test.mjs`), a person's hand for each in `web/test/pl
 
 ## Traps paid for
 
+- A `${}` inside a `//` comment of a shader's text: the page's builder cuts the comment there, and what follows it is code. The land's shader did not compile, and the land was black.
+
 - The site's axes go round with the Earth, and the Ring goes through them at 7 km/s: anything that is to stand still in the Ring has to be kept by the
   floor's measures (how far round, across, up) and found again from the floor under the craft at that moment. A readout a tenth of a second old is 760 m off.
 - `Core.step(0)` in the tests takes no step: after `_oc_sky_set_epoch` ask `_oc_step(0)` of the module itself.
@@ -86,4 +88,4 @@ three marks (`web/test/game.test.mjs`), a person's hand for each in `web/test/pl
 - The guard at the yokes (GJ5): told to the integrating session; the guard's lane has it.
 - The Earth's picture of the boom inside the wheel (GJ6): the cloud, the flash, the shells; the boom lane's files, and a frame of their own for them.
 - The ghost of somebody else: a lap is 9 kB of text, and could be pasted.
-- Once Round on a phone: the card says where the thumbs go; nobody has flown it there.
+- On a phone both are flown by the tests' hands put on the page's own, and fit (J26); no thumb has flown either.
