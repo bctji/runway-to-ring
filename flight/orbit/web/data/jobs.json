@@ -1,5 +1,6 @@
 {
   "nerve": "Nerve is earned near things, and fast. Every different act multiplies it: a gap, a wall, a roof, on edge, hard round.",
+  "nerveRing": "Nerve is earned low and fast: on your shadow, along a wall, through the sound barrier, close under a yoke.",
   "radio": {
     "saved": [
       "The guard had that one. You live; the points do not.",
@@ -143,7 +144,7 @@
     },
     {
       "id": "once-round", "no": 12, "name": "Once Round", "where": "The Ring's floor, under a yoke", "minutes": 3,
-      "scene": "floor", "ghost": true,
+      "scene": "floor", "ghost": true, "nerve": "ring",
       "keys": [["S W", "the nose up, down"], ["A D", "lean"], ["= −", "power"]], "touch": "The stick is under your left thumb, the power under your right.",
       "text": ["Once round the floor, Zero-One, against the spin: that way the faster you go the less you weigh.", "The air is only down low, so stay in it; the yoke you are under is the line."],
       "asks": [
