@@ -8,6 +8,7 @@ struct FKey
 	FKey() = default;
 	explicit FKey(const TCHAR* InName) : Name(InName) {}
 	bool IsValid() const { return !Name.IsNone(); }
+	FName GetFName() const { return Name; }
 	bool operator==(const FKey& Other) const { return Name == Other.Name; }
 	bool operator<(const FKey& Other) const { return Name < Other.Name; }
 	FName Name;

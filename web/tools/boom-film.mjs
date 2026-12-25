@@ -11,8 +11,10 @@
 //   climb    the crew's climb through Mach 1, from behind         low       a hand at 300 m over Dallas, the same
 //   cockpit  the crew's climb from the seat                       cabin     the low pass from the seat
 //   again    by hand at 300 m: through, slowed down, and through a second time (the second is filmed)
-// from and to: seconds from Mach 1. --still takes single pictures at those seconds instead of a film. <folder>/<take>.mp4, and .wav.
+//   ground   the low pass, from the ground beside its path        home      the way home, from beside runway 17C
+// from and to: seconds from Mach 1; for the last two, from the boom's own hour there. --still takes single pictures at those seconds instead of a film. <folder>/<take>.mp4, and .wav.
 
+import { HOURS } from '../src/hours.js';
 import { createRequire } from 'node:module';
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
@@ -26,6 +28,7 @@ const TAKES = {
   climb: { at: 93.5 }, cockpit: { at: 93.5, view: 'cockpit' },
   low: { hand: 0.93 }, cabin: { hand: 0.93, view: 'cockpit' },
   again: { hand: 0.93, again: true },
+  ground: { hand: 1.03, view: 'from the ground', own: 1 }, home: { at: 775, view: 'from the ground', home: true, own: 0 },
 };
 const args = process.argv.slice(2), opt = (name, or) => { const i = args.indexOf(`--${name}`); return i < 0 ? or : args[i + 1]; };
 if (!opt('out')) { console.log(Object.keys(TAKES).join(' ')); process.exit(2); }
@@ -49,7 +52,7 @@ async function open(browser, take, { w, h, q }) {
   const errors = [];
   p.on('pageerror', (e) => errors.push(e.message));
   await p.addInitScript(CLOCK);
-  await p.goto(`${pathToFileURL(page).href}?res=fixed&q=${q}${take.at ? `&at=${take.at}` : ''}`);
+  await p.goto(`${pathToFileURL(page).href}?res=fixed&q=${q}${take.at ? `&at=${take.at}&date=${HOURS.runway}` : ''}`);
   await p.waitForFunction(() => window.orbitSketch || document.getElementById('status')?.className === 'failed', null, { polling: 100 });
   const said = await p.evaluate(() => (window.orbitSketch ? '' : document.getElementById('status').textContent));
   if (said) throw new Error(`the page says ${said}`);
@@ -59,7 +62,18 @@ async function open(browser, take, { w, h, q }) {
     document.getElementById('help')?.classList.remove('shown');
     if (document.getElementById('front')?.classList.contains('shown')) o.command('front');
     if (take.view) o.state.view = o.ctx.VIEWS.indexOf(take.view);
+    Object.assign(o.ctx.input.look, { az: 0, el: 0.2, dist: 70 });   // as V leaves it, and not as the title's own shot has it
     window.fly = null;
+    const due = () => { const e = o.ctx.boom.allEars && o.ctx.boom.allEars[take.own]; return e ? (e.waiting > 0 ? e.nextT : e.lastT) : 0; };
+    let hour = 0;
+    if (take.home) {   // down from orbit to where the runway's boom has left the craft, and to a few seconds before it is there
+      o.command('return'); window.tick(0.1);
+      while (!(s.alt < 27000 && b.mach < 1.7) && !(s.crashed > 0)) o.core.step(100);
+      while (!due() && s.t < 1e4) { o.core.step(50); window.tick(0.1); }
+      hour = due();
+      while (s.t < hour - 8) o.core.step(10);
+      window.tick(0.1); window.tick(0.1);
+    }
     if (take.hand) {
       o.core.auto(o.ctx.AUTO.off); o.core.sas(o.ctx.SAS.hold);
       const on = (0, eval)(`(${pilot})`)(o.core, o.ctx.input.hands, { alt: 300, hdg: 150 });
@@ -73,8 +87,19 @@ async function open(browser, take, { w, h, q }) {
       window.fly = on;
     }
     if (js) (0, eval)(`((o, s) => { ${js} })`)(o, s);
+    if (take.hand && take.own !== undefined) {   // on, with a frame of the page now and then, to a few seconds before the boom is there
+      for (let i = 0; i < 2000 && !due(); i++) { window.fly(5); window.tick(0.1); }
+      hour = due();
+      while (s.t < hour - 4.5) { window.fly(5); window.tick(0.1); }
+    }
     // each frame: the hands, then the page's own frame, which steps the core by its own clock
-    window.film = (ms) => { if (window.fly) window.fly(0); window.tick(ms); const n = take.again ? 2 : 1; return [b.crossings >= n ? s.t - b.crossT : (b.mach - 1) / Math.max(o.ctx.boom.rate, 1e-3), s.t, b.mach, s.alt]; };
+    window.film = (ms) => {
+      if (window.fly) window.fly(0);
+      window.tick(ms);
+      const n = take.again ? 2 : 1;
+      if (take.own !== undefined) { hour = due() || hour; return [hour ? s.t - hour : -99, s.t, b.mach, s.alt]; }
+      return [b.crossings >= n ? s.t - b.crossT : (b.mach - 1) / Math.max(o.ctx.boom.rate, 1e-3), s.t, b.mach, s.alt];
+    };
   }, { take, pilot: lowPass.toString(), js: opt('js') });
   return { p, errors };
 }
@@ -88,7 +113,9 @@ async function plan(take) {
   const list = await p.evaluate(({ ms, to }) => { const list = []; for (let i = 0; i < 4000; i++) { const f = window.film(ms); list.push(f); if (f[0] >= to) break; } return list; }, { ms, to });
   await browser.close();
   // from the core's own hour of the crossing, which the frames before it could only guess
-  const one = list.find((f, i) => i > 0 && f[0] >= 0 && list[i - 1][0] < 0 && f[0] < 0.2) || list.find((f) => f[0] >= 0), T = one[1] - one[0];
+  const one = list.find((f, i) => i > 0 && f[0] >= 0 && list[i - 1][0] < 0 && f[0] < 0.2) || list.find((f) => f[0] >= 0);
+  if (!one) throw new Error('it never comes to it');
+  const T = one[1] - one[0];
   return list.map((f) => f[1] - T);
 }
 

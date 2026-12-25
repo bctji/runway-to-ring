@@ -54,7 +54,7 @@ for (const name of only) {
   if (said) { console.error(`${name}: the page says ${said}`); failed = 1; await p.close(); continue; }
   if (args.includes('--clean')) await p.addStyleTag({ content: '#top,#readouts,#buttons,#stick,#throttle,#help,#say,#fpm,#target,.mark,#fd-panel,.fd{visibility:hidden!important}' });
   const run = (js) => p.evaluate(`(() => { const o = window.orbitSketch, s = o.core.s; ${js} })()`);
-  await run(`o.state.warp = 0; document.getElementById('help')?.classList.remove('shown'); window.on = (n) => o.core.step(n);`);
+  await run(`o.state.warp = 0; document.getElementById('help')?.classList.remove('shown'); Object.assign(o.ctx.input.look, { az: 0, el: 0.2, dist: 70 }); window.on = (n) => o.core.step(n);`);
   if (q.hand) await run(`o.command('fd'); o.command('fd'); window.on = (${lowPass})(o.core, o.ctx.input.hands, { alt: 300, hdg: 150 }); while (s.t < 200 && o.core.boom.mach < ${q.hand}) window.on(5);`);
   if (q.before) await run(q.before);
   if (opt('js')) await run(opt('js'));
