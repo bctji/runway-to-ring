@@ -12,7 +12,7 @@ import { seeded } from './fx-math.js';
 import { jetsNow } from './fx-now.js';
 import { jetOn, pressOn, raised, standsBehind } from './sea-blown.js';
 import { Spindrift, Spray, Walls } from './sea-spray.js';
-import { Water, heightsDrawn } from './sea-water.js';
+import { Water, heightsDrawn, streaksDrawn } from './sea-water.js';
 
 const MARGIN = 65000;          // m past where the waves are gone: the water is made when the eye comes so near, for that is as far out as it is laid
 const SEEN = [3200, 5200];    // m up: over the first the globe's own sea begins to stand for it, and over the second does
@@ -315,6 +315,8 @@ export const sea = {
 
   // The heights the shader gives at places, m from the eye's own on the Gulf's level: for a test.
   drawn(ctx, at, apart = 0) { return heightsDrawn(ctx.renderer, this.water.uniforms, at, apart); },
+  // And how white the great wave's lines of foam make the water there, with how far ahead of its crest that is, in its lengths, and how high: for a test.
+  streaks(ctx, at, foot = 0) { return streaksDrawn(ctx.renderer, this.water.uniforms, at, foot); },
 
   // The view's reach round the point under the eye: the middle of it and its half width, rad, from F.one toward F.two.
   sector(ctx, F) {

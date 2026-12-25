@@ -59,7 +59,7 @@ const fragment = (WAVES, SMALL) => /* glsl */ `
       lifted = greatHigh(q, on);
     }
     float stirred = 0.0;            // how much of it is not the waves' own
-    float much = seaShare(g), small = smallFold(g, uAcross), steep = 1.0 + max(lifted, 0.0) * 0.011;   // on the great wave they are drawn together, and break the sooner
+    float much = seaShare(g), small = smallFold(g, uAcross), steep = 1.0 + max(lifted, 0.0) * 0.003;   // on the great wave they are drawn together, and break the sooner: a little, for it is its dark face, clean of white, that tells it from a horizon
     float now = smoothstep(0.34, 0.50, much * (2.2 * folded(g, 0.0) * steep + small * mix(1.0, steep, 0.5)));
     // its crest: spilling here and there along it in the deep, all of it where it breaks
     if (uGreat.z > 20.0 && abs(on) < 3.0) {
