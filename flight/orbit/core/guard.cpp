@@ -54,7 +54,7 @@ const double FROM_SPACE = 1500;                  // m/s of sink from which it ma
                                                  // step to the next, and chosen for a lucky look it lost craft that a plain pull would have saved
 // UNDER is by the first's law, where a bridge hangs over the way or a deck on legs, and over it there is no going any more: on under it, no higher than
 // that leaves room for, and only then up. Without it nobody the guard watches could fly under a bridge.
-const double HEADROOM = 13;                      // m of its centre of mass under such a thing
+const double HEADROOM = 13, UNDER_FROM = 2 * 21;   // m of its centre of mass under such a thing, at the least; and over the ground, from where on it climbs no nearer to that
 // And ALONG, in a valley whose way it knows (the Range's): on along it, round its bends, over the water. Without it whoever flew low through the gorge was taken
 // out over its walls, for at two hundred metres a second there is nearly always a wall ahead that cannot be gone over any more. It counts as a way out if
 // it is one for ALONG_FOR seconds, and flies at a speed that all of the bends can be flown at.
@@ -406,7 +406,9 @@ double rises(const Ride& b, const Sky& a, const Feel& f, double over, double* pu
     *push = 0;
     if (a.plan == OUT) {
         const double climb = std::fmax(std::fmax(a.rise, clampd(CLIMB * f.tas, CLIMB_LEAST, CLIMB_MOST)), a.needs > 0 ? f.tas * STEEPLY * a.needs / std::sqrt(1 + STEEPLY * STEEPLY * a.needs * a.needs) : 0);
-        return a.ceiling < NONE ? clampd((a.ceiling - b.at.z) / 1.5, -CLIMB_MOST, climb) : climb;
+        // Under something it does not climb to be away from the ground, but for the ground that is near, or rises: what hangs over it is as near as HEADROOM, and
+        // a craft that went under an arch with twenty metres of air over its fins was reckoned to be lifted to eight, less than it keeps, and so taken.
+        return a.ceiling < NONE ? clampd((a.ceiling - b.at.z) / 1.5, -CLIMB_MOST, over < UNDER_FROM ? climb : std::fmax(0.0, a.rise)) : climb;
     }
     const double high = std::fmax(0.0, over + wheels(f.up) + FLARE_LEAD * std::fmin(0.0, b.v.z)), takes = a.plan == GLIDE ? GLIDE_FLARE : FLARE;
     const double flare = -TOUCH - std::fmin(std::sqrt(2 * takes * high), high / SOFTLY);

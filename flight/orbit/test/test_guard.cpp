@@ -33,12 +33,14 @@
 // TEST: a_long_climb_is_not_doubted_away
 // TEST: a_climb_faster_than_it_need_ends_the_look
 // TEST: given_back_it_is_not_taken_with_the_same_step
+// TEST: under_the_bridge_with_air_over_the_fins
 
 #include "../core/orbit_core.h"
 #include "../core/orbit_guard.h"
 #include "../core/orbit_range.h"
 #include "../core/orbit_scene.h"
 #include "../core/range.h"
+#include "../core/skyline.h"
 #include "../core/orbit_tv.h"
 #include "../core/orbit_wind.h"
 #include "../core/internal.h"
@@ -1116,6 +1118,49 @@ void givenBackItIsNotTakenWithTheSameStep() {
     CHECK(atOnce == 0, "%d", atOnce);
 }
 
+// The craft on the Range's Way so many places (of 25 m) before its bridge, m over the water under the bridge, level, along the Way, the hands off.
+// Tells the height of the water there, m over the sphere.
+double beforeTheBridge(int places, double over, double speed) {
+    const double* way = oc_range_way_out();
+    const double* built = oc_range_built_out();   // its deck is the first of what is built
+    const int n = oc_range_way_out_len() / OC_WAY_FIELDS;
+    int bridge = 0;
+    const auto off = [&](int i) { return std::hypot(way[i * OC_WAY_FIELDS + OC_WAY_X] - built[OC_BUILT_X], way[i * OC_WAY_FIELDS + OC_WAY_Y] - built[OC_BUILT_Y]); };
+    for (int i = 1; i < n; ++i) if (off(i) < off(bridge)) bridge = i;
+    const double* p = way + (bridge - places) * OC_WAY_FIELDS;
+    const double water = way[bridge * OC_WAY_FIELDS + OC_WAY_Z], hx = built[OC_BUILT_X] - p[OC_WAY_X], hy = built[OC_BUILT_Y] - p[OC_WAY_Y], far = std::hypot(hx, hy);   // straight at the middle of it
+    inTheRange({p[OC_WAY_X], p[OC_WAY_Y], water + over, {speed * hx / far, speed * hy / far, 0}, {hx / far, hy / far, 0.05}, {hy / far, -hx / far, 0}, {0, 0, 0}, 14000, 0.3});
+    return water;
+}
+
+// A way under is a way. The Range's bridge has 202 m of air under the crown of its arch, and a craft that goes under it with twenty metres of that over
+// its fins is nobody's to take, nor with thirteen (184 m over the river; at 188, with nine, it still is). (The recovery that goes on under a thing climbed as it climbs anywhere, up to thirteen metres under the arch, which left
+// eight over the fins and less than it keeps: so a craft 176 m over the river was taken before the bridge and lifted over the deck, forty metres higher,
+// and one at 73 m was not.) And one that is flown at the deck itself is taken, and misses it.
+void underTheBridgeWithAirOverTheFins() {
+    const double* built = oc_range_built_out();
+    for (double speed : {150.0, 191.0})
+        for (double over : {75.0, 130.0, 176.0, 180.0, 184.0, 204.0}) {
+            const bool under = over < 200;
+            const double water = beforeTheBridge(24, over, speed);
+            double atBridge = 0, nearest = 1e9;
+            for (int i = 0; i < 50 * 8 && !oc::g.crashed; ++i) {
+                oc_controls(0, 0, 0, 0.3, 0, 0, 0, 0, 0);
+                oc_step(1);
+                const oc::RangeMap at = oc::rangeMap(oc::earthFixed(oc::g.r, oc::timeOf(oc::g)));
+                const double far = std::hypot(at.x - built[OC_BUILT_X], at.y - built[OC_BUILT_Y]);
+                if (far < nearest) { nearest = far; atBridge = oc_out()[OC_ALT] - water; }
+                else if (far > nearest + 120) break;   // through, and well clear of it: the gorge's next wall is another matter
+            }
+            std::printf("  %.0f m over the river at %.0f m/s: taken %d times; %.0f m over it %.0f m from the middle of the bridge%s\n", over, speed, oc::g.guard.saves, atBridge, nearest, oc::g.crashed ? "; WRECKED" : "");
+            CHECK(!oc::g.crashed, "wrecked from %.0f m at %.0f m/s", over, speed);
+            if (under) {
+                CHECK(oc::g.guard.saves == 0, "taken %d times from %.0f m at %.0f m/s", oc::g.guard.saves, over, speed);
+                CHECK(nearest < 40 && atBridge < 190, "%.0f m over the river, %.0f m from the bridge", atBridge, nearest);
+            } else CHECK(oc::g.guard.saves > 0, "not taken, flown at the deck");
+        }
+}
+
 struct Test { const char* name; void (*fn)(); };
 const Test tests[] = {
     {"off_changes_nothing", offChangesNothing},
@@ -1147,6 +1192,7 @@ const Test tests[] = {
     {"a_long_climb_is_not_doubted_away", aLongClimbIsNotDoubtedAway},
     {"a_climb_faster_than_it_need_ends_the_look", aClimbFasterThanItNeedEndsTheLook},
     {"given_back_it_is_not_taken_with_the_same_step", givenBackItIsNotTakenWithTheSameStep},
+    {"under_the_bridge_with_air_over_the_fins", underTheBridgeWithAirOverTheFins},
 };
 
 }   // namespace

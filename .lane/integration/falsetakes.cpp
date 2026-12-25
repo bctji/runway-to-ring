@@ -260,15 +260,21 @@ void bridge() {
     double low = 1e9, deck = 0;
     for (int i = 0; i < nb; ++i) { const double* x = b + i * OC_BUILT_FIELDS; if (std::hypot(x[0] - b[0], x[1] - b[1]) > 600) continue; const int k = (int)x[OC_BUILT_KIND]; if (k == OC_BUILT_DECK) deck = x[OC_BUILT_LOW]; if (k == OC_BUILT_ARCH) low = std::fmin(low, x[OC_BUILT_LOW]); printf("  box kind %d: %.0f x %.0f m, from %.0f to %.0f m, %.0f m from the first\n", k, x[OC_BUILT_LONG], x[OC_BUILT_WIDE], x[OC_BUILT_LOW], x[OC_BUILT_TOP], std::hypot(x[0] - b[0], x[1] - b[1])); }
     printf("  the water there %.0f m; the deck's underside %.0f, the lowest of the arch %.0f\n", w.z[w.bridge], deck, low);
-    for (double speed : {150.0, 191.0, 240.0})
-        for (double high = 20; high < 260; high += 20) {
-            begin(OC_SCENE_RANGE);
-            Route r = wayAt(w, high, speed, "under");
-            r.closed = false; r.at.assign(r.at.begin() + std::max(0, w.bridge - 120), r.at.begin() + w.bridge + 80);
-            for (At& a : r.at) a.name = nameOf("bridge");
-            char name[64]; snprintf(name, sizeof name, "%3.0f m/s %3.0f m over", speed, high); r.pilot = name;
-            putOn(r); flown(r, 60);
-        }
+    // in the middle of the arch, and to one side of it, where it hangs lower; BRIDGE="<speed> <m over the water> <m aside>" in the environment: that one alone
+    const double* o = oc_range_way_out();
+    const auto under = [&](double speed, double high, double aside) {
+        begin(OC_SCENE_RANGE);
+        Route r = wayAt(w, high, speed, "under");
+        r.closed = false; r.at.assign(r.at.begin() + std::max(0, w.bridge - 120), r.at.begin() + w.bridge + 80);
+        for (size_t i = 0; i < r.at.size(); ++i) { const double* p = o + (std::max(0, w.bridge - 120) + i) * OC_WAY_FIELDS; r.at[i].dir = oc::rangePlace(p[0] + aside * p[OC_WAY_HY], p[1] - aside * p[OC_WAY_HX]); r.at[i].name = nameOf("bridge"); }
+        char name[64]; snprintf(name, sizeof name, "%3.0f m/s %3.0f m over%s", speed, high, aside ? " aside" : ""); r.pilot = name;
+        putOn(r); flown(r, 60);
+    };
+    if (getenv("BRIDGE")) { double v, h, a; sscanf(getenv("BRIDGE"), "%lf %lf %lf", &v, &h, &a); under(v, h, a); return; }
+    for (double speed : {150.0, 191.0, 240.0}) {
+        for (double high = 40; high <= 190; high += 15) under(speed, high, 0);
+        for (double high = 40; high <= 160; high += 30) under(speed, high, 60);
+    }
 }
 
 // The Gulf: by the platform, over its landing deck, by the ship and over it, and low over the sea; and the same with the great wave coming.
@@ -351,26 +357,35 @@ void runway() {
 }
 
 // ---- the stranger: saved once, and then nobody touches it ---------------------------------------------------------------------------------------
-// From level flight low down the nose is pushed over until the guard takes the craft; from then on the stick is let go and the lever stays where
-// it is. Counted for a minute: how often it is taken again, how long it is held, and how the craft goes meanwhile.
+// The craft is brought to its first save in one of three ways (the nose pushed over from level flight low down; the stick held back until it has stalled and
+// fallen; or flown on as it is until something stands in its way), and from then on the stick is let go and the lever stays where it is. Counted for three
+// minutes: how often it is taken again in each, how long it is held, and how the craft goes meanwhile. A save that leads to the next is not a save.
 void stranger() {
-    printf("%-10s %6s %6s %8s %8s %9s %9s %9s %9s %7s\n", "over", "power", "hands", "saves", "held s", "lowest m", "highest", "slowest", "at 60 s", "wreck");
+    printf("%-10s %-12s %5s %5s | %5s %5s %5s | %7s %8s %8s %8s | %s\n", "over", "first saved", "power", "hands", "min 1", "min 2", "min 3", "held s", "lowest m", "highest", "slowest", "after three minutes");
     for (int place = 0; place < 2; ++place)
-        for (int law = 0; law < 2; ++law)
-            for (double power : {0.12, 0.25, 0.39, 0.0, 0.6}) {
-                begin(place ? OC_SCENE_RANGE : OC_SCENE_GULF);
-                oc_guard(1); oc_hands(law ? OC_HANDS_CALM : OC_HANDS_FREE);
-                State& s = oc::g;
-                int i = 0;
-                for (; i < 50 * 40 && !s.guard.saves && !s.crashed; ++i) { oc_controls(-0.5, 0, 0, power, 0, 0, 0, 0, 0); oc_step(1); }
-                const int first = s.guard.saves;
-                double held = 0, low = 1e9, high = -1e9, slow = 1e9;
-                for (i = 0; i < 50 * 60 && !s.crashed; ++i) {
-                    oc_controls(0, 0, 0, power, 0, 0, 0, 0, 0); oc_step(1);
-                    held += s.guard.flying ? OC_DT : 0; low = std::fmin(low, overGround(s)); high = std::fmax(high, overGround(s)); slow = std::fmin(slow, oc_out()[OC_TAS]);
+        for (int how = 0; how < 3; ++how)
+            for (int law = 0; law < 2; ++law)
+                for (double power : {0.12, 0.25, 0.39, 0.0, 0.7}) {
+                    if (getenv("ONLY") && atoi(getenv("ONLY")) != place * 100 + how * 10 + law) continue;
+                    begin(place ? OC_SCENE_RANGE : OC_SCENE_GULF);
+                    oc_guard(1); oc_hands(law ? OC_HANDS_CALM : OC_HANDS_FREE);
+                    State& s = oc::g;
+                    if (how == 1) s.r = oc::unit(s.r) * (oc::norm(s.r) + 400);
+                    int i = 0;
+                    for (; i < 50 * 120 && !s.guard.saves && !s.crashed; ++i) { oc_controls(how == 0 ? -0.5 : how == 1 ? 1 : 0, 0, 0, power, 0, 0, 0, 0, 0); oc_step(1); }
+                    if (!s.guard.saves) { printf("%-10s %-12s %4.0f%% %5s | never saved\n", place ? "the Range" : "the sea", how == 0 ? "pushed over" : how == 1 ? "stalled" : "at a wall", 100 * power, law ? "calm" : "free"); continue; }
+                    const int first = s.guard.saves;
+                    int by[3] = {0, 0, 0}, last = first;
+                    double held = 0, low = 1e9, high = -1e9, slow = 1e9;
+                    for (i = 0; i < 50 * 180 && !s.crashed; ++i) {
+                        oc_controls(0, 0, 0, power, 0, 0, 0, 0, 0); oc_step(1);
+                        if (s.guard.saves > last) { by[i / (50 * 60)] += s.guard.saves - last; last = s.guard.saves; }
+                        if (getenv("TRACE") && std::fabs(power - atof(getenv("TRACE"))) < 0.01 && i % 50 == 0 && i < 50 * 60) printf("   t %3d: %s%s tas %5.1f up %6.0f vs %+6.1f pitch %+5.1f attack %+5.1f roll %+4.0f thr %.2f saves %d\n", i / 50, s.guard.flying ? "GUARD" : "     ", s.guard.holds ? " holds" : "      ", oc_out()[OC_TAS], overGround(s), oc_out()[OC_VS], oc_out()[OC_PITCH_DEG], oc_out()[OC_ALPHA_DEG], oc_out()[OC_ROLL_DEG], oc_out()[OC_THROTTLE], s.guard.saves);
+                        held += s.guard.flying ? OC_DT : 0; low = std::fmin(low, overGround(s)); high = std::fmax(high, overGround(s)); slow = std::fmin(slow, oc_out()[OC_TAS]);
+                    }
+                    printf("%-10s %-12s %4.0f%% %5s | %5d %5d %5d | %7.1f %8.0f %8.0f %8.0f | %3.0f m/s, %5.0f m up, pitch %+3.0f, sinking %+4.0f m/s, %s%s\n", place ? "the Range" : "the sea", how == 0 ? "pushed over" : how == 1 ? "stalled" : "at a wall", 100 * power, law ? "calm" : "free",
+                           by[0], by[1], by[2], held, low, high, slow, oc_out()[OC_TAS], overGround(s), oc_out()[OC_PITCH_DEG], -oc_out()[OC_VS], s.guard.flying ? "the guard flying" : "the pilot's", s.crashed ? " WRECK" : "");
                 }
-                printf("%-10s %5.0f%% %6s %8d %8.1f %9.0f %9.0f %9.0f %5.0f m/s %4.0f m %s\n", place ? "the Range" : "the sea", 100 * power, law ? "calm" : "free", s.guard.saves - first + 1, held, low, high, slow, oc_out()[OC_TAS], overGround(s), s.crashed ? "WRECK" : "");
-            }
 }
 
 // A deep stall with the hands off: from level flight at 1,500 m over the sea the stick is held back until the wing lets go and the craft sinks, and then let go.
