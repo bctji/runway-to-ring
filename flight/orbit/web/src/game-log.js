@@ -5,7 +5,7 @@
 
 import { AUTO } from './core.js';
 import { fd } from './fd-view.js';
-import { add, scale, siteAxes } from './frames.js';
+import { RE, add, dot, length, scale, siteAxes, sub } from './frames.js';
 import { game } from './game-view.js';
 import { NerveNews, points } from './game-nerve.js';
 import { JOB, JOBS, JOB_OUT, JOB_ROWS_OUT, MARKS, RADIO, nerveOf, beginJob, clock, gotWords, jobOf, keepDone, lineOf, loadLog, peopleOf, saidOf } from './game-jobs.js';
@@ -14,9 +14,9 @@ import { SkyMark } from './game-mark.js';
 import { capsOf } from './game-log-page.js';
 import { ladderEye } from './game-people.js';
 import { Radio } from './game-radio.js';
-import { aside, joined, ownShots, reelCamera, reelOf, scratchFor, setUp } from './game-reel.js';
+import { WAVE_EYE, aside, joined, ownShots, reelCamera, reelOf, scratchFor, setUp, waveEyeOf } from './game-reel.js';
 import { handsStatus } from './hands-hud.js';
-import { hoverStatus } from './hover-hud.js';
+import { HOVER, hoverStatus } from './hover-hud.js';
 import { coach } from './hud.js';
 import { lastTouch } from './replay.js';
 import { ret } from './return-view.js';
@@ -63,6 +63,7 @@ const CSS = `
   @media (pointer: coarse) { #ending .keys kbd { display: none; } #job { bottom: 34vh; max-width: calc(100vw - 40px); } }
   @media (max-height: 520px) { #job h2 { font-size: 34px; } #ending h2 { font-size: 24px; margin: 2px 0 8px; } #ending .marks, #ending ul, #ending .nerve { margin-bottom: 9px; } #ending ul { font-size: 12.5px; gap: 2px; } #ending .nerve b { font-size: 19px; } }
 `;
+const BEHIND = { far: 60, cos: 0.34 };   // m, and the cosine of 70 degrees from straight behind: farther off than that and more behind than that, the line says to turn round
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
 const eased = (u) => u * u * (3 - 2 * u);
 
@@ -121,7 +122,8 @@ export const log = {
     this.people = peopleOf(job);
     this.boards = Boolean(this.people) || job.asks.some((q) => q.ask === 'aboard');   // somebody comes aboard in it
     this.early = null;
-    this.coming = this.near = 0;
+    this.coming = this.near = this.out = 0;
+    this.low = null;
     this.acts = [];
     this.news = new NerveNews();
     this.news.look(core.nerve, core.nerveCalls);
@@ -177,12 +179,23 @@ export const log = {
 
   line(ctx) {
     if (!this.job || this.result) return null;
-    const line = lineOf(this.job, this.j, this.rows, { people: this.people, coming: this.boards ? this.coming : 0, eta: this.job.wave && ctx.core.sea.wave > 0.5 ? ctx.core.sea.waveEta : 0 }), hands = ctx.input.hands, held = hoverStatus(ctx.core.hover, ctx.s, this.touch), own = held || handsStatus(ctx.core.tv, ctx.s, hands, { touch: this.touch });
+    const line = lineOf(this.job, this.j, this.rows, { people: this.people, coming: this.boards ? this.coming : 0, eta: this.job.wave && ctx.core.sea.wave > 0.5 ? ctx.core.sea.waveEta : 0, hover: this.standing(ctx), behind: this.behind(ctx) }), hands = ctx.input.hands, held = hoverStatus(ctx.core.hover, ctx.s, this.touch), own = held || handsStatus(ctx.core.tv, ctx.s, hands, { touch: this.touch });
     if (!line) return null;
     // under it: the wing letting go before anything; how to fly it, on the wheels; what one may, for a while after the card and once all is done; and then the hands
     const extras = this.job.asks.filter((q, i) => (q.may || q.kept) && !(this.j.settled > 0 && this.rows[`stands${i}`] !== 0)).map((q) => q.words).join(' · ');
     const goes = held || (own && /WING/.test(own.line)) ? own.hint : '', wheels = ctx.s.onGround > 0.5 || ctx.s.gear > 0.5;
     return { line, hint: goes || (wheels && coach(ctx.s, hands, this.touch)) || (this.j.t < EXTRAS_S || this.j.settled > 0 ? extras : '') || (own && own.hint) || extras };
+  },
+
+  // Whether the hover holds the craft over a spot, or has set it down: from then on a thing to do may have another line (jobs.json, hover).
+  standing(ctx) { const h = ctx.core.hover, phase = Math.round(h.phase); return h.on > 0.5 && (phase === HOVER.hold || phase === HOVER.down); },
+
+  // Whether the place to go to next lies behind a craft that the hover holds: the eye is behind its tail, and one would fly there backward and blind.
+  behind(ctx) {
+    const q = this.job.asks[Math.round(this.j.next) - 1];
+    if (!q || !q.at || !ctx.axes || !this.standing(ctx) || Math.round(ctx.core.hover.phase) !== HOVER.hold) return false;
+    const to = sub(q.at, ctx.P), far = length(to);
+    return far > BEHIND.far && dot(to, ctx.axes.fwd) < -BEHIND.cos * far;
   },
 
   update(ctx) {
@@ -229,6 +242,11 @@ export const log = {
   pose(ctx, base, at) {
     const r = this.reel;
     if (!r) {
+      // All aboard, and the great wave on its way: the eye goes round to where one sees it come, shoreward of the craft and a little to a side, and looks out to sea
+      // over it. Only from the chase, only while the hover has the craft (its keys are height then, and the nose's way is nothing to steer by), and never against a hand
+      // that looks about for itself.
+      const sees = this.waveEye(ctx, base, at);
+      if (sees) return sees;
       const there = this.boards && this.coming > 0 && !this.result && ctx.input.hands.throttle < 0.6 && ctx.VIEWS[ctx.state.view] === 'chase';
       this.near = Math.min(1, Math.max(0, (this.near || 0) + (there ? ctx.dt / 2.2 : -ctx.dt / 1.2)));
       if (!this.boards || !(this.near > 0) || !this.job.eye) return null;
@@ -239,6 +257,17 @@ export const log = {
     r.fov = c.fov;
     this.lens(ctx);
     return { eye: c.eye, target: c.target, up: c.up };
+  },
+  waveEye(ctx, base, { P, up }) {
+    const row = this.job && this.job.wave ? this.job.asks.findIndex((q) => q.ask === 'aboard') : -1, sea = ctx.core.sea;
+    const on = row >= 0 && !this.result && this.rows[`stands${row}`] > 0 && sea.wave > 0.5 && sea.waveEta > -4 && this.standing(ctx) && ctx.VIEWS[ctx.state.view] === 'chase' && !ctx.input.look.dragging;
+    this.out = Math.min(1, Math.max(0, (this.out || 0) + (on ? ctx.dt / WAVE_EYE.turns : -ctx.dt / 1.2)));
+    if (!(this.out > 0)) return null;
+    const shore = this.shore ||= toSite(add(scale(LEVEL.east, TO_SHORE[0]), scale(LEVEL.north, TO_SHORE[1])), siteAxes(ctx.START.lat, ctx.START.lon));
+    const high = Math.hypot(P[0], P[1], P[2] + RE) - RE;
+    if (on) this.low = Math.min(this.low ?? high, high);
+    const to = waveEyeOf(P, up, shore, { climbed: high - (this.low ?? high), rise: Math.min(1, Math.max(0, (WAVE_EYE.rises - sea.waveEta) / (WAVE_EYE.rises - WAVE_EYE.risen))) }), u = this.still ? Number(this.out > 0.5) : eased(this.out), mix = (a, b) => a.map((x, i) => x + (b[i] - x) * u);
+    return { ...base, eye: mix(base.eye, to.eye), target: mix(base.target, to.target), up: mix(base.up, to.up) };
   },
   lens(ctx) { if (ctx.camera.fov !== this.reel.fov) { ctx.camera.fov = this.reel.fov; ctx.camera.updateProjectionMatrix(); } },
 

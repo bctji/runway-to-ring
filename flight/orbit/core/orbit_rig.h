@@ -36,7 +36,7 @@ extern "C" {
 #define OC_RIG_RUN_MPS 5.2             /* how fast they run */
 #define OC_RIG_CLIMB_S 1.4             /* s from one of them at the ladder to the next */
 #define OC_RIG_BOAT_S 15.0             /* s before the wave's crest is there: the lifeboat goes, with no craft standing there */
-#define OC_RIG_LAST_S 8.0              /* and with one */
+#define OC_RIG_LAST_S 13.0             /* and with one: a craft that lifts off the deck any later than some ten seconds before the crest does not get over it */
 
 /* what each of the boxes is, for the page to build it by */
 enum { OC_RIG_LEG = 0, OC_RIG_LANDING, OC_RIG_DECKS, OC_RIG_QUARTERS, OC_RIG_DERRICK, OC_RIG_CRANE, OC_RIG_FLARE, OC_RIG_LEFT /* what is left of the decks when the wave has gone over */,

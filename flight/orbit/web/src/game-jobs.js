@@ -39,7 +39,8 @@ export function rowOf(q, where) {
   if (q.at && !(q.at.length === 3 && q.at.every(Number.isFinite))) throw wrong('where its mark stands is three numbers');
   if (q.until !== undefined && !(way[0].startsWith('ke') && Number.isInteger(q.until) && q.until > 0)) throw wrong('until: the stage up to which a rule holds, 1 or later');
   if (q.during && !((q.ask === 'hold' || q.ask === 'aboard') && q.during.every((d) => d.length === 2 && d[0] > 0 && d[0] < (q.secs ?? q.many) && d[1]))) throw wrong('during: words for so many seconds of holding, or so many aboard');
-  const known = new Set(['ask', 'line', 'words', 'mark', 'at', 'lost', 'tell', 'said', 'until', 'during', 'doing', ...WAYS, ...ASKS[q.ask]]);
+  if (q.hover !== undefined && !(way[0] === 'must' && typeof q.hover === 'string' && q.hover)) throw wrong('hover: the line to fly it by once the hover holds the craft');
+  const known = new Set(['ask', 'line', 'words', 'mark', 'at', 'lost', 'tell', 'said', 'until', 'during', 'doing', 'hover', ...WAYS, ...ASKS[q.ask]]);
   for (const k of Object.keys(q)) if (!known.has(k)) throw wrong(`"${q.ask}" has no "${k}"`);
   if (!q.words) throw wrong('no words for it');
   if (way[0] === 'must' && !q.line) throw wrong('no line to fly it by');
@@ -116,14 +117,15 @@ export function gotWords(q, got, ret = null) {
 }
 
 // The line to fly by now: what comes next, how many of its kind are left, and the time where it runs out; and with all of it done, that it is. people: the job's, as they run; coming: the platform's
-// are, so long; eta: s until the great wave is there.
-export function lineOf(job, j, rows, { people = peopleOf(job), coming = 0, eta = 0 } = {}) {
+// are, so long; eta: s until the great wave is there; hover: the hover holds the craft, or has set it down, and a thing to do that has a line for that has that one;
+// behind: and the place to go to is behind it.
+export function lineOf(job, j, rows, { people = peopleOf(job), coming = 0, eta = 0, hover = false, behind = false } = {}) {
   const next = Math.round(j.next);
   if (j.settled > 0) return `That is the job, in ${clock(j.t)}. Finish what you are at`;
   if (!(next > 0)) return '';
   const q = job.asks[next - 1], stage = job.asks.map((x, i) => [x, i]).filter(([x]) => x.must === q.must);
   const left = stage.filter(([, i]) => Math.round(rows[`stands${i}`]) === 0).length, limit = job.asks.find((x) => x.keep && x.ask === 'time' && !(x.until <= j.stage));
-  const held = q.ask === 'hold' ? rows[`got${next - 1}`] : 0, words = [(held > 0 || coming > 0) && q.doing ? q.doing : q.line];
+  const held = q.ask === 'hold' ? rows[`got${next - 1}`] : 0, words = [(held > 0 || coming > 0) && q.doing ? q.doing : behind && q.mark ? `${q.mark[0].toUpperCase()}${q.mark.slice(1)} is behind you: Q or E turns the nose` : hover && q.hover ? q.hover : q.line];
   if (stage.length > 1) words.push(`${stage.length - left} of ${stage.length}`);
   if (held > 0) words.push(people ? `${people.aboard(held)} of ${job.people.many} aboard` : `${Math.ceil(q.secs - held)} s more`);
   if (q.ask === 'aboard' && (coming > 0 || rows[`got${next - 1}`] > 0)) words.push(`${Math.round(rows[`got${next - 1}`])} of ${q.many} aboard`);

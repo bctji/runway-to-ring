@@ -12,7 +12,7 @@ export const HELP_PAGES = [
   { name: 'To begin with', rows: [
     ['0', 'the tour: the whole loop flown by the crew, with words; any key takes over'],
     ['Shift-0', 'the landing: the hub, the glide path and the pad, flown and told in two and a half minutes'],
-    ['\\', 'the log of jobs; C there turns the page: free flight, twelve places; challenges'],
+    ['\\', 'the log of jobs; C turns its pages: free flight, challenges'],
     ['F4', 'the display: thrust vectoring\'s figures, and a landing'],
     ['Space', 'take the controls; give them back to the crew'],
     ['O', 'skip ahead to orbit, the crew flying'],
@@ -27,8 +27,8 @@ export const HELP_PAGES = [
     ['Shift-F', 'free hands, or calm: calm holds a pitch and a bank, and will not loop, roll over or stall'],
     ['= −, Z X', 'throttle up / down, held (+ too); full, shut'],
     ['G B', 'gear up / down; brakes on / off'],
-    ['6', 'hover: it comes to a stand by itself; then W S A D move it slowly, = − are height; again: away'],
-    ['Shift-G', 'the guard, on / off: it does not let you fly into the ground'],
+    ['6', 'hover: it stands by itself; W S A D move it, = − are its height; again: away'],
+    ['Shift-G', 'the guard, on / off: it keeps you alive'],
     ['` ~', 'thrust vectoring, on / off: the stick turns the craft on its own thrust'],
   ] },
   { name: 'The crew does it for you', rows: [
@@ -58,7 +58,6 @@ export const HELP_PAGES = [
     ['F', 'the Moon through a telescope, and back'],
     ['[', 'the last landing again, from outside'],
     ['8', 'the flight director: when it shows'],
-    ['Shift-T', 'over the Gulf: the great wave, two minutes from the platform; again: gone'],
   ] },
   { name: 'A game pad, unless you change it', rows: [
     ['left stick', 'fly; the right one yaws'],

@@ -2,7 +2,7 @@
 // are seen by. Each stands where the craft itself has been or is about to be, so that no wall is between it and the craft: over the way as it comes by,
 // ahead of its nose looking back at it, off a wing. A landing or a docking has the shots it always has (replay.js). MIT.
 
-import { RE, add, bodyAxes, cross, length, scale, sub, unit } from './frames.js';
+import { RE, add, bodyAxes, cross, dot, length, scale, sub, unit } from './frames.js';
 import { Clip, camera as touchCamera, markOf, placeOf, shotsOf } from './replay.js';
 
 const upAt = (p) => unit(add(p, [0, 0, RE]));
@@ -73,4 +73,15 @@ export function reelCamera(shot, set, s, t) {
 export function aside({ eye, target, up, fov }, aspect, share = 0.3) {
   const way = sub(target, eye), right = unit(cross(unit(way), up)), k = Math.tan((fov * Math.PI) / 360) * aspect;
   return { eye, target: add(target, scale(right, -length(way) * k * share)), up, fov };
+}
+
+// The eye that sees the great wave come, while the flight still goes on (game-log.js, with all aboard): so far shoreward of the craft, aside and above it, m; what it
+// looks at, so far out to sea, across the craft's line from the eye, and so much higher than the eye; of what the craft has climbed since, the share the eye stays under it, so that the water stands over the
+// eye while the craft goes up before it; and s to go round to it. Chosen, by looking: straight behind the craft the platform's quarters stood in the way.
+export const WAVE_EYE = { back: 44, aside: 44, over: 10, ahead: 150, across: 20, lift: 14, under: 0.3, turns: 2.4, rises: 3, risen: 0.5 };   // and from 3 s to half a second before the crest it comes up
+/** That eye: P the craft, up there, shore the level way to the shore, all in the site's axes; climbed: m the craft has risen since the eye went there; rise: 0 to 1, how
+    far the eye has come up to the craft again, which it does as the crest arrives, for else that would have it. */
+export function waveEyeOf(P, up, shore, { climbed = 0, rise = 0 } = {}) {
+  const level = unit(sub(shore, scale(up, dot(shore, up)))), side = cross(level, up), high = WAVE_EYE.over - WAVE_EYE.under * Math.max(0, climbed) * (1 - rise);
+  return { eye: add(P, add(scale(level, WAVE_EYE.back), add(scale(side, WAVE_EYE.aside), scale(up, high)))), target: add(P, add(scale(level, -WAVE_EYE.ahead), add(scale(side, -WAVE_EYE.across), scale(up, high + WAVE_EYE.lift)))), up };
 }

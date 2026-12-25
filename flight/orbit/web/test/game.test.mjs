@@ -14,14 +14,15 @@ import { DOCK_OUT } from '../src/dock-hud.js';
 import { ACT, ACTS, CALLS_OUT, DONE_OUT, END, NERVE, NERVE_NO, NERVE_OUT, NerveNews, actWords, keepBest, loadBest, points } from '../src/game-nerve.js';
 import { ASKS, FIELDS, JOB, JOBS, JOB_OUT, JOB_ROWS_OUT, KEPT, MARKS, RADIO, ROWS, WAYS, beginJob, gotWords, jobOf, keepDone, lineOf, loadLog, nerveOf, nextJob, readLog, rowOf, saidOf } from '../src/game-jobs.js';
 import { Radio } from '../src/game-radio.js';
-import { moments, reelOf } from '../src/game-reel.js';
+import { WAVE_EYE, moments, reelOf, waveEyeOf } from '../src/game-reel.js';
 import { HOVER, HOVER_OUT } from '../src/hover-hud.js';
 import { HELP_PAGES } from '../src/input.js';
 import { RangeLand, mapFrom } from '../src/range-land.js';
-import { RIG_OUT } from '../src/rig-shape.js';
+import { RIG, RIG_OUT } from '../src/rig-shape.js';
 import { SCENE, handsFor } from '../src/scenes-cards.js';
 import { SEA_OUT } from '../src/sea-level.js';
-import { alongLine, ontoLine, player, racer } from './player.mjs';
+import { SHIP_OUT } from '../src/ship-shape.js';
+import { alongLine, hoverer, ontoLine, player, racer } from './player.mjs';
 
 const HELP = JSON.stringify(HELP_PAGES).match(/"[^"]*"/g).map((w) => w.slice(1, -1));
 const here = dirname(fileURLToPath(import.meta.url)), require = createRequire(import.meta.url);
@@ -88,7 +89,7 @@ test('jobs.json is whole, its words are few, and a job that asks for what there 
     assert.ok(said.length <= 230, `${j.name}: ${said.length} characters, more than three seconds and a glance`);
     for (const t of j.text) assert.match(t, /^[A-Z].*[.!?]$/, t);
     for (const q of j.asks) {
-      if (q.line) assert.ok(q.line.length <= 64, `${j.name}: "${q.line}"`);
+      for (const l of [q.line, q.hover, q.doing]) if (l) assert.ok(l.length <= 64, `${j.name}: "${l}"`);
       assert.ok(q.words.length <= 62 && !/[.]$/.test(q.words), `${j.name}: "${q.words}"`);
     }
     assert.equal(j.rows.every((r) => r.length === FIELDS && r.every(Number.isFinite)), true, j.name);
@@ -121,6 +122,8 @@ test('jobs.json is whole, its words are few, and a job that asks for what there 
   assert.throws(but((j) => { j.count = ['A.', 'B.']; }), /not one for each/);
   assert.throws(but((j) => { j.left = [[5, 'Soon.']]; }), /no time to be left/);
   assert.throws(but((j) => { j.musik = 1; }), /has no "musik"/);
+  assert.throws(but((j) => { j.asks[1].hover = 'Down'; }), /hover: the line/);
+  assert.equal(readLog({ jobs: [(() => { const j = structuredClone(good); j.asks[0].hover = 'Down'; return j; })()] })[0].asks[0].hover, 'Down');
   assert.throws(but((j) => { j.asks.push({ keep: true, ask: 'time', within: 5, words: 'soon' }); }), /nothing to say when it is broken/);
   assert.throws(() => readLog({ jobs: [good, good] }), /twice/);
   assert.throws(() => rowOf({ ask: 'up', over: 1, words: 'w', must: 0, may: true, line: 'l' }, 'there'), /there: one of/);
@@ -175,6 +178,32 @@ test('what is seen again: the acts that were worth most, apart from each other, 
   assert.deepEqual(reelOf(clip, acts, 50, { kind: 'runway', t: 40 }).map((s) => s.cam), ['verge', 'wheels', 'behind']);
 });
 
+test('with all aboard the eye goes round to the wave: shoreward of the craft and aside, looking out to sea, the craft in the picture; and under the craft as that climbs, until the crest is there', () => {
+  const P = [243190, -455519, -20874], up = [0.0381, -0.0714, 0.9967], shore = [-0.62, 0.78, 0.08], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], sub = (a, b) => a.map((x, i) => x - b[i]), len = (a) => Math.hypot(...a);
+  const level = sub(shore, up.map((x) => x * dot(shore, up))), deg = 180 / Math.PI;
+  const seen = (e, at) => { const to = sub(at, e.eye), looks = sub(e.target, e.eye); return { off: Math.acos(dot(to, looks) / (len(to) * len(looks))) * deg, over: (Math.asin(dot(to, up) / len(to)) - Math.asin(dot(looks, up) / len(looks))) * deg }; };
+  const e = waveEyeOf(P, up, shore);
+  assert.ok(dot(sub(e.eye, P), level) > 30 * len(level) && dot(sub(e.target, P), level) < -100 * len(level), 'the eye toward the shore, and what it looks at out to sea');
+  assert.ok(Math.abs(dot(sub(e.eye, P), up) - WAVE_EYE.over) < 0.05 && len(sub(e.eye, P)) > 45, 'a little over the craft, and outside the deck\'s quarters, which are 26 m to a side');
+  assert.ok(seen(e, P).off < 30, `the craft ${seen(e, P).off.toFixed(0)} degrees from the middle of a picture that is 80 wide`);
+  // the craft 70 m up since, a late lift-off: the eye has stayed 11 m under it, the crest (110 m, 250 m out) stands over the eye, and both are in a picture 50 degrees high
+  const high = P.map((x, i) => x + up[i] * 70), under = waveEyeOf(high, up, shore, { climbed: 70 });
+  assert.ok(Math.abs(dot(sub(high, under.eye), up) - (WAVE_EYE.under * 70 - WAVE_EYE.over)) < 0.05);
+  const crest = sub(P, level.map((x) => x * 250 / len(level))).map((x, i) => x + up[i] * 72);   // the deck stands 40 m up
+  assert.ok(seen(under, high).over < 22 && seen(under, crest).over > -3 && seen(under, crest).over < 22, `the craft ${seen(under, high).over.toFixed(0)} degrees over the middle, the crest ${seen(under, crest).over.toFixed(0)}`);
+  // and as the crest arrives the eye is up by the craft again
+  assert.ok(Math.abs(dot(sub(waveEyeOf(high, up, shore, { climbed: 70, rise: 1 }).eye, high), up) - WAVE_EYE.over) < 0.05 && WAVE_EYE.risen > 0 && WAVE_EYE.rises < 5);
+});
+
+test('the line of a thing to do: its own, another once the hover holds, and that its place is behind a craft that would fly there backward', () => {
+  const job = jobOf('twenty-seconds'), j = { next: 1, settled: 0, stage: 0, t: 30 }, rows = { stands0: 0, got0: 0 };
+  assert.match(lineOf(job, j, rows, { eta: 170 }), /^6 to hover, a kilometre before the platform · the wave in 2:50$/);
+  assert.match(lineOf(job, j, rows, { hover: true }), /^Over its deck by W A S D/);
+  assert.match(lineOf(job, j, rows, { hover: true, behind: true }), /^The deck is behind you: Q or E turns the nose$/);
+  assert.match(lineOf(job, j, rows, { hover: true, behind: true, coming: 2 }), /^Stand still · 0 of 9 aboard$/);
+  assert.ok(lineOf(job, j, rows, { hover: true, behind: true, eta: 100 }).length <= 70);
+});
+
 // ---- flown ---------------------------------------------------------------------------------------------------------------
 
 const RET_OUT = readFileSync(join(here, '..', 'src', 'return-view.js'), 'utf8').match(/export const RET_OUT = \[([^\]]+)\]/)[1].match(/\w+/g);
@@ -191,6 +220,7 @@ async function core() {
   c.addBlock('sea', '_oc_sea_out', '_oc_sea_out_len', SEA_OUT);
   c.addBlock('rig', '_oc_rig_out', '_oc_rig_out_len', RIG_OUT);
   c.addBlock('hover', '_oc_hover_out', '_oc_hover_out_len', HOVER_OUT);
+  c.addBlock('ship', '_oc_ship_out', '_oc_ship_out_len', SHIP_OUT);
   return c;
 }
 const D = Math.PI / 180, clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
@@ -336,7 +366,7 @@ export async function flyJob(c, job, hand, most = job.minutes > 6 ? 2400 : 600) 
     c.controls(h);
     c.step(5);
     acts.push(...news.look(c.nerve, c.calls).filter((e) => e.act));
-    const line = lineOf(job, c.job, c.rows);
+    const line = lineOf(job, c.job, c.rows, { coming: c.rig.coming, hover: c.hover.on > 0.5 && (Math.round(c.hover.phase) === HOVER.hold || Math.round(c.hover.phase) === HOVER.down) });
     assert.doesNotMatch(line, /NaN|undefined|Infinity/);
     if (line) lines.add(line.replace(/\d+:\d\d( left)?/, '…').replace(/\d of 9/, 'some of 9'));
   }
@@ -374,6 +404,59 @@ test('Twenty Seconds beautifully: down soon, and up only as the wave is there', 
   t.diagnostic(`${saidOf(job, r.j)}: ${job.asks.map((q, i) => `${r.stands[i] > 0 ? '+' : '-'} ${q.words} ${gotWords(q, r.got[i], c.ret)}`).join(' | ')}; saved ${r.saved}`);
   assert.equal(r.now, JOB.done, saidOf(job, r.j));
   assert.equal(r.mark, 3);
+});
+
+// Somebody who has not flown it: the hover asked for where the line says, or sooner or later than that; then the keys held by the ring on the deck, coarse and late; − down;
+// and = when all are in, a second and a half after the dispatcher has said so. up: s before the crest at which the lever goes up, if that is later.
+const stranger = ({ at = 1000, lag = 0.4, looks = 0.5, up = 1e9 } = {}) => ({ c, s, h, m }) => {
+  const H = c.hover, r = c.rig, toShore = 320 * D, e = -(r.along * Math.sin(toShore) + r.aside * Math.cos(toShore)), n = -(r.along * Math.cos(toShore) - r.aside * Math.sin(toShore)), far = Math.hypot(e, n);
+  m.ship = Math.min(m.ship ?? 1e9, Math.hypot(r.along + RIG.along - c.ship.along, r.aside - c.ship.aside));   // level, m, to the ship's middle
+  if (!m.hover) {
+    player(s, h, m, { at: [s.siteE + e, s.siteN + n, 50], speed: 200 });
+    if (far < at) { m.hover = 1; Object.assign(h, { pitch: 0, roll: 0, yaw: 0, throttle: 0.5 }); c.controls(h); assert.equal(c.m._oc_hover(1), 1, 'the hover'); }
+    return;
+  }
+  if (m.hover === 1 && Math.round(H.phase) === HOVER.hold && far < 16 && Math.hypot(H.forward, H.right) < 2.5) m.hover = 2;
+  if (m.hover === 2 && far > 24 && !(r.onDeck > 0.5)) m.hover = 1;   // drifted off it on the way down: over it again first
+  if (m.hover === 2 && c.rows.stands0 > 0) { m.hover = 3; m.in = s.t; m.inEta = c.sea.waveEta; }
+  const lever = m.hover === 3 ? (s.t > m.in + 1.1 && c.sea.waveEta < up ? 1 : 0.5) : m.hover === 2 && !(r.onDeck > 0.5) ? 0 : 0.5;
+  hoverer(s, H, h, m, { e, n, lever, lag, looks });
+};
+
+test('Twenty Seconds by somebody who has not flown it: a coarse hand, late, the guard on and the ship there; asked for where the line says, and sooner, and later', { skip: noCore }, async (t) => {
+  const job = jobOf('twenty-seconds');
+  assert.match(job.asks[0].line, /a kilometre before/);
+  for (const [at, lag, looks] of [[1000, 0.4, 0.5], [2000, 0.4, 0.5], [500, 0.4, 0.5], [1000, 0.8, 1]]) {
+    const c = await core(), notes = {}, r = await flyJob(c, job, (x) => { stranger({ at, lag, looks })(x); Object.assign(notes, x.m); });
+    assert.equal(r.now, JOB.done, `6 at ${at} m: ${saidOf(job, r.j)}`);
+    t.diagnostic(`6 at ${at} m, ${lag} s late: ${saidOf(job, r.j)}; all in ${(job.wave - notes.inEta).toFixed(0)} s after the start, ${notes.inEta.toFixed(0)} s before the crest, which went ${r.got[1].toFixed(0)} m under; the ship cast off and ${c.ship.speed.toFixed(1)} m/s, never nearer than ${notes.ship.toFixed(0)} m; saved ${r.saved}`);
+    assert.equal(r.now, JOB.done, `6 at ${at} m: ${saidOf(job, r.j)}`);
+    assert.ok(notes.inEta > number(header('orbit_rig.h'), 'OC_RIG_LAST_S') + 8, `6 at ${at} m: the last was in ${notes.inEta.toFixed(1)} s before the crest, and that is no margin for a first evening`);
+    assert.ok(r.lines.some((l) => /^Over its deck by W A S D/.test(l)) && r.lines.some((l) => /^Stand still/.test(l)), `${r.lines}`);
+    assert.ok(c.ship.along < -300, 'the ship has not gone out to meet it');
+  }
+});
+
+test('Twenty Seconds is lost fairly: who hovers from the start is too late, and loses nobody; and whoever has the ninth in at the last moment still gets over the crest', { skip: noCore }, async (t) => {
+  const job = jobOf('twenty-seconds'), last = number(header('orbit_rig.h'), 'OC_RIG_LAST_S'), boat = number(header('orbit_rig.h'), 'OC_RIG_BOAT_S');
+  // the hover at once, eight kilometres out: it never gets there
+  const c = await core(), far = await flyJob(c, job, stranger({ at: 9000 }));
+  assert.equal(far.now, JOB.lost);
+  assert.match(saidOf(job, far.j), /^Too late: they are in the lifeboat/);
+  assert.ok(Math.abs(far.j.t - (job.wave - boat)) < 0.2 && c.s.crashed === 0 && Math.round(c.rig.boat) === 9, `lost after ${far.j.t} s, ${c.rig.boat} in the boat`);
+  // the wave let go so that the ninth is in as late as the nine wait for anybody: up a second and a half after that, and over it
+  const notes = {}, early = await flyJob(c, job, (x) => { stranger()(x); Object.assign(notes, x.m); });
+  assert.equal(early.now, JOB.done);
+  const wave = Math.ceil((job.wave - notes.inEta + last + 0.3) * 50) / 50, late = await flyJob(c, { ...job, wave }, (x) => { stranger()(x); Object.assign(notes, x.m); });
+  t.diagnostic(`the wave ${wave} s after the start: the ninth in ${notes.inEta.toFixed(1)} s before the crest; ${saidOf(job, late.j)}, ${late.got[1].toFixed(0)} m over it`);
+  assert.ok(notes.inEta > last && notes.inEta < last + 1.5, `${notes.inEta}`);
+  assert.equal(late.now, JOB.done, saidOf(job, late.j));
+  assert.equal(c.s.crashed, 0);
+  // and a little later than that the last three are in the boat, and not in a craft that cannot get away any more
+  const gone = await flyJob(c, { ...job, wave: wave - 4 }, stranger());
+  assert.equal(gone.now, JOB.lost);
+  assert.match(saidOf(job, gone.j), /^Too late/);
+  assert.ok(c.rig.aboard >= 5 && c.rig.aboard < 9 && c.rig.aboard + c.rig.boat === 9 && c.s.crashed === 0, `${c.rig.aboard} aboard, ${c.rig.boat} in the boat`);
 });
 
 // Ninety seconds from the street's start, by four who fly it: what each has banked, the most that ever stood beside the craft, and what the guard took.
