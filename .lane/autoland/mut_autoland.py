@@ -44,7 +44,7 @@ MUTATIONS = [
  ('yawed at speed, and the nose left where it is', A, 'const bool onWings = -o.sd > 25;', 'const bool onWings = false;', T + 'called_in_the_middle_of_something'),
  ('falling, and stopped no harder than on any day', A, 'const double most = down ? EASE_PULL[0] : STOP[i], stop = i == 1 && o.hd < 0 ?', 'const double most = down ? EASE_PULL[0] : STOP[i], stop = false && i == 1 && o.hd < 0 ?', T + 'thrown_about_it_is_steadied'),
  ('sliding, and set down all the same', A, 'if (std::hypot(o.sd, o.cd) > BALK || off > 3) {', 'if (false) {', T + 'sliding_it_does_not_sit_down'),
- ('its way run out above the deck, and no other looked for', A, 'if (o.h >= H_CONTACT + LAST && t >= k.way.end) {', 'if (false && o.h >= H_CONTACT + LAST && t >= k.way.end) {', T + 'sliding_it_does_not_sit_down'),
+ ('its way run out above the deck, and no other looked for', A, 'if (o.h >= last && t >= k.way.end) {', 'if (false && o.h >= last && t >= k.way.end) {', T + 'sliding_it_does_not_sit_down'),
  # the touch, the pad
  ('the legs met at half a metre a second', A, '50, 2.0, A_DESCENT, 0.25, 1}', '50, 2.0, A_DESCENT, 0.5, 1}', T + 'lands_on_each_pad'),
  ('the nearest pad, whatever was asked for', A, 'n.pad = k.chosen ? k.chosen - 1 : nearestPad(o);', 'n.pad = nearestPad(o);', T + 'lands_on_each_pad'),
@@ -83,6 +83,10 @@ MUTATIONS = [
  ('a landing joined without a look ahead', A, '(int)OC_AL_NO_RESERVE : 0) : landsFrom(s, n);', '(int)OC_AL_NO_RESERVE : 0) : 0;', T + 'called_in_the_middle_of_something'),
  ('refused before the guard has brought the craft to order', A, 'const bool later = ringGuardHolds(s);', 'const bool later = false;', T + 'called_in_the_middle_of_something'),
  # what it says, and a person flying by it
+ # the three promises mended on 25 December
+ ('the last metre handed back whenever its navigation has the craft higher', A, 'const double last = H_CONTACT + LAST + (k.calm ? KEPT : 0);', 'const double last = H_CONTACT + LAST;', T + 'the_last_metre_is_handed_over_once'),
+ ('a joined way reckoned at the first go that betters it by little', A, 'const int LULL = 5;', 'const int LULL = 1;', T + 'keeps_the_reserve'),
+ ('on the way to the fix, the first way found reckoned with', A, 'const bool ahead = solved && k.solves > SETTLED;', 'const bool ahead = solved;', T + 'what_it_says_comes_true'),
  ('five seconds more than it takes', A, 'Left L{go, k.wayDv * go /', 'Left L{go + 5, k.wayDv * go /', T + 'what_it_says_comes_true'),
  ('the propellant of the way down left out', A, 'Left L{go, k.wayDv * go /', 'Left L{go, 0.8 * k.wayDv * go /', T + 'what_it_says_comes_true'),
  ('the way drawn from where it was solved, not from where the craft is', A, ') at[i] = from + (k.way.end - from) * (i - first)', ') at[i] = k.solvedAt + (k.way.end - from) * (i - first)', T + 'flies_the_way_it_solved'),

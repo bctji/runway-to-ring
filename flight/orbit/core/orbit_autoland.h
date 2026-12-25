@@ -1,11 +1,12 @@
 // orbit_autoland.h — the autoland (OC_AUTO_AUTOLAND): into the open Ring as an airliner flies an approach.
 //
 // handoff/RING_AIR_SPEC.md, section 4, is the design. The craft comes in along the band against the spin, nose
-// first, down a glide path fixed in the Ring's turning frame: a straight line in the floor's own coordinates, so
-// that seen from the stars the craft is in one long turn about the Ring's axis, and the pull it feels grows from
-// about 0.4 g to 1 g as it slows. At the decision point, just over the air, it converts: the swivel goes down as
-// the speed goes, through the skin into the air, to a hover over the pad; then the deck's own descent and touchdown
-// (orbit_deck.h). It needs the open Ring (orbit_ring_air.h). MIT.
+// first, to a fix 200 m over the floor, where the air is a twentieth of the floor's; seen from the stars it is in one
+// long turn about the Ring's axis, and the pull it feels grows from 0.30 g to 1 g as it slows. From the fix it flies a
+// way down that it solves as it goes, five times a second, from where it is and in the air and the wind it has
+// (autoland_way.h): the wings take its weight as the air thickens and their drag brakes it, the nose comes up as the
+// speed goes, and over the pad it stands on its jets and sits down. A person is given a glide path that stands still
+// in the Ring's turning frame instead (OC_AL_FD_*). It needs the open Ring (orbit_ring_air.h). MIT.
 #pragma once
 
 #ifdef __cplusplus
@@ -47,13 +48,13 @@ enum {
     OC_AL_PH_NONE = 0,      /* not flying it */
     OC_AL_PH_TRANSFER = 1,  /* to the approach's hold point, round the Ring if it must */
     OC_AL_PH_DEPART = 2,    /* the burn out into the wheel */
-    OC_AL_PH_CAPTURE = 3,   /* coasting, weightless, then the burn that puts it on the path at the fix */
-    OC_AL_PH_FINAL = 4,     /* down the path, in vacuum */
-    OC_AL_PH_CONVERT = 5,   /* past the decision point: slowing to the hover, the swivel going down, into the air */
-    OC_AL_PH_HOVER = 6,     /* over the pad */
-    OC_AL_PH_DESCEND = 7,   /* down onto it */
+    OC_AL_PH_CAPTURE = 3,   /* coasting, weightless, then the burn that brings it to the fix, as the way down begins */
+    OC_AL_PH_FINAL = 4,     /* from the fix, down the way it has solved: on its wings as the air thickens */
+    OC_AL_PH_CONVERT = 5,   /* the same way, from 763 m out, where a person's path has its decision point: slowing, the nose up, onto the jets */
+    OC_AL_PH_HOVER = 6,     /* over the pad, 60 m up: only after a wave-off */
+    OC_AL_PH_DESCEND = 7,   /* over the pad and under 20 m: down onto it, the last metre on the velocity alone */
     OC_AL_PH_LANDED = 8,    /* on the deck, the drive idle, the brakes on */
-    OC_AL_PH_WAVEOFF = 9,   /* off the path: stopping over the air, then the pad from the hover */
+    OC_AL_PH_WAVEOFF = 9,   /* called off: another way, to a hover 60 m over the pad, then down from the hover */
     /* the way out (oc_autoland_depart) */
     OC_AL_PH_LIFT = 10,     /* straight up off the deck, the nose turned the way it will go */
     OC_AL_PH_CLIMB = 11,    /* up the path and along the curve, the swivel coming aft as the speed comes */
@@ -62,30 +63,32 @@ enum {
 
 /* why oc_auto(OC_AUTO_AUTOLAND) was refused; a refusal leaves whoever was flying in charge. 1 to 11 are the
    deck's (OC_DECK_NO_*, orbit_deck.h), for the same reasons. Asked for over the deck or on the way in, whatever the craft is
-   doing, it flies the landing ahead first, on a copy, to the end, and is refused if that is not a landing: OC_DECK_NO_STOP over
-   the deck (on its side, or going too fast, for the height and the room there is), OC_DECK_NO_PLAN on the way in, and
-   OC_AL_NO_RESERVE for what would be left. The call takes as long as those steps take, a tenth of a second or two. (With the
+   doing, it looks first, on a copy: the craft is brought to hand there by the steps that would fly it, a way down is sought from
+   there and gone over until it gets no better, and that way is looked at whole, for room to every part of the Ring and for what
+   it leaves in the tank. It is refused if any of that fails: OC_DECK_NO_STOP over the deck (on its side, or going too fast, for
+   the height and the room there is), OC_DECK_NO_PLAN on the way in, and OC_AL_NO_RESERVE for what would be left. The call takes as long as those steps take, a tenth of a second or two. (With the
    guard on, a craft out of order is taken, brought to order by the guard, and looked at then: refused, the pilot has it.) And why it
    gave the craft back after it had taken it: its plans are made in the third of a second after it is asked, and if there is none (OC_DECK_NO_PLAN), or none that is clear of
    every part of the Ring, the pilot has the craft again there and then, unmoved, or the approach's crew if it is at the
    hold point; the approach's crew, too, if the Ring is roofed again while the craft is still far off (OC_AL_NO_ROOFED) */
 enum {
     OC_AL_NO_NONE = 0,
-    OC_AL_NO_ROOFED = 12,   /* the Ring is roofed: the path runs along the open band (oc_world) */
+    OC_AL_NO_ROOFED = 12,   /* the Ring is roofed: the way in runs along the open band (oc_world) */
     OC_AL_NO_RESERVE = 13,  /* it would land with less than OC_AL_RESERVE_KG */
     OC_AL_NO_BUILT = 14     /* not built yet */
 };
 
-/* why it last waved off */
+/* why it last waved off. Only OC_AL_WO_PAD is given now: off its way, the autoland has another from where it is, and does not wave
+   itself off. 1 to 3 were the reasons of the path flown by a schedule, and keep their numbers */
 enum {
     OC_AL_WO_NONE = 0,
-    OC_AL_WO_PATH = 1,      /* too far above or below the glide path */
-    OC_AL_WO_LINE = 2,      /* too far to a side of the pad's line */
-    OC_AL_WO_SPEED = 3,     /* too fast or too slow for the place */
+    OC_AL_WO_PATH = 1,      /* (never given) too far above or below the glide path */
+    OC_AL_WO_LINE = 2,      /* (never given) too far to a side of the pad's line */
+    OC_AL_WO_SPEED = 3,     /* (never given) too fast or too slow for the place */
     OC_AL_WO_PAD = 4        /* the pad is not clear: oc_autoland_waveoff, there being no other craft here to see */
 };
-/* Call the wave-off: on the final or in the conversion it breaks off there and then, and comes to a hover over the pad
-   above the air, from which it goes down. 1 if it has; 0, and nothing changed, at any other time. */
+/* Call the wave-off: from the fix until it is over the pad (OC_AL_PH_FINAL, CONVERT) it is given another way there and then, to a
+   hover 60 m over the pad, from which it goes down. 1 if it has; 0, and nothing changed, at any other time. */
 int oc_autoland_waveoff(void);
 
 /* The way out that matches the way in: from the deck, standing on it or hovering low over it, straight up, and out along the
@@ -106,7 +109,7 @@ enum {
     OC_AL_PHASE = 0,     /* OC_AL_PH_* */
     OC_AL_PAD,           /* the pad it is for, as OC_DECK_PAD; -1 none */
     OC_AL_TO_GO,         /* m of the floor's arc to the pad's centre, the way the craft is going: + short of it */
-    OC_AL_TIME,          /* s to the touchdown, as the schedule has it; 0 when not known */
+    OC_AL_TIME,          /* s to the touchdown: the plan's and the way down's own, once that is settled; 0 when not known */
     OC_AL_GS_M,          /* m above the glide path */
     OC_AL_LOC_M,         /* m off the pad's line, + toward +axis */
     OC_AL_SPEED,         /* m/s against the floor, along the path */
