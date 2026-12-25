@@ -18,6 +18,18 @@ Branch `lane/game`, begun from `integration/wip` on 2026-12-24. The brief is `TH
   made-up pilot in `game.test.mjs`. Asked for by 4 (the nose at the next stone), = and 3 (the bells to it), which `stonesAim` gives these holds while there are stones.
 - **Job 6, Twenty Seconds, flies** on the hover (thrust-vectoring's d30c143f) and the ocean's nine (60e17baf): merged below as wip, for the hover is not handed over yet.
 
+## In hand (2026-12-25, later: lane/twenty-seconds, another session's)
+
+- **Twenty Seconds made whole**: flown by a stranger's hand in its tests (`player.mjs`, `hoverer`), 200 s to the wave, a line for when to ask for the hover, for the hover holding, and for a deck that
+  lies behind; the nine wait until 13 s before the crest (`OC_RIG_LAST_S`); the eye turns to the wave when all are in.
+- **Stones flies** (`?job=stones`): the asking, `oc_stones` as the job begins (`beginJob`), the stones drawn, the mark on the next, `stoneHint` under the line, two pilots in `game.test.mjs`. Seed 4, because
+  both pilots do it; of twelve seeds the core's way does four from where the port's start point puts the craft (4, 7, 8, 9).
+- **Stones is not fair to a slow hand yet.** By the line alone, on its own seed: done with the keys up to 0.2 s late (3:05, 4:39, 2:54), lost at 0.3, a wreck on the first stone at 0.4 (24 s): the speed the line
+  asks for (`comeAt`, the test's) leaves the thirteen seconds of turning about no slack, and a slower pass blows the stone too little (tried: 0.75 and 0.8 of it, and the stop called 0.3 and 0.7 s sooner: none done). It
+  wants the core's own numbers looked at together (how fast the craft turns about, DRIFT, CONE), which is more than a hint can mend.
+- **Next for Stones**: a hint that knows how far the craft slides past a stone and says so (it comes in again, and a pass that misses costs twenty seconds); the guard, which knows nothing of stones and
+  stops the craft short of the hub in the middle of a pass at the third; a stone seen from further off than a speck (a glint, or the mark's ring growing).
+
 ## What was decided, and why
 
 - **What a chain is worth is points times the number of different acts**, and not times the acts: so the way to more is to do something else next, and not the same again. Another wall is as good as new, for a street is a run of walls; the same one again is worth half, for else one flies round one tower.
@@ -34,6 +46,10 @@ Branch `lane/game`, begun from `integration/wip` on 2026-12-24. The brief is `TH
 - **The buttons go while keys fly** and the mouse rests (3.5 s); the numbers stay.
 
 ## Traps paid for
+
+- The throttle's lever stays where a key has put it: a hint that says = for "go" has the drive burn until somebody says X. So the stones' hint begins with every key to press, X among them.
+- The port's start point is in the cockpit, to dock by. From there a stone the bells are turned to is behind the pilot. A job may name its view (`view` in `jobs.json`).
+- A feature's `pose` is called whether a job is on or not: `this.job` is null there.
 
 - A feature's own property must not be named like a hook (`over`, `under`, `status`...): the page calls it.
 - `game` stands before `log`, and both before `scenes`, in `features.js`: the log begins jobs with nerve on, and has Backspace before the start points do.

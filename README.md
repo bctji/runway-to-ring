@@ -219,6 +219,8 @@ over, how well, and what lost it. Row and words are checked as the page starts, 
 | `the-milk-run` | a crate for a hut under the glacier: up the Range's valley, through its gorge, over the lake, past the door at 165 m/s or less, and never far over the ground | 6,000 of nerve on the way; within three minutes | done beautifully, 2:57, low along the river at 235 m/s, 6,600 |
 | `house-call` | a doctor from 17C to the hub in one go, never over three g; the crew may fly any of it, and time runs faster at a key | all of it within 25 minutes; all of it by hand | done, 30:06, by the crew alone |
 | `knock-gently` | from 300 m off, dock by hand | at 0.12 m/s or less; within 4½ minutes | done beautifully, 4:05, 0.09 m/s |
+| `twenty-seconds` | the Gulf's platform, nine people on it, and the great wave 200 s off: to a stand by the hover, down on the deck, still while they run aboard, up, and over the crest | the crest forty metres or less under; the ninth in with forty seconds to spare | done well, 3:19, the ninth in after 2:27; another, down on the way and up as the wave is there: done beautifully, the crest 38 m under. One who has not flown it (whole keys every half second, 0.4 s late), the key struck 500 m, 1 km and 2 km out: done, all in 32 to 60 s before the crest |
+| `stones` | 300 m off the hub, three lumps of snow drifting in at its port: fly at each, turn the bells to it, and brake in its face | all three within three minutes; 3.4 t left in the tank | done beautifully, 2:14, 3.5 t left; one who does only what the line under it says: done, 3:05 |
 | `the-quiet-one` | the tank dry 12 km from 17C at 2,700 m: land it, by hand | at 1.5 m/s or less; 300 to 600 m down it and on the line | done well, 2:32: 348 m, 0.4 m/s, 7 m off the line |
 | `night-shift` | the Ring in the Earth's shadow, the pads' floods out: from the autoland's fix, 200 m up and 3.4 km out at 94 m/s, down to a pad in the deck's hold, by hand, with 400 kg left at the least | on pad 2's cross within three metres; down in a minute and a half | done well, 1:32, on the cross at 0.31 m/s, 2,990 kg left; braking later, done beautifully, 1:27 |
 | `once-round` | once round the Ring's floor, 31.4 km, against the spin, from under a yoke and back under it, never counted over 250 m | round in 1:40; all of it under 60 m | done well, 2:31 at 200 m/s; a practised hand at 400 m/s, done beautifully, 1:26, Mach 1.15 at the line |
@@ -227,6 +229,20 @@ A job begins with its name over the place it begins at, and the keys it is flown
 stands in the sky on it. With the last of it done its clock stops, and it is not over in the middle of something: it waits for the chain in the air to end, and in a town for the craft to be out of it, a minute at the most. **Again** is one key at any moment (Backspace), at the start of the job with no words between. At its end the core stands still while one
 reads a sentence, the marks and the measures, and the best three moments are seen again behind them from cameras the flight was not flown by
 (`game-reel.js`, from the same tape as "The last landing again"); Enter is again.
+
+**Twenty Seconds** is flown on the hover ("The hover", below), and its line says when to ask for that: a kilometre before the platform. Nearer, at 200 m/s, the hover's only way to a stand is
+straight up (200 to 300 m out it stands a kilometre over the deck), and from 350 m to 2 km it stands 850 m and more past the platform and is flown back by W A S D, which is what the line then says;
+if the deck lies behind the craft, it says that, and which keys turn the nose. On the deck the nine come as the core counts them (`core/rig.cpp`), and wait for a craft that stands there until
+thirteen seconds before the crest, for one that lifts off later than some ten is not over it. With all aboard the eye goes round to where the wave is seen: shoreward of the craft and aside,
+looking out to sea, and it stays under the craft as that climbs, so that the water stands over it until the crest is there (`waveEyeOf`, `game-reel.js`). The supply ship has cast off by then and
+is seen climbing the wave; it never came nearer to those flights than 95 m.
+
+**Stones** begins in the chase, not in the port's cockpit, and its stones are the core's (`core/stones.cpp`, `orbit_stones.h`; `game-stones.js` draws them, with the snow the plume beats off one). The mark stands on the
+next of them, and under the job's line a second one says what to do about it now, by where the craft is with it (`stoneHint`, `stones-shape.js`): the keys it begins with, Z and X for the drive, whose lever stays where it
+is put, 4 and 3 for the nose and the bells; or no key, and then hands off. It is the way the core's own test flies it: on to a speed the way left allows, about, the drive in its face from where
+that just stops the craft, and kept on past the stop. With the bells at a stone nearer than 500 m the eye goes beyond the craft from it and looks back over the craft, for from behind the
+tail the stone is behind the eye (`stoneEyeOf`). It is not an easy job, and not yet a fair one to a slow hand: the core's test pilot does three stones in six lots of ten, and one who follows the line alone in three of ten; the job's own
+three (seed 4) both do, the second with a hand up to 0.2 s late. At 0.3 s late the third stone gets through; at 0.4 s the craft comes at the first faster than it can turn about for, and strikes it after 24 s.
 
 **Once Round** (`?job=once-round`; the start point `floor`) is a lap against the clock and against oneself. Against the spin, because that way the craft is light: it weighs
 (ωr − u)²/r, a fifth of a g at the 120 m/s it begins with, nothing at all at 221 m/s, and more again past that; and the Ring's air is all on the floor and gone at 300 m, so that a

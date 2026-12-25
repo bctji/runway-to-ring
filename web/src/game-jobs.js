@@ -17,6 +17,7 @@ export const ASKS = {
 export const WAYS = ['must', 'may', 'keep', 'kept'];
 const RULES = new Set(['time', 'load', 'hand', 'unsaved', 'left', 'below']);
 export const ROWS = 12, FIELDS = 9;   // OC_JOB_ROWS, OC_JOB_FIELDS
+export const STONES_MOST = 4;         // OC_STONES
 export const JOB = { none: 0, on: 1, done: 2, lost: 3 };
 export const JOB_OUT = ['now', 't', 'stage', 'mark', 'why', 'next', 'banked', 'saved', 'overT', 'settled'];
 export const JOB_ROWS_OUT = Array.from({ length: ROWS }, (_, i) => [`stands${i}`, `got${i}`, `at${i}`]).flat();
@@ -39,17 +40,17 @@ export function rowOf(q, where) {
   if (q.tell && !['sink', 'off'].includes(q.tell)) throw wrong(`it cannot tell of its ${q.tell}`);
   if (q.at && !(q.at.length === 3 && q.at.every(Number.isFinite))) throw wrong('where its mark stands is three numbers');
   if (q.until !== undefined && !(way[0].startsWith('ke') && Number.isInteger(q.until) && q.until > 0)) throw wrong('until: the stage up to which a rule holds, 1 or later');
-  if (q.during && !((q.ask === 'hold' || q.ask === 'aboard') && q.during.every((d) => d.length === 2 && d[0] > 0 && d[0] < (q.secs ?? q.many) && d[1]))) throw wrong('during: words for so many seconds of holding, or so many aboard');
+  if (q.during && !((q.ask === 'hold' || q.ask === 'aboard' || q.ask === 'stones') && q.during.every((d) => d.length === 2 && d[0] > 0 && d[0] < (q.secs ?? q.many ?? STONES_MOST) && d[1]))) throw wrong('during: words for so many seconds of holding, so many aboard, or so many stones seen to');
   if (q.hover !== undefined && !(way[0] === 'must' && typeof q.hover === 'string' && q.hover)) throw wrong('hover: the line to fly it by once the hover holds the craft');
   const known = new Set(['ask', 'line', 'words', 'mark', 'at', 'lost', 'tell', 'said', 'until', 'during', 'doing', 'hover', ...WAYS, ...ASKS[q.ask]]);
   for (const k of Object.keys(q)) if (!known.has(k)) throw wrong(`"${q.ask}" has no "${k}"`);
   if (!q.words) throw wrong('no words for it');
   if (way[0] === 'must' && !q.line) throw wrong('no line to fly it by');
-  if ((way[0] === 'keep' || (way[0] === 'must' && (q.ask === 'land' || q.ask === 'aboard'))) && !q.lost) throw wrong('nothing to say when it is broken');
+  if ((way[0] === 'keep' || (way[0] === 'must' && (q.ask === 'land' || q.ask === 'aboard' || q.ask === 'stones'))) && !q.lost) throw wrong('nothing to say when it is broken');
   return [Object.keys(ASKS).indexOf(q.ask) + 1, WAYS.indexOf(way[0]), typeof q.must === 'number' ? q.must : q.until ?? 0, ...numbers, ...Array(6 - numbers.length).fill(0)];
 }
 
-const KNOWN = new Set(['id', 'no', 'name', 'where', 'minutes', 'scene', 'ready', 'art', 'text', 'keys', 'touch', 'asks', 'count', 'left', 'after', 'done', 'gone', 'wave', 'people', 'eye', 'ghost', 'dark']);
+const KNOWN = new Set(['id', 'no', 'name', 'where', 'minutes', 'scene', 'ready', 'art', 'text', 'keys', 'touch', 'asks', 'count', 'left', 'after', 'done', 'gone', 'wave', 'people', 'eye', 'ghost', 'dark', 'stones', 'view']);
 export function readLog(log) {
   const seen = new Set();
   return log.jobs.map((job) => {
@@ -69,6 +70,12 @@ export function readLog(log) {
     if (job.count && job.count.length !== rows.filter((r) => r[1] === 0).length) throw new Error(`jobs.json, ${where}: ${job.count.length} words for the things to do, and not one for each`);
     if (job.left && !job.wave && !job.asks.some((q) => q.ask === 'time')) throw new Error(`jobs.json, ${where}: words for the time left, and no time to be left`);
     if (job.wave !== undefined && !(job.scene === 'gulf' && job.wave >= 30 && job.wave <= 3600)) throw new Error(`jobs.json, ${where}: the great wave is the Gulf's, and takes from 30 s to an hour`);
+    if (job.stones !== undefined) {
+      const k = job.stones;
+      if (!(Number.isInteger(k.many) && k.many >= 1 && k.many <= STONES_MOST && k.soon >= 60 && k.soon <= 1800 && k.apart >= 0 && k.apart <= 600 && Number.isInteger(k.seed) && k.seed >= 0)) throw new Error(`jobs.json, ${where}: its stones: so many, 1 to ${STONES_MOST}; the first at the port in 60 to 1800 s; each up to 600 s after the one before; and a seed`);
+      if (!job.asks.some((q) => q.ask === 'stones' && q.must !== undefined)) throw new Error(`jobs.json, ${where}: stones, and nothing to do about them`);
+    } else if (job.asks.some((q) => q.ask === 'stones')) throw new Error(`jobs.json, ${where}: it asks about stones, and none come`);
+    if (job.view !== undefined && !['chase', 'cockpit'].includes(job.view)) throw new Error(`jobs.json, ${where}: its view is the chase or the cockpit`);
     if (job.eye && !(job.eye.length === 3 && job.eye.every(Number.isFinite))) throw new Error(`jobs.json, ${where}: the eye while people come aboard is a place`);
     if (job.ghost !== undefined && !(job.ghost === true && job.asks.some((q) => q.must !== undefined && q.ask === 'lap'))) throw new Error(`jobs.json, ${where}: a ghost is the best lap flown again, and wants a lap to be done`);
     if (job.dark !== undefined && !(job.dark === true && job.asks.some((q) => q.must !== undefined && q.ask === 'pad'))) throw new Error(`jobs.json, ${where}: dark is the deck's floods out, for a job that ends on a pad`);
@@ -82,9 +89,10 @@ export const RADIO = LOG.radio;   // what may be said in any of them (game-radio
 export const nerveOf = (job) => (job.asks.some((q) => q.ask === 'bank' || q.ask === 'chain') ? LOG.nerve : '');
 export const jobOf = (id) => JOBS.find((j) => j.id === id) || null;
 
-// Begins one in the core, where the craft stands, with the great wave on its way if it has one: true if the core took it.
+// Begins one in the core, where the craft stands, with the great wave on its way if it has one, and its stones: true if the core took it.
 export function beginJob(core, job) {
   if (job.wave && core.m._oc_wave(job.wave) !== 1) return false;
+  if (job.stones && core.m._oc_stones(job.stones.many, job.stones.soon, job.stones.apart, job.stones.seed) !== 1) return false;
   const at = core.m._oc_job_rows() / 8;
   job.rows.forEach((r, i) => core.m.HEAPF64.set(r, at + i * FIELDS));
   const ok = core.m._oc_job(job.rows.length) === 1;
@@ -121,6 +129,8 @@ export function gotWords(q, got, ret = null) {
     case 'aboard': return got > 0 ? `${Math.round(got)} of ${q.many}` : '';
     case 'crest': return got > 0 ? `${Math.round(got)} m over it` : '';
     case 'lap': return got > 0 && got < q.times - 1e-6 ? `${(got * ROUND_KM).toFixed(1)} km of it` : '';
+    case 'stones': return got > 0 ? `${Math.round(got)}` : '';
+    case 'left': return `${(got / 1000).toFixed(1)} t`;
     default: return '';
   }
 }
@@ -137,6 +147,7 @@ export function lineOf(job, j, rows, { people = peopleOf(job), coming = 0, eta =
   const held = q.ask === 'hold' ? rows[`got${next - 1}`] : 0, words = [(held > 0 || coming > 0) && q.doing ? q.doing : behind && q.mark ? `${q.mark[0].toUpperCase()}${q.mark.slice(1)} is behind you: Q or E turns the nose` : hover && q.hover ? q.hover : q.line];
   if (stage.length > 1) words.push(`${stage.length - left} of ${stage.length}`);
   if (held > 0) words.push(people ? `${people.aboard(held)} of ${job.people.many} aboard` : `${Math.ceil(q.secs - held)} s more`);
+  if (q.ask === 'stones' && job.stones) words.push(`${Math.round(rows[`got${next - 1}`])} of ${job.stones.many}`);
   if (q.ask === 'aboard' && (coming > 0 || rows[`got${next - 1}`] > 0)) words.push(`${Math.round(rows[`got${next - 1}`])} of ${q.many} aboard`);
   if (q.ask === 'lap') words.push(`${Math.max(0, (q.times - rows[`got${next - 1}`]) * ROUND_KM).toFixed(1)} km to go`);
   if (limit) words.push(`${clock(Math.max(0, limit.within - j.t))} left`);
