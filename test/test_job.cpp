@@ -323,6 +323,30 @@ void lowStillRoundAndOver() {
         oc::writeOut();
         CHECK(high ? job(OC_JOB_NOW) == OC_JOB_ON && std::fabs(got(0) - 0.5) < 0.01 : job(OC_JOB_NOW) == OC_JOB_DONE && std::fabs(got(0) - 1) < 0.001, "%s: %.3f of the way round", high ? "half of it high up" : "along the floor", got(0));
     }
+    // in the Ring's band: carried along its floor 60 m up, it holds; over the walls' tops for two seconds and back, it holds, and tells of the two; for three and a
+    // bit, or as long beyond a wall, it is broken
+    struct Out { double h, c, secs; bool held; };
+    for (const Out& y : {Out{60, 0, 0, true}, Out{500, 0, 2, true}, Out{500, 0, 3.2, false}, Out{60, 520, 3.2, false}, Out{60, 520, 2, true}}) {
+        begin(OC_SCENE_APPROACH);
+        CHECK(ask({{OC_ASK_LAP, OC_JOB_MUST, 0, 1, 250}, {OC_ASK_INSIDE, OC_JOB_KEEP, 0, 3}}), "refused");
+        const oc::State was = oc::g;
+        const int from = 100, to = from + (int)std::lround(y.secs / OC_DT);
+        for (int k = 0; k <= 400 && oc::g.job.now == OC_JOB_ON; ++k) {
+            const oc::JobState kept = oc::g.job;
+            oc::g = was;
+            oc::g.job = kept;
+            oc::g.n = was.n + k;
+            const oc::deck::Frame f = oc::deck::frameAt(oc::timeOf(oc::g));
+            const bool out = k >= from && k < to;
+            const double at = -0.001 * k, rho = oc::deck::R - (out ? y.h : 60);
+            oc::g.r = f.c + oc::deck::fromRing(f, {rho * std::cos(at), out ? y.c : 0, rho * std::sin(at)});
+            oc::jobAfterStep(oc::g);
+        }
+        oc::writeOut();
+        CHECK(y.held ? job(OC_JOB_NOW) == OC_JOB_ON && stands(1) == 1 && std::fabs(got(1) - y.secs) < 0.03 : job(OC_JOB_NOW) == OC_JOB_LOST && job(OC_JOB_WHY) == 2 && std::fabs(got(1) - 3) < 0.05,
+              "%.0f m up, %.0f m across for %.1f s: %.0f, by row %.0f, %.2f s out of it", y.h, y.c, y.secs, job(OC_JOB_NOW), job(OC_JOB_WHY), got(1));
+    }
+    CHECK(!ask({{OC_ASK_LAP, OC_JOB_MUST, 0, 1, 250}, {OC_ASK_INSIDE, OC_JOB_MAY, 0, 3}}), "being in the band taken as a thing to do");
     // over the wave: flown toward the platform 260 m up, and the crest goes by under it
     begin(OC_SCENE_GULF);
     oc::g.r = oc::g.r + oc::unit(oc::g.r) * 210;

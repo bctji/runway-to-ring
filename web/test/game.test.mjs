@@ -13,7 +13,7 @@ import { bodyAxes } from '../src/frames.js';
 import { DECK_OUT } from '../src/deck-hud.js';
 import { DOCK_OUT } from '../src/dock-hud.js';
 import { clearOf, ACT, ACTS, CALLS_OUT, DONE_OUT, END, NERVE, NERVE_NO, NERVE_OUT, NerveNews, actWords, keepBest, loadBest, points } from '../src/game-nerve.js';
-import { ASKS, FIELDS, JOB, JOBS, JOB_OUT, JOB_ROWS_OUT, KEPT, MARKS, RADIO, ROWS, STONES_MOST, WAYS, aheadWords, beginJob, gotWords, jobOf, keepDone, lapClock, lineOf, loadLog, namesKey, nerveOf, numberOf, nextJob, readLog, rowOf, saidOf } from '../src/game-jobs.js';
+import { ASKS, FIELDS, JOB, JOBS, JOB_OUT, JOB_ROWS_OUT, KEPT, MARKS, RADIO, ROWS, STONES_MOST, WAYS, HOLD_BRAKES, aheadWords, beginJob, clock, gotWords, jobOf, keepDone, lapClock, lineOf, loadLog, namesKey, nerveOf, numberOf, nextJob, padWay, readLog, rowOf, saidOf, stopsIn } from '../src/game-jobs.js';
 import { EVERY, Lap, ahead, keepGhost, keyOf, loadGhost, packed, poseOf, unpacked } from '../src/game-ghost.js';
 import { Radio } from '../src/game-radio.js';
 import { STONE_EYE, WAVE_EYE, moments, reelOf, stoneEyeOf, waveEyeOf } from '../src/game-reel.js';
@@ -110,7 +110,7 @@ test('jobs.json is whole, its words are few, and a job that asks for what there 
     for (const k of keys) assert.ok(HELP.some((w) => w.split(/[ ,·]+/).includes(k)), `${j.name}: ${k} is on no page of the help`);
     assert.ok(j.touch === null || /^[A-Z].*[.]$/.test(j.touch), j.name);
     // the dispatcher's words: a sentence or two, short enough for a glance, and none said for two things
-    const heard = [...j.asks.map((q) => q.said).filter(Boolean), ...(j.count || []), ...(j.left || []).map((x) => x[1]), ...(j.after || []).map((x) => x[1]), ...j.done, ...(j.gone ? [j.gone] : [])];
+    const heard = [...j.asks.map((q) => q.said).filter(Boolean), ...j.asks.map((q) => q.missed).filter(Boolean), ...(j.count || []), ...(j.left || []).map((x) => x[1]), ...(j.after || []).map((x) => x[1]), ...j.done, ...(j.gone ? [j.gone] : []), ...(j.firstLap ? [j.firstLap] : [])];
     for (const w of heard) assert.ok(w.length <= 92 && /^[A-Z].*[.!?]$/.test(w), `${j.name}: "${w}"`);
     assert.equal(new Set(heard).size, heard.length, j.name);
   }
@@ -641,6 +641,17 @@ test('Once Round, three ways: high over the thick air, done; low, done well; low
   assert.ok(told.high.got[2] < 0.2, `${told.high.got[2]} of the way round under 60 m, by one who flew at 85`);
   assert.ok(told.bold.t < 90 && told.low.t > 120, `${told.bold.t.toFixed(1)} s and ${told.low.t.toFixed(1)} s`);
   assert.equal(told.bold.saved + told.low.saved + told.high.saved, 0, 'the guard had it');
+  // nothing touched, it goes round at the 120 m/s it begins with, and is too slow: lost, by the clock; the power opened and nothing else, it is light, climbs out of
+  // its air and over the walls, and that is lost three seconds on, with what to say of each
+  const idle = await flyJob(await core(), job, () => {});
+  assert.equal(idle.now, JOB.lost);
+  assert.match(saidOf(job, idle.j), /^Three and a half minutes/);
+  assert.ok(Math.abs(idle.t - 210) < 0.05 && idle.got[0] > 0.7 && idle.got[0] < 0.95, `${idle.t} s, ${idle.got[0]} of the way round`);
+  const gone = await flyJob(await core(), job, ({ h }) => { h.throttle = 1; });
+  assert.equal(gone.now, JOB.lost);
+  assert.match(saidOf(job, gone.j), /^Out of the wheel/);
+  assert.ok(gone.t < 60, `${gone.t} s`);
+  t.diagnostic(`nothing touched: lost at ${clock(idle.t)}, ${(idle.got[0] * 31.416).toFixed(1)} km round; the power alone: out of the wheel and lost at ${clock(gone.t)}`);
   // nerve counts about the Ring here: nothing for flying high; on one's shadow or not, a little for being low; and through the sound barrier low, the most
   const acts = (r) => r.acts.map((e) => ACTS[e.act].id);
   t.diagnostic(`nerve: high ${points(told.high.nerve)}; low ${points(told.low.nerve)} (${acts(told.low)}); bold ${points(told.bold.nerve)} (${acts(told.bold)})`);
@@ -688,6 +699,28 @@ test('Night Shift is flown in the Earth\'s shadow, from the fix until five minut
   c.m._oc_step(0);
   const s = c.read(), r = [s.ringE, s.ringN, s.ringU + 6371000];
   assert.ok(r[0] * s.sunE + r[1] * s.sunN + r[2] * s.sunU > 0, 'the start point\'s own hour is in the shadow too');
+});
+
+test('down to a pad in the hold: when to hold the stick and when to let go is said all the way, by how far the craft takes to stop; and down beside the pad, that it is not the pad', () => {
+  const at = (sectorS, along, height, more = {}) => padWay({ sectorS, c: 0, height, along, across: 0, onDeck: 0, ...more }, 1);
+  // 94 m/s, 3.4 km out, as it begins: it would stop 2.5 km on, as the core does (2,462 m: measured), which is a kilometre short: the stick is to be held
+  assert.ok(Math.abs(stopsIn(94.1) - 2462) < 20 && Math.abs(stopsIn(116.4) / 4374 - 1) < 0.05 && Math.abs(stopsIn(122.6) / 5492 - 1) < 0.05, `${stopsIn(94.1)}, ${stopsIn(116.4)}, ${stopsIn(122.6)} m to stop in`);
+  assert.equal(at(3425, -94, 200).hint, 'Hold W: as it goes it would stop 1.0 km short of pad 2');
+  assert.equal(at(800, -40, 150).hint, 'Hold W: as it goes it would stop 360 m short of pad 2 · −: sink', 'and too high for how near it is, to sink');
+  assert.equal(at(stopsIn(94) + 60, -94, 150).hint, 'Let go now: it stops over pad 2 by itself');
+  assert.match(at(1500, -94, 120).hint, /^Let go: it will stop 1\.0 km past pad 2, and S brings it back$/);
+  assert.equal(at(300, -1, 40).hint, 'Stopped 300 m short of pad 2: W, a little');
+  assert.equal(at(-80, 0, 30).hint, 'Stopped 80 m past pad 2: S, a little');
+  assert.equal(at(3, 0, 22).hint, 'Over pad 2: hold −, and it sets itself down');
+  // on a screen there are no keys in it; and it is the hold's own braking it reckons with
+  for (const d of [[3425, -94, 200], [1500, -94, 120], [300, -1, 40], [-80, 0, 30], [3, 0, 22]]) assert.doesNotMatch(padWay({ sectorS: d[0], c: 0, height: d[2], along: d[1], across: 0, onDeck: 0 }, 1, { touch: true }).hint, /(^|[\s,:])[WS=−]([\s,:]|$)/);
+  assert.equal(HOLD_BRAKES, Number(readFileSync(join(here, '..', '..', 'core', 'deck.cpp'), 'utf8').match(/A_HOLD = ([\d.]+);/)[1]));
+  // down on the floor: on the pad nothing more to say; 200 m short of it, that, and the way off again and to it
+  assert.deepEqual(at(2, 0, 2.9, { onDeck: 1 }), { line: null, hint: '' });
+  const off = at(200, 0, 2.9, { onDeck: 1 });
+  assert.equal(off.line, 'Down, but 200 m from pad 2: = lifts off again');
+  assert.equal(off.hint, 'pad 2 is the ring of lights ahead: up, W to it, and − over its cross');
+  assert.match(padWay({ sectorS: 400 + 30, c: 40, height: 2.9, along: 0, across: 0, onDeck: 1 }, 2).line, /^Down, but 50 m from pad 3/);
 });
 
 test('a ghost: a lap kept twice a second in whole numbers, small enough for the browser, read again as it was; and how far ahead of it one is', () => {

@@ -60,7 +60,17 @@ three marks (`web/test/game.test.mjs`), a person's hand for each in `web/test/pl
 - **Down beside a pad is not down.** The judge's `pad` with any pad takes a touchdown anywhere on the floor: the row asks for 25 m from a pad's middle.
 - **How softly is no mark**: the hold eases every touchdown to 0.31 m/s. The marks are the cross, within 3 m, and a minute and a half.
 
+## What a stranger found (third round), and what it taught
+
+- A start point in balance completes a lap by itself. A job has to ask for something a hand must do: Once Round asks for three and a half minutes.
+- A job that can be flown out of has to end there (`OC_ASK_INSIDE`), and a readout has to stop being a number when the number means nothing.
+- "Hold W to keep going" was false: W at its stop is faster. Words that tell a pilot what to do have to be flown by a hand that does only what they say; that
+  test is in `ring-jobs-page.test.mjs`, and it failed the first two wordings.
+- The free-flight menu has twelve keys: the floor's card is written (it was in `scenes-cards.js` for an hour) and waits for a thirteenth place.
+
 ## Traps paid for
+
+- A `${}` inside a `//` comment of a shader's text: the page's builder cuts the comment there, and what follows it is code. The land's shader did not compile, and the land was black.
 
 - The site's axes go round with the Earth, and the Ring goes through them at 7 km/s: anything that is to stand still in the Ring has to be kept by the
   floor's measures (how far round, across, up) and found again from the floor under the craft at that moment. A readout a tenth of a second old is 760 m off.
@@ -80,10 +90,24 @@ three marks (`web/test/game.test.mjs`), a person's hand for each in `web/test/pl
 `game.test.mjs`, The Milk Run (the Range's); `boom-page.test.mjs`, "a second passage…" (0.215 s between the nose's blow and the tail's); native
 `unreal.package`.
 
+## Done, half done, next (on the line d9e5ac50)
+
+Done: both jobs, the ghost, the landing lamps' pool, nerve about the Ring, the boom in the wheel; on a phone, with the line's `thumb`; Once Round
+lost when nothing is flown and lost out of the wheel (`OC_ASK_INSIDE`); Night Shift's line by how far the hold takes to stop, and its word
+for down beside the pad; the darker land, the first lap's word, the name card's shade.
+
+Half done: the floor's card on the free-flight menu. It stands whole in `OFF_MENU` (`scenes-cards.js`, "Over the floor") and its picture in
+`scenes-art.js`. The menu is twelve: `KEYS = '1234567890-='` in `scenes.js`, two rows of six by its media queries, and `scenes.test.mjs`
+asks `CARDS.length <= 12`. A thirteenth wants: seen without scrolling at 1280 x 720 and 1366 x 641 (by the cards' height or their pictures',
+not a scroll), every card keeping its key, its own the key left of 1 if the menu leaves it free; then the test holds thirteen; and a look on a phone.
+
+Not kept: the one condition in `fd-view.js` (no flight director by hand in the Ring's open air). It went when the lane moved onto this line;
+the director's lane has the question.
+
 ## What is next
 
 - Nerve about what stands on the floor (GJ4): the land's plan is the page's, and would have to be the core's first.
 - The guard at the yokes (GJ5): told to the integrating session; the guard's lane has it.
 - The Earth's picture of the boom inside the wheel (GJ6): the cloud, the flash, the shells; the boom lane's files, and a frame of their own for them.
 - The ghost of somebody else: a lap is 9 kB of text, and could be pasted.
-- Once Round on a phone: the card says where the thumbs go; nobody has flown it there.
+- On a phone both are flown by the tests' hands put on the page's own, and fit (J26); no thumb has flown either.
