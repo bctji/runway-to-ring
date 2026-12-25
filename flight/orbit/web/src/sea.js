@@ -53,7 +53,7 @@ export const sea = {
 
   command(c, ctx) {
     if (c !== 'wave') return false;
-    waveAsked(this.k, (seconds) => this.letGo(ctx, seconds), ctx.say);
+    waveAsked(this.k, (seconds) => this.letGo(ctx, seconds), ctx.say, ctx.s.hdg);
     return true;
   },
 
