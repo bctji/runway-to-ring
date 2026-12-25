@@ -24,7 +24,9 @@ async function shared(jobs, pages = 4) {   // several pages at once, each taking
 const SET = [
   ['takeoff', 'chase', 30, -19.5], ['takeoff', 'cockpit', 30, -24.5], ['climb', 'cockpit', 15, -26.5], ['vacuum', 'cockpit', 10, -30.5],
   ['cutoff', 'cockpit', 20, -41], ['docking', 'cockpit', 22, -33.5], ['deck', 'cockpit', 25, -31], ['entry', 'cockpit', 12, -26.5],
-  ['landing', 'cockpit', 45, -27], ['landing', 'chase', 45, -26], ['openRing', 'chase', 56, -24.5, { from: 52 }], ['openRing', 'cockpit', 56, -29, { from: 52 }],
+  // (the open Ring from the chase view was -24.5 while that view's camera stood 66 m from the craft over the pad; it stands 52 m off now (autoland-math.js, EYE.near), and what
+  // spreads over less is louder, 2 dB by the distances alone: put back at 66 m it measures -24.4, as it is -22.6. The drive's own level there is as it was: see the other two.)
+  ['landing', 'cockpit', 45, -27], ['landing', 'chase', 45, -26], ['openRing', 'chase', 56, -22.5, { from: 52 }], ['openRing', 'cockpit', 56, -29, { from: 52 }],
   ['openRing', 'from the Ring', 56, -24.5, { from: 52 }],   // beside the pad
   ['street', 'chase', 11, -21.5, { acts: 0 }], ['street', 'cockpit', 11, -23.5, { acts: 0 }],
   ['band', 'cockpit', 10, -36], ['openBand', 'cockpit', 10, -33], ['lobby', 'cockpit', 8, -41.5], ['vectoring', 'cockpit', 12, -24],
