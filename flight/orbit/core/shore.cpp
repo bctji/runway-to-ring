@@ -41,18 +41,19 @@ const double TIP = 1400;                         // m: from either end, the isla
 // What is built on it, as boxes (orbit_shore.h): m shoreward of the island's foot, m to the right, long and wide, from and to m over the sphere.
 const double LH = OC_SHORE_LIGHT_IN_M, LV = OC_SHORE_LIGHT_ASIDE_M, HI = OC_SHORE_HARBOUR_IN_M, HV = OC_SHORE_HARBOUR_ASIDE_M, HL = OC_SHORE_HARBOUR_LONG_M, HW = OC_SHORE_HARBOUR_WIDE_M;
 const RigBox BOXES[] = {
+    // what stands when the great wave has been over it (STAYS of them): the lighthouse; the mole, an arm out from the apron at the harbour's left end, the long arm
+    // before the basin, a gap at its right end for the boats, and a short arm there; the light on the mole's end
     {LH, LV, 9, 9, 8, KNOLL + OC_SHORE_LIGHT_TALL_M, OC_SHORE_LIGHTHOUSE},
-    {LH + 2, LV - 16, 8, 10, 8, KNOLL + 6, OC_SHORE_HOUSE},
-    // the mole: an arm out from the apron at the harbour's left end, the long arm before the basin, a gap at its right end for the boats, and a short arm there
     {HI + (HW + 10) / 2 - 2, HV - 6, HW + 14, 8, -8, QUAY, OC_SHORE_MOLE},
     {HI + HW + 6, HV - 10 + (HL - 60) / 2, 8, HL - 60, -8, QUAY, OC_SHORE_MOLE},
     {HI + 60, HV + HL + 6, 124, 8, -8, QUAY, OC_SHORE_MOLE},
     {HI + HW + 6, HV + HL - 72, 2.4, 2.4, QUAY, QUAY + 7, OC_SHORE_BEACON},
-    // sheds on the apron
+    // and what does not: the keeper's house, and the sheds on the apron
+    {LH + 2, LV - 16, 8, 10, 8, KNOLL + 6, OC_SHORE_HOUSE},
     {HI - 52, HV + 60, 12, 30, 1, APRON + 6, OC_SHORE_SHED},
     {HI - 50, HV + 170, 10, 18, 1, APRON + 5, OC_SHORE_SHED},
 };
-const int COUNT = (int)(sizeof BOXES / sizeof BOXES[0]);
+const int COUNT = (int)(sizeof BOXES / sizeof BOXES[0]), STAYS = 5;
 double told[COUNT * OC_BOX_FIELDS];
 const struct Tells { Tells() { for (int i = 0; i < COUNT; ++i) { const RigBox& b = BOXES[i]; const double t[OC_BOX_FIELDS] = {b.along, b.aside, b.long_, b.wide, b.low, b.top, (double)b.kind}; for (int k = 0; k < OC_BOX_FIELDS; ++k) told[i * OC_BOX_FIELDS + k] = t[k]; } } } TELLS;
 
@@ -164,11 +165,55 @@ bool shoreDry(V3 place, double t) {
 }
 double shoreMost() { return OC_SHORE_MOST_M; }
 int shoreBoxes(const RigBox** boxes) { *boxes = BOXES; return COUNT; }
+int shoreStays() { return STAYS; }
+
+// The hollows: for each corner of the lattice among the dunes, the height water would have to stand at there to find a way down to the sea, which is the
+// lowest brim on the best way out (the highest ground on the way that has the lowest highest ground). Found from the sea inward, the lowest brim first.
+namespace {
+const int KA = (int)(OC_SHORE_KEEPS_TO_M / OC_SHORE_GRID_M) + 1, KB = 2 * (int)(OC_SHORE_KEEPS_WIDE_M / OC_SHORE_GRID_M) + 1, KN = KA * KB;
+float brim[KN], ground_[KN];
+int heap[KN], heaped = 0;
+bool reckoned = false;
+void sift(int i) {   // down
+    for (;;) { int k = 2 * i + 1; if (k >= heaped) return; if (k + 1 < heaped && brim[heap[k + 1]] < brim[heap[k]]) ++k; if (brim[heap[i]] <= brim[heap[k]]) return; const int t = heap[i]; heap[i] = heap[k]; heap[k] = t; i = k; }
+}
+void push(int c) { int i = heaped++; heap[i] = c; while (i > 0 && brim[heap[(i - 1) / 2]] > brim[heap[i]]) { const int p = (i - 1) / 2, t = heap[i]; heap[i] = heap[p]; heap[p] = t; i = p; } }
+void reckon() {
+    static unsigned char seen[KN];
+    for (int i = 0; i < KA; ++i) for (int j = 0; j < KB; ++j) {
+        const double a = i * OC_SHORE_GRID_M, b = (j - KB / 2) * OC_SHORE_GRID_M;
+        const int c = i * KB + j;
+        ground_[c] = (float)shape(inFrom(OC_GULF_SHORE_M + a, b), b, a);
+        seen[c] = 0;
+        if (i == 0 || j == 0 || i == KA - 1 || j == KB - 1 || ground_[c] <= 0) { brim[c] = ground_[c] > 0 ? ground_[c] : 0; seen[c] = 1; push(c); }   // the sea, and the edge of what is looked at
+    }
+    while (heaped > 0) {
+        const int c = heap[0];
+        heap[0] = heap[--heaped];
+        sift(0);
+        const int i = c / KB, j = c % KB, next[4] = {i > 0 ? c - KB : -1, i < KA - 1 ? c + KB : -1, j > 0 ? c - 1 : -1, j < KB - 1 ? c + 1 : -1};
+        for (int n : next) if (n >= 0 && !seen[n]) { seen[n] = 1; brim[n] = ground_[n] > brim[c] ? ground_[n] : brim[c]; push(n); }
+    }
+    reckoned = true;
+}
+}   // namespace
+double shoreKeeps(double along, double aside) {
+    if (!reckoned) reckon();
+    const int i = (int)std::floor((along - OC_GULF_SHORE_M) / OC_SHORE_GRID_M + 0.5), j = (int)std::floor(aside / OC_SHORE_GRID_M + 0.5) + KB / 2;
+    if (i < 0 || j < 0 || i >= KA || j >= KB) return -1e9;
+    const int c = i * KB + j;
+    return brim[c] > ground_[c] + 0.02 && ground_[c] > 0 ? brim[c] : -1e9;
+}
 
 void shoreWriteOut(const State& s) {
     std::memset(out, 0, sizeof out);
     const double t = timeOf(s);
     const V3 place = earthFixed(s.r, t);
+    if (s.sea.wave) {
+        const double since = seaSinceBeach(t);
+        out[OC_SHORE_STRUCK] = since > 0 ? since : 0;
+        out[OC_SHORE_LEFT] = since > 0 ? since / 600 : 0;
+    }
     if (!seaThere(place)) return;
     double along, aside;
     seaAlong(place, &along, &aside);
@@ -190,6 +235,7 @@ double oc_shore_at(double x, double y) {
     return oc::shoreBed(x * s + y * c, x * c - y * s);
 }
 double oc_shore_calm(double along, double aside) { return oc::shoreCalm(along, aside); }
+double oc_shore_keeps(double along, double aside) { return oc::shoreKeeps(along, aside); }
 const double* oc_shore_out(void) { return oc::out; }
 int oc_shore_out_len(void) { return OC_SHORE_COUNT; }
 const double* oc_shore_boxes_out(void) { return oc::told; }

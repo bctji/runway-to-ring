@@ -13,6 +13,10 @@
 // TEST: a_dune_is_a_wreck
 // TEST: thrown_about_over_it
 // TEST: what_is_built_on_it_is_solid
+// TEST: the_great_wave_goes_over_it
+// TEST: and_leaves_water_in_its_hollows
+// TEST: the_house_and_the_sheds_go_with_it
+// TEST: its_run_in_is_what_the_old_theory_has
 
 #include "../core/orbit_core.h"
 #include "../core/orbit_guard.h"
@@ -421,6 +425,165 @@ void whatIsBuiltOnItIsSolid() {
     oc_reset(LAT, LON, HDG);
 }
 
+// ---- the great wave --------------------------------------------------------------------------------------------------
+// The wave let go at a time, to be at the platform half a minute on: all that the sea's level then is a function of.
+const double LET_GO = 1000, AT_RIG = 1030;
+void letGo() { oc_reset(LAT, LON, HDG); oc::g.sea = {1, LET_GO, AT_RIG}; }
+double waterAt(double s, double v, double t) { return oc::seaLevelBy(in(s, v), v, t); }
+double beachAt() { double t = AT_RIG; while (!oc::seaPast(BEACH, t)) t += 0.5; return t; }   // when its crest is at the beach
+
+void theGreatWaveGoesOverIt() {
+    letGo();
+    const double struck = beachAt();
+    // before it the sea draws down: the shoal is laid bare, and the harbour's basin, and what was under water bears wheels
+    double shoal = 1e9, basin = 1e9, far = 0;
+    for (double t = AT_RIG; t < struck; t += 0.5) {
+        shoal = std::fmin(shoal, waterAt(-340, 0, t) - bed(-340, 0));
+        basin = std::fmin(basin, oc::seaLevelBy(BEACH + 700, 880, t) - oc_shore_by(BEACH + 700, 880));
+        for (double s = -1500; s < 0; s += 25) if (waterAt(s, 0, t) < bed(s, 0)) { far = std::fmax(far, -s); break; }
+    }
+    const double then = struck - 40;
+    const V3 on = placeBy(in(-340, 0), 0);
+    std::printf("  before it: the water %.1f m under the shoal's top and %.1f m under the basin's floor at the least; the floor bare out to %.0f m from the beach\n", -shoal, -basin, far);
+    CHECK(shoal < -3 && basin < -1 && far > 400 && far < 1500, "%.1f, %.1f, %.0f", shoal, basin, far);
+    bool bare = false;
+    for (double t = then - 60; t < struck && !bare; t += 1) bare = !oc::groundWater(on, t) && oc::hillAt(stars(on, t), t, true) == oc::hillAt(stars(on, t), t) && std::fabs(oc::groundHeight(on, t) - bed(-340, 0)) < 1e-6;
+    CHECK(bare, "the shoal is never ground");
+    // it comes over the beach as a wall, twenty to thirty metres of it; through the dunes, the highest of which stand out of it; round the lighthouse, which stands in it
+    double beach = 0, knoll = 0, steep = 0;
+    int under = 0, dry = 0, land = 0;
+    const double* box = oc_shore_boxes_out();
+    const double lightS = box[0] - box[1] * box[1] / (2 * OC_SHORE_BOW_M), lightV = box[1], top = box[5];
+    for (double t = struck - 20; t < struck + 200; t += 0.25) {
+        beach = std::fmax(beach, waterAt(20, 0, t));
+        knoll = std::fmax(knoll, waterAt(lightS, lightV, t) - bed(lightS, lightV));
+        steep = std::fmax(steep, waterAt(20, 0, t) - waterAt(24, 0, t));
+    }
+    for (double v = -2500; v <= 2500; v += 20) for (double s = 10; s < 560; s += 10) {
+        const double ground = bed(s, v);
+        if (ground <= 0.5) continue;
+        double most = -1e9;
+        for (double t = struck - 10; t < struck + 120; t += 1) most = std::fmax(most, waterAt(s, v, t));
+        ++land;
+        under += most > ground;
+        dry += most <= ground;
+    }
+    std::printf("  over it: %.1f m of water on the beach, a wall (%.1f m higher four metres on); %.1f m deep round the lighthouse, whose top is %.1f m over that; of %d places on the island %d go under and %d, the tops of the dunes, do not\n",
+                beach, steep, knoll, top - bed(lightS, lightV) - knoll, land, under, dry);
+    CHECK(beach > 18 && beach < 32 && steep > 2 && knoll > 0.5 && knoll < 12 && top - bed(lightS, lightV) - knoll > 25, "%.1f m on the beach, %.1f deep at the lighthouse", beach, knoll);
+    CHECK(under > 0.75 * land && dry > 0.01 * land && dry < 0.25 * land, "%d of %d under, %d dry", under, land, dry);
+    // the same whoever asks, and whatever was asked before
+    const double once = waterAt(200, 300, struck + 8);
+    waterAt(-900, -1200, struck - 70);
+    oc::groundHeight(placeBy(BEACH + 300, 800), struck + 300);
+    CHECK(waterAt(200, 300, struck + 8) == once && once > 5, "asked again it is otherwise: %.3f, %.3f", once, waterAt(200, 300, struck + 8));
+    oc_reset(LAT, LON, HDG);
+}
+
+void andLeavesWaterInItsHollows() {
+    oc_reset(LAT, LON, HDG);
+    // with no wave, and before it comes, nothing stands on the island; the hollows are there, each with a brim over its floor
+    int hollows = 0;
+    double deepest = 0;
+    for (double v = -4000; v <= 4000; v += 10) for (double a = 10; a < 780; a += 10) {
+        const double keeps = oc_shore_keeps(BEACH + a, v), ground = oc_shore_by(BEACH + a, v);
+        if (keeps < -1e8) continue;
+        ++hollows;
+        deepest = std::fmax(deepest, keeps - ground);
+        CHECK(keeps > ground && ground > 0 && oc::seaLevelBy(BEACH + a, v, 5000) <= 0.01, "a hollow with a brim %.2f m over ground %.2f m, water %.2f", keeps, ground, oc::seaLevelBy(BEACH + a, v, 5000));
+    }
+    letGo();
+    const double struck = beachAt();
+    int before = 0, wet3 = 0, wet20 = 0, uneven = 0, over = 0;
+    for (double v = -4000; v <= 4000; v += 10) for (double a = 10; a < 780; a += 10) {
+        const double keeps = oc_shore_keeps(BEACH + a, v), ground = oc_shore_by(BEACH + a, v);
+        before += oc::seaLevelBy(BEACH + a, v, struck - 30) > ground && ground > 0.5 && a > 150;   // (the swash apart)
+        if (keeps < -1e8) continue;
+        const double at3 = oc::seaLevelBy(BEACH + a, v, struck + 420), at20 = oc::seaLevelBy(BEACH + a, v, struck + 1440);
+        wet3 += at3 > ground;
+        wet20 += at20 > ground;
+        over += at3 > keeps + 1e-9;
+        // a pond's water is level: where its neighbour is of the same hollow and wet, it stands as high
+        const double next = oc_shore_keeps(BEACH + a + 10, v);
+        if (at3 > ground && next == keeps && oc::seaLevelBy(BEACH + a + 10, v, struck + 420) > oc_shore_by(BEACH + a + 10, v)) uneven += std::fabs(oc::seaLevelBy(BEACH + a + 10, v, struck + 420) - at3) > 1e-9;
+    }
+    std::printf("  %d places in hollows, the deepest %.1f m under its brim; seven minutes after the wave water stands at %d of them, level in each and nowhere over a brim; twenty-four minutes after, at %d; before it, at %d\n", hollows, deepest, wet3, wet20, before);
+    CHECK(hollows > 300 && deepest > 1.5 && deepest < 14, "%d hollows, %.1f m", hollows, deepest);
+    CHECK(before == 0 && wet3 > 0.5 * hollows && wet20 < wet3 && uneven == 0 && over == 0, "before %d, at seven minutes %d, at twenty-four %d, uneven %d, over a brim %d", before, wet3, wet20, uneven, over);
+    // it is water as the sea is: the one ground has it, and it bears no wheels
+    double a = 0, v = 0, most = 0;
+    for (double q = -3000; q <= 3000; q += 10) for (double p = 150; p < 600; p += 10) { const double d = oc_shore_keeps(BEACH + p, q) - oc_shore_by(BEACH + p, q); if (oc_shore_keeps(BEACH + p, q) > -1e8 && d > most) { most = d; a = p; v = q; } }
+    const double t = struck + 300;
+    const V3 pond = placeBy(BEACH + a, v);
+    CHECK(oc::groundWater(pond, t) && oc::groundHeight(pond, t) > oc_shore_by(BEACH + a, v) + 1 && !oc::groundWater(pond, struck - 60), "the deepest pond, %.1f m of it: water %d, the ground %.2f over a floor at %.2f", most, oc::groundWater(pond, t), oc::groundHeight(pond, t), oc_shore_by(BEACH + a, v));
+    oc_reset(LAT, LON, HDG);
+}
+
+void theHouseAndTheShedsGoWithIt() {
+    // flown through where the keeper's house stands, the guard off: a wreck before the wave, and none once it has been over; the lighthouse beside it stands, before and after
+    const double* b = oc_shore_boxes_out();
+    const int n = oc_shore_boxes_out_len() / OC_BOX_FIELDS;
+    const double* house = nullptr;
+    for (int i = 0; i < n; ++i) if ((int)b[i * OC_BOX_FIELDS + 6] == OC_SHORE_HOUSE) house = b + i * OC_BOX_FIELDS;
+    CHECK(house != nullptr, "no house");
+    if (!house) return;
+    oc_reset(LAT, LON, HDG);
+    oc::g.sea = {1, LET_GO, AT_RIG};
+    const double struck = beachAt();
+    struct Pass { double aside, high, t; bool wreck; const char* what; };
+    const Pass passes[] = {{house[1] - 2, house[5] - 2, struck - 200, true, "the house, before"}, {house[1] - 2, house[5] - 2, struck + 900, false, "the house, after"},
+                           {b[1], b[5] - 20, struck - 200, true, "the lighthouse, before"}, {b[1], b[5] - 20, struck + 900, true, "the lighthouse, after"}};
+    for (const Pass& p : passes) {
+        put(BEACH + house[0] - 500, p.aside, p.high, 150, SHORE, 9000, p.t);
+        oc::g.sea = {1, LET_GO, AT_RIG};
+        oc_guard(0);
+        int steps = 0;
+        while (!oc::g.crashed && steps < 50 * 6) { oc::hands.throttle = 0.6; oc_step(1); ++steps; }
+        std::printf("  through %s: %s\n", p.what, oc::g.crashed ? "a wreck" : "nothing there");
+        CHECK((oc::g.crashed != 0) == p.wreck, "%s: crashed %d", p.what, oc::g.crashed);
+    }
+    put(BEACH + 300, -900, 300, 150, SHORE, 9000, struck + 900);
+    oc::g.sea = {1, LET_GO, AT_RIG};
+    oc::writeOut();
+    CHECK(std::fabs(shore(OC_SHORE_STRUCK) - 900) < 1 && shore(OC_SHORE_LEFT) > 1.4 && shore(OC_SHORE_LEFT) < 1.6, "struck %.1f s ago, the water %.2f m down", shore(OC_SHORE_STRUCK), shore(OC_SHORE_LEFT));
+    oc_reset(LAT, LON, HDG);
+    CHECK(shore(OC_SHORE_STRUCK) == 0 && shore(OC_SHORE_LEFT) == 0, "a new flight begins struck");
+}
+
+void itsRunInIsWhatTheOldTheoryHas() {
+    // Over the island's own floor, across its middle: a long wave grows as the fourth root of the depth it loses (Green, 1838); a solitary wave breaks when it is 0.78 of
+    // the depth it is in (McCowan, 1894); and broken, a bore, it loses what a hydraulic jump of its height loses, of an energy that is a solitary wave's of that height
+    // (Rayleigh, 1876). That is worked out here and set beside what the core has, which is chosen: where it first breaks, how high it stands at its highest, and where.
+    letGo();
+    const double deep = OC_GULF_DEPTH_M, k = 8 / (3 * std::sqrt(3.0));
+    double high = OC_GREAT_M, energy = 0, breaksAt = 0, most = 0, mostAt = 0;
+    for (double s = OC_SHORE_FROM_M; s < -600; s += 2) {
+        const double d = std::fmax(2.0, -bed(s, 0));
+        if (breaksAt == 0) {
+            high = OC_GREAT_M * std::pow(deep / d, 0.25);
+            if (high > 0.78 * d) { breaksAt = s; energy = k * std::pow(high * d, 1.5); }
+        } else {
+            energy = std::fmax(1e-9, energy - high * high * high / (4 * (d + high)) * 2);
+            high = std::pow(energy / k, 2.0 / 3) / d;
+        }
+        if (high > most) { most = high; mostAt = s; }
+    }
+    double has = 0, hasAt = 0, begins = 0, onBeach = 0, volume = 0, volume0 = 0;
+    for (double t = AT_RIG; t < AT_RIG + 400; t += 0.5) {
+        double top = 0, at = 0, sum = 0;
+        for (double a = -2000; a < BEACH + 3000; a += 2) { const double h = oc_wave_at(a, 0, t); sum += std::fmax(h, 0.0) * 2; if (h > top) { top = h; at = a; } }
+        if (t == AT_RIG) volume0 = sum;
+        if (top > has) { has = top; hasAt = at - BEACH; }
+        if (begins == 0 && top > 1.03 * (OC_GREAT_M * 1.0136)) begins = at - BEACH;
+        if (onBeach == 0 && at >= BEACH) { onBeach = top; volume = sum; }
+    }
+    std::printf("  by the theory it breaks %.0f m before the beach and stands highest, %.0f m, %.0f m before it; the core's begins to grow %.0f m before it and stands highest, %.0f m, %.0f m before it\n", -breaksAt, most, -mostAt, -begins, has, -hasAt);
+    std::printf("  on the beach it is %.0f m high and has %.0f %% of the water it had in the deep (%.0f of %.0f m3 to the metre of crest)\n", onBeach, 100 * volume / volume0, volume, volume0);
+    CHECK(std::fabs(has - most) < 0.06 * most && std::fabs(hasAt - mostAt) < 400 && breaksAt < -3000 && begins < -2700, "highest %.0f m at %.0f, the theory %.0f at %.0f", has, hasAt, most, mostAt);
+    CHECK(volume > 0.4 * volume0 && volume < volume0, "it brings %.0f of %.0f", volume, volume0);   // no more water than came, and most of it
+    oc_reset(LAT, LON, HDG);
+}
+
 struct Test { const char* name; void (*fn)(); };
 const Test tests[] = {
     {"where_it_is_said_to_be", whereItIsSaidToBe},
@@ -434,6 +597,10 @@ const Test tests[] = {
     {"a_dune_is_a_wreck", aDuneIsAWreck},
     {"thrown_about_over_it", thrownAboutOverIt},
     {"what_is_built_on_it_is_solid", whatIsBuiltOnItIsSolid},
+    {"the_great_wave_goes_over_it", theGreatWaveGoesOverIt},
+    {"and_leaves_water_in_its_hollows", andLeavesWaterInItsHollows},
+    {"the_house_and_the_sheds_go_with_it", theHouseAndTheShedsGoWithIt},
+    {"its_run_in_is_what_the_old_theory_has", itsRunInIsWhatTheOldTheoryHas},
 };
 
 }   // namespace

@@ -7,6 +7,7 @@
 #include "rig.h"
 #include "sea.h"
 #include "shore.h"
+#include "orbit_shore.h"
 #include "orbit_skyline.h"
 
 #include <cmath>
@@ -37,6 +38,7 @@ Tower towers[SOLID_MOST];
 Town towns[TOWNS + 2 + 4 + 1];
 double allTall = 0;                      // m: the highest top of any of them
 int townCount = 0, towerCount = 0;
+int shoreIs = -1, shoreAll = 0;             // which town is the island's, and how many boxes it has while all of it stands
 double table[TOWERS_MOST * OC_TOWER_FIELDS];
 V3 east{1, 0, 0}, north{0, 1, 0}, up{0, 0, 1};
 double (*hostHeight)(double, double, void*) = nullptr;   // the ground by the host, if it has hills
@@ -83,6 +85,8 @@ static int shoreTown(int to) {
     const double sx = std::sin(OC_GULF_SHORE_DEG * D2R), sy = std::cos(OC_GULF_SHORE_DEG * D2R);
     const auto place = [&](double a, double b) { return seaPlace((OC_GULF_SHORE_M + a) * sx + b * sy, (OC_GULF_SHORE_M + a) * sy - b * sx); };
     const V3 u = place(0, 0), e = unit(place(1, 0) - place(-1, 0)), left = cross(u, e);
+    shoreIs = townCount;
+    shoreAll = n;
     Town& town = towns[townCount++];
     town = {0, 0, 0, 0, to, to, e, left, u, AFAR};
     for (int i = 0; i < n && to < SOLID_MOST; ++i) {
@@ -104,6 +108,7 @@ void skylineReset(const Site& at) {
     north = at.n;
     up = at.u;
     townCount = towerCount = 0;
+    shoreIs = -1;
     const double lat0 = at.lat / D2R, lon0 = at.lon / D2R;
     field = std::fabs(lat0 - 32.91569901) < 1e-4 && std::fabs(lon0 + 97.02600098) < 1e-4;
     for (const Downtown& d : DOWNTOWNS) {
@@ -217,6 +222,7 @@ int townAbout(V3 place, double within, double t) {
         if (dot(place, towns[i].u) <= 0 || ((towns[i].when == WHOLE || towns[i].when == BROKEN) && rigGone(t) != (towns[i].when == BROKEN))) continue;
         const V3 at = inTown(i, place);
         if (towns[i].afloat && std::hypot(at.x, at.y) < 60000) floats(towns[i], t);
+        if (i == shoreIs) towns[i].to = towns[i].from + (seaPast(OC_GULF_SHORE_M + OC_SHORE_SWEPT_M, t) ? shoreStays() : shoreAll);   // the house and the sheds go with the great wave
         const double off = std::hypot(at.x - towns[i].x, at.y - towns[i].y) - towns[i].out;
         if (off < best) { best = off; found = i; }
     }

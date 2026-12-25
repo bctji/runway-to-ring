@@ -23,6 +23,8 @@ V3 seaPlace(double x, double y);            // the way from the Earth's middle, 
 bool seaCrest(const State& s, double* away, double* over);   // whether the great wave is there, with the craft's place before or behind it, m from its crest along the way it goes, under nought once it has gone by; and m of the craft over the water. Within the wave's own width only
 double seaLevelBy(double along, double aside, double t);     // m: the water's height so many m along the way to the shore from the platform, and to the right of that
 double seaCarried(double along, double aside, double t);     // m: how far on along that way the great wave has carried the water that is there
+bool seaPast(double along, double t);        // whether the great wave's crest has come so far along the way to the shore
+double seaSinceBeach(double t);             // s since its crest was at the island's beach; under nought before, and far under with no wave
 bool seaTakes(const State& s);              // whether the craft is in it: with its wheels, a wing or its belly
 
 }   // namespace oc

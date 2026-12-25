@@ -47,7 +47,7 @@ const double KEPT = 2.5;                               // m: the level the guard
 struct Stage { double at, high, front, back, draw, breaks, deep; };
 const Stage STAGES[] = {
     {OC_GULF_SHORE_M - 3500, OC_GREAT_M, 1, 1, OC_GREAT_DRAW_M, 0, OC_GULF_DEPTH_M}, {OC_GULF_SHORE_M - 2695, 122, 0.55, 1.15, 16, 0.15, 108}, {OC_GULF_SHORE_M - 2100, 100, 0.22, 1.6, 15, 0.7, 70},
-    {OC_GULF_SHORE_M - 1400, 58, 0.12, 2.6, 13, 1, 32}, {OC_GULF_SHORE_M - 875, 36, 0.09, 4, 12, 1, 12}, {OC_GULF_SHORE_M, 25, 0.08, 5, 11, 1, 3}, {OC_GULF_SHORE_M + 875, 11, 0.07, 6, 5, 1, 2},
+    {OC_GULF_SHORE_M - 1400, 58, 0.12, 2.6, 13, 1, 32}, {OC_GULF_SHORE_M - 875, 36, 0.09, 4, 12, 1, 12}, {OC_GULF_SHORE_M, 25, 0.08, 5, 11, 1, 3}, {OC_GULF_SHORE_M + 340, 17, 0.08, 5.4, 8, 1, 2}, {OC_GULF_SHORE_M + 875, 10, 0.07, 6, 5, 1, 2},
     {OC_GULF_SHORE_M + 2100, 5, 0.08, 6, 2, 1, 4}, {OC_GULF_SHORE_M + 4200, 0, 0.1, 6, 0, 1, 4},
 };
 const int LAST = (int)(sizeof STAGES / sizeof STAGES[0]) - 1;
@@ -112,6 +112,7 @@ struct Run {   // the wave's pace and length in the deep, and where its crest is
     enum { SECONDS = 3000 };
     double pace, length, most, at[SECONDS + 1];
     int spent;   // s from there until it is spent
+    double toBeach;   // s from there until its crest is at the island's beach
     Run() {
         const double e = TALL;
         pace = std::sqrt(G0 * OC_GULF_DEPTH_M * (1 + e - e * e / 20 - 3 * e * e * e / 70));
@@ -119,11 +120,13 @@ struct Run {   // the wave's pace and length in the deep, and where its crest is
         const double k = pace / std::sqrt(OC_GULF_DEPTH_M + OC_GREAT_M);   // on the slope it goes by the water there is under its crest
         at[0] = STAGES[0].at;
         most = spent = 0;
+        toBeach = -1;
         for (const Stage& s : STAGES) most = std::fmax(most, s.high);
         for (int i = 0; i < SECONDS; ++i) {
             double x = at[i];
             for (int j = 0; j < 20; ++j) { const Stage s = stageAt(x); x += 0.05 * k * std::sqrt(std::fmax(4.0, s.deep + s.high)); }
             at[i + 1] = x;
+            if (toBeach < 0 && x >= OC_GULF_SHORE_M) toBeach = i + (OC_GULF_SHORE_M - at[i]) / (x - at[i]);
             if (x < STAGES[LAST].at) spent = i + 1;
         }
     }
@@ -204,6 +207,20 @@ void alongShoreward(double x, double y, double* along, double* aside) {
     *aside = x * GULF.toShoreY - y * GULF.toShoreX;
 }
 
+// What the great wave leaves standing in the island's hollows (shore.cpp, shoreKeeps): the level of the water there, m, once its crest has gone over; it
+// comes up with the wave, in the two hundred metres behind its crest, and from then on sinks into the sand, a metre in ten minutes. Far under where there is none.
+const double FILLS = 200, FILLS_FROM = 3, SEEPS = 1.0 / 600;
+double leftAt(double along, double aside, double t) {
+    const SeaState& w = g.sea;
+    if (!w.wave || t <= w.waveFrom || along < OC_GULF_SHORE_M || along > OC_GULF_SHORE_M + OC_SHORE_KEEPS_TO_M || std::fabs(aside) > OC_SHORE_KEEPS_WIDE_M) return -1e9;
+    const double since = t - w.waveAt, crest = crestAt(since);
+    if (crest <= along) return -1e9;
+    const double keeps = shoreKeeps(along, aside);
+    if (keeps < -1e8) return keeps;
+    const double beach = STAGES[0].at / RUN.pace + RUN.toBeach;   // s from the platform to the island's beach
+    return keeps - FILLS_FROM * (1 - smooth(0, FILLS, crest - along)) - SEEPS * std::fmax(0.0, since - beach);
+}
+
 // How much of the waves there is at a place on the Gulf's level, 0 to 1.
 double share(double x, double y) {
     const double off2 = x * x + y * y;
@@ -229,6 +246,7 @@ double level(double x, double y, double t) {
         x -= GULF.toShoreX * carried;   // where the water here was before it came
         y -= GULF.toShoreY * carried;
     }
+    if (g.sea.wave && much <= 0) { double along, aside; alongShoreward(x, y, &along, &aside); lifted = std::fmax(lifted, leftAt(along, aside, t)); }   // (the island's lee, where its hollows are, has none of the sea's own waves)
     if (much <= 0) return lifted;
     double c = 0, s = 0, ck = 0, sk = 0;
     for (const Wave& w : GULF.wave) {
@@ -330,6 +348,9 @@ double seaCarried(double along, double aside, double t) {
     return carried;
 }
 
+bool seaPast(double along, double t) { return g.sea.wave && t > g.sea.waveFrom && crestAt(t - g.sea.waveAt) >= along; }
+double seaSinceBeach(double t) { return g.sea.wave && t > g.sea.waveFrom ? t - g.sea.waveAt - STAGES[0].at / RUN.pace - RUN.toBeach : -1e9; }
+
 bool seaTakes(const State& s) {
     const double t = timeOf(s), high = norm(s.r) - RE;
     if (high > seaMost() + HULL_OUT) return false;
@@ -337,7 +358,7 @@ bool seaTakes(const State& s) {
     if (!over(place, 0)) return false;
     double x, y;
     onLevel(place, &x, &y);
-    if (share(x, y) <= 0 && !greatNow(t).on) return false;
+    if (share(x, y) <= 0 && !greatNow(t).on && !(s.sea.wave && shoreNear(place, HULL_OUT))) return false;   // (what the wave left in the island's hollows is water too)
     if (high - level(x, y, t) > 3 * HULL_OUT) return false;   // no water here is so steep that the wing could be in it
     const auto under = [&](V3 p, double by) {
         const V3 at = earthFixed(s.r + rot(s.q, p), t);
@@ -400,7 +421,7 @@ double oc_sea_at(double lat_deg, double lon_deg) {
 double oc_sea_level_at(double x, double y, double t) { return oc::level(x, y, t); }
 int oc_wave(double seconds) {
     if (seconds == 0) oc::g.sea = oc::SeaState{};
-    else if (seconds >= OC_WAVE_SOON && seconds <= OC_WAVE_LATE) oc::g.sea = {1, oc::timeOf(oc::g), oc::timeOf(oc::g) + seconds};
+    else if (seconds >= OC_WAVE_SOON && seconds <= OC_WAVE_LATE) { oc::g.sea = {1, oc::timeOf(oc::g), oc::timeOf(oc::g) + seconds}; oc::shoreKeeps(OC_GULF_SHORE_M, 0); }   // (the island's hollows are reckoned now, once, while nobody is near them)
     else return 0;   // not a number among them
     oc::writeOut();
     return 1;

@@ -38,6 +38,13 @@ extern "C" {
 #define OC_SHORE_HARBOUR_LONG_M 300.0
 #define OC_SHORE_HARBOUR_WIDE_M 280.0
 
+/* WHAT THE GREAT WAVE LEAVES. It goes over the beach and through the dunes, the highest of which stand out of it, and into the lagoon behind. In every
+   hollow of the island that has no way out to the sea it leaves water standing, to the hollow's brim: oc_shore_keeps says how high that is. The water comes up
+   with the wave and then seeps away, a metre in ten minutes. It is water as the sea is: solid, and it bears no wheels. */
+#define OC_SHORE_KEEPS_TO_M 800.0  /* m shoreward of the foot, and */
+#define OC_SHORE_KEEPS_WIDE_M 4400.0   /* m to either side: where hollows are looked for */
+double oc_shore_keeps(double along, double aside);   /* m over the sphere; far under nought where there is no hollow */
+
 /* How much of the sea's own waves is left: one less the product of two shares, one by how far a place lies to a side of the island's middle
    (whole to OC_SHORE_CALM_SIDE_M less OC_SHORE_CALM_IN_M, none from that plus OC_SHORE_CALM_OUT_M), one by how far shoreward of the bowed waterline:
    none at _FAR, _BAR of it at _NEAR, _EDGE at the waterline, all of it _UP inland and for _LEE behind; none again at _BACK. */
@@ -66,6 +73,8 @@ enum {
     OC_SHORE_DRY,                  /* 1 if that stands out of the water now */
     OC_SHORE_IN,                   /* m: the craft shoreward of the island's seaward waterline, */
     OC_SHORE_ASIDE,                /* and to the right of its middle */
+    OC_SHORE_STRUCK,               /* s since the great wave's crest came to the island's beach; nought until it has, and with no wave */
+    OC_SHORE_LEFT,                 /* m: how far the water it left stands down from the brim of each hollow now (it comes with the wave, and then seeps away) */
     OC_SHORE_COUNT
 };
 const double* oc_shore_out(void);
@@ -74,6 +83,7 @@ int oc_shore_out_len(void);
 /* What is built on it, as boxes, solid as the platform's are and in the same seven numbers each (orbit_rig.h, OC_BOX_FIELDS), but along is m shoreward
    of the island's foot: the lighthouse, the keeper's house, the three arms of the mole, the light on its end, two sheds. */
 enum { OC_SHORE_LIGHTHOUSE = 0, OC_SHORE_HOUSE, OC_SHORE_MOLE, OC_SHORE_BEACON, OC_SHORE_SHED };
+#define OC_SHORE_SWEPT_M 250.0     /* m shoreward of the island's foot: when the great wave's crest is here the house and the sheds are gone, and stay gone; the lighthouse and the mole stand */
 const double* oc_shore_boxes_out(void);
 int oc_shore_boxes_out_len(void);
 
