@@ -13,16 +13,18 @@ import { BONES, mouth, pose } from '../../web/src/craft-shape.js';
 import { DECK_OUT } from '../../web/src/deck-hud.js';
 import { bodyAxes } from '../../web/src/frames.js';
 import { alongCraft, floorUnder } from '../../web/src/fx-now.js';
+import { Chase, buffet } from '../../web/src/hands-hud.js';
 import { RING_AIR_OUT } from '../../web/src/ring-air.js';
 import { TV_OUT } from '../../web/src/tv-hud.js';
 
 const dump = process.env.RTR_RIG_DUMP, skip = dump ? false : 'RTR_RIG_DUMP is not set', D2R = Math.PI / 180, RE = 6371000;
-let names, moments;
+let names, moments, eyes;
 before(() => {
   if (skip) return;
   const lines = execFileSync(dump, { encoding: 'utf8', maxBuffer: 1 << 30 }).trim().split('\n').map((l) => JSON.parse(l));
   names = lines[0].names;
-  moments = lines.slice(1);
+  moments = lines.slice(1).filter((l) => !l.eye);
+  eyes = lines.filter((l) => l.eye).map((l) => l.eye);
 });
 const named = (n, list) => { assert.equal(n.length, list.length, 'the page knows another number of readouts'); return Object.fromEntries(n.map((k, i) => [k, list[i]])); };
 
@@ -79,4 +81,22 @@ test('every bone, and the ducts\' mouths, stand where the page has them', { skip
     });
   }
   assert.ok(AUTO.deck === 5);
+});
+
+test('the eye that follows free hands goes where the page\'s goes, over a loop and a roll, and the picture shakes as the page\'s does', { skip }, (t) => {
+  const chase = new Chase();
+  let worst = 0, upside = 1, jump = 0, was = null;
+  for (const e of eyes) {
+    chase.step(e.to, e.skin, e.up, e.dt, e.heading);
+    e.dir.forEach((v, k) => { worst = Math.max(worst, Math.abs(v - chase.dir[k])); });
+    e.top.forEach((v, k) => { worst = Math.max(worst, Math.abs(v - chase.up[k])); });
+    buffet(e.t, 0.5 + 0.5 * Math.sin(e.t)).forEach((v, k) => { worst = Math.max(worst, Math.abs(v - e.buffet[k])); });
+    assert.equal(Boolean(e.level), chase.level(e.heading, e.up));
+    upside = Math.min(upside, e.top.reduce((s, v, k) => s + v * e.up[k], 0));
+    if (was) jump = Math.max(jump, Math.hypot(...e.top.map((v, k) => v - was[k])) / e.dt);   // rad/s the picture turns
+    was = e.top;
+  }
+  t.diagnostic(`${eyes.length} frames, at worst ${worst.toExponential(1)} apart; over the top the picture's up is ${upside.toFixed(2)} of the world's; it never turns faster than ${jump.toFixed(1)} rad/s`);
+  assert.ok(eyes.length > 1500 && worst < 1e-9);
+  assert.ok(upside < -0.9 && jump < 4, 'it does not go over the top with the craft, or it jumps');
 });

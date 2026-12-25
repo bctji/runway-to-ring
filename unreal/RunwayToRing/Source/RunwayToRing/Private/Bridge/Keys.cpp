@@ -23,6 +23,7 @@ const PressKey PRESSES[] = {
     {Press::Return, "R", false},
     {Press::Gear, "G", false},               {Press::Gear, "Gamepad_FaceButton_Top", false},
     {Press::Guard, "G", true},
+    {Press::Hands, "F", true},
     {Press::Brake, "B", false},              {Press::Brake, "Gamepad_Special_Left", false},
     {Press::NextView, "V", false},           {Press::NextView, "Gamepad_FaceButton_Right", false},
     {Press::Numbers, "Apostrophe", false},
@@ -74,6 +75,7 @@ const HelpRow HELP[] = {
     {"1 2 3 4 5 6", "attitude hold, prograde, retrograde, the Ring, the hub's port, the deck (hover)"},
     {"G  B", "gear;  brakes"},
     {"Shift-G", "the guard on / off: it does not let you fly into the ground"},
+    {"Shift-F", "free hands, or calm: calm holds a pitch and a bank, and will not loop, roll over or stall"},
     {"T", "in orbit: the crew flies the approach"},
     {"P", "the crew docks at the hub; docked: let go"},
     {"Enter", "docked, go aboard the Ring and walk; on a pad of the open Ring, down the ladder (E: use, F: a ball)"},
@@ -97,11 +99,29 @@ const HelpRow HELP[] = {
     {"H", "this help"},
 };
 
+const HelpRow GUEST[] = {
+    {"W S / up, down", "nose down / up"},
+    {"A D / left, right", "roll left / right"},
+    {"Q E", "rudder (nose wheel on the ground)"},
+    {"= -", "throttle up / down, held;  Z full, X cut"},
+    {"V", "outside / in the cockpit"},
+    {"mouse, wheel", "look round, zoom"},
+    {"G  B", "gear;  brakes"},
+    {"N", "thrust vectoring on / off: the stick turns the craft on its own thrust"},
+    {"Shift-F", "free hands, or calm: calm holds a pitch and a bank, and will not loop, roll over or stall"},
+    {"Shift-G", "the guard on / off: it does not let you fly into the ground"},
+    {"I K  J L  U M", "small thrusters, for over the air: fore/aft, left/right, up/down"},
+    {"'", "the numbers: every one, or the few you fly by"},
+    {"Backspace", "begin again"},
+    {"H", "this help"},
+};
+
 }   // namespace
 
 const PressKey* pressKeys(int* count) { *count = sizeof PRESSES / sizeof PRESSES[0]; return PRESSES; }
 const AxisKey* axisKeys(int* count) { *count = sizeof AXES / sizeof AXES[0]; return AXES; }
 const HelpRow* helpRows(int* count) { *count = sizeof HELP / sizeof HELP[0]; return HELP; }
+const HelpRow* guestHelpRows(int* count) { *count = sizeof GUEST / sizeof GUEST[0]; return GUEST; }
 
 Press withShift(Press p) {
     for (const PressKey& plain : PRESSES) if (plain.what == p && !plain.shift)
@@ -110,7 +130,7 @@ Press withShift(Press p) {
 }
 
 const char* nameOf(Press p) {
-    static const char* const N[] = {"Crew", "Approach", "Orbit", "Dock", "Deck", "Takeoff", "Return", "Autoland", "Show", "Gear", "Brake", "Guard", "NextView", "Numbers", "Slower", "Faster", "Hold0", "Hold1", "Hold2", "Hold3", "Hold4", "Hold5",
+    static const char* const N[] = {"Crew", "Approach", "Orbit", "Dock", "Deck", "Takeoff", "Return", "Autoland", "Show", "Gear", "Brake", "Guard", "Hands", "NextView", "Numbers", "Slower", "Faster", "Hold0", "Hold1", "Hold2", "Hold3", "Hold4", "Hold5",
         "NextHold", "Full", "Cut", "Restart", "Director", "Vectoring", "World", "NextScene", "Tour", "Walk", "Ball", "Help", "Lines", "SaveTape", "FlyTape"};
     static_assert(sizeof N / sizeof N[0] == (size_t)Press::Count, "a name for every Press");
     return (int)p >= 0 && p < Press::Count ? N[(int)p] : "";

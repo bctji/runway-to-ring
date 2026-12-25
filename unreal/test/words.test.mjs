@@ -17,6 +17,7 @@ import { DECK_OUT, deckCommand, deckLines, deckStatus, engagedText as deckEngage
 import { fdLabel } from '../../web/src/fd-hud.js';
 import { few, fixed, fmtClock, fmtDistance, readouts, status } from '../../web/src/hud.js';
 import { GUARD_OUT, doingText, guardLines, guardSays, guardStatus, offText } from '../../web/src/guard-hud.js';
+import { handsStatus } from '../../web/src/hands-hud.js';
 import { worldText } from '../../web/src/ring-air.js';
 import { FIGURES, SHOW_OUT, captionOf, nameOf, refusedText as showRefused, showStatus } from '../../web/src/tv-figures.js';
 import { TV_OUT, tvLines, tvSays, tvState, tvStatus, whyText } from '../../web/src/tv-hud.js';
@@ -50,12 +51,14 @@ function page(m) {
   }
   const home = () => {
     const auto = Math.round(s.auto);
-    if (auto === AUTO.off && m.homeward) { const own = status(s, m.warp, false, hands); return { line: own.line, hint: own.hint || 'Space: the crew flies home from here' }; }
+    if (auto === AUTO.off && m.homeward) { const own = status(s, m.warp, false, hands); return { line: own.line, hint: own.hint.replace('goes on from here', 'flies home from here') || 'Space: the crew flies home from here' }; }
+    // stopped after a landing by hand (return-view.js, status)
+    if (auto === AUTO.off && r.stopped > 0.5 && s.tas < 2 && hands.throttle < 0.1 && R.touchText(r)) return R.returnStatus({ ...r, phase: R.RET_PH.stopped }, s, {});
     return auto === AUTO.return ? R.returnStatus(r, s, { skipping: Boolean(m.skipping) }) : null;
   };
   const a = named(AUTOLAND_OUT, m.autoland), t = named(TV_OUT, m.tv), w = named(SHOW_OUT, m.show), g = named(GUARD_OUT, m.guard), hand = byHand(s, a) && !aboutTheDeck(s, a), open = m.ringAir[0] > 0.5;
   // in the order of the page's own list (features.js)
-  const st = guardStatus(g, s) || dockStatus(s, d) || nozzle(tvStatus(t, s)) || showStatus(s, w) || home() || (hand ? null : deckStatus(s, k, false, open)) || own(autolandStatus(s, a, k)) || status(s, m.warp, false, hands);
+  const st = guardStatus(g, s) || dockStatus(s, d) || nozzle(tvStatus(t, s)) || handsStatus(t, s, hands, { home: Boolean(m.homeward) }) || showStatus(s, w) || home() || (hand ? null : deckStatus(s, k, false, open)) || own(autolandStatus(s, a, k)) || status(s, m.warp, false, hands);
   const warp = m.skipping ? 'MAX' : m.warp;
   const extra = [...guardLines(g, s), ...dockLines(s, d), ...tvLines(t, s), ...R.returnHud(r, s), ...(hand ? [] : deckLines(s, k, false, m.lastCrew)), ...autolandLines(s, a)], seat = { warp, view: m.view, hands };
   return { ...st, lines: [...readouts(s, seat).split('\n'), ...extra], few: few(s, seat, extra).split('\n') };

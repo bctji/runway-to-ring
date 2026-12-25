@@ -1,0 +1,25 @@
+{
+	"FileVersion": 3,
+	"Version": 1,
+	"VersionName": "0.1",
+	"FriendlyName": "Spaceplane",
+	"Description": "A spaceplane to be flown by hand in any world, as a guest: it begins with one call or one console command, takes the eye and the keys while it flies, and hands them back as it found them.",
+	"Category": "Simulation",
+	"CreatedBy": "The Runway to Ring project",
+	"CanContainContent": true,
+	"IsBetaVersion": true,
+	"Installed": false,
+	"Modules": [
+		{
+			"Name": "Spaceplane",
+			"Type": "Runtime",
+			"LoadingPhase": "Default"
+		}
+	],
+	"Plugins": [
+		{
+			"Name": "ProceduralMeshComponent",
+			"Enabled": true
+		}
+	]
+}
