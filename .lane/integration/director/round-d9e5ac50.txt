@@ -1,0 +1,126 @@
+OFF THE RUNWAY, AND ROUND TO LAND AGAIN: 96 flights; landed as the flight home's own judge has a landing (the first 900 m, 3 m of the centreline, under 5 m/s): 27; down and stopped on the runway: 51
+
+each mark a person: 0.3s stick lever free; 1.0s stick lever free; 0.3s keys lever free; 1.0s keys lever free; 0.3s stick lever calm; 1.0s stick lever calm; 0.3s keys lever calm; 1.0s keys lever calm;
+  A landed inside every limit  b down and stopped on the runway, outside one; B the same, the cues followed faithfully  L led wrong  c climbed away on the climb's cues, not followed closely  x wrecked  d dry  f down, not on the runway  ? never down
+
+off 17C, the climb followed 60 s; then only the director LLc LLc Lc   #0..
+over Dallas; only the director                       AAf fBA Bf   #24..
+on the long final; only the director                 ABB LAB Bc   #48..
+off 17C, the climb followed 60 s; the crew called home, taken back after 2 s Bf? fAf Lf   #72..
+off 17C, the climb followed 120 s; called home, taken back B?b fAf Lf   #96..
+off 17C, the climb followed 200 s; called home, taken back BLA fBA Ad   #120..
+over Dallas; called home, taken back                 Bff fBf Lf   #144..
+over Dallas; a child for 20 s; called home, taken back AAf fAA Lf   #168..
+over Dallas; a child for 60 s; called home, taken back BAL fBA Bf   #192..
+on the long final; called home, taken back           ABB BAB BB   #216..
+on the long final; a child for 10 s; called home, taken back AAf fAA Af   #240..
+on the long final; a child for 30 s; called home, taken back AAL fAB Ab   #264..
+
+THE ENVELOPE. For each moment and each way of wandering, by the seconds wandered: how many of the 8 people then arrive, and how many meet the lesser goal (down and stopped on the runway);
+and how far off the crew's flight the worst wander that all still arrived from had left the craft as the following began.
+off 17C, the climb followed 60 s; then only the director | 0 s: 0                                       | 0         |    0.00 km    0.0 m/s    0 deg | at 0 s: #0 LED WRONG: the cues are the climb to orbit's: 30 km up and climbing
+over Dallas; only the director               | 0 s: 3                                       | 5         |    0.00 km    0.0 m/s    0 deg | at 0 s: #27 down, not on the runway: touched -128 m past the threshold, at rest -399 m past it and -3674.4 m off the centreline
+on the long final; only the director         | 0 s: 2                                       | 6         |    0.00 km    0.0 m/s    0 deg | at 0 s: #50 LED WRONG: down and stopped on the runway, but sinking 6.1 m/s
+off 17C, the climb followed 60 s; the crew called home, taken back after 2 s | 0 s: 1                                       | 2         |    0.00 km    0.0 m/s    0 deg | at 0 s: #72 LED WRONG: down and stopped on the runway, but sinking 6.4 m/s
+off 17C, the climb followed 120 s; called home, taken back | 0 s: 1                                       | 3         |    0.00 km    0.0 m/s    0 deg | at 0 s: #96 LED WRONG: down and stopped on the runway, but sinking 6.4 m/s
+off 17C, the climb followed 200 s; called home, taken back | 0 s: 3                                       | 5         |    0.00 km    0.0 m/s    0 deg | at 0 s: #120 LED WRONG: down and stopped on the runway, but sinking 5.4 m/s
+over Dallas; called home, taken back         | 0 s: 0                                       | 2         |    0.00 km    0.0 m/s    0 deg | at 0 s: #144 LED WRONG: down and stopped on the runway, but sinking 5.4 m/s
+over Dallas; a child for 20 s; called home, taken back: child | 20 s: 4                                      | 4         |    0.00 km    0.0 m/s    0 deg | at 20 s: #171 down, not on the runway: touched 184 m past the threshold, at rest 2904 m past it and -40.9 m off the centreline
+over Dallas; a child for 60 s; called home, taken back: child | 60 s: 2                                      | 5         |    0.00 km    0.0 m/s    0 deg | at 60 s: #192 LED WRONG: down and stopped on the runway, but sinking 5.0 m/s
+on the long final; called home, taken back   | 0 s: 2                                       | 8         |    0.00 km    0.0 m/s    0 deg | at 0 s: #218 LED WRONG: down and stopped on the runway, but sinking 5.8 m/s
+on the long final; a child for 10 s; called home, taken back: child | 10 s: 5                                      | 5         |    0.00 km    0.0 m/s    0 deg | at 10 s: #243 down, not on the runway: touched 228 m past the threshold, at rest 2095 m past it and 34.8 m off the centreline
+on the long final; a child for 30 s; called home, taken back: child | 30 s: 4                                      | 6         |    0.00 km    0.0 m/s    0 deg | at 30 s: #267 LED WRONG: down, not on the runway: touched 224 m past the threshold, at rest 2055 m past it and 30.5 m off the centreline
+
+WHY NOT:
+  LED WRONG: down and stopped on the runway, but ...          22  e.g. #36 #39 #50 #51 #62 #63
+  LED WRONG: down, not on the runway                           7  e.g. #87 #111 #122 #159 #183 #195
+  LED WRONG: the cues are the climb to orbit's: 30 km up and climbing     6  e.g. #0 #2 #5 #12 #15 #53
+  down and stopped on the runway, but ...                      2  e.g. #99 #281
+  down, not on the runway                                     25  e.g. #27 #29 #41 #74 #77 #86
+  still in orbit                                               2  e.g. #75 #98
+  the cues are the climb to orbit's: 30 km up and climbing     4  e.g. #3 #14 #17 #65
+  wrecked, dry                                                 1  e.g. #137
+
+LED WRONG, every one (the cues followed faithfully, 90 % of the time within 5 deg of pitch and 10 of bank, and the goal not met):
+  #0      off 17C, the climb followed 60 s; then only the director 0.3s stick lever free  the cues are the climb to orbit's: 30 km up and climbing; ended at 171 s, ascent 30.0 km up 520 m/s 26.1 km out; following began 0.00 km, 0.0 m/s, 0 deg off the crew's
+  #2      off 17C, the climb followed 60 s; then only the director 1.0s stick lever free  the cues are the climb to orbit's: 30 km up and climbing; ended at 176 s, ascent 30.0 km up 520 m/s 26.2 km out; following began 0.00 km, 0.0 m/s, 0 deg off the crew's
+  #5      off 17C, the climb followed 60 s; then only the director 1.0s keys lever free   the cues are the climb to orbit's: 30 km up and climbing; ended at 176 s, ascent 30.0 km up 513 m/s 25.8 km out; following began 0.00 km, 0.0 m/s, 0 deg off the crew's
+  #12     off 17C, the climb followed 60 s; then only the director 0.3s stick lever calm  the cues are the climb to orbit's: 30 km up and climbing; ended at 172 s, ascent 30.0 km up 519 m/s 25.9 km out; following began 0.00 km, 0.0 m/s, 0 deg off the crew's
+  #15     off 17C, the climb followed 60 s; then only the director 0.3s keys lever calm   the cues are the climb to orbit's: 30 km up and climbing; ended at 172 s, ascent 30.0 km up 519 m/s 26.1 km out; following began 0.00 km, 0.0 m/s, 0 deg off the crew's
+  #36     over Dallas; only the director                     0.3s stick lever calm  down and stopped on the runway, but sinking 5.5 m/s; ended at 10346 s, rollout 0.0 km up 0 m/s 2.8 km out; following began 0.00 km, 0.0 m/s, 0 deg off the crew's
+  #39     over Dallas; only the director                     0.3s keys lever calm   down and stopped on the runway, but 3.3 m off the centreline; sinking 5.4 m/s; ended at 10344 s, rollout 0.0 km up 0 m/s 2.7 km out; following began 0.00 km, 0.0 m/s, 0 deg off the crew's
+  #50     on the long final; only the director               1.0s stick lever free  down and stopped on the runway, but sinking 6.1 m/s; ended at 9477 s, rollout 0.0 km up 0 m/s 2.8 km out; following began 0.00 km, 0.0 m/s, 0 deg off the crew's
+  #51     on the long final; only the director               0.3s keys lever free   down and stopped on the runway, but -12.8 m off the centreline; sinking 5.7 m/s; ended at 9469 s, rollout 0.0 km up 0 m/s 2.1 km out; following began 0.00 km, 0.0 m/s, 0 deg off the crew's
+  #53     on the long final; only the director               1.0s keys lever free   the cues are the climb to orbit's: 30 km up and climbing; ended at 9540 s, ascent 30.0 km up 818 m/s 24.1 km out; following began 0.00 km, 0.0 m/s, 0 deg off the crew's
+  #62     on the long final; only the director               1.0s stick lever calm  down and stopped on the runway, but sinking 6.1 m/s; ended at 9477 s, rollout 0.0 km up 0 m/s 2.8 km out; following began 0.00 km, 0.0 m/s, 0 deg off the crew's
+  #63     on the long final; only the director               0.3s keys lever calm   down and stopped on the runway, but -12.8 m off the centreline; sinking 5.7 m/s; ended at 9469 s, rollout 0.0 km up 0 m/s 2.1 km out; following began 0.00 km, 0.0 m/s, 0 deg off the crew's
+  #72     off 17C, the climb followed 60 s; the crew called home, taken back after 2 s 0.3s stick lever free  down and stopped on the runway, but sinking 6.4 m/s; ended at 587 s, rollout 0.0 km up 0 m/s 3.8 km out; following began 0.00 km, 0.0 m/s, 0 deg off the crew's
+  #87     off 17C, the climb followed 60 s; the crew called home, taken back after 2 s 0.3s keys lever calm   down, not on the runway: touched 260 m past the threshold, at rest 3533 m past it and 30.6 m off the centreline; ended at 559 s, rollout 0.0 km up 0 m/s 3.5 km out; following began 0.00 km, 0.0 m/s, 0 deg off the crew's
+  #96     off 17C, the climb followed 120 s; called home, taken back 0.3s stick lever free  down and stopped on the runway, but sinking 6.4 m/s; ended at 715 s, rollout 0.0 km up 0 m/s 3.7 km out; following began 0.00 km, 0.0 m/s, 0 deg off the crew's
+  #111    off 17C, the climb followed 120 s; called home, taken back 0.3s keys lever calm   down, not on the runway: touched 450 m past the threshold, at rest 3651 m past it and -39.1 m off the centreline; ended at 696 s, rollout 0.0 km up 0 m/s 3.7 km out; following began 0.00 km, 0.0 m/s, 0 deg off the crew's
+  #120    off 17C, the climb followed 200 s; called home, taken back 0.3s stick lever free  down and stopped on the runway, but sinking 5.4 m/s; ended at 2006 s, rollout 0.0 km up 0 m/s 3.0 km out; following began 0.00 km, 0.0 m/s, 0 deg off the crew's
+  #122    off 17C, the climb followed 200 s; called home, taken back 1.0s stick lever free  down, not on the runway: touched 346 m past the threshold, at rest 4596 m past it and 1.7 m off the centreline; ended at 2087 s, rollout 0.0 km up 0 m/s 4.6 km out; following began 0.00 km, 0.0 m/s, 0 deg off the crew's
+  #132    off 17C, the climb followed 200 s; called home, taken back 0.3s stick lever calm  down and stopped on the runway, but sinking 5.4 m/s; ended at 1968 s, rollout 0.0 km up 0 m/s 3.0 km out; following began 0.00 km, 0.0 m/s, 0 deg off the crew's
+  #144    over Dallas; called home, taken back               0.3s stick lever free  down and stopped on the runway, but sinking 5.4 m/s; ended at 10347 s, rollout 0.0 km up 0 m/s 2.9 km out; following began 0.00 km, 0.0 m/s, 0 deg off the crew's
+  #156    over Dallas; called home, taken back               0.3s stick lever calm  down and stopped on the runway, but sinking 5.5 m/s; ended at 10347 s, rollout 0.0 km up 0 m/s 2.8 km out; following began 0.00 km, 0.0 m/s, 0 deg off the crew's
+  #159    over Dallas; called home, taken back               0.3s keys lever calm   down, not on the runway: touched 239 m past the threshold, at rest 2687 m past it and 37.5 m off the centreline; ended at 10348 s, rollout 0.0 km up 0 m/s 2.7 km out; following began 0.00 km, 0.0 m/s, 0 deg off the crew's
+  #183    over Dallas; a child for 20 s; called home, taken back 0.3s keys lever calm   down, not on the runway: touched 225 m past the threshold, at rest 4514 m past it and 22.1 m off the centreline; ended at 10404 s, rollout 0.0 km up 0 m/s 4.5 km out; following began 0.00 km, 0.0 m/s, 0 deg off the crew's
+  #192    over Dallas; a child for 60 s; called home, taken back 0.3s stick lever free  down and stopped on the runway, but sinking 5.0 m/s; ended at 10385 s, rollout 0.0 km up 0 m/s 2.6 km out; following began 0.00 km, 0.0 m/s, 0 deg off the crew's
+  #195    over Dallas; a child for 60 s; called home, taken back 0.3s keys lever free   down, not on the runway: touched 214 m past the threshold, at rest 3123 m past it and -43.2 m off the centreline; ended at 10531 s, rollout 0.0 km up 0 m/s 3.1 km out; following began 0.00 km, 0.0 m/s, 0 deg off the crew's
+  #204    over Dallas; a child for 60 s; called home, taken back 0.3s stick lever calm  down and stopped on the runway, but sinking 5.4 m/s; ended at 10379 s, rollout 0.0 km up 0 m/s 2.7 km out; following began 0.00 km, 0.0 m/s, 0 deg off the crew's
+  #207    over Dallas; a child for 60 s; called home, taken back 0.3s keys lever calm   down and stopped on the runway, but -3.6 m off the centreline; ended at 10311 s, rollout 0.0 km up 0 m/s 3.3 km out; following began 0.00 km, 0.0 m/s, 0 deg off the crew's
+  #218    on the long final; called home, taken back         1.0s stick lever free  down and stopped on the runway, but sinking 5.8 m/s; ended at 9476 s, rollout 0.0 km up 0 m/s 2.7 km out; following began 0.00 km, 0.0 m/s, 0 deg off the crew's
+  #219    on the long final; called home, taken back         0.3s keys lever free   down and stopped on the runway, but -10.7 m off the centreline; sinking 5.5 m/s; ended at 9472 s, rollout 0.0 km up 0 m/s 2.3 km out; following began 0.00 km, 0.0 m/s, 0 deg off the crew's
+  #221    on the long final; called home, taken back         1.0s keys lever free   down and stopped on the runway, but -10.2 m off the centreline; ended at 9470 s, rollout 0.0 km up 0 m/s 2.2 km out; following began 0.00 km, 0.0 m/s, 0 deg off the crew's
+  #230    on the long final; called home, taken back         1.0s stick lever calm  down and stopped on the runway, but sinking 5.8 m/s; ended at 9477 s, rollout 0.0 km up 0 m/s 2.8 km out; following began 0.00 km, 0.0 m/s, 0 deg off the crew's
+  #231    on the long final; called home, taken back         0.3s keys lever calm   down and stopped on the runway, but -10.7 m off the centreline; sinking 5.5 m/s; ended at 9472 s, rollout 0.0 km up 0 m/s 2.3 km out; following began 0.00 km, 0.0 m/s, 0 deg off the crew's
+  #233    on the long final; called home, taken back         1.0s keys lever calm   down and stopped on the runway, but -10.2 m off the centreline; ended at 9470 s, rollout 0.0 km up 0 m/s 2.2 km out; following began 0.00 km, 0.0 m/s, 0 deg off the crew's
+  #267    on the long final; a child for 30 s; called home, taken back 0.3s keys lever free   down, not on the runway: touched 224 m past the threshold, at rest 2055 m past it and 30.5 m off the centreline; ended at 9697 s, rollout 0.0 km up 0 m/s 2.1 km out; following began 0.00 km, 0.0 m/s, 0 deg off the crew's
+  #278    on the long final; a child for 30 s; called home, taken back 1.0s stick lever calm  down and stopped on the runway, but sinking 5.4 m/s; ended at 9831 s, rollout 0.0 km up 0 m/s 2.7 km out; following began 0.00 km, 0.0 m/s, 0 deg off the crew's
+
+THE GUARD took the craft from a person who was following (5 s and more after the following began) in 50 flights:
+  #26     over Dallas; only the director                     1.0s stick lever free  first at 10301.6 s, 11 m up, 2 times; arrived
+  #27     over Dallas; only the director                     0.3s keys lever free   first at 10414.3 s, 7 m up, 1 times; down, not on the runway: touched -128 m past the threshold, at rest -399 m past it and -3674.4 m off the centreline
+  #29     over Dallas; only the director                     1.0s keys lever free   first at 10332.1 s, 33 m up, 3 times; down, not on the runway: touched 6856 m past the threshold, at rest 9674 m past it and 27.5 m off the centreline
+  #38     over Dallas; only the director                     1.0s stick lever calm  first at 10303.9 s, 10 m up, 2 times; arrived
+  #41     over Dallas; only the director                     1.0s keys lever calm   first at 10306.3 s, 10 m up, 2 times; down, not on the runway: touched 162 m past the threshold, at rest 3196 m past it and -338.5 m off the centreline
+  #53     on the long final; only the director               1.0s keys lever free   first at 9433.7 s, 8 m up, 2 times; LED WRONG: the cues are the climb to orbit's: 30 km up and climbing
+  #65     on the long final; only the director               1.0s keys lever calm   first at 9433.7 s, 8 m up, 1 times; the cues are the climb to orbit's: 30 km up and climbing
+  #74     off 17C, the climb followed 60 s; the crew called home, taken back after 2 s 1.0s stick lever free  first at 541.9 s, 7 m up, 3 times; down, not on the runway: touched 408 m past the threshold, at rest 4307 m past it and 2.2 m off the centreline
+  #75     off 17C, the climb followed 60 s; the crew called home, taken back after 2 s 0.3s keys lever free   first at 162.1 s, 12 m up, 1 times; still in orbit
+  #77     off 17C, the climb followed 60 s; the crew called home, taken back after 2 s 1.0s keys lever free   first at 136.1 s, 29 m up, 2 times; down, not on the runway: touched -125 m past the threshold, at rest 3393 m past it and 611.1 m off the centreline
+  #84     off 17C, the climb followed 60 s; the crew called home, taken back after 2 s 0.3s stick lever calm  first at 515.4 s, 7 m up, 2 times; arrived
+  #86     off 17C, the climb followed 60 s; the crew called home, taken back after 2 s 1.0s stick lever calm  first at 510.0 s, 8 m up, 3 times; down, not on the runway: touched 407 m past the threshold, at rest 4771 m past it and 2.5 m off the centreline
+  #89     off 17C, the climb followed 60 s; the crew called home, taken back after 2 s 1.0s keys lever calm   first at 502.3 s, 10 m up, 39 times; down, not on the runway: touched -1495665 m past the threshold, at rest -1496271 m past it and -6360359.8 m off the centreline
+  #98     off 17C, the climb followed 120 s; called home, taken back 1.0s stick lever free  first at 652.0 s, 8 m up, 1 times; still in orbit
+  #99     off 17C, the climb followed 120 s; called home, taken back 0.3s keys lever free   first at 339.0 s, 65 m up, 1 times; down and stopped on the runway, but sinking 5.7 m/s
+  #101    off 17C, the climb followed 120 s; called home, taken back 1.0s keys lever free   first at 556.4 s, 24 m up, 72 times; down, not on the runway: touched 22615 m past the threshold, at rest 23894 m past it and -875325.3 m off the centreline
+  #108    off 17C, the climb followed 120 s; called home, taken back 0.3s stick lever calm  first at 654.3 s, 7 m up, 1 times; arrived
+  #110    off 17C, the climb followed 120 s; called home, taken back 1.0s stick lever calm  first at 588.9 s, 7 m up, 3 times; down, not on the runway: touched 417 m past the threshold, at rest 4427 m past it and 2.2 m off the centreline
+  #113    off 17C, the climb followed 120 s; called home, taken back 1.0s keys lever calm   first at 600.1 s, 7 m up, 3 times; down, not on the runway: touched 325 m past the threshold, at rest 4558 m past it and -195.9 m off the centreline
+  #120    off 17C, the climb followed 200 s; called home, taken back 0.3s stick lever free  first at 378.9 s, 996 m up, 1 times; LED WRONG: down and stopped on the runway, but sinking 5.4 m/s
+  #122    off 17C, the climb followed 200 s; called home, taken back 1.0s stick lever free  first at 376.1 s, 1130 m up, 5 times; LED WRONG: down, not on the runway: touched 346 m past the threshold, at rest 4596 m past it and 1.7 m off the centreline
+  #123    off 17C, the climb followed 200 s; called home, taken back 0.3s keys lever free   first at 390.3 s, 618 m up, 2 times; arrived
+  #125    off 17C, the climb followed 200 s; called home, taken back 1.0s keys lever free   first at 388.9 s, 600 m up, 4 times; down, not on the runway: touched -439 m past the threshold, at rest 3711 m past it and 184.0 m off the centreline
+  #132    off 17C, the climb followed 200 s; called home, taken back 0.3s stick lever calm  first at 374.6 s, 1040 m up, 1 times; LED WRONG: down and stopped on the runway, but sinking 5.4 m/s
+  #134    off 17C, the climb followed 200 s; called home, taken back 1.0s stick lever calm  first at 722.9 s, 11 m up, 2 times; arrived
+  #135    off 17C, the climb followed 200 s; called home, taken back 0.3s keys lever calm   first at 377.4 s, 1012 m up, 1 times; arrived
+  #137    off 17C, the climb followed 200 s; called home, taken back 1.0s keys lever calm   first at 830.2 s, 7 m up, 1378 times; wrecked, dry
+  #146    over Dallas; called home, taken back               1.0s stick lever free  first at 10302.3 s, 9 m up, 50 times; down, not on the runway: touched 584446 m past the threshold, at rest 583317 m past it and -2686935.8 m off the centreline
+  #147    over Dallas; called home, taken back               0.3s keys lever free   first at 10426.1 s, 8 m up, 2 times; down, not on the runway: touched 10516 m past the threshold, at rest 13525 m past it and -21.5 m off the centreline
+  #149    over Dallas; called home, taken back               1.0s keys lever free   first at 10318.3 s, 34 m up, 1 times; down, not on the runway: touched 3069 m past the threshold, at rest 4754 m past it and -17.1 m off the centreline
+  #158    over Dallas; called home, taken back               1.0s stick lever calm  first at 10304.7 s, 10 m up, 23 times; down, not on the runway: touched 114610 m past the threshold, at rest 113636 m past it and -2443730.5 m off the centreline
+  #161    over Dallas; called home, taken back               1.0s keys lever calm   first at 10307.1 s, 10 m up, 157 times; down, not on the runway: touched 171773 m past the threshold, at rest 170455 m past it and -961651.7 m off the centreline
+  #170    over Dallas; a child for 20 s; called home, taken back 1.0s stick lever free  first at 9945.6 s, 84 m up, 3 times; arrived
+  #173    over Dallas; a child for 20 s; called home, taken back 1.0s keys lever free   first at 10366.2 s, 32 m up, 3 times; down, not on the runway: touched 7970 m past the threshold, at rest 10516 m past it and 216.1 m off the centreline
+  #182    over Dallas; a child for 20 s; called home, taken back 1.0s stick lever calm  first at 10354.3 s, 10 m up, 2 times; arrived
+  #183    over Dallas; a child for 20 s; called home, taken back 0.3s keys lever calm   first at 10344.9 s, 8 m up, 3 times; LED WRONG: down, not on the runway: touched 225 m past the threshold, at rest 4514 m past it and 22.1 m off the centreline
+  #185    over Dallas; a child for 20 s; called home, taken back 1.0s keys lever calm   first at 10311.6 s, 9 m up, 3 times; down, not on the runway: touched 150 m past the threshold, at rest 3197 m past it and -145.6 m off the centreline
+  #194    over Dallas; a child for 60 s; called home, taken back 1.0s stick lever free  first at 10005.9 s, 27 m up, 3 times; arrived
+  #195    over Dallas; a child for 60 s; called home, taken back 0.3s keys lever free   first at 10483.4 s, 7 m up, 2 times; LED WRONG: down, not on the runway: touched 214 m past the threshold, at rest 3123 m past it and -43.2 m off the centreline
+  #206    over Dallas; a child for 60 s; called home, taken back 1.0s stick lever calm  first at 10355.4 s, 10 m up, 2 times; arrived
+  ... and 10 more (the lines have them)
+
+PROPELLANT of those who arrived: 9961 kg on the mean, 2661 at the least (#266).
+
+steps: 0.0188 ms on the mean, 5.23 at the most (#158 at 11717.5 s, the guard flying), natively, the director's shadow and the guard in every one

@@ -11,7 +11,7 @@
 //   director <stretch> <number> [trace]       one flight: its line; trace: a line each second of it
 //   director <stretch> list                   what each number is
 //   director cost                             what the director's shadow costs a step, natively
-// Stretches: climb (the runway to orbit), home (the Ring to runway 17C; `director home check` first shows that its start points are the crew's flight).
+// Stretches: climb (the runway to orbit), ring (orbit to the hold point; the hold point to docked), round (off the runway and round to land again), home (the Ring to runway 17C; `director home check` first shows that its start points are the crew's flight).
 //
 // THE PEOPLE (test_fd.cpp's person is the first of them). They see the cues and the craft's attitude late, and move the stick in proportion to each
 // cue's error (with calm hands full at 10 degrees of pitch, 60 of bank in the air; with free hands, which turn the craft faster, at 25 and 240; above the
@@ -419,6 +419,47 @@ std::string homeScnName(const Scn& s) {
 }
 bool homeFlies(int person) { return whoOf(person).thr == THR_KEYS && whoOf(person).delay != 1; }   // the lever by its keys, 0.3 and 1.0 s late: eight people
 
+// What came of a flight that was to end on runway 17C: the flight home's own judge, and why not.
+void judgeLanding(Result& R, const Hand& h, double dryAt, bool limits = true) {
+    R.tEnd = get(OC_T); R.apo = get(OC_APO); R.peri = get(OC_PERI); R.inc = get(OC_INC_DEG); R.prop = get(OC_PROP); R.ringKm = ret(OC_RET_RANGE) / 1000; R.vrel = get(OC_TAS);
+    R.faithful = h.judged ? 100.0 * h.faithful / h.judged : 0;
+    R.meanPitch = h.judged ? h.sumPitch / h.judged : 0; R.meanBank = h.judged ? h.sumBank / h.judged : 0;
+    R.silentS = h.silent * OC_DT; R.silentFrom = h.silentFrom;
+    const bool crashed = get(OC_CRASHED) > 0.5, touched = ret(OC_RET_TOUCHED) > 0.5, atRest = touched && get(OC_ON_GROUND) > 0.5 && get(OC_TAS) < 0.5;
+    const double along = ret(OC_RET_TD_ALONG), off = ret(OC_RET_TD_OFF), sink = ret(OC_RET_TD_SINK), stopAlong = ret(OC_RET_STOP_ALONG), stopOff = ret(OC_RET_STOP_OFF);
+    const double heat = ret(OC_RET_HEAT_PEAK), load = ret(OC_RET_LOAD_PEAK), q = ret(OC_RET_QBAR_PEAK);
+    // down and stopped on the runway; and the flight home's own judge of a landing (orbit_return.h, as test_fd.cpp holds its person to it): in the first 900 m,
+    // within 3 m of the centreline, the heat, the load and the dynamic pressure inside their limits, and the sink under 5 m/s
+    R.soft = !crashed && ret(OC_RET_STOPPED) > 0.5 && along > 0 && stopAlong < OC_RET_RUNWAY_M && std::fabs(stopOff) < OC_RET_RUNWAY_HALF_M;
+    std::string lacks;
+    char b[160];
+    if (touched) {
+        if (along <= 0 || along >= OC_RET_ZONE_M) { std::snprintf(b, sizeof b, " down %.0f m past the threshold;", along); lacks += b; }
+        if (std::fabs(off) >= 3) { std::snprintf(b, sizeof b, " %.1f m off the centreline;", off); lacks += b; }
+        if (sink >= 5) { std::snprintf(b, sizeof b, " sinking %.1f m/s;", sink); lacks += b; }
+    }
+    // (the heat, the load and the pressure are the flight from orbit's limits: round the field a landing is judged as a landing)
+    if (limits && load >= OC_RET_LOAD_LIMIT) { std::snprintf(b, sizeof b, " %.2f g;", load); lacks += b; }
+    if (limits && heat >= OC_RET_HEAT_LIMIT) { std::snprintf(b, sizeof b, " %.0f kW/m2;", heat / 1000); lacks += b; }
+    if (limits && q >= OC_RET_QBAR_LIMIT) { std::snprintf(b, sizeof b, " %.1f kPa;", q / 1000); lacks += b; }
+    R.arrived = R.soft && lacks.empty();
+    R.atRing = R.arrived;
+    R.apo = along; R.peri = off; R.inc = sink; R.ringKm = ret(OC_RET_RANGE) / 1000;   // the landing, in the orbit's columns: m past the threshold, m off, m/s
+    std::snprintf(b, sizeof b, "%s %.1f km up %.0f m/s %.1f km out", get(OC_FD_VALID) > 0.5 ? FDPH[(int)get(OC_FD_PHASE)] : "silent", get(OC_ALT) / 1000, get(OC_TAS), ret(OC_RET_RANGE) / 1000);
+    R.where = b;
+    const bool true_ = R.faithful >= 90;
+    if (R.arrived) R.mark = 'A';
+    else if (R.soft) { R.mark = true_ ? 'B' : 'b'; R.cause = std::string(true_ ? "LED WRONG: " : "") + "down and stopped on the runway, but" + lacks; R.cause.pop_back(); }
+    else if (crashed) { R.mark = dryAt >= 0 ? 'd' : true_ ? 'L' : 'x'; R.cause = dryAt >= 0 ? "wrecked, dry" : true_ ? "LED WRONG: wrecked" : "wrecked"; }
+    else if (atRest) {
+        std::snprintf(b, sizeof b, "down, not on the runway: touched %.0f m past the threshold, at rest %.0f m past it and %.1f m off the centreline", along, stopAlong, stopOff);
+        R.mark = true_ ? 'L' : 'f'; R.cause = std::string(true_ ? "LED WRONG: " : "") + b;
+    }
+    else if (dryAt >= 0) { R.mark = 'd'; R.cause = "dry"; }
+    else if (R.silentS > 5) { R.mark = 's'; R.cause = "silence"; }
+    else { R.mark = true_ ? 'L' : '?'; R.cause = true_ ? "LED WRONG: never down" : get(OC_PERI) > 100000 ? "still in orbit" : "could not follow"; }
+}
+
 Result flyHome(int number, bool trace) {
     static const std::vector<Scn> scns = homeScenarios();
     const Scn sc = scns[number / PEOPLE];
@@ -495,39 +536,7 @@ Result flyHome(int number, bool trace) {
         if (get(OC_CRASHED) > 0.5 || ret(OC_RET_STOPPED) > 0.5 || get(OC_T) > tCap) break;
         if (get(OC_ON_GROUND) > 0.5 && get(OC_TAS) < 0.5 && ret(OC_RET_TOUCHED) > 0.5) { if (++rested > 1500) break; } else rested = 0;   // at rest half a minute, wherever
     }
-    R.tEnd = get(OC_T); R.apo = get(OC_APO); R.peri = get(OC_PERI); R.inc = get(OC_INC_DEG); R.prop = get(OC_PROP); R.ringKm = ret(OC_RET_RANGE) / 1000; R.vrel = get(OC_TAS);
-    R.faithful = h.judged ? 100.0 * h.faithful / h.judged : 0;
-    R.meanPitch = h.judged ? h.sumPitch / h.judged : 0; R.meanBank = h.judged ? h.sumBank / h.judged : 0;
-    R.silentS = h.silent * OC_DT; R.silentFrom = h.silentFrom;
-    const bool crashed = get(OC_CRASHED) > 0.5, touched = ret(OC_RET_TOUCHED) > 0.5, atRest = touched && get(OC_ON_GROUND) > 0.5 && get(OC_TAS) < 0.5;
-    const double along = ret(OC_RET_TD_ALONG), off = ret(OC_RET_TD_OFF), sink = ret(OC_RET_TD_SINK), stopAlong = ret(OC_RET_STOP_ALONG), stopOff = ret(OC_RET_STOP_OFF);
-    const double heat = ret(OC_RET_HEAT_PEAK), load = ret(OC_RET_LOAD_PEAK), q = ret(OC_RET_QBAR_PEAK);
-    // down and stopped on the runway; and the flight home's own judge of a landing (orbit_return.h, as test_fd.cpp holds its person to it): in the first 900 m,
-    // within 3 m of the centreline, the heat, the load and the dynamic pressure inside their limits, and the sink under 5 m/s
-    R.soft = !crashed && ret(OC_RET_STOPPED) > 0.5 && along > 0 && stopAlong < OC_RET_RUNWAY_M && std::fabs(stopOff) < OC_RET_RUNWAY_HALF_M;
-    std::string lacks;
-    char b[160];
-    if (touched) {
-        if (along <= 0 || along >= OC_RET_ZONE_M) { std::snprintf(b, sizeof b, " down %.0f m past the threshold;", along); lacks += b; }
-        if (std::fabs(off) >= 3) { std::snprintf(b, sizeof b, " %.1f m off the centreline;", off); lacks += b; }
-        if (sink >= 5) { std::snprintf(b, sizeof b, " sinking %.1f m/s;", sink); lacks += b; }
-    }
-    if (load >= OC_RET_LOAD_LIMIT) { std::snprintf(b, sizeof b, " %.2f g;", load); lacks += b; }
-    if (heat >= OC_RET_HEAT_LIMIT) { std::snprintf(b, sizeof b, " %.0f kW/m2;", heat / 1000); lacks += b; }
-    if (q >= OC_RET_QBAR_LIMIT) { std::snprintf(b, sizeof b, " %.1f kPa;", q / 1000); lacks += b; }
-    R.arrived = R.soft && lacks.empty();
-    R.atRing = R.arrived;
-    R.apo = along; R.peri = off; R.inc = sink; R.ringKm = ret(OC_RET_RANGE) / 1000;   // the landing, in the orbit's columns: m past the threshold, m off, m/s
-    std::snprintf(b, sizeof b, "%s %.1f km up %.0f m/s %.1f km out", get(OC_FD_VALID) > 0.5 ? FDPH[(int)get(OC_FD_PHASE)] : "silent", get(OC_ALT) / 1000, get(OC_TAS), ret(OC_RET_RANGE) / 1000);
-    R.where = b;
-    const bool true_ = R.faithful >= 90;
-    if (R.arrived) R.mark = 'A';
-    else if (R.soft) { R.mark = true_ ? 'B' : 'b'; R.cause = std::string(true_ ? "LED WRONG: " : "") + "down and stopped on the runway, but" + lacks; R.cause.pop_back(); }
-    else if (crashed) { R.mark = dryAt >= 0 ? 'd' : true_ ? 'L' : 'x'; R.cause = dryAt >= 0 ? "wrecked, dry" : true_ ? "LED WRONG: wrecked" : "wrecked"; }
-    else if (atRest) { R.mark = true_ ? 'L' : 'f'; R.cause = std::string(true_ ? "LED WRONG: " : "") + "down, not on the runway"; }
-    else if (dryAt >= 0) { R.mark = 'd'; R.cause = "dry"; }
-    else if (R.silentS > 5) { R.mark = 's'; R.cause = "silence"; }
-    else { R.mark = true_ ? 'L' : '?'; R.cause = true_ ? "LED WRONG: never down" : get(OC_PERI) > 100000 ? "still in orbit" : "could not follow"; }
+    judgeLanding(R, h, dryAt);
     return R;
 }
 
@@ -542,6 +551,170 @@ void checkHome() {
         std::printf("  flown on from %-30s (%7.1f s, %6.1f km up, %5.0f m/s): stopped at %.1f s, %.1f m past, %s\n", m.name, m.t, m.g.n ? oc::localOf(m.g).alt / 1000 : 0, oc::localOf(m.g).tas, get(OC_T),
                     ret(OC_RET_TD_ALONG), same ? "the same to the bit" : "NOT THE SAME");
     }
+}
+
+// ---- orbit to the Ring's hold point, and the hold point to docked ----------------------------------------------------------------------------------
+// From the start points there are: the orbit (the crew's own, the Ring 25 km ahead) and the hold point off the hub's port. The person takes the craft,
+// wanders or not, and follows the director. Arrived: at the hold point (within 30 m of it and slower than 1 m/s against the Ring), or docked.
+std::vector<Scn> ringScenarios() {
+    std::vector<Scn> v;
+    v.push_back({OC_SCENE_ORBIT, 0, 0, W_NONE, IG_NONE});
+    for (double D : {10.0, 40.0, 160.0}) v.push_back({OC_SCENE_ORBIT, 0, D, W_CHILD, IG_NONE});
+    v.push_back({OC_SCENE_PORT, 0, 0, W_NONE, IG_NONE});
+    v.push_back({OC_SCENE_PORT, 0, 10, W_CHILD, IG_NONE});
+    return v;
+}
+std::string ringScnName(const Scn& s) {
+    char b[112];
+    const char* where = s.from == OC_SCENE_ORBIT ? "in orbit, the Ring 25 km ahead, to the hold point" : "at the hold point, to docked";
+    if (s.kind == W_NONE) std::snprintf(b, sizeof b, "%s: follows", where);
+    else std::snprintf(b, sizeof b, "%s: child for %.0f s", where, s.D);
+    return b;
+}
+bool eight(int person) { return whoOf(person).thr == THR_KEYS && whoOf(person).delay != 1; }
+// A start point chosen before any flight has begun leaves the guard's tables unmade (oc_scene as the process's first call, then oc_guard(1), is a wild read
+// natively and a LOW_M that is no number in the WebAssembly): a flight is begun first, as the page begins one.
+void noPrepare() { oc_reset(LAT, LON, HDG); }
+
+Result flyRing(int number, bool trace) {
+    static const std::vector<Scn> scns = ringScenarios();
+    const Scn sc = scns[number / PEOPLE];
+    Result R;
+    R.number = number;
+    Hand h;
+    h.who = whoOf(number % PEOPLE);
+    Child child((unsigned long long)number + 1);
+    oc_scene(sc.from);
+    oc_guard(1);
+    oc_hands(h.who.calm ? OC_HANDS_CALM : OC_HANDS_FREE);
+    oc_auto(OC_AUTO_OFF);
+    if (sc.from == OC_SCENE_PORT) oc_sas(OC_SAS_HOLD);   // the hands on the craft itself: the hold on the port is a display of its own, and the director is not in it
+    h.throttle = 0; h.gear = 0; h.brake = 0;
+    const double t0 = get(OC_T), tBack = t0 + sc.D, tCap = tBack + 3000;
+    double least = 1e30, leastAt = 0, burnt = get(OC_PROP), thrustAsked = 0, range0 = get(OC_PORT_RANGE);
+    bool following = false, there = false;
+    for (long i = 0;; ++i) {
+        const double t = get(OC_T);
+        const bool follow = t + 1e-9 >= tBack;
+        if (follow && !following) { following = true; h.wake(); h.pitch = h.roll = h.yaw = 0; R.tFollow = t; R.offKm = std::fabs(get(OC_PORT_RANGE) - range0) / 1000; R.altAt = get(OC_ALT); R.tasAt = get(OC_TAS); }
+        if (!follow) { h.look(); child.play(h); h.give(); } else h.follow();
+        const auto c0 = std::chrono::steady_clock::now();
+        oc_step(1);
+        const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - c0).count();
+        R.costMs += ms; ++R.steps;
+        if (ms > R.costMost) { R.costMost = ms; R.costMostT = get(OC_T); R.costMostGuard = guard(OC_GUARD_FLYING) > 0.5 ? 2 : guard(OC_GUARD_SILENT) < 0.5 ? 1 : 0; }
+        const double vrel = std::sqrt(get(OC_VREL_E) * get(OC_VREL_E) + get(OC_VREL_N) * get(OC_VREL_N) + get(OC_VREL_U) * get(OC_VREL_U));
+        if (follow && get(OC_PORT_RANGE) < least) { least = get(OC_PORT_RANGE); leastAt = get(OC_T); }
+        if (follow && get(OC_FD_VALID) > 0.5) thrustAsked = std::fmax(thrustAsked, get(OC_FD_THROTTLE));
+        if (follow && R.silentFrom < 0 && get(OC_FD_VALID) < 0.5) { R.silentFrom = get(OC_T); R.saveAlt = get(OC_RING_RANGE); }
+        if (guard(OC_GUARD_SAVES) > R.saves) { R.saves = (int)guard(OC_GUARD_SAVES); if (follow) ++R.savesFollowing; }
+        if (trace && i % 250 == 249)
+            std::printf("%7.1f %s%s %-7s | the hold point %9.1f m, the Ring %9.1f m at %7.2f m/s (closing %+.2f) | pitch %6.1f cue %6.1f | hdg %5.1f cue %5.1f | bank %6.1f cue %6.1f | thr %.2f cue %.2f | "
+                        "stick %+.2f %+.2f %+.2f | prop %.0f | %.0f x %.0f km\n", get(OC_T), follow ? "follow" : "wander", guard(OC_GUARD_FLYING) > 0.5 ? " GUARD" : "",
+                        get(OC_FD_VALID) > 0.5 ? FDPH[(int)get(OC_FD_PHASE)] : "SILENT", get(OC_PORT_RANGE), get(OC_RING_RANGE), vrel, -get(OC_RING_RATE), get(OC_PITCH_DEG), get(OC_FD_PITCH_DEG), get(OC_HDG_DEG),
+                        get(OC_FD_HDG_DEG), get(OC_ROLL_DEG), get(OC_FD_BANK_DEG), h.throttle, get(OC_FD_THROTTLE), h.pitch, h.roll, h.yaw, get(OC_PROP), std::fmin(get(OC_APO), 9.9e9) / 1000, get(OC_PERI) / 1000);
+        there = sc.from == OC_SCENE_ORBIT ? get(OC_PORT_RANGE) < 30 && vrel < 1 : oc_dock_out()[OC_DOCK_DOCKED] > 0.5;
+        if (get(OC_CRASHED) > 0.5 || (follow && there) || get(OC_T) > tCap) break;
+    }
+    R.tEnd = get(OC_T); R.apo = get(OC_APO); R.peri = get(OC_PERI); R.inc = get(OC_INC_DEG); R.prop = get(OC_PROP); R.ringKm = get(OC_RING_RANGE) / 1000;
+    R.vrel = std::sqrt(get(OC_VREL_E) * get(OC_VREL_E) + get(OC_VREL_N) * get(OC_VREL_N) + get(OC_VREL_U) * get(OC_VREL_U));
+    R.faithful = h.judged ? 100.0 * h.faithful / h.judged : 0;
+    R.silentS = h.silent * OC_DT;
+    R.arrived = R.soft = R.atRing = there && get(OC_CRASHED) < 0.5;
+    (void)burnt;
+    char b[200];
+    std::snprintf(b, sizeof b, "%s; nearest the hold point %.0f m at %.0f s, then %.0f m off, the Ring %.1f km off at %.1f m/s", get(OC_FD_VALID) > 0.5 ? FDPH[(int)get(OC_FD_PHASE)] : "silent", least, leastAt,
+                  get(OC_PORT_RANGE), get(OC_RING_RANGE) / 1000, R.vrel);
+    R.where = b;
+    if (R.arrived) R.mark = 'A';
+    else if (get(OC_CRASHED) > 0.5) { R.mark = 'x'; R.cause = "wrecked"; }
+    else if (R.silentFrom >= 0 && R.silentS > 5) {
+        R.mark = 's';
+        std::snprintf(b, sizeof b, "silence: nothing said from %.0f s, %.1f km from the Ring's centre", R.silentFrom, R.saveAlt / 1000);
+        R.cause = b;
+    } else if (thrustAsked <= 0) { R.mark = 'n'; R.cause = "no way given: the cue is an attitude, the throttle shut, all the way"; }
+    else { R.mark = '?'; R.cause = "never there"; }
+    return R;
+}
+
+// ---- off the runway, and round to land again -----------------------------------------------------------------------------------------------------------
+// The director follows the crew to orbit unless a flight home is under way (README, "The flight director": What is weak), so a person who is in the air
+// near the field and means to land has two things they can do. Follow it as it is: the first rows. Or call the crew home (R: oc_auto(OC_AUTO_RETURN)) and
+// take the craft back two seconds later, which leaves the flight home's guidance in the director: the rest. From the runway after following the climb for
+// a while; from over Dallas (the aerobatics' start point); from the long final (its start point). Judged as the flight home is.
+struct RoundScn { const char* name; int scene; double climb; int home; double D; };
+const RoundScn ROUNDS[] = {
+    {"off 17C, the climb followed 60 s; then only the director", OC_SCENE_RUNWAY, 60, 0, 0},
+    {"over Dallas; only the director", OC_SCENE_AEROBATICS, 0, 0, 0},
+    {"on the long final; only the director", OC_SCENE_FINAL, 0, 0, 0},
+    {"off 17C, the climb followed 60 s; the crew called home, taken back after 2 s", OC_SCENE_RUNWAY, 60, 1, 0},
+    {"off 17C, the climb followed 120 s; called home, taken back", OC_SCENE_RUNWAY, 120, 1, 0},
+    {"off 17C, the climb followed 200 s; called home, taken back", OC_SCENE_RUNWAY, 200, 1, 0},
+    {"over Dallas; called home, taken back", OC_SCENE_AEROBATICS, 0, 1, 0},
+    {"over Dallas; a child for 20 s; called home, taken back", OC_SCENE_AEROBATICS, 0, 1, 20},
+    {"over Dallas; a child for 60 s; called home, taken back", OC_SCENE_AEROBATICS, 0, 1, 60},
+    {"on the long final; called home, taken back", OC_SCENE_FINAL, 0, 1, 0},
+    {"on the long final; a child for 10 s; called home, taken back", OC_SCENE_FINAL, 0, 1, 10},
+    {"on the long final; a child for 30 s; called home, taken back", OC_SCENE_FINAL, 0, 1, 30},
+};
+std::vector<Scn> roundScenarios() {
+    std::vector<Scn> v;
+    for (size_t i = 0; i < sizeof ROUNDS / sizeof ROUNDS[0]; ++i) v.push_back({(int)i, (double)i, ROUNDS[i].D, ROUNDS[i].D > 0 ? W_CHILD : W_NONE, IG_NONE});
+    return v;
+}
+std::string roundScnName(const Scn& s) { return ROUNDS[s.from].name; }
+
+Result flyRound(int number, bool trace) {
+    const RoundScn& sc = ROUNDS[number / PEOPLE];
+    Result R;
+    R.number = number;
+    Hand h;
+    h.who = whoOf(number % PEOPLE);
+    Child child((unsigned long long)number + 1);
+    oc_scene(sc.scene);
+    oc_guard(1);
+    oc_hands(h.who.calm ? OC_HANDS_CALM : OC_HANDS_FREE);
+    oc_auto(OC_AUTO_OFF);
+    h.throttle = get(OC_THROTTLE); h.gear = get(OC_GEAR) > 0.5; h.brake = sc.scene == OC_SCENE_RUNWAY ? 1 : 0;
+    const double t0 = get(OC_T), tChild = t0 + sc.climb, tCall = tChild + sc.D, tBack = tCall + (sc.home ? 2 : 0), tCap = tBack + 3000;
+    double dryAt = -1, lastSaves = 0;
+    bool called = false, back = !sc.home;
+    long rested = 0;
+    for (long i = 0;; ++i) {
+        const double t = get(OC_T);
+        if (sc.home && !called && t + 1e-9 >= tCall) { called = true; oc_auto(OC_AUTO_RETURN); R.rollAt = get(OC_AUTO); }
+        if (called && !back && t + 1e-9 >= tBack) { back = true; oc_auto(OC_AUTO_OFF); h.throttle = get(OC_THROTTLE); h.gear = get(OC_GEAR) > 0.5; h.wake(); R.tFollow = t; R.altAt = get(OC_ALT); R.tasAt = get(OC_TAS); }
+        const bool wander = t + 1e-9 >= tChild && t + 1e-9 < tCall, crew = called && !back;
+        if (crew) h.look();
+        else if (wander) { h.look(); child.play(h); h.give(); }
+        else h.follow();
+        const auto c0 = std::chrono::steady_clock::now();
+        oc_step(1);
+        const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - c0).count();
+        R.costMs += ms; ++R.steps;
+        if (ms > R.costMost) { R.costMost = ms; R.costMostT = get(OC_T); R.costMostGuard = guard(OC_GUARD_FLYING) > 0.5 ? 2 : guard(OC_GUARD_SILENT) < 0.5 ? 1 : 0; }
+        if (get(OC_ON_GROUND) < 0.5) R.maxG = std::fmax(R.maxG, get(OC_G));
+        R.maxQ = std::fmax(R.maxQ, get(OC_QBAR));
+        if (guard(OC_GUARD_SAVES) > lastSaves) {
+            ++R.saves;
+            if (back && !wander && get(OC_T) > R.tFollow + 5) { ++R.savesFollowing; if (R.saveT < 0) { R.saveT = get(OC_T); R.saveAlt = get(OC_ALT); } }
+            lastSaves = guard(OC_GUARD_SAVES);
+        }
+        if (dryAt < 0 && get(OC_PROP) <= 0.5) dryAt = get(OC_T);
+        if (trace && i % 50 == 49)
+            std::printf("%7.1f %s%s %-9s alt %7.0f m tas %5.0f vs %5.0f | pitch %6.1f cue %6.1f | bank %7.1f cue %7.1f | hdg %5.1f | thr %.2f cue %.2f gear %d cue %.0f | stick %+.2f %+.2f | prop %5.0f g %.2f | "
+                        "to go %6.1f km cross %7.0f m glide %+6.0f m\n", get(OC_T), crew ? "crew  " : wander ? "wander" : "follow", guard(OC_GUARD_FLYING) > 0.5 ? " GUARD" : "",
+                        get(OC_FD_VALID) > 0.5 ? FDPH[(int)get(OC_FD_PHASE)] : "SILENT", get(OC_ALT), get(OC_TAS), get(OC_VS), get(OC_PITCH_DEG), get(OC_FD_PITCH_DEG), get(OC_ROLL_DEG), get(OC_FD_BANK_DEG), get(OC_HDG_DEG),
+                        h.throttle, get(OC_FD_THROTTLE), h.gear, get(OC_FD_GEAR), h.pitch, h.roll, get(OC_PROP), get(OC_G), ret(OC_RET_RANGE) / 1000, ret(OC_RET_CROSS), ret(OC_RET_GLIDE_DEV));
+        if (get(OC_CRASHED) > 0.5 || ret(OC_RET_STOPPED) > 0.5 || get(OC_T) > tCap) break;
+        if (!sc.home && get(OC_ALT) > 30000) break;   // on its way to orbit: not round to the runway
+        if (get(OC_ON_GROUND) > 0.5 && get(OC_TAS) < 0.5 && ret(OC_RET_TOUCHED) > 0.5) { if (++rested > 1500) break; } else rested = 0;
+    }
+    const bool climbedAway = !sc.home && get(OC_ALT) > 30000;
+    judgeLanding(R, h, dryAt, false);
+    if (climbedAway) { R.mark = R.faithful >= 90 ? 'L' : 'c'; R.cause = std::string(R.faithful >= 90 ? "LED WRONG: " : "") + "the cues are the climb to orbit's: 30 km up and climbing"; }
+    else if (sc.home && R.rollAt != OC_AUTO_RETURN && !R.arrived) R.cause += " (the crew refused the call home)";
+    return R;
 }
 
 // ---- lines, and the table ----------------------------------------------------------------------------------------------------------------------
@@ -747,6 +920,11 @@ const Stretch STRETCHES[] = {
      "down and stopped on the runway",
      "A landed inside every limit  b down and stopped on the runway, outside one; B the same, the cues followed faithfully  L led wrong otherwise  x wrecked  d the tank dry  f down, not on the runway  s silence  ? never down",
      homeScenarios, homeScnName, homeFlies, flyHome, prepareHome},
+    {"ring", "ORBIT TO THE RING'S HOLD POINT, AND THE HOLD POINT TO DOCKED", "at the hold point (within 30 m, under 1 m/s against the Ring), or docked", "the same",
+     "A there  n no way given: the cue is an attitude and the throttle shut  s silence  x wrecked  ? never there", ringScenarios, ringScnName, eight, flyRing, noPrepare},
+    {"round", "OFF THE RUNWAY, AND ROUND TO LAND AGAIN", "landed as the flight home's own judge has a landing (the first 900 m, 3 m of the centreline, under 5 m/s)", "down and stopped on the runway",
+     "A landed inside every limit  b down and stopped on the runway, outside one; B the same, the cues followed faithfully  L led wrong  c climbed away on the climb's cues, not followed closely  x wrecked  d dry  f down, not on the runway  ? never down",
+     roundScenarios, roundScnName, eight, flyRound, noPrepare},
 };
 const Stretch* stretchOf(const std::string& name) { for (const Stretch& s : STRETCHES) if (name == s.name) return &s; return nullptr; }
 
@@ -803,7 +981,13 @@ void tableOf(const Stretch& S, const std::vector<Result>& all) {
         std::printf("%-44s | %-44s | %-9s | %7.2f km %6.1f m/s %4.0f deg | %s\n", label.c_str(), a.c_str(), o.c_str(), km, ms, deg, first.c_str());
     }
     std::map<std::string, std::vector<int>> why;
-    for (const Result& r : all) if (!r.arrived) why[r.cause.rfind("LED WRONG: down and", 0) == 0 || r.cause.rfind("down and", 0) == 0 ? r.cause.substr(0, r.cause.find(", but") + 5) + " ..." : r.cause].push_back(r.number);
+    for (const Result& r : all) if (!r.arrived) {
+        std::string k = r.cause;   // the kind of thing, without its numbers
+        if (k.find(", but") != std::string::npos) k = k.substr(0, k.find(", but") + 5) + " ...";
+        else if (k.find(": touched") != std::string::npos) k = k.substr(0, k.find(": touched"));
+        else if (k.find("silence: nothing said") != std::string::npos) k = "silence: nothing said from within 5.9 km of the Ring's centre" + std::string(k.find("5.8 km") != std::string::npos ? " (on the way in)" : " (begun there)");
+        why[k].push_back(r.number);
+    }
     std::printf("\nWHY NOT:\n");
     for (const auto& w : why) {
         std::printf("  %-56s %5zu  e.g.", w.first.c_str(), w.second.size());
@@ -835,7 +1019,8 @@ void tableOf(const Stretch& S, const std::vector<Result>& all) {
         if (!rb || r.rateBank > rb->rateBank) rb = &r;
         st = std::fmax(st, r.stepThr);
     }
-    if (sp) std::printf("\nTHE WORST THE CUE ASKED OF THE HAND, while it was followed: a step of %.1f deg in pitch (#%d at %.1f s), of %.1f deg in bank (#%d at %.1f s), of %.2f in the throttle;\n"
+    if (sp && sp->stepPitch + sb->stepBank > 0)
+        std::printf("\nTHE WORST THE CUE ASKED OF THE HAND, while it was followed: a step of %.1f deg in pitch (#%d at %.1f s), of %.1f deg in bank (#%d at %.1f s), of %.2f in the throttle;\n"
                         "in one second %.1f deg of pitch (#%d), %.1f deg of bank (#%d).\n", sp->stepPitch, sp->number, sp->stepPitchT, sb->stepBank, sb->number, sb->stepBankT, st, rp->ratePitch, rp->number,
                         rb->rateBank, rb->number);
     double least = 1e9, sum = 0; int n = 0, leastN = -1;
@@ -887,7 +1072,7 @@ void costOf() {
 
 int main(int argc, char** argv) {
     if (argc > 1 && !std::strcmp(argv[1], "cost")) { costOf(); return 0; }
-    if (argc < 3) { std::printf("director <climb|home> all [jobs] [every] [from] [to] | table | list | check | <number> [trace];  director cost\n"); return 2; }
+    if (argc < 3) { std::printf("director <climb|home|ring|round> all [jobs] [every] [from] [to] | table | list | check | <number> [trace];  director cost\n"); return 2; }
     const std::string stretch = argv[1], what = argv[2], file = std::string(getenv("OUT") ? getenv("OUT") : "director-" + stretch) + ".tsv";
     const Stretch* S = stretchOf(stretch);
     if (!S) { std::printf("no stretch named %s\n", stretch.c_str()); return 2; }

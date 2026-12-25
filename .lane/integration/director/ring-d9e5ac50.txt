@@ -1,0 +1,33 @@
+ORBIT TO THE RING'S HOLD POINT, AND THE HOLD POINT TO DOCKED: 48 flights; at the hold point (within 30 m, under 1 m/s against the Ring), or docked: 0; the same: 0
+
+each mark a person: 0.3s stick lever free; 1.0s stick lever free; 0.3s keys lever free; 1.0s keys lever free; 0.3s stick lever calm; 1.0s stick lever calm; 0.3s keys lever calm; 1.0s keys lever calm;
+  A there  n no way given: the cue is an attitude and the throttle shut  s silence  x wrecked  ? never there
+
+in orbit, the Ring 25 km ahead, to the hold point: follows nnn nnn nn   #0..
+in orbit, the Ring 25 km ahead, to the hold point: child for 10 s sss sns nn   #24..
+in orbit, the Ring 25 km ahead, to the hold point: child for 40 s nnn nnn nn   #48..
+in orbit, the Ring 25 km ahead, to the hold point: child for 160 s nnn nnn nn   #72..
+at the hold point, to docked: follows                sss sss ss   #96..
+at the hold point, to docked: child for 10 s         sss sss ss   #120..
+
+THE ENVELOPE. For each moment and each way of wandering, by the seconds wandered: how many of the 8 people then arrive, and how many meet the lesser goal (the same);
+and how far off the crew's flight the worst wander that all still arrived from had left the craft as the following began.
+in orbit, the Ring 25 km ahead, to the hold point: follows | 0 s: 0                                       | 0         |    0.00 km    0.0 m/s    0 deg | at 0 s: #0 no way given: the cue is an attitude, the throttle shut, all the way
+in orbit, the Ring 25 km ahead, to the hold point: child | 10 s: 0  40 s: 0  160 s: 0                   | 0 0 0     |    0.00 km    0.0 m/s    0 deg | at 10 s: #24 silence: nothing said from 981 s, 5.8 km from the Ring's centre
+
+WHY NOT:
+  no way given: the cue is an attitude, the throttle shut, all the way    27  e.g. #0 #2 #3 #5 #12 #14
+  silence: nothing said from within 5.9 km of the Ring's centre (begun there)    16  e.g. #96 #98 #99 #101 #108 #110
+  silence: nothing said from within 5.9 km of the Ring's centre (on the way in)     5  e.g. #24 #26 #27 #29 #38
+
+LED WRONG, every one (the cues followed faithfully, 90 % of the time within 5 deg of pitch and 10 of bank, and the goal not met):
+  none
+
+THE GUARD took the craft from a person who was following (5 s and more after the following began) in 5 flights:
+  #29     in orbit, the Ring 25 km ahead, to the hold point: child for 10 s 1.0s keys lever free   first at -1.0 s, 5849 m up, 1 times; silence: nothing said from 924 s, 5.8 km from the Ring's centre
+  #123    at the hold point, to docked: child for 10 s       0.3s keys lever free   first at -1.0 s, 488 m up, 1 times; silence: nothing said from 1110 s, 0.5 km from the Ring's centre
+  #125    at the hold point, to docked: child for 10 s       1.0s keys lever free   first at -1.0 s, 404 m up, 69 times; silence: nothing said from 1110 s, 0.4 km from the Ring's centre
+  #134    at the hold point, to docked: child for 10 s       1.0s stick lever calm  first at -1.0 s, 375 m up, 1 times; silence: nothing said from 1110 s, 0.4 km from the Ring's centre
+  #137    at the hold point, to docked: child for 10 s       1.0s keys lever calm   first at -1.0 s, 373 m up, 94 times; silence: nothing said from 1110 s, 0.4 km from the Ring's centre
+
+steps: 0.0078 ms on the mean, 8.47 at the most (#122 at 1103.7 s, the guard watching), natively, the director's shadow and the guard in every one
