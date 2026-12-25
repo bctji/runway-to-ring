@@ -85,23 +85,7 @@ export const sea = {
     ctx.atSea = this.k.near > 0 && ctx.s.alt < 3000 && Math.round(ctx.s.auto) === ctx.AUTO.off;
     const at = this.at = onLevel(ecefOf(ctx.cam, this.site)), near = ctx.alt < SEEN[1] && dot(ecefOf(ctx.cam, this.site), this.site.up) > 0 && Math.hypot(...at) < REACH.gone + MARGIN && at[1] < REACH.north + MARGIN && at[0] > REACH.west - MARGIN;
     if (!near) { if (this.water) this.water.mesh.visible = false; if (this.rig) this.rig.group.visible = this.rig.flame.visible = false; if (this.spray) this.walls.mesh.visible = this.spray.mesh.visible = this.drift.mesh.visible = false; return; }
-    const tier = ctx.quality.name;
-    if (!this.water || this.tier !== tier) {
-      this.water?.dispose();
-      this.rig?.dispose();
-      this.rig = null;
-      const [around, out] = FANS[tier] || FANS.medium;
-      this.water = new Water(ctx.renderer, ctx.earth.uniforms, this.waves, { around, out, small: SMALL[tier] ?? 256, foam: FOAMS[tier] ?? 512, bytes: tier === 'low' || tier === 'medium', anisotropy: Math.min(LONG[tier] ?? 4, ctx.renderer.capabilities.getMaxAnisotropy()) });
-      this.tier = tier;
-      ctx.near.add(this.water.mesh);
-      this.spray?.dispose();
-      this.drift?.dispose();
-      this.walls?.dispose();
-      this.walls = new Walls(ctx.earth.uniforms, this.water.uniforms, tier === 'low' ? 1 : 2);
-      this.spray = new Spray(ctx.earth.uniforms, this.water.uniforms, { low: 260, medium: 900 }[tier] ?? 1500);
-      this.drift = new Spindrift(ctx.earth.uniforms, this.water.uniforms, { low: [220, 160, 160], medium: [620, 340, 260] }[tier] ?? [1100, 520, 360]);
-      ctx.near.add(this.walls.mesh, this.spray.mesh, this.drift.mesh);
-    }
+    if (!this.water || this.tier !== ctx.quality.name) this.make(ctx);
     const F = frameAt(ctx.cam, this.site), u = this.water.uniforms, t = ctx.s.t;
     this.water.mesh.visible = true;
     phasesAt(this.waves, F.at, t, u.uWave.value);
@@ -137,8 +121,42 @@ export const sea = {
     // the small waves and the foam, which lie on the water and not on the ground: the shaders count from the eye's place on the level, and what they
     // look up is taken back by what the great wave has carried on, there and not here
     const fwd = this.v.set(0, 0, -1).applyQuaternion(ctx.camera.quaternion).toArray(), e = dot(fwd, three(F.east)), n = dot(fwd, three(F.north)), flat = Math.hypot(e, n) || 1;
-    this.water.before(ctx.renderer, t, F.at, [(300 * e) / flat, (300 * n) / flat], this.stirs(ctx, F), F.high);
+    // its own passes are not drawn before their shaders are there (they would be waited for), nor the water before its maps are
+    this.fed ||= !ctx.ready || this.water.passes.every((m) => ctx.ready(m));
+    this.water.shown(this.fed);
+    if (this.fed) this.water.before(ctx.renderer, t, F.at, [(300 * e) / flat, (300 * n) / flat], this.stirs(ctx, F), F.high);
   },
+
+  // The water and what is raised from it, at the tier's size: when the eye first comes near, or before (ahead).
+  make(ctx) {
+    const tier = ctx.quality.name;
+    this.water?.dispose();
+    this.rig?.dispose();
+    this.rig = null;
+    const [around, out] = FANS[tier] || FANS.medium;
+    this.water = new Water(ctx.renderer, ctx.earth.uniforms, this.waves, { around, out, small: SMALL[tier] ?? 256, foam: FOAMS[tier] ?? 512, bytes: tier === 'low' || tier === 'medium', anisotropy: Math.min(LONG[tier] ?? 4, ctx.renderer.capabilities.getMaxAnisotropy()) });
+    this.tier = tier;
+    this.fed = false;
+    for (const m of [this.water.level, this.water.ridge]) m.userData.needs = this.water.passes;
+    ctx.near.add(this.water.mesh);
+    this.spray?.dispose();
+    this.drift?.dispose();
+    this.walls?.dispose();
+    this.walls = new Walls(ctx.earth.uniforms, this.water.uniforms, tier === 'low' ? 1 : 2);
+    this.spray = new Spray(ctx.earth.uniforms, this.water.uniforms, { low: 260, medium: 900 }[tier] ?? 1500);
+    this.drift = new Spindrift(ctx.earth.uniforms, this.water.uniforms, { low: [220, 160, 160], medium: [620, 340, 260] }[tier] ?? [1100, 520, 360]);
+    ctx.near.add(this.walls.mesh, this.spray.mesh, this.drift.mesh);
+    this.water.mesh.visible = this.walls.mesh.visible = this.spray.mesh.visible = this.drift.mesh.visible = false;   // until the eye is near (update)
+    ctx.warmer?.also(this.water.asides());
+  },
+
+  // Made while nobody waits for it (features.js, ahead), wherever the craft is: so that who goes to the Gulf finds its shaders made.
+  ahead(ctx) {
+    const made = () => this.water && this.tier === ctx.quality.name;
+    return made() ? null : (function* () { if (!made()) this.make(ctx); }).call(this);   // (its turn may come after the eye has gone there, and update has made it)
+  },
+  // The passes the water draws of its own: the first picture there waits for their shaders with its own.
+  asides() { return this.water ? this.water.asides() : []; },
 
   // The craft over the water: its shadow, the dish its jets dig, and the spray it raises, by the core's readouts.
   craft(ctx, F, u) {
