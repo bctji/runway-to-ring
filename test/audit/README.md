@@ -15,4 +15,4 @@ g++ -O2 -std=c++17 -Icore -Itest/audit/guard test/audit/guard/land1.cpp build/li
 | `guard/landscan 1 60 1 1` | the same for sixty ordinary landings: how many get down (`landscan 1 60 0`: with the guard off) |
 | `guard/highscan 172500 240000 22500 1` | from the start point at the edge of space, up and then straight down with the throttle open: the guard first looks at 45 km, and it is too late (at 72a19cc; saved from 0d81212 on) |
 | `guard/crewkey 1 1 100 0` | a crew called while the craft is thrown about low (wrecks at 236a55d, none from 72a19cc on) |
-| `ring/thrown 100000 64 200` | hands that throw the craft about over the Ring until the tank runs low, the guard on: 3 of these 64 ended dry and wrecked at 0d81212, none from 0548ff9 on (about five minutes) |
+| `ring/thrown 100000 64 200` | hands that throw the craft about over the Ring until the tank runs low, the guard on: 3 of these 64 ended dry and wrecked at 0d81212, none from 0548ff9 on (about five minutes); one again, 100012, from 8587f25 until the mend of the 25th (`ring_guard.cpp`, `heldUp`) |
