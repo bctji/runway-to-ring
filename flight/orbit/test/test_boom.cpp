@@ -34,6 +34,7 @@
 // TEST: hash_covers_the_boom
 // TEST: heard_the_same_in_any_pieces
 // TEST: the_crews_climb
+// TEST: heard_at_home
 
 #include "../core/orbit_core.h"
 #include "../core/orbit_boom.h"

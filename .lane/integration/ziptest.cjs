@@ -6,7 +6,7 @@ const { chromium } = require('playwright');
   const errors = [], asked = [];
   p.on('pageerror', (e) => errors.push(e.message)); p.on('console', (m) => { if (m.type() === 'error') errors.push(m.text().slice(0, 200)); });
   p.on('request', (r) => { if (!/^(file|data|blob):/.test(r.url())) asked.push(r.url()); });
-  await p.goto('file://' + encodeURI('/tmp/claude-0/s/508311917994/scratchpad/ziptest/Runway to Ring/Runway to Ring.html'), { timeout: 240000 });
+  await p.goto('file://' + encodeURI(process.argv[2] || '/tmp/claude-0/s/508311917994/scratchpad/ziptest/Runway to Ring/Runway to Ring.html'), { timeout: 240000 });
   await p.waitForFunction(() => window.orbitSketch, null, { timeout: 240000 });
   await p.waitForTimeout(3000);
   await p.keyboard.press('Space');               // take the controls, as the read-me says

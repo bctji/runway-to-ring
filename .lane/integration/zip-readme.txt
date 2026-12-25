@@ -16,20 +16,31 @@ TO PLAY
 
 FIRST THINGS TO TRY
 
-\ then -    into the mountains: 200 m over a valley floor. Go through the gorge
-\ then =    over the Gulf: an oil platform ahead. Then press Shift-T and look the way
-            it tells you: the great wave, 111 metres of water, two minutes away
-\ then 2    over Dallas: hold S for a loop, A or D to roll, press ` to turn on the thrust.
-            Then fly between the towers
-\ then 6    the autoland flies you into the Ring: just watch, or Space to take over
+Enter       on the title: the first job, "First Light". Off the runway at dawn, low
+            over Dallas, through the sound barrier. Four minutes
+\           on the title: free flight, twelve places to begin. There, press
+              -   the mountains: 200 m over a valley floor. Go through the gorge
+              =   the Gulf: an oil platform ahead. Then press Shift-T and look the way
+                  it tells you: the great wave, 111 metres of water, two minutes away
+              2   over Dallas: hold S for a loop, A or D to roll, press ` for the thrust
+              3   a street in Dallas, between the towers
+              7   the autoland flies you into the Ring: just watch, or Space to take over
+              C   turns the page: the log of six jobs, and challenges
 0           watch the whole flight, out and home, told as it goes
 Space       on the runway: take the controls (hold = for power, S to lift off)
-\           every start place, twelve of them; C there: challenges
 Enter       on the Ring's deck, engine off: climb down and walk
 [           after a landing: watch it again
 ]           the view alone, every panel put away
 /           joystick, throttle and pedals
 H           every key
+
+
+THE JOBS, AND NERVE
+
+Six so far: First Light, Between Appointments, The Milk Run, House Call, Knock Gently,
+The Quiet One. Flying close to things, fast, upside down or on a wing's edge earns
+nerve; keep doing it and it multiplies. If the guard has to take the craft, the chain
+is lost. The best of each job is kept in your browser.
 
 
 THE STICK IS FREE
@@ -46,11 +57,11 @@ and gives it straight back. Shift-G turns it off and on. It is very hard to beat
 impossible: with an empty tank it cannot save every landing.
 
 
-THIS VERSION: 25 December 2026, 00:10 UTC. Still a work in progress.
-New in it: mountains you can hit, a sea with waves, an oil platform to land on and
-the great wave; a fighter's free stick; people with faces on the Ring; the guard is a
-good deal better at high speed and between towers; a crew you call near the hub no
-longer keeps the craft for ever. The mountains are in their first coat: the valley
-floor is still plain. Missions and a far bigger sonic boom come next.
+THIS VERSION: 25 December 2026, 00:33 UTC. THE NEWEST, NOT TESTED WHOLE YET.
+New in it since the zip of 00:05: the six jobs with nerve, their endings and replays;
+the new sonic boom, every time you pass Mach 1; people who run, wave and climb aboard;
+a street of Dallas to start in. It starts, flies and shows no errors, but its full
+tests were still running when this was packed. If something is broken, the zip of
+00:05 is the tested one.
 
 A sketch for fun, not a model of any real vehicle. MIT licence, in LICENSE.txt.
