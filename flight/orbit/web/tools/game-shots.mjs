@@ -50,7 +50,7 @@ const PLATFORM = `const D = Math.PI / 180, H = o.ctx.core.hover, r = o.ctx.core.
   h.roll = moves ? tap(e * Math.cos(a) - n * Math.sin(a), H.right) : 0;
   h.throttle = m.hover === 3 ? (o.ctx.core.sea.over < 170 ? 1 : 0.5) : m.hover === 2 && !(r.onDeck > 0.5) ? 0 : 0.5;`;
 // Once Round, by the Ring's hand (player.mjs, floorHand): as somebody flies it on a first evening, or a practised hand through the sound barrier.
-const FLOOR = (bold) => `floorHand(o.core.deck, o.core.ringAir, h, m, ${bold ? '{ high: 35, speed: 400, fine: true }' : '{ high: 35, speed: window.lapSpeed || 200 }'});`;
+const FLOOR = (bold) => `floorHand(o.core.deck, o.core.ringAir, h, m, ${bold ? '{ high: 35, speed: window.lapSpeed || 400, fine: true, aside: window.lapAside || 0 }' : '{ high: 35, speed: window.lapSpeed || 200 }'});`;
 const ENDED = "document.querySelector('#ending').classList.contains('shown')";
 // Night Shift, in the deck's hold, by the hand that flies it there (player.mjs, holdHand).
 const NIGHT = 'holdHand(o.core.deck, h);';
@@ -67,19 +67,24 @@ const SHOTS = {
   round: async (g) => { await g.p.evaluate(() => window.orbitSketch.command('job-once-round')); await g.run(1.6); await g.shot('round-0'); await seat(g.p, FLOOR(false)); await g.run(12); await g.shot('round-1'); await g.run(16); await g.shot('round-2'); await g.run(60); return g.shot('round-3'); },
   sound: async (g) => { await seat(g.p, FLOOR(true)); await g.until('s.mach > 1.05', 60, 0.25); await g.shot('sound-0'); await g.run(14); return g.shot('sound-1'); },
   lap: async (g) => { await seat(g.p, FLOOR(false)); await g.until(ENDED, 200, 0.5); await g.run(1.5); await g.shot('lap-0'); await g.run(3); await g.shot('lap-1'); await g.run(3.5); return g.shot('lap-2'); },
+  // the ghost of a lap at 400 m/s, and the next lap beside it: a little slower, so that it is close ahead, far ahead, and far ahead on the wheel's night side;
+  // faster, so that it is behind; and as fast, forty metres to the side of it
   ghost: async (g) => {
-    await seat(g.p, FLOOR(false));
+    const lap = async (speed, aside, stills) => {
+      await g.p.evaluate(([v, a]) => { window.lapSpeed = v; window.lapAside = a; }, [speed, aside]);
+      await seat(g.p, FLOOR(true));   // seated anew: the last one's clock is ahead of a flight begun again
+      let at = 0;
+      for (const [t, name] of stills) { await g.run(t - at); at = t; await g.shot(name); }
+    };
+    await lap(400, 0, []);
     await g.until(ENDED, 200, 0.5);
-    await g.p.evaluate(() => { window.lapSpeed = 188; });
     await g.tap('Enter');
-    await seat(g.p, FLOOR(false));   // the first one's clock is ahead of the new flight's: it sits still
-    await g.run(9);
-    await g.shot('ghost-0');
-    await g.run(14);
-    await g.shot('ghost-1');
-    await g.until(ENDED, 220, 0.5);
-    await g.run(2);
-    return g.shot('ghost-2');
+    await lap(370, 0, [[6, 'ghost-close'], [25, 'ghost-far'], [45, 'ghost-night']]);
+    await g.tap('Backspace');
+    await lap(430, 0, [[30, 'ghost-behind']]);
+    await g.tap('Backspace');
+    await lap(400, 40, [[20, 'ghost-beside']]);
+    return '';
   },
   // the Ring in the Earth's shadow, the pads' floods out: the name over the fix; half way down; the deck coming, by the craft's own lamps; over the cross;
   // down, and the floods come up; and what is said of it
