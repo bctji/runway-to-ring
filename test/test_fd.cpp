@@ -22,6 +22,7 @@
 // TEST: leaves_the_ring_by_the_cues
 // TEST: landed_in_the_ring_by_the_cues
 // TEST: says_when_out_of_reach
+// TEST: made_for_a_hand
 
 #include "../core/orbit_core.h"
 #include "../core/orbit_dock.h"
@@ -590,7 +591,7 @@ void flownHome() {
                     h.tdSink, h.tdSpeed, h.stopAlong, h.stopOff, h.heat / 1000, h.load, h.qbar / 1000);
     };
     struct Leg { double from; const char* where; };
-    const Leg legs[] = {{2600, "taken waiting for the pass"}, {4000, "taken falling to the air"}, {7700, "taken on final"}};
+    const Leg legs[] = {{2600, "taken waiting for the pass"}, {4000, "taken falling to the air"}, {7500, "taken on final"}};
     for (const Leg& l : legs) {
         const Home h = fly(l.from, 0.4);
         char who[96];
@@ -678,16 +679,36 @@ void goalLeavesTheFlightAlone() {
         if (spoiled) { std::printf("  the throttle a thousandth off for a second: %ld steps apart\n", apart); CHECK(apart > 1000, "not told apart"); }
         else CHECK(apart == 0, "goal %d: %ld steps apart", goal, apart);
     }
-    unsigned ends[2];
-    for (int k = 0; k < 2; ++k) {
-        oc_reset(LAT, LON, HDG);
-        oc_auto(OC_AUTO_OFF);
-        if (k) oc_fd_goal(OC_FD_GOAL_ORBIT);
-        Pilot q;
-        for (int i = 0; i < 20000; ++i) { q.fly(); oc_step(1); }
-        ends[k] = oc_flight_hash();
+    // What the law asks toward orbit (OC_FDO_TO_*) is the cue there was before there were goals: a person's 400 s by the old
+    // cues, their controls kept, flown again with orbit said, and at every step the two the same to the bit. (The cue itself
+    // is another now: with a goal said it is not let step. made_for_a_hand.)
+    struct Asked { double valid, pitch, hdg, bank, thr; };
+    std::vector<Asked> asked;
+    flownBy.clear();
+    oc_reset(LAT, LON, HDG);
+    oc_auto(OC_AUTO_OFF);
+    Pilot q;
+    for (int i = 0; i < 20000; ++i) {
+        q.fly();
+        flownBy.push_back({oc::hands.pitch, oc::hands.roll, oc::hands.yaw, oc::hands.throttle, oc::hands.gearDown, oc::hands.brake});
+        oc_step(1);
+        asked.push_back({get(OC_FD_VALID), get(OC_FD_PITCH_DEG), get(OC_FD_HDG_DEG), get(OC_FD_BANK_DEG), get(OC_FD_THROTTLE)});
     }
-    CHECK(ends[0] == ends[1], "400 s by the cues with no goal said and to orbit: %08x, %08x", ends[0], ends[1]);
+    oc_reset(LAT, LON, HDG);
+    oc_auto(OC_AUTO_OFF);
+    oc_fd_goal(OC_FD_GOAL_ORBIT);
+    long other = 0, moved = 0;
+    for (size_t i = 0; i < flownBy.size(); ++i) {
+        const C& c = flownBy[i];
+        oc_controls(c.p, c.r, c.y, c.thr, 0, 0, 0, c.gear, c.brake);
+        oc_step(1);
+        const Asked& a = asked[i];
+        other += get(OC_FD_VALID) != a.valid || fdo(OC_FDO_TO_PITCH_DEG) != a.pitch || fdo(OC_FDO_TO_HDG_DEG) != a.hdg || fdo(OC_FDO_TO_BANK_DEG) != a.bank || fdo(OC_FDO_TO_THROTTLE) != a.thr;
+        moved += get(OC_FD_PITCH_DEG) != a.pitch;
+    }
+    std::printf("  400 s by the old cues, flown again with orbit said: what the law asks is another at %ld steps of 20000; the cue shown at %ld\n", other, moved);
+    CHECK(other == 0, "the law toward orbit is not the one before goals: %ld steps", other);
+    CHECK(moved > 100, "the cue shown never differed from the law's: %ld", moved);
 }
 
 // From wherever the craft is, the leg that leads to the goal: on the runway, in the climb, in orbit within the approach's
@@ -1165,6 +1186,180 @@ void saysWhenOutOfReach() {
     CHECK(fdo(OC_FDO_REACH) == -1, "only flying: %.0f", fdo(OC_FDO_REACH));
 }
 
+
+// ---- made for a hand ----------------------------------------------------------------------------------------
+
+// A made-up hand of any lateness, on a stick or on whole keys, by the cues alone. On a stick as Pilot above: in proportion
+// to each cue's error. On keys a key is full or nothing, and they tap: as long as closes what they saw wanting at the
+// rate the law turns the craft at (12 degrees a second of pitch and 45 of bank in the air; 14.3 and 28.6 above it), then
+// hands off until they have seen what the tap did. On the ground they give the rudder its cue. The throttle, the gear
+// and the brakes as Pilot.
+struct Hand {
+    double late = 0.3;
+    bool keys = false;
+    struct Seen { double valid, phase, pitch, hdg, bank, thr, gear, aPitch, aHdg, aRoll, airLaw, yaw; };
+    static const int MIND = 64;   // steps kept in mind: more than the latest hand's second
+    Seen seen[MIND];
+    long n = 0;
+    double throttle = 0, brake = 1, tap[3] = {0, 0, 0}, dir[3] = {0, 0, 0}, wait[3] = {0, 0, 0};
+    int gear = 1;
+    double key(int i, double e, double rate, double dead) {
+        if (tap[i] > 0) { tap[i] -= OC_DT; if (tap[i] <= 0) wait[i] = late + OC_DT; return dir[i]; }
+        if (wait[i] > 0) { wait[i] -= OC_DT; return 0; }
+        if (std::fabs(e) <= dead) return 0;
+        dir[i] = e > 0 ? 1 : -1;
+        tap[i] = std::fmax(OC_DT, std::fmin(1.5, std::fabs(e) / rate)) - OC_DT;
+        if (tap[i] <= 0) wait[i] = late + OC_DT;
+        return dir[i];
+    }
+    void fly() {
+        seen[n % MIND] = {get(OC_FD_VALID), get(OC_FD_PHASE), get(OC_FD_PITCH_DEG), get(OC_FD_HDG_DEG), get(OC_FD_BANK_DEG), get(OC_FD_THROTTLE), get(OC_FD_GEAR),
+                          get(OC_PITCH_DEG), get(OC_HDG_DEG), get(OC_ROLL_DEG), get(OC_AIR_LAW), fdo(OC_FDO_YAW)};
+        const long d = (long)std::lround(late / OC_DT);
+        const Seen& s = seen[(n > d ? n - d : 0) % MIND];
+        ++n;
+        double pitch = 0, roll = 0, yaw = 0;
+        if (s.valid > 0.5) {
+            const double ePitch = s.pitch - s.aPitch, eBank = wrap180(s.bank - s.aRoll), eHdg = wrap180(s.hdg - s.aHdg);
+            const bool air = s.airLaw > 0.5;
+            const auto stick = [](double e, double full) { return std::fmax(-1.0, std::fmin(1.0, e / full)); };
+            if (keys) {
+                pitch = key(0, ePitch, air ? 12 : 14.3, 0.5);
+                roll = key(1, eBank, air ? 45 : 28.6, 1.5);
+                if (!air) yaw = key(2, eHdg, 14.3, 0.5);
+            } else {
+                pitch = stick(ePitch, 10);
+                roll = stick(eBank, air ? 60 : 20);
+                if (!air) yaw = stick(eHdg, 10);
+            }
+            if (s.yaw != 0) yaw = keys ? (s.yaw > 0.3 ? 1 : s.yaw < -0.3 ? -1 : 0) : s.yaw;
+            if (s.thr <= 0.0 && throttle > 0) throttle = 0;
+            else if (s.thr >= 1.0 && throttle < 0.9) throttle = 1;
+            else throttle += std::fmax(-0.6, std::fmin(0.6, 3 * (s.thr - throttle))) * OC_DT;
+            throttle = std::fmax(0.0, std::fmin(1.0, throttle));
+            gear = s.gear > 0.5;
+            const bool down = s.phase == OC_FD_PH_ROLLOUT || s.phase == OC_FD_PH_STOPPED;
+            brake = s.phase == OC_FD_PH_HOLD || s.phase == OC_FD_PH_STOPPED ? 1 : down && s.aPitch < 1 ? 0.8 : 0;
+        }
+        oc_controls(pitch, roll, yaw, throttle, 0, 0, 0, gear, brake);
+    }
+};
+
+// With a goal said the cues are a hand's. (1) They do not step: from one step to the next the pitch, heading and bank
+// asked for move no faster than OC_FD_HAND_*, through the whole climb and the flight home down to the flare, while what
+// the law itself asks (OC_FDO_TO_*) steps as it always did: 15 degrees of pitch at the insertion's start. (2) Flown by
+// made-up hands 0.3, 0.6 and 1.0 s late, on a stick and on keys, from the runway to orbit, beside the same hands on the
+// cues as they were (no goal said): what each arrives at is printed, and held where it holds. (3) The landing, taken on
+// final 7,500 s into the flight home: the flare is asked for 0.8 s sooner, and a stick 0.3 or 0.6 s late sets the craft
+// down at under 2 m/s where it was over 4. Not cured, and printed: a hand a full second late, and whole keys in the flare.
+void madeForAHand() {
+    // (1) no step
+    double most[3] = {0, 0, 0}, raw = 0;
+    for (int leg = 0; leg < 2; ++leg) {
+        oc_reset(LAT, LON, HDG);
+        if (leg) { while (get(OC_T) < 800) oc_step(50); oc_auto(OC_AUTO_RETURN); while (get(OC_T) < 4000) oc_step(10); }
+        // flown by the crew's own hands (its commands given as the pilot's would be is not possible: so a person on a stick, 0.3 s late)
+        oc_auto(OC_AUTO_OFF);
+        oc_fd_goal(leg ? OC_FD_GOAL_HOME : OC_FD_GOAL_ORBIT);
+        Hand h;
+        h.gear = get(OC_GEAR) > 0.5;
+        if (leg) h.brake = 0;
+        Cmd was = readCmd();
+        double toWas = 0;
+        int source = oc::g.fd.source;
+        const double t0 = get(OC_T);
+        while (get(OC_T) - t0 < 5000 && get(OC_CRASHED) == 0 && fdo(OC_FDO_ARRIVED) < 0.5) {
+            h.fly();
+            oc_step(1);
+            const Cmd c = readCmd();
+            const bool quick = c.phase == OC_FD_PH_FLARE || c.phase >= OC_FD_PH_ROLLOUT || c.phase <= OC_FD_PH_ROLL;
+            if (c.valid > 0.5 && was.valid > 0.5 && oc::g.fd.source == source && !quick) {
+                most[0] = std::fmax(most[0], std::fabs(c.pitch - was.pitch) / OC_DT);
+                most[1] = std::fmax(most[1], std::fabs(wrap180(c.hdg - was.hdg)) / OC_DT);
+                most[2] = std::fmax(most[2], std::fabs(wrap180(c.bank - was.bank)) / OC_DT);
+                raw = std::fmax(raw, std::fabs(fdo(OC_FDO_TO_PITCH_DEG) - toWas));
+            }
+            was = c;
+            toWas = fdo(OC_FDO_TO_PITCH_DEG);
+            source = oc::g.fd.source;
+        }
+    }
+    std::printf("  the cue's fastest, to orbit and home from the fall to the air: pitch %.2f deg/s, heading %.2f, bank %.2f; what the law asks stepped %.1f deg of pitch at once\n",
+                most[0], most[1], most[2], raw);
+    CHECK(most[0] <= OC_FD_HAND_PITCH_DPS + 1e-6 && most[1] <= OC_FD_HAND_HDG_DPS + 1e-6 && most[2] <= OC_FD_HAND_BANK_DPS + 1e-6, "a cue stepped: %.2f, %.2f, %.2f deg/s",
+          most[0], most[1], most[2]);
+    CHECK(raw > 10, "the law's own pitch never stepped: %.1f deg", raw);
+
+    // (2) to orbit, each hand on the cues as they were and as they are
+    struct Orbit { double apo, peri, prop, g, bank; bool crashed, cut; };
+    auto toOrbit = [](double late, bool keys, bool goal) {
+        oc_reset(LAT, LON, HDG);
+        oc_auto(OC_AUTO_OFF);
+        if (goal) oc_fd_goal(OC_FD_GOAL_ORBIT);
+        Hand h;
+        h.late = late;
+        h.keys = keys;
+        Orbit o{};
+        while (get(OC_T) < 1500 && get(OC_CRASHED) == 0) {
+            h.fly();
+            oc_step(1);
+            if (get(OC_T) > 1) o.g = std::fmax(o.g, get(OC_G));
+            o.bank = std::fmax(o.bank, std::fabs(get(OC_ROLL_DEG)));
+            if (get(OC_FD_PHASE) == OC_FD_PH_ORBIT && h.throttle == 0) { o.cut = true; break; }
+        }
+        oc_step(500);
+        o.apo = get(OC_APO); o.peri = get(OC_PERI); o.prop = get(OC_PROP); o.crashed = get(OC_CRASHED) > 0;
+        return o;
+    };
+    for (const bool keys : {false, true}) {
+        for (const double late : {0.3, 0.6, 1.0}) {
+            const Orbit was = toOrbit(late, keys, false), is = toOrbit(late, keys, true);
+            std::printf("  to orbit, %s, %.1f s late: as the cues were %.1f x %.1f km, %.0f kg, %.2f g, banked %.0f deg at most; as they are %.1f x %.1f km, %.0f kg, %.2f g, %.0f deg\n",
+                        keys ? "keys " : "stick", late, was.apo / 1000, was.peri / 1000, was.prop, was.g, was.bank, is.apo / 1000, is.peri / 1000, is.prop, is.g, is.bank);
+            CHECK(!is.crashed && is.cut && is.peri > 440000 && is.apo < 600000, "%s %.1f s: %.1f x %.1f km", keys ? "keys" : "stick", late, is.apo / 1000, is.peri / 1000);
+            if (late < 0.9) CHECK(std::fabs(is.apo - 500000) < 20000 && std::fabs(is.peri - 500000) < 20000 && is.g < 3.5, "%s %.1f s: %.1f x %.1f km, %.2f g", keys ? "keys" : "stick", late,
+                                  is.apo / 1000, is.peri / 1000, is.g);
+        }
+    }
+
+    // (3) the landing, taken on final
+    struct Land { double along, off, sink, stopOff; bool crashed, stopped; };
+    auto land = [](double late, bool keys, bool goal) {
+        oc_reset(LAT, LON, HDG);
+        while (get(OC_T) < 800) oc_step(50);
+        oc_auto(OC_AUTO_RETURN);
+        while (get(OC_T) < 7500) oc_step(10);
+        oc_auto(OC_AUTO_OFF);
+        if (goal) oc_fd_goal(OC_FD_GOAL_HOME);
+        Hand h;
+        h.late = late;
+        h.keys = keys;
+        h.gear = get(OC_GEAR) > 0.5;
+        h.brake = 0;
+        const double t0 = get(OC_T);
+        while (get(OC_T) < t0 + 600 && get(OC_CRASHED) == 0 && ret(OC_RET_STOPPED) == 0) { h.fly(); oc_step(1); }
+        return Land{ret(OC_RET_TD_ALONG), ret(OC_RET_TD_OFF), ret(OC_RET_TD_SINK), ret(OC_RET_STOP_OFF), get(OC_CRASHED) > 0, ret(OC_RET_STOPPED) > 0};
+    };
+    {
+        oc_reset(LAT, LON, HDG);
+        while (get(OC_T) < 800) oc_step(50);
+        oc_auto(OC_AUTO_RETURN);
+        while (get(OC_T) < 7500) oc_step(10);
+        CHECK(ret(OC_RET_PHASE) == OC_RET_PH_TERMINAL || ret(OC_RET_PHASE) == OC_RET_PH_APPROACH, "7,500 s is not on the way down to 17C: phase %.0f", ret(OC_RET_PHASE));
+        std::printf("  taken at 7,500 s: the flight home's phase %.0f, %.0f m up\n", ret(OC_RET_PHASE), get(OC_ALT));
+    }
+    for (const bool keys : {false, true}) {
+        for (const double late : {0.3, 0.6, 1.0}) {
+            const Land was = land(late, keys, false), is = land(late, keys, true);
+            std::printf("  the landing, %s, %.1f s late: as the cues were %s %.0f m past the threshold, %.2f m off, sinking %.2f m/s; as they are %s %.0f m past, %.2f m off, sinking %.2f m/s, "
+                        "stopped %.1f m off the centre line\n", keys ? "keys " : "stick", late, was.crashed ? "CRASHED" : "down", was.along, was.off, was.sink,
+                        is.crashed ? "CRASHED" : "down", is.along, is.off, is.sink, is.stopOff);
+            if (!keys && late < 0.9) CHECK(!is.crashed && is.stopped && is.sink < 2.0 && was.sink > 4.0 && std::fabs(is.off) < 3 && is.along > 0 && is.along < OC_RET_ZONE_M,
+                                           "stick %.1f s: sinking %.2f m/s (it was %.2f), %.0f m past", late, is.sink, was.sink, is.along);
+        }
+    }
+}
+
 struct Test { const char* name; void (*fn)(); };
 const Test tests[] = {
     {"readouts_block", readoutsBlock},
@@ -1186,6 +1381,7 @@ const Test tests[] = {
     {"leaves_the_ring_by_the_cues", leavesTheRingByTheCues},
     {"landed_in_the_ring_by_the_cues", landedInTheRingByTheCues},
     {"says_when_out_of_reach", saysWhenOutOfReach},
+    {"made_for_a_hand", madeForAHand},
 };
 
 }   // namespace

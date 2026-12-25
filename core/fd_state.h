@@ -22,6 +22,8 @@ struct FdState {
 
     int can, instead;         // whether the goal can be reached with the propellant aboard (1, 0, -1 not reckoned), and a goal that can be instead
     double margin, atOrbit;   // kg beyond what the goal takes, and kg reckoned to be left in orbit
+    double toPitch, toHeading, toBank, toThrottle;   // rad and 0..1: what the law asks, where the cue is going while it is not let step
+    double yaw;               // -1..1: the rudder on the ground
     int dPhase;               // the docking crew's memory, in the shadow: OC_DOCK_PH_*
     double dGHold;            // and the gap it keeps while lining up, m
     double tryAt;             // s: when the autoland is next asked for a plan from the hold point (it is dear to ask)

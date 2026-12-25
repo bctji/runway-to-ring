@@ -97,6 +97,10 @@ bool goneBack(const State& s, const Local& L, int phase) {
     return true;
 }
 
+// The rudder toward the nose wheel the law steers with, as pilot() turns the hands' yaw into it: a quarter of it. (All of it, through a
+// hand 0.3 s late, swung the craft 3 m off the centre line on the take-off roll, and 28 m through one a second late.)
+double rudderFor(const State& c, const Local& L) { return clampd(0.25 * c.steer * (1 + L.tas / 15) / (30 * D2R), -1, 1); }
+
 void shadowCrew(State& s, const Local& L) {
     FdState& F = s.fd;
     State c = s;   // the craft as it is, the crew's memory the shadow's
@@ -119,6 +123,7 @@ void shadowCrew(State& s, const Local& L) {
     F.pegValid = c.pegValid;
     F.gear = c.gear;
     command(F, L, throttle, OC_FD_PH_HOLD + c.phase);
+    F.yaw = s.onGround ? rudderFor(c, L) : 0;
 }
 
 // ---- the flight home ----------------------------------------------------------------------------------
@@ -149,9 +154,16 @@ void startHome(FdState& F, const State& s) {
     takeHome(F, c);
 }
 
-void shadowHome(State& s, const Local& L) {
+void shadowHome(State& s, const Local& Lnow) {
     FdState& F = s.fd;
     State c = s;
+    Local L = Lnow;
+    // With a goal said, in the last of the approach: the guidance is shown the craft as low as it will be a moment on, so
+    // that what it asks for the flare comes that much sooner (orbit_fd.h).
+    if (F.goal != OC_FD_GOAL_CREW && (F.ret.phase == OC_RET_PH_APPROACH || F.ret.phase == OC_RET_PH_FLARE) && !s.onGround && Lnow.alt < 60 && Lnow.vs < 0) {
+        c.r = s.r + Lnow.up * (Lnow.vs * OC_FD_HAND_LEAD_S);
+        L = localOf(c);
+    }
     c.autoMode = OC_AUTO_RETURN;
     c.ret = F.ret;
     c.thetaT = F.thetaT;
@@ -171,6 +183,7 @@ void shadowHome(State& s, const Local& L) {
     homeCommand(F, c, L, throttle);
     // with a goal said, its way out from the Ring too, which is the small thrusters': the nose on the Ring, watching it go
     if (F.goal != OC_FD_GOAL_CREW) { if (drift.set) thrusters(F, s, c, OC_SAS_TARGET); else noThrusters(F); }
+    F.yaw = s.onGround ? rudderFor(c, Lnow) : 0;
     drift.set = 0;
 }
 
@@ -457,10 +470,33 @@ int legFor(const FdState& F, const State& s, bool climbing) {
 
 void cuesToward(State& s, const Local& L, bool handover, int from);
 
+// Made for a hand: the cue does not step. From the cue of the step before it moves toward what the law now asks, no
+// faster than a hand can follow (orbit_fd.h, OC_FD_HAND_*); what the law asks is kept beside it, for the page to show
+// where the cue is going. Not where the law changes hands (a new source or none before: it starts where it is asked),
+// nor in the flare and on the runway, where the law's own quickness is the point, nor on a leg flown by the small
+// thrusters. The throttle shuts at once.
+struct Cue { int valid, source, phase; double pitch, heading, bank, throttle; };
+void shapeForAHand(FdState& F, const Cue& was) {
+    F.toPitch = F.pitch; F.toHeading = F.heading; F.toBank = F.bank; F.toThrottle = F.throttle;
+    if (!F.valid || F.hold || !was.valid || was.source != F.source) return;
+    const bool quick = F.fdPhase == OC_FD_PH_FLARE || F.fdPhase == OC_FD_PH_ROLLOUT || F.fdPhase == OC_FD_PH_STOPPED || F.fdPhase == OC_FD_PH_HOLD || F.fdPhase == OC_FD_PH_ROLL ||
+                       F.fdPhase >= OC_FD_PH_AL_CAPTURE;
+    if (!quick) {
+        const auto toward = [](double had, double want, double rate) { return had + clampd(wrap(want - had), -rate * D2R * OC_DT, rate * D2R * OC_DT); };
+        F.pitch = toward(was.pitch, F.pitch, OC_FD_HAND_PITCH_DPS);
+        F.heading = wrap(toward(was.heading, F.heading, OC_FD_HAND_HDG_DPS));
+        F.bank = wrap(toward(was.bank, F.bank, OC_FD_HAND_BANK_DPS));
+    }
+    if (F.throttle > 0) F.throttle = was.throttle + clampd(F.throttle - was.throttle, -OC_FD_HAND_THROTTLE_PS * OC_DT, OC_FD_HAND_THROTTLE_PS * OC_DT);
+}
+
 // A person flying, and a goal said: the cues of the law that leads there from here, and whether there is within reach.
 void towardTheGoal(State& s, const Local& L, bool handover, int from) {
     FdState& F = s.fd;
+    const Cue was{F.valid, F.source, F.fdPhase, F.pitch, F.heading, F.bank, F.throttle};
+    F.yaw = 0;
     cuesToward(s, L, handover, from);
+    shapeForAHand(F, was);
     if (!F.on || F.goal == OC_FD_GOAL_NONE || s.crashed) { F.can = -1; F.margin = F.atOrbit = 0; F.instead = 0; return; }
     withinReach(F, s, L);
 }
@@ -662,7 +698,7 @@ void fdHash(const State& s, unsigned& h) {
     if (F.land.flown) { carrier.autoland = F.land; autolandHash(carrier, h); }
     if (F.goal != OC_FD_GOAL_CREW) {   // nothing while no goal has been said
         const double w[] = {(double)F.goal, (double)F.leg, (double)F.no, (double)F.arrived, (double)F.act, (double)F.hand, (double)F.orbit, (double)F.reach,
-                            (double)F.can, (double)F.instead, F.margin, F.atOrbit, (double)F.dPhase, F.dGHold, F.tryAt, (double)F.hold, F.push[0], F.push[1], F.push[2], F.dv[0], F.dv[1], F.dv[2],
+                            (double)F.can, (double)F.instead, F.margin, F.atOrbit, F.toPitch, F.toHeading, F.toBank, F.toThrottle, F.yaw, (double)F.dPhase, F.dGHold, F.tryAt, (double)F.hold, F.push[0], F.push[1], F.push[2], F.dv[0], F.dv[1], F.dv[2],
                             F.closeWant, F.closing, F.toGo, F.att[0], F.att[1], F.att[2]};
         hashDoubles(h, w, sizeof w / sizeof w[0]);
     }
@@ -680,6 +716,12 @@ void fdGoalWriteOut(const State& s) {
     fdOut[OC_FDO_MARGIN_KG] = F.margin;
     fdOut[OC_FDO_ORBIT_KG] = F.atOrbit;
     fdOut[OC_FDO_INSTEAD] = F.instead;
+    const bool cue = F.on && F.valid && !s.crashed && !s.dock.held && F.goal > OC_FD_GOAL_NONE;
+    fdOut[OC_FDO_TO_PITCH_DEG] = cue ? F.toPitch * R2D : 0;
+    fdOut[OC_FDO_TO_HDG_DEG] = cue ? std::fmod(F.toHeading * R2D + 360, 360) : 0;
+    fdOut[OC_FDO_TO_BANK_DEG] = cue ? F.toBank * R2D : 0;
+    fdOut[OC_FDO_TO_THROTTLE] = cue ? F.toThrottle : 0;
+    fdOut[OC_FDO_YAW] = cue ? F.yaw : 0;
     for (int i = OC_FDO_HOLD; i < OC_FDO_COUNT; ++i) fdOut[i] = 0;
     if (F.on && F.valid && !s.crashed && !s.dock.held) {
         fdOut[OC_FDO_HOLD] = F.hold;
@@ -717,7 +759,7 @@ int oc_fd_goal(int goal) {
     F.goal = goal;
     F.can = -1;
     F.instead = 0;
-    F.margin = F.atOrbit = 0;
+    F.margin = F.atOrbit = F.toPitch = F.toHeading = F.toBank = F.toThrottle = F.yaw = 0;
     F.leg = F.no = F.arrived = F.act = F.hand = F.orbit = F.reach = F.dPhase = 0;
     F.dGHold = F.tryAt = 0;
     oc::noThrusters(F);

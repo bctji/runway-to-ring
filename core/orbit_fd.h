@@ -83,6 +83,17 @@ int oc_fd_goal(int goal);
 #define OC_FD_PAD_KG (OC_AL_RESERVE_KG + 700.0)
 #define OC_FD_HOME_KG OC_AL_HOME_KG
 
+/* How fast a cue moves, with a goal said (chosen): under half of what the hand-flying law gives a stick at its stop (12
+   degrees a second of pitch and 45 of bank in the air, 14 of pitch and heading above it), so that a hand that is late
+   can still close on it. The throttle's glides at under the keys' own rate, 0.6 a second, but shuts at once. And on
+   final the guidance is shown the craft as low as it will be OC_FD_HAND_LEAD_S on, so that its flare is asked for that
+   much sooner: it is 2 s long, and a hand's lateness is a good part of that. */
+#define OC_FD_HAND_PITCH_DPS 5.0
+#define OC_FD_HAND_BANK_DPS 20.0
+#define OC_FD_HAND_HDG_DPS 6.0
+#define OC_FD_HAND_THROTTLE_PS 0.5
+#define OC_FD_HAND_LEAD_S 0.8
+
 /* the leg: which stretch of the way to the goal the craft is on, and so whose law the cues are */
 enum {
     OC_FD_LEG_NONE = 0,   /* no goal said (OC_FD_GOAL_CREW: OC_FD_PHASE says what is followed), or only playing */
@@ -135,6 +146,14 @@ enum {
     OC_FDO_MARGIN_KG,     /* kg: what would be left beyond what the goal takes; negative, what is wanting */
     OC_FDO_ORBIT_KG,      /* kg: what it reckons the craft will have in orbit, or has */
     OC_FDO_INSTEAD,       /* OC_FD_GOAL_*: while it cannot, a goal that it can reach from here; 0 none it can promise */
+    /* Made for a hand. With a goal said the cues above (OC_FD_PITCH_DEG and the rest) do not step: they move toward what
+       the law asks no faster than a hand at the keys can follow (OC_FD_HAND_*), and these say where they are going, so
+       that a step is seen before the cue has made it: the insertion's first pitch, the entry's reversals. */
+    OC_FDO_TO_PITCH_DEG,  /* what the law asks now, where the cue is going */
+    OC_FDO_TO_HDG_DEG,
+    OC_FDO_TO_BANK_DEG,
+    OC_FDO_TO_THROTTLE,
+    OC_FDO_YAW,           /* -1..1: on the ground, the rudder that keeps the centre line, as oc_controls' yaw; 0 in the air, where the laws turn in balance */
     /* On a leg flown by the small thrusters, while OC_FD_VALID is 1 (all nought on any other). The nose is no longer the
        whole of the cue there: it is which way to push, and how fast to be closing. */
     OC_FDO_HOLD,          /* OC_SAS_*: the hold that flies the cue's attitude with the hands off (3: the nose on the Ring; 4: on the port, turning with it); 0 none */
