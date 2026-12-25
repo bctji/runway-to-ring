@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { Houses, OneOffs } from './ring-built.js';
 import { gamesMesh } from './ring-games.js';
+import { adoptGardens } from './ring-garden-plan.js';
 import { Gardens } from './ring-gardens.js';
 import { Ground } from './ring-ground.js';
 import { hullMesh } from './ring-hull.js';
@@ -53,9 +54,10 @@ export function openWork(quality) { const q = OPEN_TIERS[quality.name] || OPEN_T
 function landFor(q, tier, anisotropy) {
   if (fits(q)) return kept;
   forgetLand();
-  const { w, h, colour, distance, detail, plan, lamps } = hands.get('ringLand', ...q.map);
+  const { w, h, colour, distance, detail, plan, lamps, gardens } = hands.get('ringLand', ...q.map);
   adoptLand(plan);
   adoptLamps(lamps);
+  adoptGardens(gardens);
   kept = {
     w, h, treeSize: q.treeSize, trees: treeSheets(q.treeSize),
     maps: { colour: mapTexture(colour, w, h, true, anisotropy), distance: mapTexture(distance, w, h, false, tier ? anisotropy : 1), detail: mapTexture(detail, w, h, false, tier ? anisotropy : 1) },

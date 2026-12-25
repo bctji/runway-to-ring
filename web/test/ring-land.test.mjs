@@ -198,6 +198,18 @@ test('a garden lies behind its own house, on dry ground, off the ways, and in no
   assert.ok(shared <= 0.004 * all.length, `${shared} pairs of gardens in one place`);   // a corner, where two rows of houses meet at a slant
 });
 
+test('the hand that paints the land sends its plan whole: which way each house is turned, and the gardens, so that nobody works them out again', async () => {
+  const { wholePlan } = await import('../src/ring-garden-plan.js');
+  const made = wholePlan();
+  assert.ok(made.plan.houses.length > 1000 && made.plan.houses.every((h) => typeof h.about === 'boolean'), 'every house says which way it is turned');
+  assert.deepEqual(made.gardens, gardens(), 'the gardens are the plan\'s own');
+  // and a thread that is handed them asks no more: it has them at once, the same ones
+  const there = await import('../src/ring-garden-plan.js?handed');
+  const sent = structuredClone(made.gardens);
+  there.adoptGardens(sent);
+  assert.equal(there.gardens(), sent, 'what was handed over is what is given');
+});
+
 test('every reach is its own: towns by the deck and overhead, farms, forest, lakes; and the same every time', async () => {
   const share = Array.from({ length: 6 }, () => ({}));
   for (const [s, c] of places(24000)) { const k = KINDS[groundAt(s, c)], r = share[reachAt(s)]; r[k] = (r[k] || 0) + 1; }
@@ -206,7 +218,8 @@ test('every reach is its own: towns by the deck and overhead, farms, forest, lak
   assert.ok(part(0, 'town') > 0.15 && part(3, 'town') > 0.1, 'the two towns');
   for (const p of land().parcels) assert.ok(CROPS.includes(p.crop), p.crop);
   const again = await import('../src/ring-land.js?again');
-  assert.deepEqual(again.land().houses, land().houses, 'the same houses every time');
+  const bare = (houses) => houses.map(({ about, up, ...h }) => h);   // which way a house is turned and the ground under it are kept with it once somebody has asked: the tests above have
+  assert.deepEqual(bare(again.land().houses), bare(land().houses), 'the same houses every time');
   assert.deepEqual(again.land().paths.length, land().paths.length);
   assert.ok(lamps().every((l) => waterAt(l.s, l.c) < 0.01 || l.kind === 'bridge'), 'every lamp on the land or on a bridge');
   assert.ok(WALL_LANE < LAND);
