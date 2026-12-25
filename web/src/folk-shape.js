@@ -35,7 +35,9 @@ const BODICE = [[1.0, 0.002, 0, 0.099, 0.101, 0.142], [1.07, 0.004, 0, 0.095, 0.
 const SKIRT = [[0.5, 0, 0, 0.170, 0.182, 0.212], [0.6, 0, 0, 0.154, 0.170, 0.198], [0.75, 0, 0, 0.130, 0.147, 0.178], [0.88, 0, 0, 0.113, 0.130, 0.164], [0.97, 0, 0, 0.099, 0.108, 0.147], [1.03, 0.002, 0, 0.086, 0.086, 0.124]];
 const JACKET = SHIRT.map(([y, x, z, a, b, c], i) => [i === 0 ? 0.865 : y, x, z, a + (i < 7 ? 0.014 : 0.008), b + (i < 7 ? 0.012 : 0.008), c + (i < 6 ? 0.012 : 0.006)]);
 const wider = (rows, by, from = null) => rows.map(([y, x, z, a, b, c], i) => [i === 0 && from !== null ? from : y, x, z, a + by, b + by, c + by * 0.8]);
-const WAISTCOAT = [[1.045, 0.006, 0, 0.116, 0.112, 0.148], [1.06, 0.008, 0, 0.134, 0.126, 0.166], [1.2, 0.012, 0, 0.146, 0.130, 0.172], [1.32, 0.010, 0, 0.146, 0.134, 0.170], [1.392, 0.002, 0, 0.118, 0.124, 0.150], [1.41, -0.004, 0, 0.09, 0.10, 0.118]];
+// what goes into a boot ends in it: further down it would be seen through it, edge on and a hair wide, where no depth is drawn true
+const into = (rows, y) => { let i = 0; while (rows[i + 1][0] <= y) i++; const t = (y - rows[i][0]) / (rows[i + 1][0] - rows[i][0]); return [rows[i].map((v, j) => lerp(v, rows[i + 1][j], t)), ...rows.slice(i + 1)]; };
+const WAISTCOAT = [[1.045, 0.006, 0, 0.116, 0.124, 0.148], [1.06, 0.008, 0, 0.134, 0.142, 0.166], [1.2, 0.012, 0, 0.146, 0.148, 0.172], [1.32, 0.010, 0, 0.146, 0.156, 0.170], [1.392, 0.002, 0, 0.118, 0.142, 0.150], [1.41, -0.004, 0, 0.09, 0.104, 0.118]];
 const COLLAR = [[1.405, -0.022, 0, 0.066, 0.094, 0.108], [1.43, -0.024, 0, 0.082, 0.112, 0.116], [1.475, -0.026, 0, 0.080, 0.110, 0.108], [1.505, -0.024, 0, 0.060, 0.084, 0.086]];
 const COAT = [[0.5, 0, 0, 0.158, 0.176, 0.205], [0.62, 0, 0, 0.148, 0.165, 0.195], [0.78, 0, 0, 0.136, 0.152, 0.184], [0.92, 0, 0, 0.130, 0.146, 0.180], [1.05, 0.004, 0, 0.122, 0.126, 0.168], [1.18, 0.006, 0, 0.132, 0.116, 0.170], [1.3, 0.004, 0, 0.138, 0.126, 0.188], [1.382, -0.004, 0, 0.112, 0.122, 0.206], [1.42, -0.010, 0, 0.088, 0.106, 0.166], [1.455, -0.014, 0, 0.074, 0.088, 0.106]];
 // an arm, from the hand's end up: to the cuff, the sleeve's hem or the wrist
@@ -97,7 +99,7 @@ export function person(kind = 0, fine = 1) {
   for (const g of [-1, 1]) {
     const leg = g < 0 ? BONE.legL : BONE.legR, foot = g < 0 ? BONE.footL : BONE.footR, arm = g < 0 ? BONE.armL : BONE.armR, o = { side: g };
     const inner = (p) => lerp(0.42, 1, Math.max(smooth(0.0, 0.075, g * p[2]), 1 - smooth(0.35, 0.95, p[1])));   // dark between the thighs
-    part(leg, dress ? DYE.skin : DYE.legs, () => loft(dress ? BARE : suit ? wider(TROUSER, 0.013) : climber || hut ? wider(TROUSER, 0.003) : TROUSER, 11, { ...o, dark: inner }), JOINT.knee);
+    part(leg, dress ? DYE.skin : DYE.legs, () => loft(dress ? BARE : suit ? into(wider(TROUSER, 0.013), 0.255) : climber ? into(wider(TROUSER, 0.003), 0.4) : hut ? into(wider(TROUSER, 0.003), 0.255) : TROUSER, 11, { ...o, dark: inner }), JOINT.knee);
     part(foot, DYE.shoes, () => k.sheet(n(12), rowsOf((dress ? FLAT : SHOE).length - 1, 3), (u, v) => {   // the toes turned out a little
       const rows = dress ? FLAT : SHOE, r = outline(rows, v * (rows.length - 1)), p = at([r[0], r[1], g * r[2], r[3] * (booted ? 1.05 : 1), r[4] * (booted ? 1.05 : 1), r[5] * (booted ? 1.14 : 1)], -u * TAU, 2.3);
       return [p[0], p[1], p[2] + g * 0.13 * Math.max(0, p[0]), p[0], p[2]];
@@ -131,11 +133,11 @@ export function person(kind = 0, fine = 1) {
   if (suit) {   // what keeps them up in the water: a foam waistcoat, strapped, its collar behind the head
     part(BONE.body, DYE.vest, () => loft(WAISTCOAT, 14, { square: 3 }));
     part(BONE.body, DYE.vest, () => loft(COLLAR, 12, { open: 0.75 }));
-    part(BONE.body, DYE.strap, () => loft([[1.1, 0.008, 0, 0.140, 0.131, 0.172], [1.135, 0.009, 0, 0.143, 0.132, 0.174]], 14, { square: 3, up: 1 }));
+    part(BONE.body, DYE.strap, () => loft([[1.1, 0.008, 0, 0.147, 0.150, 0.184], [1.135, 0.009, 0, 0.150, 0.152, 0.187]], 14, { square: 3, up: 1 }));
     if (!tiny) part(BONE.body, DYE.band, () => { for (const g of [-1, 1]) k.box(0.146, 0.162, 1.295, 1.335, g * 0.085 - 0.034, g * 0.085 + 0.034, 'lrudfb'); });
   }
   if (climber) {   // the harness, what hangs on it, and the rope's knot
-    part(BONE.body, DYE.strap, () => loft([[0.985, 0, 0, 0.122, 0.128, 0.176], [1.03, 0.002, 0, 0.120, 0.122, 0.170]], 14, { square: 2.35, up: 1 }));
+    part(BONE.body, DYE.strap, () => loft([[0.985, 0, 0, 0.133, 0.142, 0.186], [1.03, 0.002, 0, 0.130, 0.132, 0.179]], 14, { square: 2.35, up: 1 }));
     if (!tiny) part(BONE.body, DYE.band, () => { for (const g of [-1, 1]) for (let i = 0; i < 4; i++) { const x = 0.045 - i * 0.045, z = g * (0.178 + 0.006 * (i % 2)); k.tube(x, 0.985, z, x - 0.006, 0.9 - 0.02 * (i % 3), z + g * 0.012, 0.0085, 0.0085, 4); } });
     if (!tiny) part(BONE.body, DYE.rope, () => { k.tube(0.125, 1.02, 0, 0.15, 0.95, 0.012, 0.016, 0.02, n(6, 4)); k.tube(0.15, 0.95, 0.012, 0.128, 0.82, 0.02, 0.012, 0.012, n(6, 4)); });
   }

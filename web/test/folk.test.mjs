@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { clothes, DYES } from '../src/folk-clothes.js';
 import { BONES, CAN, J, REST, WITH, bones, carried, climbing, gait, poseOf, posed, rest, skin } from '../src/folk-pose.js';
-import { DYE, KINDS, person } from '../src/folk-shape.js';
+import { BONE, DYE, KINDS, person } from '../src/folk-shape.js';
 
 const far = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]), right = (p) => p, left = (p) => [p[0], p[1], -p[2]], OWN = [0.03, 0.31, 0.47, 0.62, 0.88];
 const shape = (kind, fine = 1) => { const s = person(kind, fine); return { s, w: skin(s) }; };
@@ -122,6 +122,39 @@ test('every kind has its clothes, a number of one\'s own chooses them, and what 
   assert.ok(r > 3 * g && g > 5 * b, 'a suit to be seen in the sea is orange');
   assert.throws(() => poseOf({ does: 'fly' }), /nobody can fly: stand/);
   assert.throws(() => poseOf({ does: 'stand', arm: 'juggle' }), /no arm can juggle/);
+});
+
+test('what is worn under something stays under it: no wind gets at it, and what is over it is wider', () => {
+  const rowsAt = (s, dye, y0, y1) => [...Array(s.kit.nv).keys()].filter((i) => s.dyes[i] === dye && s.kit.pos[i * 3 + 1] >= y0 && s.kit.pos[i * 3 + 1] <= y1), boots = { suit: DYE.shoes, hut: DYE.shoes, climber: DYE.cuff };
+  for (const fine of [1, 0.42, 0.2]) {
+    for (const [kind, over] of Object.entries(boots)) {
+      const { s, w } = shape(KINDS[kind], fine), top = Math.max(...rowsAt(s, over, 0.2, 0.6).map((i) => s.kit.pos[i * 3 + 1])), legs = rowsAt(s, DYE.legs, 0, 0.7);
+      assert.ok(top > 0.25 && legs.length > 5 && legs.every((i) => w.flies[i] === 0), `${kind} at ${fine}: trousers that fly inside a boot`);
+      const hem = Math.min(...legs.map((i) => s.kit.pos[i * 3 + 1]));
+      assert.ok(hem < top - 0.01 && hem > top - 0.04, `${kind} at ${fine}: trousers that end at ${hem.toFixed(3)}, in a boot up to ${top.toFixed(3)}`);
+    }
+    for (const kind of ['suit', 'crew']) { const { s, w } = shape(KINDS[kind], fine); for (let i = 0; i < s.kit.nv; i++) if ([BONE.armL, BONE.armR, BONE.legL, BONE.legR].includes(Math.floor(s.bones[i] + 0.005))) assert.equal(w.flies[i], 0, `${kind} at ${fine}: cloth that flies out from under its tape`); }
+    const free = shape(KINDS.shirt, fine);
+    assert.ok(rowsAt(free.s, DYE.legs, 0, 0.3).some((i) => free.w.flies[i] > 0.1), 'and trousers that nothing holds do fly');
+    const { s, w } = shape(KINDS.doctor, fine), shirt = rowsAt(s, DYE.top, 0.5, 1.4), coat = rowsAt(s, DYE.coat, 0.5, 0.7);
+    assert.ok(shirt.length > 8 && shirt.every((i) => w.flies[i] === 0) && coat.some((i) => w.flies[i] > 0.5), `the doctor at ${fine}: a shirt that flies under the coat`);
+  }
+  // a belt is seen all the way round, and the waistcoat but for under the arms: straight ahead, behind and to the sides it is out past what it holds, whichever way they are turned
+  const reach = (at, tris, dir, y) => {   // how far out it goes that way from the middle, at a height
+    let far = -1;
+    for (const c of tris) {
+      const cut = [];
+      for (let k = 0; k < 3; k++) { const u = at.subarray(c[k] * 3, c[k] * 3 + 3), v = at.subarray(c[(k + 1) % 3] * 3, c[(k + 1) % 3] * 3 + 3); if (u[1] > y !== v[1] > y) { const q = (y - u[1]) / (v[1] - u[1]); cut.push([u[0] + q * (v[0] - u[0]), u[2] + q * (v[2] - u[2])]); } }
+      if (cut.length < 2) continue;
+      const [a, b] = cut, off = (p) => p[0] * dir[1] - p[1] * dir[0], q = off(a) / (off(a) - off(b));
+      if (off(a) > 0 !== off(b) > 0) far = Math.max(far, (a[0] + q * (b[0] - a[0])) * dir[0] + (a[1] + q * (b[1] - a[1])) * dir[1]);
+    }
+    return far;
+  };
+  for (const [kind, under, y, over = DYE.strap] of [['suit', DYE.vest, 1.118], ['suit', DYE.top, 1.118], ['climber', DYE.top, 1.008], ...[1.09, 1.2, 1.3, 1.34].map((y) => ['suit', DYE.top, y, DYE.vest])]) {
+    const { s, w } = shape(KINDS[kind]), of = (dye) => { const t = []; for (let i = 0; i < s.kit.ni; i += 3) { const c = [0, 1, 2].map((j) => s.kit.idx[i + j]); if (s.dyes[c[0]] === dye && Math.floor(s.bones[c[0]] + 0.005) === BONE.body) t.push(c); } return t; }, belt = of(over), held = of(under), at = posed(s, w, bones({ ...rest(), chest: [0, 0, 0] }));
+    for (const dir of [[1, 0], [-1, 0], [0.8, 0.6], [0.8, -0.6], ...(over === DYE.vest ? [[-0.8, 0.6], [-0.8, -0.6]] : [[0, 1], [0, -1]])]) { const b = reach(at, belt, dir, y), h = reach(at, held, dir, y); assert.ok(b > h + 0.003, `${kind}, toward ${dir} at ${y}: what goes round it ${(1000 * (b - h)).toFixed(1)} mm out past what it holds`); }
+  }
 });
 
 test('a skin\'s shares are shares, and a dozen at fifty metres are few enough triangles', () => {

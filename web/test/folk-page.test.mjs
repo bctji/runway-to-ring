@@ -24,9 +24,9 @@ for (const tier of ['low', 'medium']) test(`at ${tier}: put, they are there; not
     const seen = await p.evaluate(async () => {
       const o = window.orbitSketch, c = o.ctx, F = c.folk, gl = o.renderer.getContext();
       Object.defineProperty(o.state, 'debt', { get: () => 0, set: () => {}, configurable: true });
-      // the eye still, a few metres before where they will be, so that the picture without them can be held against the one with
-      const eye = [-14, 40, 1.9], fx = c.fx, pose = fx.pose.bind(fx);
-      fx.pose = (ctx, base, x) => { pose(ctx, base, x); return { eye, target: [-14, 50, 1.1], up: [0, 0, 1], fov: 50 }; };
+      // the eye still, on the pale concrete ahead of the craft, a few metres before where they will be, so that the picture without them can be held against the one with
+      const eye = [14, -26, 1.9], fx = c.fx, pose = fx.pose.bind(fx);
+      fx.pose = (ctx, base, x) => { pose(ctx, base, x); return { eye, target: [4, -26, 0.6], up: [0, 0, 1], fov: 50 }; };
       let who = null, shine = 0;
       const was = F.update.bind(F);
       F.update = (ctx) => { if (who) { F.put(who); F.hatch(); } was(ctx); };
@@ -38,21 +38,36 @@ for (const tier of ['low', 'medium']) test(`at ${tier}: put, they are there; not
       const drawn = () => { let n = 0; c.near.traverseVisible((m) => { if (m.isMesh && m.name === 'folk') n++; }); return n; };
       await frames(5);
       const empty = last, none = { n: F.all ? F.all.n : 0, drawn: drawn() };
-      who = Array.from({ length: 9 }, (_, i) => ({ kind: 'suit', at: [-18 + i, 48 + (i % 3), 0], way: [0, -1, 0], does: 'run', since: 1 + i * 0.3, own: (i * 0.618) % 1, look: 'craft' }));
-      who.push({ kind: 'doctor', at: [-14, 46, 0], way: 3.1, does: 'hold', since: 2, own: 0.4, wind: [0, 16, 0] });
+      who = Array.from({ length: 9 }, (_, i) => ({ kind: 'suit', at: [6 - (i % 3), -28.4 + 0.6 * i, 0], way: [1, 0, 0], does: 'run', since: 1 + i * 0.3, own: (i * 0.618) % 1, look: 'craft' }));
+      who.push({ kind: 'doctor', at: [7.4, -25, 0], way: 1.6, does: 'hold', since: 2, own: 0.4, wind: [-16, 0, 0] });
       await frames(4);
       const full = last, some = { n: F.all.n, drawn: drawn(), hatch: Boolean(F.way && F.way.visible) };
       // the same without their shadows: what is lighter then lay in one
-      for (const { meshes } of F.all.sets.values()) if (meshes[1]) meshes[1].layers.disableAll();
+      const seen = (which, on) => { for (const { meshes } of F.all.sets.values()) if (meshes[which]) meshes[which].layers[on ? 'set' : 'disableAll'](0); if (which === 0) F.all.feet.layers[on ? 'set' : 'disableAll'](0); };
+      seen(1, false);
       await frames(3);
       const bare = last;
+      seen(1, true);
       let orange = 0, dark = 0;
       for (let k = 0; k < full.length; k += 4) { const [r, g, b] = [full[k], full[k + 1], full[k + 2]]; if (r > 110 && r > 1.6 * g && g > b) orange++; if (bare[k + 1] - g > 14) dark++; }
+      // two of different kinds, two centimetres apart, and of them their shadows alone: where they cross it is as dark as in one
+      const one = { kind: 'suit', at: [7.2, -27, 0], way: [0.8, 0.6, 0], does: 'stand', since: 2, own: 0.4 }, two = { ...one, kind: 'crew', at: [7.18, -27.02, 0] };
+      who = [one, two];
+      await frames(2);
+      seen(0, false);
+      await frames(3);
+      const both = last;
+      who = [one];
+      await frames(3);
+      const single = last, S = [];
+      seen(0, true);
+      for (let k = 0; k < single.length; k += 4) if (empty[k + 1] - single[k + 1] > 14) S.push(k);
+      const part = (px, k) => px[k + 1] / empty[k + 1], darkest = S.map((k) => part(single, k)).sort((a, b) => a - b)[Math.floor(0.02 * S.length)], crossed = S.length, specks = S.filter((k) => part(both, k) < darkest - 0.06).length;
       who = null;
       await frames(4);
       let off = 0;
       for (let k = 0; k < last.length; k += 4) if (Math.abs(last[k] - empty[k]) + Math.abs(last[k + 1] - empty[k + 1]) > 24) off++;
-      return { none, some, orange, dark, gone: { n: F.all.n, drawn: drawn(), hatch: F.way.visible }, off, all: full.length / 4 };
+      return { none, some, orange, dark, crossed, specks, gone: { n: F.all.n, drawn: drawn(), hatch: F.way.visible }, off, all: full.length / 4 };
     });
     assert.deepEqual(errors, []);
     assert.deepEqual(seen.none, { n: 0, drawn: 0 });
@@ -61,6 +76,7 @@ for (const tier of ['low', 'medium']) test(`at ${tier}: put, they are there; not
     assert.ok(seen.some.drawn >= 3 && seen.some.drawn <= (tier === 'low' ? 5 : 9) && seen.some.hatch, JSON.stringify(seen.some));
     assert.ok(seen.orange > 0.004 * seen.all, `${seen.orange} orange pixels of ${seen.all}`);
     assert.ok(tier === 'low' ? seen.dark < 0.001 * seen.all : seen.dark > 0.004 * seen.all, `${seen.dark} pixels of ${seen.all} in a shadow of theirs`);
+    if (tier !== 'low') assert.ok(seen.crossed > 300 && seen.specks < 0.01 * seen.crossed, `${seen.specks} of the ${seen.crossed} pixels in a shadow are darker than one shadow makes them, for a second on it`);
     assert.deepEqual(seen.gone, { n: 0, drawn: 0, hatch: false });
     assert.ok(seen.off < 0.01 * seen.all, `${seen.off} pixels still other than before they came`);
   } finally { await browser.close(); }
