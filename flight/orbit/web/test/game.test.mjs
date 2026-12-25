@@ -25,7 +25,7 @@ import { RIG, RIG_OUT } from '../src/rig-shape.js';
 import { RING_AIR_OUT } from '../src/ring-air.js';
 import { floorOf } from '../src/ring-fly.js';
 import { SCENE, handsFor } from '../src/scenes-cards.js';
-import { AIMED, BELLS, DRIVE, STONES_OUT, aimOff, hintKeys, stoneHint } from '../src/stones-shape.js';
+import { AIMED, BELLS, DRIVE, STONES_OUT, aimOff, hintKeys, ringOf, stoneHint } from '../src/stones-shape.js';
 import { SEA_OUT } from '../src/sea-level.js';
 import { SHIP_OUT } from '../src/ship-shape.js';
 import { alongLine, floorHand, holdHand, hoverer, ontoLine, player, racer } from './player.mjs';
@@ -209,6 +209,15 @@ test('with all aboard the eye goes round to the wave: shoreward of the craft and
   assert.ok(seen(under, high).over < 22 && seen(under, crest).over > -3 && seen(under, crest).over < 22, `the craft ${seen(under, high).over.toFixed(0)} degrees over the middle, the crest ${seen(under, crest).over.toFixed(0)}`);
   // and as the crest arrives the eye is up by the craft again
   assert.ok(Math.abs(dot(sub(waveEyeOf(high, up, shore, { climbed: 70, rise: 1 }).eye, high), up) - WAVE_EYE.over) < 0.05 && WAVE_EYE.risen > 0 && WAVE_EYE.rises < 5);
+});
+
+test('the mark\'s ring goes round a stone that is near enough to see, and not over it; far off it is the ring any place has', () => {
+  // a stone of 5 m: 600 m off at 1.2 px a metre, a speck in the bare ring; 80 m off at 9 px a metre, 90 px across, and the ring outside that
+  assert.equal(ringOf(5, 1.2, 720), 24);
+  assert.equal(ringOf(5, 0.2, 720), 18);
+  assert.equal(ringOf(0, 9, 720), 18);
+  assert.ok(ringOf(5, 9, 720) >= 90 + 12 && ringOf(5, 9, 720) < 110);
+  assert.equal(ringOf(5, 200, 720), 432, 'never most of the picture');
 });
 
 test('with the bells at a stone the eye is beyond the craft from it: the stone in the middle of the picture, the craft before it and not over it', () => {

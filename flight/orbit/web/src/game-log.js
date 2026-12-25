@@ -261,7 +261,7 @@ export const log = {
     const q = !this.result && next > 0 ? this.job.asks[next - 1] : null;
     this.gates.update(ctx, this.result ? 0 : next, this.job.asks.map((_, i) => Math.round(this.rows[`stands${i}`])));
     const rock = q && q.ask === 'stones' ? Math.round(this.rocks.next) - 1 : -1;
-    if (rock >= 0) this.mark.show(ctx, [this.rocks[`e${rock}`], this.rocks[`n${rock}`], this.rocks[`u${rock}`]], q.mark || '');   // the one to see to next
+    if (rock >= 0) this.mark.show(ctx, [this.rocks[`e${rock}`], this.rocks[`n${rock}`], this.rocks[`u${rock}`]], q.mark || '', this.rocks[`radius${rock}`]);   // the one to see to next: the ring round it, and not over it
     else if (q && (q.at || q.e !== undefined) && !(this.coming > 0)) this.mark.show(ctx, q.at || [q.e, q.n, q.u], q.mark || '');
     else if (q && q.ask === 'pad' && q.mark && ctx.P && ctx.core.deck.onDeck < 0.5) this.mark.show(ctx, poseOf([((q.pad >= 0 ? q.pad : 1) - 1) * RING.deck.padSpacing, 0, 0, 0, 0, 0], floorOf(ctx.s, ctx.P), ctx.core.deck.sectorS, ctx.P).at, q.mark);   // a pad goes round with the floor: where it is now (any pad asked: the middle one)
     else this.mark.hide();
