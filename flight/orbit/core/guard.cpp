@@ -1,4 +1,4 @@
-// guard.cpp — see orbit_guard.h: the craft is not let into the ground while a person flies it. One recovery, a fast model of
+// guard.cpp — see orbit_guard.h: the craft is not let into the ground, whoever flies it. One recovery, a fast model of
 // the craft to look ahead with, and the decision, once a step, whether the pilot's step may stand. Every number is chosen,
 // unless it says it was measured; the recovery's were found by flying it from thousands of upsets and keeping what lost the
 // least height (test/test_guard.cpp holds what they came to). MIT.
@@ -1071,7 +1071,6 @@ bool tailHasRoom(const State& s, const Local& L) {
 
 int silentFor(const State& s, const Local& L) {
     if (s.crashed || s.dock.held) return OC_GUARD_NO_WRECK;
-    if (s.autoMode != OC_AUTO_OFF && !s.guard.minds) return OC_GUARD_NO_CREW;
     if (s.onGround || s.deck.onDeck) return OC_GUARD_NO_GROUND;
     if ((s.sas == OC_SAS_DECK && s.deck.armed) || hoverKeepsClear(s)) return OC_GUARD_NO_DECK;
     if (L.alt > topFor(-L.vs)) return OC_GUARD_NO_HIGH;
@@ -1389,7 +1388,14 @@ void guardWriteOut(const State& s) {
     std::memset(out, 0, sizeof out);
     out[OC_GUARD_ON] = k.on;
     if (!k.on) return;
-    if (ringGuardHas(s)) { ringGuardWriteOut(s, out); return; }
+    // The marks that close are for hands, whose way out runs out as they close. A crew's step is judged by its own flight ahead as well
+    // (guard_crew.cpp), which they cannot show: under a crew they stay open until the guard has the craft.
+    const bool crew = s.autoMode != OC_AUTO_OFF && !k.flying;
+    if (ringGuardHas(s)) {
+        ringGuardWriteOut(s, out);
+        if (crew) { out[OC_GUARD_LEFT] = OC_GUARD_LEFT_MOST; out[OC_GUARD_CLOSE] = 0; }
+        return;
+    }
     const Local L = localOf(s);
     out[OC_GUARD_FLYING] = k.flying;
     out[OC_GUARD_DOING] = k.doing;
@@ -1402,7 +1408,7 @@ void guardWriteOut(const State& s) {
     out[OC_GUARD_HOPELESS] = k.hopeless;
     out[OC_GUARD_LEFT] = OC_GUARD_LEFT_MOST;
     out[OC_GUARD_WAY_U] = 1;
-    if (out[OC_GUARD_SILENT] != OC_GUARD_NO_NONE) return;
+    if (out[OC_GUARD_SILENT] != OC_GUARD_NO_NONE || crew) return;
     // Which way it bends the path, or would, from here; and how long the pilot has if the craft goes on as it goes: until the
     // recovery's least clearance has sunk to what is kept, or in a landing coming down too hard for the gear, until the flare.
     const Ride b = rideOf(s, L);

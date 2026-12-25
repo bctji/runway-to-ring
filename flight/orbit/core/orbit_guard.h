@@ -1,4 +1,4 @@
-// orbit_guard.h — the guard: while a person flies, the craft is not let into the ground.
+// orbit_guard.h — the guard: the craft is not let into the ground, whoever flies it: a person or a crew.
 //
 // A control law and nothing more. It knows one recovery, R: roll the lift upright the shorter way, pull as hard as the wing,
 // the craft and the drive allow, and where the wing gives nothing point the thrust up and stand on it, turning the craft on the
@@ -30,10 +30,15 @@
 // With the gear down a touch is not a crash: it lets the craft down onto the ground as long as the touch is one the gear
 // bears, and only takes a landing that is about to be too hard, too steep, banked or scraping (OC_GUARD_DO_FLARE).
 //
-// It flies only in a person's place. A crew that begins its own flight, the ground roll and the Ring's deck hold are left alone.
-// A crew that a person calls, in a dive or upside down, waits while the guard brings the craft to where a crew can have it, and
-// is watched as they were until the ground is out of its reach. Off, which is how the core starts, nothing here changes any
-// flight; the page switches it on. MIT.
+// It stands under whatever has the controls: a person's hands or a crew's law. A crew is watched all the way, on a flight it began
+// itself as on one a person called it to, and its step is asked what a person's is; but a crew's flight is known, so a step that
+// leaves no recovery stands all the same if the crew's own flight from there, flown ahead on a copy, comes through to its end or
+// to where a recovery clears again (guard_crew.cpp): that is what a landing, a docking and a lift-off in a wind are. A flight a
+// crew would have flown without the guard it flies with it, to the bit. Where its flight ends in a wreck the craft is taken at
+// the last step from which the recovery clears, and the crew waits: as one that a person calls in a dive or upside down waits
+// while the guard brings the craft to where a crew can have it. Nothing that flies or shows the way can switch it off, shorten
+// its look or lengthen its sleep: the switch is oc_guard alone. The ground roll and the Ring's deck hold are left alone. Off,
+// which is how the core starts, nothing here changes any flight; the page switches it on. MIT.
 #pragma once
 
 #ifdef __cplusplus
@@ -45,7 +50,7 @@ void oc_guard(int on);   /* the switch; off at oc_reset */
 /* why it is not watching, while it is on */
 enum {
     OC_GUARD_NO_NONE = 0,
-    OC_GUARD_NO_CREW = 1,    /* a crew is flying, and has long been clear of the ground */
+    OC_GUARD_NO_CREW = 1,    /* (never given now: a crew is watched as a person is; the number is kept) */
     OC_GUARD_NO_GROUND = 2,  /* on the ground or the deck */
     OC_GUARD_NO_DECK = 3,    /* the deck's hold is flying (OC_SAS_DECK) */
     OC_GUARD_NO_HIGH = 4,    /* nothing to fly into: in orbit, or above the air on the way there */
@@ -76,12 +81,12 @@ enum {
 /* indices into oc_guard_out() */
 enum {
     OC_GUARD_ON = 0,      /* 1 while it is switched on */
-    OC_GUARD_FLYING,      /* 1 while it has the craft: a person's, or for a crew they have called, which waits */
+    OC_GUARD_FLYING,      /* 1 while it has the craft: a person's, or a crew's, which waits */
     OC_GUARD_DOING,       /* OC_GUARD_DO_*: what it is doing with it */
     OC_GUARD_SILENT,      /* OC_GUARD_NO_*: why it is not watching, while it is on */
     OC_GUARD_LOW_M,       /* the least clearance between the ground and any part of the craft, were it to recover now */
     OC_GUARD_KEEP_M,      /* the clearance it keeps: it takes the craft when LOW would come under this */
-    OC_GUARD_LEFT,        /* s until it takes the craft, if the craft goes on the way it is going; OC_GUARD_LEFT_MOST if nothing is closing */
+    OC_GUARD_LEFT,        /* s until it takes the craft, if the craft goes on the way it is going; OC_GUARD_LEFT_MOST if nothing is closing, and while a crew flies */
     OC_GUARD_CLOSE,       /* 0 to 1: how far those seconds have run out, 0 at OC_GUARD_SHOW_S of them, 1 when it takes the craft */
     OC_GUARD_WAY_E,       /* the way it bends the path, or would: a unit vector, site axes */
     OC_GUARD_WAY_N,

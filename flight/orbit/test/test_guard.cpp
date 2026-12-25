@@ -252,7 +252,7 @@ void theCrewFliesOn() {
             if (leg == 1) { oc_auto(OC_AUTO_RETURN); oc_step(345000); }
             oc_eci(r[on], v[on]);
             std::memcpy(out[on], oc_out(), sizeof out[on]);
-            if (on) CHECK(guard(OC_GUARD_ON) == 1 && guard(OC_GUARD_FLYING) == 0 && guard(OC_GUARD_SILENT) == OC_GUARD_NO_CREW && guard(OC_GUARD_SAVES) == 0, "on %g, flying %g, silent %g", guard(OC_GUARD_ON), guard(OC_GUARD_FLYING), guard(OC_GUARD_SILENT));
+            if (on) CHECK(guard(OC_GUARD_ON) == 1 && guard(OC_GUARD_FLYING) == 0 && guard(OC_GUARD_SILENT) == (leg == 0 ? OC_GUARD_NO_HIGH : OC_GUARD_NO_GROUND) && guard(OC_GUARD_SAVES) == 0, "on %g, flying %g, silent %g", guard(OC_GUARD_ON), guard(OC_GUARD_FLYING), guard(OC_GUARD_SILENT));
         }
         std::printf("  %s: at %.0f s, %.1f m up\n", leg == 0 ? "to orbit" : "and home", out[0][OC_T], out[0][OC_ALT]);
         CHECK(std::memcmp(r[0], r[1], sizeof r[0]) == 0 && std::memcmp(v[0], v[1], sizeof v[0]) == 0 && std::memcmp(out[0], out[1], sizeof out[0]) == 0, "the crew's flight is another with the guard on");
