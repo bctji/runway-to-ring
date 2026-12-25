@@ -69,8 +69,9 @@ Each of the nine programs' whole printouts, natively, before and after the reord
 a part in a hundred); `test_guard`, `test_skyline`, `test_tv` differ in one line each, a hash; `test_ring_guard` in one, past
 what was compared; `test_hover` in five, by 0.1 m; `test_range` only in the time a step took. Before it, `test_free` differed in
 four lines that told of other flights (392 against 397 down on their wheels off the runway; the guard's hardest 3.1 against
-6.0 m/s) and `test_hover` in nine. No test failed in either build before or after: nothing had been hiding behind the other
-sample, this time.
+6.0 m/s) and `test_hover` in nine. No test of the nine fails in either build after it, none failed natively before, and none
+as WebAssembly of the five run to their end before (`free`, `guard`, `hover`, `range`, `rig`): nothing had been hiding behind
+the other sample, this time.
 
 Long flights do differ between the two builds past the printed digits with no dice in them (the autoland's "none wrong by more
 than 2.10 m" is 1.99 as WebAssembly; the way home comes down 314 m past the threshold in one and 315 in the other). That is
@@ -82,3 +83,7 @@ side of an operator): by a script not kept. The rule is in the README, by the li
 The page's files run after cures 1 and 3, one at a time: `earth-air`, `earth-band`, `earth-country`, `earth-half`, `earth-map`,
 `earth-page`, `earth-standing`, `earth-weather`, `adapt`, `adapt-page`, `look`, `look-page`, `page`, `play`, `play-tool`: 87
 tests, none red.
+
+`ctest` whole on the lane's head: natively 694 of 695 (`unreal.package`, which refuses because `Ideas/3-the-recovery.md`
+quotes `WAYS[]` as it was: the guard's lane has it); as WebAssembly 595 of 595. `orbit_run 10 760` ends `hash 7b2cae00` and
+`orbit_fingerprint` prints what it printed on 33fbd1bb: no line of the core was touched.
