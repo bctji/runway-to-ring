@@ -2,7 +2,7 @@
 // out, how high it goes and what it is built of. ring-walls.js draws it; the tests read it. No three.js here. MIT.
 //
 // The design. A wall 380 m tall and 31 km long is seen whole from anywhere in the band, so it needs something the eye can
-// count and nothing it can count twice. Over the garden arcades, from the cornice that marks the top of the air, the
+// count and nothing it can count twice. Over the garden arcades, from the cornice 50 m up, where the air is down to half the floor's, the
 // front is built out in sealed blocks: flats, workshops, winter gardens with trees behind their glass, each its own
 // width, depth and height, and their tops make a skyline against the plain ribbed plate of the wall itself. It is a
 // street front, not a fence: tall where the land below has a town, low along the woods and the farms, a tower at each
