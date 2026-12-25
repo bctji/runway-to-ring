@@ -46,7 +46,35 @@ Branch `lane/mountains`, lane 21. The brief is `MOUNTAINS.md`; what the whole is
 - Flown by `stepOnce` in a native test, nerve's readouts are not written: call `oc::nerveWriteOut`.
 - The site's up is 8 degrees off the Range's: a job's place is worked out by `mapFrom(...).at(x, y, h)`, never by adding metres to `u`.
 
+## The four pictures (lane range-2, 2026-12-25)
+
+- **The river** runs by a map of the current (`web/src/range-stream.js`: for every place near a river how far down it, how far across, how it bends; the beds
+  are `range_way.h`'s `bedAt`, said again in JS because a new readout of the core's would have to be copied by the Unreal plugin; `range.test.mjs` holds every
+  place of the three rivers to the core's water). The shader's river part (`range-shade.js`, under `if (runs > 0.0)`) draws streaks carried down in two turns of
+  three seconds, so that the middle may outrun the banks; shoals by a noise on the map; bars inside bends; stones in cells of the current, medium and up.
+- **What water mirrors** is marched with every pixel's steps alike through heights as coarse as the step is long, never coarser than the ray is high over the
+  water (else a shore's wall, spread over the lake at its foot, hides everything); a near miss of a crest has a share of it. The specks were the jitter.
+- **The village**: slate mirrors the sky, faces toward the hidden Sun take the bright sky about it (`near_`, by how far under the shadow's edge), lamps in the
+  shade, smoke (`PUFFS` squares a chimney), snow on roofs over the snow line. A craft in the Sun is held back from the eye's opening (`heldBy`, `range-land.js`).
+- **The smudges by the pass** were knobs too steep for snow, drawn soft: the snow's edge on steep ground is narrow and ragged near by (`rag`, in `madeOf`).
+  Found by putting out one thing at a time; the craft's shadow was not it.
+
+## Traps paid for, this time
+
+- `smoothstep(a, b, x)` with `a` over `b` is anything at all: a threshold moved by noise must never cross the other edge (it gave pale specks on every meadow).
+- A still by `c.range.look` (an eye put on the map) shows the near ground smeared; for a true picture fly there (`tools/range_film.mjs`).
+- To tell what draws a thing, put its *material* out (`material.visible = false`): the page sets `visible` on the things themselves afresh each frame.
+- Nobody's test measures "1.3 times the runway's frame": it was measured by hand (medium, 960 by 540, the median of thirty frames, twice), and the timer goes in
+  steps of 17 ms in 500. On the lane's machine the base read 1.03 to 1.16 and the river's commit 1.09 to 1.21.
+- The film's pilot at 26 m over the river in the gorge is taken by the guard and lifted two kilometres: stills of the gorge from low are by an eye put there.
+
 ## Next
+
+Not begun: The Ledge (below). Of the pictures, still poor: the rock that shows through snow is one netlike pattern everywhere and smeared down far slopes; the
+gorge's river has a straight cut bank; foam is flat-edged from 26 m; at medium and low the lake's mirrored slopes are stepped; the village from the flight's
+height is better and not striking (the Sun does not reach it at the job's hour); the way out's first two kilometres carry two beds across one another (the core's).
+For The Ledge the page has what it wants but a wind: `hold` (`OC_ASK_HOLD`: within so many metres of a place, at so many m/s or slower, so many seconds all told)
+and a job's `people` (`game-jobs.js`, `game-people.js`) are there and no job uses them yet; a job has no `wind` (add it to `KNOWN` and `beginJob`, as `wave` is).
 
 The Ledge (job 4): the refuge is there, the hover and `OC_ASK_HOLD` are in; missing are its row, the two climbers, a wind that is set and gusts that are fair (GR5), and its pilots.
 Then what the pictures show: the river in shadow reads as a road, the horseshoe seen from over its lip as a patterned cloth, and the lake's mirror ends in a speckled edge.
