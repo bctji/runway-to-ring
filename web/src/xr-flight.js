@@ -3,6 +3,8 @@
 // ranges. Three's automatic XR camera would replace their projections. MIT.
 import * as THREE from 'three';
 import { XRPilot08, heldReason, hasTrim, pilotOwns, tracked } from './xr-pilot08.js';
+import { XRReview09 } from './xr-review09.js';
+import { reviewHit } from './xr-review-ui09.js';
 import { XRConsole } from './xr-console.js';
 import { VR_MENU, inSeat, seatOrigin, pointerHit, pointing, xrButtons, pressEdges, layerDepth, tileEnabled } from './xr-seat.js';
 
@@ -14,6 +16,7 @@ export class XRFlight {
     this.ctx=ctx;
     this.hooks=hooks;
     this.hands=new XRPilot08();
+    this.review=new XRReview09(ctx);
     this.menu=true;
     this.readCount=this.consumed=0;
     this.active=this.busy=false;
@@ -148,6 +151,7 @@ export class XRFlight {
   }
 
   reset(note){
+    this.review.interrupt();
     this.neutral();
     this.left=this.right=null;
     this.blocked=new Set(['left','right']);
@@ -177,6 +181,10 @@ export class XRFlight {
     if(id==='center'){
       this.origin=seatOrigin(this.pose.transform);
       this.reset('Seat centered. Release the grips, then choose Fly.');
+      return;
+    }
+    if(id==='black-box'){
+      if(this.menu)this.review.open();
       return;
     }
     if(id==='bookmark'){
@@ -242,21 +250,23 @@ export class XRFlight {
   read(frame,now) {
     const d=this.ctx.direct07, c=this.ctx.core;
     this.readCount++;
-    if(!this.menu && Number.isFinite(this.lastRead) && (now<this.lastRead || now-this.lastRead>500)){
+    const review=this.review, elapsed=(now-this.lastRead)/1000;
+    if((!this.menu || review.active) && Number.isFinite(this.lastRead) && (now<this.lastRead || now-this.lastRead>500)){
       this.reset('Tracking gap. Check controllers, then choose Fly.');return;
     }
     this.lastRead=now;
     const result=d?.everDemo?'Demo used':d?.initial==='transfer'?'Orbit practice':'Hand flown';
     const offset=d?.j?.finished && Number.isFinite(c.deck?.tdOff)?' · '+c.deck.tdOff.toFixed(1)+' m from center':'';
-    const outcome=c.s.crashed || this.ctx.cityGuard?.hit ? 'Flight ended · Retry or choose another flight' :
+    const outcome=c.s.crashed || this.ctx.cityGuard?.hit ? 'Flight ended · Black box to replay, or choose Retry' :
       d?.active && d.j.finished ? 'Parked on Pad 2 · '+result+offset+' · Bookmark or choose a flight' :
       d?.active && d.j.fail ? d.j.fail+' · Retry or exit guide' : null;
-    if(outcome && outcome!==this.outcome){
+    if(!review.active && outcome && outcome!==this.outcome){
       this.outcome=outcome;
       this.reset(outcome);return;
     }
     this.outcome=outcome;
     const oldL=this.left,oldR=this.right;
+    const v=review.active && review.view();
     this.left=this.right=null;
     for(const source of frame.session.inputSources){
       const k=source.handedness;
@@ -269,7 +279,7 @@ export class XRFlight {
       const t=source.targetRaySpace && frame.getPose(source.targetRaySpace,this.space);
       const ray=tracked(t?.transform) && inSeat(t.transform,this.origin);
       const sample=this[k]={...inSeat(grip.transform,this.origin),...buttons,rawSqueeze:buttons.squeeze,
-                            source,ray,hit:ray && pointerHit(ray.pos,pointing(ray.quat))};
+                            source,ray,hit:ray && (v?reviewHit(ray.pos,pointing(ray.quat),v):pointerHit(ray.pos,pointing(ray.quat)))};
       if(this.lastSource[k]!==source)this.blocked.add(k);
       this.lastSource[k]=source;
       if(!sample.squeeze)this.blocked.delete(k);
@@ -284,6 +294,20 @@ export class XRFlight {
     const delta=(a,b)=>pressEdges(changed(a,b)?null:a,b);
     const L=delta(oldL,this.left),R=delta(oldR,this.right);
     if(now>this.until)this.note='';
+    if(review.active){
+      // A lost ray, a page in the background or a stale pressed button
+      // cannot unpause a recording or operate the live plane.
+      const signalLost=(prev,hand)=>prev && (changed(prev,hand)||prev.ray&&!hand?.ray);
+      if(signalLost(oldL,this.left)||signalLost(oldR,this.right)){
+        review.interrupt();return;
+      }
+      const command=review.read(this.left,this.right,L,R,Number.isFinite(elapsed)?elapsed:0);
+      if(command==='seat'){
+        review.close();
+        this.reset(outcome||'Paused · Release grips, then choose Fly.');
+      }else if(command==='center')this.dispatch('center',now);
+      return;
+    }
     // Only a fresh edge has authority. Select a demo from the panel, never
     // from an accidental A press while following the guide.
     if(R.secondary)this.dispatch(this.menu?'resume':'panel',now);
@@ -307,6 +331,7 @@ export class XRFlight {
     if(this.menu)state.debt=0;
     input.commands.length=0;
     input.held.clear();
+    if(this.review.active)return;
     const manual=pilotOwns(ctx),trim=hasTrim(core);
     if(manual!==this.manual||trim!==this.trim){
       // A rate stick is never carried into velocity trim or back into
@@ -381,6 +406,7 @@ export class XRFlight {
   finish(session){
     if(this.session!==session)return;
     this.session=null;
+    this.review.close();
     if(this.ctx.ring.open?.camera===this.eye)this.ctx.ring.open.camera=this.ctx.camera;
     const started=this.active;
     this.active=false;this.exiting=false;

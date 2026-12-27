@@ -1,3 +1,4 @@
+import { graphicsArgs } from './graphics.mjs';
 import {chromium} from 'playwright';
 import {mkdirSync} from 'node:fs';
 import {resolve} from 'node:path';
@@ -19,7 +20,7 @@ if(process.argv[4]==='localhost'){
  await new Promise(done=>server.listen(0,'127.0.0.1',done));
  base='http://127.0.0.1:'+server.address().port+'/ring/';
 }
-const browser=await chromium.launch({channel:'chrome',headless:true,args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist','--mute-audio','--disable-background-networking']});
+const browser=await chromium.launch({channel:'chrome',headless:true,args:graphicsArgs(true)});
 try{
  const p=await browser.newPage({viewport:{width:1280,height:720}}), errors=[];
  p.setDefaultTimeout(125000);

@@ -5,6 +5,7 @@
 // frame reaches the screen is the pipeline's (pipeline.js). MIT.
 
 import * as THREE from 'three';
+import { isScenery } from './cinema-view.js';
 import { Airport } from '../../vendor/flight-web/src/airport.js';
 import { findRunwayEnd, validateAirport } from '../../vendor/flight-web/src/airport-layout.js';
 import { origin } from '../../vendor/flight-web/src/scene-math.js';
@@ -281,6 +282,7 @@ async function main() {
       if(nativeGuard.want)nativeGuard.want=prior.guard;
       prior=null;
     }
+    ctx.loopPractice?.dispose();
     ctx.loopPractice=null;
     if(!on)return;
     const args=new URLSearchParams(location.search);
@@ -607,7 +609,7 @@ async function main() {
   });
   function frame(now, immersive = false) {
     if (xr.active !== immersive) return;
-    if(!immersive && recorder.dialog.open){raf=0;state.last=now;schedule();return;}
+    if(!immersive && recorder.dialog.open){ctx.loopPractice?.suspend();raf=0;state.last=now;schedule();return;}
     if (!immersive) raf = 0;
     if (state.held) {
       if (!state.held.until()) { statusEl.textContent = state.held.words; state.last = now; state.stood++; schedule(); return; }
@@ -635,7 +637,19 @@ async function main() {
     }
     ctx.now = now;
     ctx.dt = dt;
+    ctx.loopPractice?.poll(ctx);
     if(!immersive && ctx.cinema?.playing)return drawFrame(ctx.cinema.frame(ctx),now,false,true);
+    // XR review never sends controls or advances the live recorder. Even
+    // the list and the returned seat must leave the last flight tick intact.
+    if(immersive && xr.review.player)return drawFrame(ctx.cinema.frame(ctx,xr.review.player),now,true,true);
+    if(immersive && xr.menu){
+      // An impact can also arrive between eye frames. Seal that last
+      // observation once, even when the menu has already caught the crash.
+      if(city.hit && !ctx.blackbox.tape.sealed)recorder.observe();
+      cityStatus();
+      ctx.dt=state.running=0;
+      return drawFrame(ctx,now,true,false);
+    }
     const owner = !immersive && FEATURES.find((f) => f.owns && f.owns(ctx));
     if (owner) {   // a feature that draws the whole frame itself
       renderer.info.reset();   // the pipeline counts a frame's draws when it draws; here the feature does
@@ -699,18 +713,22 @@ async function main() {
 
   function drawFrame(ctx,now,immersive,film){
     const {core,s,state,input,dt}=ctx;
-    const visual=film?ctx.cinema.views(FEATURES):FEATURES;
+    const player=film && immersive ? xr.review.player : undefined;
+    const visual=film ? ctx.cinema.views(FEATURES,player) :
+      immersive && xr.menu ? FEATURES.filter(isScenery) : FEATURES;
     const P = [s.siteE, s.siteN, s.siteU];
     const up = unit(add(P, [0, 0, RE]));
     const axes = bodyAxes([s.qw, s.qx, s.qy, s.qz]);
-    let pose = film?ctx.cinema.pose(ctx):cameraPose(s, axes, P, up);
+    let pose = player ? xr.review.mount(player,ctx.groundUnder) : film ? ctx.cinema.pose(ctx) : cameraPose(s, axes, P, up);
     // Seated VR keeps the pilot's real eye position in the craft. No automatic
     // camera cuts, panning, lens zoom, bob or roll offsets in the headset.
     // Several pose hooks also update guidance coordinates and lens state.
     if(!film)for (const f of visual) if (f!==ctx.cinema && f.pose) pose = f.pose(ctx, pose, { axes, P, up }) || pose;
     if (immersive) {
-      pose = cameraPose(s, axes, P, up);
-      pose.target = add(pose.eye, axes.fwd);
+      if(!film){
+        pose = cameraPose(s, axes, P, up);
+        pose.target = add(pose.eye, axes.fwd);
+      }
       camera.fov = xr.viewFov;
       camera.updateProjectionMatrix();
     }

@@ -1,6 +1,7 @@
-// A measured exercise, independent of the pilot and the guard. It can wait
-// at the initial state and display cues. It never writes a control or pose.
+// Wait at the measured entry until the pilot acts. A held on-screen
+// control is another pilot input. The exercise never sets a pose.
 import { AUTO, SAS } from './core.js';
+import { LoopReady09 } from './loop-ready09.js';
 const deg=180/Math.PI;
 const heading=d=>Math.atan2(d.vertical,-d.along)*deg;
 const delta=(a,b)=>(a-b+540)%360-180;
@@ -18,14 +19,28 @@ export class LoopPractice {
     this.at=core.s.t;
   }
 
+  powerReady(h) { return h.throttle >= (this.repeat ? .95 : .99); }
+  otherStart(h) { return h.pitch<-.25 || Math.abs(h.roll)>.35 || Math.abs(h.yaw)>.35; }
+
+  // Called after each fresh poll of the user's controls, before core.controls.
+  poll(ctx) {
+    if(typeof document==='undefined'||(!this.ready&&!this.prompt?.press))return;
+    if(!this.prompt&&this.ready&&!ctx.xr?.active)this.prompt=new LoopReady09(ctx,this);
+    this.prompt?.poll();
+  }
+  suspend() { this.prompt?.suspend(); }
+  dispose() { this.prompt?.dispose(); }
+
   // Wait for a definite input. Neutral joystick jitter cannot eat the entry.
   // Deliberately pushing or rolling instead also starts ordinary flight.
   waiting(ctx) {
     const h=ctx.input.hands;
     if(!this.ready)return false;
-    if(!this.available(ctx)){this.aborted=true;this.ready=false;return false;}
-    if(h.pitch<-.25 || Math.abs(h.roll)>.35 || Math.abs(h.yaw)>.35 ||
-       (h.pitch>=.95 && h.throttle>=(this.repeat ? .95 : .99)))this.ready=false;
+    if(!this.available(ctx)){this.aborted=true;this.ready=false;this.dispose();return false;}
+    if(this.otherStart(h) || (h.pitch>=.95 && this.powerReady(h))){
+      this.ready=false;
+      this.prompt?.dismiss();
+    }
     return this.ready;
   }
 
@@ -68,7 +83,7 @@ export class LoopPractice {
       if(this.ready)return {line:'LOOP TRAINING · PITCH + POWER ASSIST · GUARD '+(guard.on?'ON':'OFF'),
         hint:ctx.input.hands.throttle<.95?'Set full power · Z':'Hold S or pull fully back to begin'};
       return {line:'LOOPS  '+this.laps+'   ·   '+ Math.round(d.height)+' m   ·   '+Math.round(s.prop)+' kg',
-        hint:s.prop<850?'Low fuel · Release S then tap 6 to brake':this.end&&s.t-this.end<1.8?'Keep holding or release and tap 6 to brake':'Pitch + power assist · Hold S to continue'};
+        hint:s.prop<850?'Low fuel · Release then tap 6 to brake':this.end&&s.t-this.end<1.8?'Keep holding or release and tap 6 to brake':'Pitch + power assist · Keep holding to continue'};
     }
     if(this.ready)return {line:'RING LOOP   ·   FREE HANDS   ·   TV OFF   ·   GUARD '+(guard.on?'ON':'OFF'),
       hint:ctx.input.hands.throttle<.99?'Set full power to begin · Z':'Hold S or pull fully back to begin'};

@@ -1,3 +1,4 @@
+import { graphicsArgs } from './graphics.mjs';
 // Edition 07 release checks. Headless Chrome loads the standalone game from disk.
 import {chromium} from 'playwright';
 import {resolve} from 'node:path';
@@ -6,7 +7,7 @@ import {pathToFileURL} from 'node:url';
 import assert from 'node:assert/strict';
 const file=pathToFileURL(resolve(process.argv[2]||'../build-web/index.html')).href;
 const dest=resolve(import.meta.dirname,'../proof',process.argv[3]||'browser07');mkdirSync(dest,{recursive:true});
-const browser=await chromium.launch({channel:'chrome',headless:true,args:['--enable-unsafe-swiftshader','--disable-background-networking','--mute-audio','--ignore-gpu-blocklist']});
+const browser=await chromium.launch({channel:'chrome',headless:true,args:graphicsArgs()});
 try{
  const p=await browser.newPage({viewport:{width:1366,height:768}}),errors=[];
  p.setDefaultTimeout(110000);

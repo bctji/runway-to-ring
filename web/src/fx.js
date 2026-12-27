@@ -217,7 +217,11 @@ export const fx = {
 
     // the exhaust, and the light of it
     const jets = this.crash ? [] : jetsNow({ throttle: s.throttle, swivel, gimbalPitch: pose.gimbalPitch, gimbalYaw: pose.gimbalYaw, gimbalRoll: pose.gimbalRoll, jet: pose.jet, turnX: core.craft.turnX });
-    const gas = p.plumes.update(inside ? [] : jets, s.throttle, pressure, t, eye, slab, near);
+    // Effects live in a sibling of the craft. Hiding its hull in the
+    // windshield or telescope cannot hide the sibling automatically.
+    const hasHull = drawn && craft.group.visible && craft.body.visible && craft.mesh.visible && craft.mesh.material.visible;
+    const outsideJets = !inside && hasHull ? jets : [];
+    const gas = p.plumes.update(outsideJets, s.throttle, pressure, t, eye, slab, near);
     const lamp = plumeLamp(exhaust(s.throttle, pressure)), flicker = 1 + 0.07 * (seeded(Math.floor(t * 50), 3) - 0.5);
     for (let i = 0; i < 2; i++) {
       const j = jets[i], l = craft.lamps[i];
@@ -263,6 +267,9 @@ export const fx = {
       const share = portsFor([c.pushX, -c.pushZ, c.pushY], [c.turnX, -c.turnZ, c.turnY]);
       p.ports.update(Array.from(share, (v, i) => valve(v, t, i)), 1, t, day.sun.map((v, k) => 0.55 * v + [0.35, 0.42, 0.6][k]));
     } else p.ports.update(new Uint8Array(20), 0, t, [0, 0, 0]);
+    // Keep valve timing current as the view changes, including a closing
+    // valve's last puff. Suppress the mesh itself whenever its source is hidden.
+    if (!hasHull) p.ports.mesh.visible = false;
 
     this.ride(ctx, { t, floor, dense, strength: glow.strength });
 
@@ -303,7 +310,7 @@ export const fx = {
       if (inside || far < 60) this.panel.update(ctx.now / 1000, inside ? 0.1 : 0.5, s, { deck, ret, dock: core.dock, ground: ctx.groundUnder ? ctx.groundUnder(ctx.P) : 0 });
       craft.uniforms.uPanel.value = this.panel.texture;
     }
-    p.haze.update(inside ? [] : jets, s.throttle, dense, t, craft.group);
+    p.haze.update(outsideJets, s.throttle, dense, t, craft.group);
     ctx.pipeline.eye = ctx.camera;
     lt.t = t;
   },

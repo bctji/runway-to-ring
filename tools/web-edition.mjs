@@ -1,4 +1,4 @@
-// Edition 08. Pack the rebuilt flight core and retain the original page as a reference.
+// Edition 09. Pack the rebuilt flight core and retain the original page as a reference.
 // Node (ESM). From the repository root run node tools/web-edition.mjs [output-directory].
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { dirname, resolve, join } from 'node:path';

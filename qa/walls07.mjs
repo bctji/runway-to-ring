@@ -1,3 +1,4 @@
+import { graphicsArgs } from './graphics.mjs';
 // Render the real 07 pilot route in a private Chrome profile. Compare a cold
 // arrival, the same view after warmup, and deliberate late shader readiness.
 import {chromium} from 'playwright';
@@ -8,7 +9,7 @@ import assert from 'node:assert/strict';
 const file=pathToFileURL(resolve(process.argv[2]||'../build-web/index.html')).href;
 const dest=resolve(import.meta.dirname,'../proof',process.argv[3]||'walls07');mkdirSync(dest,{recursive:true});
 const before=process.argv.includes('--before'), check=process.argv.includes('--force-warm');
-const b=await chromium.launch({channel:'chrome',headless:true,args:['--enable-unsafe-swiftshader','--disable-background-networking','--mute-audio','--ignore-gpu-blocklist']});
+const b=await chromium.launch({channel:'chrome',headless:true,args:graphicsArgs()});
 const p=await b.newPage({viewport:{width:1366,height:768}}),errors=[];
 p.setDefaultTimeout(160000);
 p.on('pageerror',e=>{console.log('pageerror',e.message);errors.push(e.message);});

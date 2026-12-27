@@ -210,7 +210,7 @@ export function panel08(ctx,xr,waiting,owner,summary){
   const entries=VR_MENU.map(([id,name,sub])=>{
     const enabled=tileEnabled(id,ctx,xr);
     if(id==='resume'){
-      if(owner==='IMPACT'){name='FLIGHT ENDED';sub='Retry or choose a start';}
+      if(owner==='IMPACT'){name='FLIGHT ENDED';sub='Black box or retry';}
       else if(lock){name='STANDBY';sub='Check controllers';}
       else if(route && d.ready){name='FLY BY HAND';sub='B  ·  Start guided flight';}
       else if(owner==='DEMO'){name='RUN DEMO';sub='B  ·  Demo pilot flies';}
@@ -230,6 +230,7 @@ export function panel08(ctx,xr,waiting,owner,summary){
     if(id==='crew' && route)sub='Exit guide first';
     if(id==='approach' && ctx.core.deck?.onDeck){name='TAKE OFF';sub='Crew departure';}
     if(id==='bookmark')sub=summary?clips+' clip'+(clips===1?'':'s')+'  ·  Save last '+Math.floor(summary.seconds||0)+' s':'Recorder unavailable';
+    if(id==='black-box' && owner==='IMPACT')sub='Review recordings';
     return {id,name,sub,enabled};
   });
   const top=route?'DFW   /   PAD 2      '+(d.lead??.6).toFixed(1)+' s LEAD':'SEATED VR';
@@ -254,6 +255,13 @@ export function drawPanel08(g,p,hover) {
     const {x,y,w,h}=tile(i);
     const focus=enabled&&hover.includes(i),start=id==='guide-start'||id==='guide-orbit',
       arm=id==='guide-arm'&&enabled,primary=id==='resume'&&enabled,leave=id==='leave';
+    if(id==='black-box'){
+      const impact=p.owner==='IMPACT';
+      rect(g,x,y,w,h,focus?GOLD:impact?'#582c2a':'#17384c',12,focus?GOLD:impact?RED:MINT);
+      text(g,name,x+17,y+25,28,focus?DARK:impact?RED:MINT,w-34,'left',sans,700);
+      text(g,sub,x+17,y+57,24,focus?DARK:WHITE,w-34,'left');
+      continue;
+    }
     const base=!enabled?'#101f2c':primary?'#1e5b59':start||arm?'#104775':'#1a3449';
     const border=!enabled?'#213646':primary?MINT:start||arm?BLUE:'#36566c';
     rect(g,x,y,w,h,focus?GOLD:base,12,focus?GOLD:border);

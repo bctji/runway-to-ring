@@ -10,6 +10,8 @@ import {HANDS} from './hands-hud.js';
 import {Journey07,stageNames,inMotion,modeNames,keyNames,idle07} from './journey07.js';
 import {Pilot07} from './manual07.js';
 import {DirectPanel} from './direct-panel07.js';
+import {worthSeeing} from './view-math.js';
+import {sky} from './sky.js';
 
 const blocked=ctx=>ctx.cinema?.playing||ctx.replay?.playing||ctx.autoland?.film?.on||ctx.walk?.v?.on||ctx.input.pads.quiet;
 const clip=(x,a,b)=>Math.max(a,Math.min(b,x));
@@ -17,6 +19,17 @@ const move=(x,y,n)=>x+clip(y-x,-n,n);
 const continuous=['pitch','roll','yaw','tx','ty','tz','throttle'];
 const resetMode=c=>c.startsWith('scene-')||c.startsWith('job-')||c.startsWith('task-')||c.startsWith('tour')||c==='menu'||c==='pad-start'||c==='cruise';
 const departure={ 'guide-start':'launch','guide-demo':'launch','guide-orbit':'transfer' };
+const views={'guide-camera-cockpit':'cockpit','guide-camera-chase':'chase'};
+
+// A retry can keep even a flyby or a station camera if it still has a
+// subject. The latest primary camera is the fallback for a new location.
+// No preference is stored outside the page or applied to a classic scene.
+export function guidedView09(ctx, current, preferred){
+  const fallback=preferred==='cockpit'?'cockpit':'chase';
+  const view=ctx.xr?.active?'cockpit':
+    current && ctx.VIEWS.includes(current) && worthSeeing(current,ctx.core.s)?current:fallback;
+  return Math.max(0,ctx.VIEWS.indexOf(view));
+}
 
 // A visible, optional software pilot for watching the route. No path lookups,
 // teleports, special flight controls or extra physics authority.
@@ -41,6 +54,7 @@ export const direct07={
     ctx.direct07=this;
     const params=new URLSearchParams(location.search);
     if(params.has('lead')&&Number.isFinite(+params.get('lead')))this.lead=clip(+params.get('lead'),.3,1.2);
+    this.preferredView=params.get('view')==='cockpit'?'cockpit':'chase';
     this.panel=new DirectPanel(ctx);
   },
   leave(ctx){
@@ -58,6 +72,7 @@ export const direct07={
   },
   start(ctx,phase,show=false){
     if(blocked(ctx))return;
+    const current=this.active&&!ctx.xr?.active?ctx.VIEWS[ctx.state.view]:null;
     this.leave(ctx);this.loading=true;
     try{ctx.command(phase==='launch'?'scene-runway':'scene-orbit');}finally{this.loading=false;}
     const c=ctx.core;
@@ -76,7 +91,7 @@ export const direct07={
     Object.assign(input.hands,idle07(),{gear:!!c.s.gear,brake:phase==='launch'?1:0});
     this.hand={...input.hands};
     Object.assign(ctx.state,{warp:1,debt:0,skipping:false,flier:AUTO.off,cut:true,
-      view:ctx.VIEWS.indexOf(show||params.get('view')==='chase'?'chase':'cockpit')});
+      view:guidedView09(ctx,current,this.preferredView??params.get('view'))});
     this.pace=show?3:1;
     ctx.windshield?.guided(true);this.setDemo(ctx,show);
     this.cue=this.j.read(c,this.hand,ctx.cityGuard);
@@ -102,6 +117,17 @@ export const direct07={
     if(!this.active)return false;
     if(resetMode(cmd)){this.leave(ctx);return false;}
     if(blocked(ctx))return false;
+    if(Object.hasOwn(views,cmd)){
+      if(ctx.xr?.active)return false;
+      if(sky.telescope)ctx.command('view');
+      const view=views[cmd];
+      this.preferredView=view;
+      ctx.state.view=ctx.VIEWS.indexOf(view);
+      ctx.input.look.az=0;
+      ctx.hud.next=0;
+      this.panel.show(ctx,this);
+      return true;
+    }
     if(cmd==='reset'){const on=ctx.windshield.on;this.start(ctx,this.initial,this.demo);ctx.windshield.set(on);return true;}
     if(cmd==='guide-end'){this.leave(ctx);ctx.say('Director closed · Your controls');return true;}
     if(cmd==='guide-go'||this.ready&&cmd==='faster'){this.ready=false;ctx.state.warp=1;return true;}
@@ -184,6 +210,8 @@ export const direct07={
   update(ctx){
     if(!this.active)return;
     if(this.demo&&(this.j.finished||this.j.fail||ctx.s.crashed||ctx.cityGuard.hit))this.demo=false;
+    const view=ctx.VIEWS[ctx.state.view];
+    if(!blocked(ctx)&&!ctx.xr?.active&&(view==='chase'||view==='cockpit'))this.preferredView=view;
     this.panel.show(ctx,this);
   },
   status(ctx){

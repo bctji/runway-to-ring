@@ -15,12 +15,15 @@ export const VR_MENU = [
   ['approach','APPROACH','To hub'], ['autoland','AUTOLAND','To pad'],
   ['return','RETURN','Crew to 17C'], ['goal','DIRECTOR','Next goal'],
   ['sonic','MACH 1 PASS','Level assist · Ring'],
+  ['black-box','BLACK BOX','3D replays'],
 ];
 // Larger angular targets while maintaining the same pixel boundaries for
 // pointerHit and an inset around all four edges in both seated eyes.
 export const PANEL={width:1.6992,height:1.20832,x:0,y:-.045,z:-1.19,pixelsX:1440,pixelsY:1024};
 export function tile(i) {
-  if(i<3||i===27)return {x:30+(i===27?3:i)*348,y:116,w:336,h:85};
+  // The 08 command indices stay stable. Only the top row has a fifth
+  // button, directly beside Fly, within reach after an impact as well.
+  if(i<3||i===27||i===28)return {x:30+[0,28,27,1,2].indexOf(i)*278,y:116,w:268,h:85};
   const row = Math.floor((i-3)/4),col=(i-3)%4;
   return {x:30+col*348,y:248+row*89+(row>=3?45:0),w:336,h:79};
 }
@@ -28,7 +31,7 @@ export function tile(i) {
 // grip release, tracking and any refusal from the actual flight controls.
 export function tileEnabled(id,ctx,xr) {
   const d=ctx.direct07, route=!!d?.active, s=ctx.s||ctx.core.s, manual=s.auto===0;
-  if (['leave','center','reset','guide-start','guide-orbit','sonic'].includes(id) || id.startsWith('scene-')) return true;
+  if (['leave','center','reset','guide-start','guide-orbit','sonic','black-box'].includes(id) || id.startsWith('scene-')) return true;
   if (id==='bookmark') return typeof ctx.blackbox?.bookmark==='function';
   if (id==='guide-end') return route;
   if (s.crashed || ctx.cityGuard?.hit) return false;
@@ -45,14 +48,18 @@ export function tileEnabled(id,ctx,xr) {
 export function tileAt(x,y){
   return VR_MENU.findIndex((_,i)=>{const b=tile(i);return x>=b.x && x<b.x+b.w && y>=b.y && y<b.y+b.h;});
 }
-export function pointerHit(o,v){
+export function surfaceHit(o,v,surface){
   if(!o||!v||!Number.isFinite(v[2])||v[2]>=-1e-4) return null;
-  const d=(PANEL.z-o[2])/v[2];
+  const d=(surface.z-o[2])/v[2];
   if(!(d>0 && d<2.6))return null;
-  const x=(((o[0]+d*v[0])-PANEL.x)/PANEL.width+.5)*PANEL.pixelsX;
-  const y=(.5-((o[1]+d*v[1])-PANEL.y)/PANEL.height)*PANEL.pixelsY;
-  if(!(x>=0&&x<PANEL.pixelsX&&y>=0&&y<PANEL.pixelsY))return null;
-  return {x,y,index:tileAt(x,y),distance:d};
+  const x=(((o[0]+d*v[0])-surface.x)/surface.width+.5)*surface.pixelsX;
+  const y=(.5-((o[1]+d*v[1])-surface.y)/surface.height)*surface.pixelsY;
+  if(!(x>=0&&x<surface.pixelsX&&y>=0&&y<surface.pixelsY))return null;
+  return {x,y,distance:d};
+}
+export function pointerHit(o,v){
+  const hit=surfaceHit(o,v,PANEL);
+  return hit && {...hit,index:tileAt(hit.x,hit.y)};
 }
 // Perspective matrices supplied by the device are asymmetric. Preserve the optics and
 // replace only the depth mapping for each of the simulation's far/near passes.

@@ -3,7 +3,9 @@ import * as THREE from 'three';
 import { fdLabel, fdCues } from './fd-hud.js';
 import { thrusterCue } from './fd-goal.js';
 import { phaseLabel as phaseOfApproach } from './autoland-hud.js';
-import { PANEL } from './xr-seat.js';
+import { PANEL,pointing,pointerHit } from './xr-seat.js';
+import { reviewPanel,reviewHit,TRANSPORT09 } from './xr-review-ui09.js';
+import { drawReview09 } from './xr-review-paint09.js';
 import { HUD08, owner08, read08 } from './xr-hud08.js';
 import { draw08, drawPanel08, panel08, glyph08 } from './xr-hud08-draw.js';
 
@@ -75,30 +77,64 @@ export class XRConsole {
     this.models={left:mark(this.scene,true),right:mark(this.scene,false)};
     this.last=-1e6;
   }
+  reviewDraw(v,now,hit,waiting){
+    // Reuse the large, normally paused menu texture for the library. A
+    // smaller transport uploads only when the visible reading changes.
+    this.snapshot=null;
+    const list=v.mode==='list',compact=v.controls===false;
+    const hover=v.hover??hit?.id??null;
+    const fraction=hover==='seek'?hit?.fraction:null;
+    const notice=waiting||v.notice;
+    const key=JSON.stringify([v.mode,v.page,v.more,v.selected,v.title,v.paused,v.rate,v.angle,v.duration,
+      notice,hover,compact,list?v.items?.slice(0,6).map(o=>[o.title,o.cause,o.duration,o.when,o.available]):null]);
+    const tick=list?'':compact?Math.floor(v.at):[Math.round(v.at*20),v.reading,Math.round(fraction*1000)].join('|');
+    if(this.mode===v.mode&&this.key===key && (this.tick===tick||(!v.paused&&now-this.last<50)))return;
+    this.key=key;this.tick=tick;this.last=now;this.mode=v.mode;
+    const surface=list?this.menu:this.transport;
+    drawReview09(surface.g,notice===v.notice?v:{...v,notice},hover,fraction);
+    surface.map.needsUpdate=true;
+  }
   draw(ctx,xr,now,waiting=''){
-    const {s,input}=ctx, paused=xr.menu||!!waiting, manual=Math.round(s.auto)===ctx.AUTO.off;
-    const active=xr.user||{}, parked=ctx.core.deck?.onDeck>.5;
-    const guided=!!ctx.direct07?.active;
+    const view=xr.review?.view?.();
+    const plane=reviewPanel(view),review=!!plane,film=review&&view.mode==='film';
+    if(film&&!this.transport){
+      const t=TRANSPORT09;
+      this.transport=plate(this.scene,t.pixelsX,t.pixelsY,t.width,t.height,t.x,t.y,t.z,true);
+    }
+    if(this.transport)this.transport.mesh.visible=film;
+    const paused=review||xr.menu||!!waiting;
+    const guided=!review&&!!ctx.direct07?.active;
     this.hud.mesh.visible=!paused&&!guided;
     this.guide.mesh.visible=this.sight.visible=!paused&&guided;
-    this.menu.mesh.visible=paused;
+    this.menu.mesh.visible=paused&&!film;
     const hover=[];
+    let focus=null;
     for(const k of ['left','right']){
       const {shell,beam,point,mat}=this.models[k],hand=xr[k];
-      shell.visible=!!hand;point.visible=beam.visible=false;
+      shell.visible=!!hand&&!film;point.visible=beam.visible=false;
       if(!hand)continue;
       shell.position.fromArray(hand.pos);shell.quaternion.fromArray(hand.quat);
       mat.color.setHex(hand.squeeze?0xffbb55:0x79e5d6);
-      const {hit,ray}=hand;
+      const {ray}=hand;
       if(!paused||!ray)continue;
+      // Re-test the current plane after a trigger changes screens. A hit
+      // on the previous surface must never mark a different control here.
+      const hit=review?reviewHit(ray.pos,pointing(ray.quat),view):
+        hand.hit && 'id' in hand.hit?pointerHit(ray.pos,pointing(ray.quat)):hand.hit;
+      if(film&&!hit?.id)continue;
       beam.visible=true;beam.position.fromArray(ray.pos);beam.quaternion.fromArray(ray.quat);
       beam.scale.z=hit?hit.distance:.72;
       if(hit){
-        point.visible=true;point.position.set(PANEL.x+(hit.x/PANEL.pixelsX-.5)*PANEL.width,
-          PANEL.y+(.5-hit.y/PANEL.pixelsY)*PANEL.height,PANEL.z+.003);
+        const surface=plane||PANEL;
+        point.visible=true;point.position.set(surface.x+(hit.x/surface.pixelsX-.5)*surface.width,
+          surface.y+(.5-hit.y/surface.pixelsY)*surface.height,surface.z+.003);
+        if(review&&hit.id&&(!focus||hit.id===view.hover))focus=hit;
         if(hit.index>=0)hover.push(hit.index);
       }
     }
+    if(review){this.reviewDraw(view,now,focus,waiting);return;}
+    const {s,input}=ctx,manual=Math.round(s.auto)===ctx.AUTO.off;
+    const active=xr.user||{}, parked=ctx.core.deck?.onDeck>.5;
     if(paused){
       this.snapshot=null;
       if(this.logAt==null||now-this.logAt>180||this.logNote!==xr.note||this.mode!=='menu'){
@@ -174,6 +210,6 @@ export class XRConsole {
   }
   dispose(){
     this.scene.traverse(o=>{o.geometry?.dispose();o.material?.dispose()});
-    for(const obj of [this.menu,this.hud,this.guide,...Object.values(this.glyphs)])obj.map.dispose();
+    for(const obj of [this.menu,this.hud,this.guide,this.transport,...Object.values(this.glyphs)])obj?.map.dispose();
   }
 }

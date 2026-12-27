@@ -1,3 +1,4 @@
+import { graphicsArgs } from './graphics.mjs';
 // Exercise the bundled scene. Observe the actual audio graph and flight
 // readouts with the browser muted. Batch the long stretch between shocks.
 import {chromium} from 'playwright';
@@ -8,7 +9,7 @@ import {pathToFileURL} from 'node:url';
 const out=resolve('proof',process.argv[3]||'sonic');mkdirSync(out,{recursive:true});
 const file=process.argv[2]||'build-web/index.html';
 const url=/^https:\/\//.test(file)?file:pathToFileURL(resolve(file)).href;
-const b=await chromium.launch({channel:'chrome',headless:true,args:['--enable-unsafe-swiftshader','--ignore-gpu-blocklist','--disable-background-networking','--mute-audio']});
+const b=await chromium.launch({channel:'chrome',headless:true,args:graphicsArgs()});
 try{
  const p=await b.newPage({viewport:{width:1366,height:768}});
  const errors=[];p.on('pageerror',e=>{console.log('Error',e.message);errors.push(e.message);});

@@ -120,6 +120,10 @@ export class Craft {
     this.group.add(this.body);
     const built = buildCraft(q.detail ?? 1, true);
     const skin = craftMaterial(q.detail ?? 1), glass = glassMaterial(skin.uniforms);
+    // The opaque airframe is essential even on a first look outside.
+    // Prioritize the skinned shader in Warmer and never skip this draw
+    // behind an already compiled light or a jet. Reapply on every rebuild.
+    skin.material.userData.must = true;
     this.uniforms = skin.uniforms;
     this.materials.push(skin.material, glass);
     this.textures.push(...skin.textures);

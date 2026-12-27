@@ -1,3 +1,4 @@
+import { graphicsArgs } from './graphics.mjs';
 // Live release QA, private profile, same-origin storage and true Chrome restarts.
 import {chromium} from 'playwright';
 import {createServer} from 'node:http';
@@ -18,7 +19,7 @@ const profile=mkdtempSync(resolve(dir,'browser-'));
 let browser,page;const errors=[];
 const start=async()=>{
  browser=await chromium.launchPersistentContext(profile,{channel:'chrome',headless:true,acceptDownloads:true,
- args:['--enable-unsafe-swiftshader','--disable-background-networking','--mute-audio','--ignore-gpu-blocklist'],viewport:{width:1440,height:850}});
+ args:graphicsArgs(),viewport:{width:1440,height:850}});
  page=browser.pages()[0]||await browser.newPage();page.setDefaultTimeout(150000);
  page.on('pageerror',e=>{console.log('ERROR',e.message,e.stack?.slice(0,220));errors.push(e.message);});
  page.on('console',m=>{if(m.type()==='error'&&!m.text().includes('favicon')){console.log('console',m.text().slice(0,260));errors.push(m.text())}});

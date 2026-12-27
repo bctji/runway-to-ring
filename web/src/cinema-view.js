@@ -4,6 +4,7 @@ import { lastTouch } from './replay.js';
 import { ANGLES_OF_VIEW, Player, Recorder } from './cinema.js';
 import { CinemaPanel } from './cinema-panel.js';
 
+export const isScenery = f => scenery.has(f.name) || (!f.name && f.under);
 const scenery = new Set(['ringView', 'flightDeck', 'sky', 'sea', 'shore', 'airfield', 'folk', 'fx']);
 const isFilmKey = e => e.shiftKey && (e.code === 'BracketLeft' || e.key === '{' || e.key === '[');
 const unavailable = ctx => ctx.xr?.active || ctx.atlas?.box?.open || ctx.input.pads?.quiet ||
@@ -139,8 +140,16 @@ export const cinema = {
       ctx.say('Flight film starts when the flight moves.');
       return;
     }
-    const p = this.playing = new Player(film);
+    const p = this.playing = this.prepare(ctx, film);
     if(archive){p.start=0;p.seek(0);p.returnToLibrary=returnToLibrary;}
+    document.body.classList.add('filming');
+    this.panel.open(p);
+  },
+
+  // The seated and desktop viewers share the same scratch readouts. Only
+  // desktop owns this.playing, the browser dialog and the flat-screen lens.
+  prepare(ctx, film) {
+    const p = new Player(film);
     // Terrain and waves may look up a height. No control, step, reset, or
     // read functions from the live core are available to the film.
     const m = ctx.core.m;
@@ -149,13 +158,19 @@ export const cinema = {
       input: { hands: p.core.pilot }, range: ctx.range && Object.create(ctx.range), command: () => {}, say: () => {} };
     p.before = { fov: ctx.camera.fov, exposure: ctx.renderer.toneMappingExposure };
     p.hidden = new Set();
-    for (const obj of [ctx.autoland?.path?.group, ctx.autoland?.solved?.group]) this.hide(obj);
-    document.body.classList.add('filming');
-    this.panel.open(p);
+    for (const obj of [ctx.autoland?.path?.group, ctx.autoland?.solved?.group]) this.hide(obj, p);
+    return p;
   },
 
-  hide(object) {
-    if (object?.visible) { object.visible = false; this.playing.hidden.add(object); }
+  hide(object, p) {
+    if (object?.visible) { object.visible = false; p.hidden.add(object); }
+  },
+
+  restore(ctx, p) {
+    for (const obj of p.hidden) obj.visible = true;
+    ctx.camera.fov = p.before.fov;
+    ctx.camera.updateProjectionMatrix();
+    ctx.renderer.toneMappingExposure = p.before.exposure;
   },
 
   stop() {
@@ -164,10 +179,7 @@ export const cinema = {
     this.playing = null;
     this.panel.close();
     document.body.classList.remove('filming');
-    for (const obj of p.hidden) obj.visible = true;
-    ctx.camera.fov = p.before.fov;
-    ctx.camera.updateProjectionMatrix();
-    ctx.renderer.toneMappingExposure = p.before.exposure;
+    this.restore(ctx, p);
     // Don't defer any queued film actions into the first live tick.
     ctx.input.commands.length = 0;
     ctx.input.look.dragging = false;
@@ -177,13 +189,12 @@ export const cinema = {
 
   // Only scenery and vehicle art can run. In particular no flight director,
   // guard, sound triggers, scoring, tour cues, pilot or other replay updates.
-  views(features) {
-    const p = this.playing;
+  views(features, p = this.playing) {
     if (!p.views) {
       p.views = [];
       for (const f of features) {
-        if (f.name === 'fd') this.hide(f.gates);
-        if (!scenery.has(f.name) && !(!f.name && f.under)) continue; // the mountains have no name
+        if (f.name === 'fd') this.hide(f.gates, p);
+        if (!isScenery(f)) continue; // the mountains have no name
         if (f.name === 'sky') p.views.push(withReadouts(f, { k: p.core.sky, telescope: false, narrowed: false }));
         else if (f.name === 'sea') p.views.push(withReadouts(f, { k: p.core.sea, r: p.core.rig, h: p.core.ship, button: null }));
         else p.views.push(f);
@@ -192,8 +203,7 @@ export const cinema = {
     return p.views;
   },
 
-  frame(ctx) {
-    const p = this.playing;
+  frame(ctx, p = this.playing) {
     p.advance(ctx.dt);
     const frame = p.render;
     frame.now = ctx.now;
