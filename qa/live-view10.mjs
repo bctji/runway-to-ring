@@ -65,7 +65,13 @@ export async function liveView10({p,step,loaded,point,press,tap,wait,B,shot,froz
   const stick=await read();
   assert(stick.held&&stick.hand.throttle>.02&&stick.hand.pitch>.1);
   await step(()=>{rig.L.gamepad.buttons[1].pressed=rig.R.gamepad.buttons[1].pressed=false;});
-  await press('L',5);
+  // Keep a tap to two XR frames even if the test driver is busy.
+  // Waiting for a round trip through the browser can hold Y for 550 ms.
+  await p.evaluate(async()=>{
+    const key=rig.L.gamepad.buttons[5],frame=()=>new Promise(r=>requestAnimationFrame(r));
+    key.pressed=true;await frame();await frame();key.pressed=false;await frame();
+  });
+  await step();
   await assertView('chase',true);
   await point('guide-orbit');await loaded();await B();
   const orb=await assertView('chase');

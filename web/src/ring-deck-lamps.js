@@ -93,13 +93,18 @@ const VERTEX = /* glsl */ `
     } else if (kind < 7.5) {
       vec3 level = uPad;
       float k = aLamp.y < 0.5 ? level.x : aLamp.y < 1.5 ? level.y : level.z;
-      light = LAMP_FLOOD * (0.6 + 10.0 * k) * night;
+      // Only use the distant glint while the entire 4 m lamp rack
+      // fits in a few pixels. Its light on the deck is independent.
+      float rackPixels = 4.0 / max(d * uPixel, 0.0001);
+      float unresolved = 1.0 - smoothstep(2.0, 5.0, rackPixels);
+      float facing = smoothstep(0.0, 0.75, dot(normalize(uEye - p), aTint));
+      light = LAMP_FLOOD * (0.14 + 1.4 * k) * night * unresolved * facing;
     } else light = aTint * mix(1.0, night, step(8.5, kind) < 0.5 ? 1.0 : 0.0);
     mv.xyz *= kind < 6.5 ? 0.94 : 1.0 - min(0.5, (0.12 + 0.003 * d) / d);                  // a flush one well clear of the plating, that would cut it in half
     // as large as it is near by; from far a few pixels, giving less the further off
     float own = size / (d * uPixel), seen = max(own, uPixelRatio * clamp(1.5 * pow(700.0 / d, 0.3), 1.2, 3.0));
     vColour = light * clamp(pow(2200.0 / d, 0.75), 0.12, 1.0);
-    gl_PointSize = min(seen * 2.0, 220.0);
+    gl_PointSize = min(seen * 2.0, kind > 6.5 && kind < 7.5 ? 3.5 : 220.0);
     gl_Position = projectionMatrix * mv;
     if (max(light.r, max(light.g, light.b)) < 0.02 || (uMirrored > 0.5 && kind < 6.5)) gl_Position = vec4(0.0, 0.0, 2.0, 1.0);
   }
@@ -121,7 +126,11 @@ export function lampPoints(light, deck, pixel, more = []) {
   const pos = [], lamp = [], tint = [];
   const put = (s, c, h, kind, pad, at, size, colour = [0, 0, 0]) => { pos.push(...inRing(s, c, h)); lamp.push(kind, pad, at, size); tint.push(...colour); };
   for (const l of flush()) put(l.s, l.c, 0.06, l.kind, l.pad, l.at, l.kind === FLUSH.taxi || l.kind === FLUSH.far ? 0.3 : 0.42);
-  for (const m of MASTS) put(m.head[0], m.head[1], m.head[2], 7, m.pad, 0, 2.6);
+  for (const m of MASTS) {
+    const head=inRing(...m.head), target=inRing(PADS[m.pad],0,0);
+    const direction=new THREE.Vector3(...target).sub(new THREE.Vector3(...head)).normalize();
+    put(...m.head,7,m.pad,0,.8,direction.toArray());
+  }
   for (const l of lamps()) if (l.post) put(l.s, l.c, l.h, 8, 0, 0, 0.7, l.colour.map((v) => v * (l.h > 10 ? 5 : 2.6)));
   for (const l of more) put(...l.at, l.always ? 9 : 8, 0, 0, l.size, l.colour);
   const g = new THREE.BufferGeometry();

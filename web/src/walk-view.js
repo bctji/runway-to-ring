@@ -23,6 +23,7 @@ import {
   DOWN_S, RF, W, airWords, between, clamp, feltUp, inHall, ladderView, moving, outside, outward, ringDirToSite, ringFrame, ringToSite, siteDirToRing, skyWindow, spinward,
   readingFov, sunFor, surfaceAt, surfaceOn, throwSpeed, viewAxes, walkLines, FIRST_S, firstSteps, walkFew, walkLinesNarrow, walkStatus, wayOut,
 } from './walk-math.js';
+import { WatchArrival } from './arrival-view.js';
 import { OpenStage } from './walk-open.js';
 import { airAt } from './ring-air.js';
 import { BallPlay } from './walk-ball.js';
@@ -46,6 +47,8 @@ export const HELP_WALK = [
   ['Shift', 'run'],
   ['T', 'Ring Line · select a district, Enter to arrive early, Esc to return'],
   ['J', 'walking motion · Natural, Reduced or Steady'],
+  ['I', 'Watch my arrival · open or fold the recording controls'],
+  ['K / L / U', 'play or pause the ship, look at it, or restore the parked aircraft'],
   ['E', 'use the glass lift at the amber Gateway entrance'],
   ['Space', 'jump'],
   ['E, Enter', 'use: a lift, its call, the hatch or the ladder to the craft'],
@@ -57,6 +60,7 @@ export const HELP_WALK = [
 
 // The same on a touch screen.
 export const HELP_WALK_TOUCH = [
+  ['Watch my arrival', 'step away from the aircraft, then choose your recording'],
   ['the stick', 'walk; to the sides, step aside'],
   ['drag', 'turn and look'],
   ['RUN', 'run, or walk again'],
@@ -194,6 +198,8 @@ function start(ctx, place) {
     say(ctx, wayOut({ refusal: why, docked: false, touch: ctx.hud && ctx.hud.touch }).say || 'A walk cannot start there');
     return false;
   }
+  v.arrival?.destroy();v.arrival=null;
+  ctx.blackbox?.pinArrival?.();
   visit.reset();
   const o = v.core.reset(place), open = o.open > 0.5;
   if (v.world && v.worldOpen !== open) leaveWorld(ctx);   // the last walk was in the other world
@@ -222,6 +228,7 @@ function start(ctx, place) {
     if (button) button.textContent = 'USE';
   }
   document.body.classList.add('walking');
+  if(open&&ctx.blackbox)v.arrival=new WatchArrival(ctx,v);
   const use = ctx.hud && ctx.hud.touch ? 'USE' : 'E';
   const words = {
     [PLACE.hatch]: 'Aboard the Ring: the hub\'s hall, at three hundredths of a g. The blue line leads out onto glass: look down. The yellow one leads to the lift, round the far side.', [PLACE.lift]: `In lift 1's car, at the hub. ${use}: ride down.`,
@@ -235,6 +242,7 @@ function start(ctx, place) {
 const stillness = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 function stop(ctx, text) {
+  v.arrival?.destroy();v.arrival=null;
   ringLine.reset(v);
   visit.reset();
   v.on = false;
@@ -518,13 +526,20 @@ function draw(ctx, o, f) {
   const P = [s.siteE, s.siteN, s.siteU];
   Object.assign(ctx, { cam: eyeSite, rel, up: fr.unit(fr.add(eyeSite, [0, 0, fr.RE])), alt, sunSite, P, axes: fr.bodyAxes([s.qw, s.qx, s.qy, s.qz]) });
   const near = open && v.world.open ? v.world : null;   // the near world, where it draws the open one
+  const observed=v.arrival?.frame(o,view,open);
   if (open) v.stage.place(ctx, view, { sun, lit, litPart, earth, o, world: near });
   if (!enclosed || v.world.hallSky) {   // from the hub's hall the sky is seen through the wells in its floor
-    for (const feature of FEATURES) if (SEEN.has(feature.name) && feature.update) feature.update(ctx);
+    // The renderer reuses one ship. Only the rendering passes see the
+    // substitute pose. Crew, guard and walker still read the parked state.
+    const visual=observed ? { ...ctx, P:ringToSite(view.F0,observed.at),
+      axes:{ fwd:ringDirToSite(view.F0,observed.fwd), down:ringDirToSite(view.F0,fr.scale(observed.up,-1)),
+        right:ringDirToSite(view.F0,observed.right) }, flood:null, boomRings:[] } : ctx;
+    for (const feature of FEATURES) if (SEEN.has(feature.name) && feature.update) feature.update(visual);
     aimSky();   // as it was, should the sky have turned it (its telescope is the flight's)
   }
   aimWalk(eye, view.fwd, lean, fov, aspect);
   if (open) v.play.seen(eye);
+  if(observed)v.stage.arrival?.before(renderer,v.cam);
   if (v.world.before) v.world.before(renderer, v.cam);   // what it draws for itself first: its shadows, its mirrors
   // an eye that opens in the dark: as the near world has it out of doors, and further in the hangar
   const indoors = open ? inHall(o.s, o.c) : 0;
@@ -699,7 +714,7 @@ export const walk = {
       case 'walk': v.usePulse = true; break;
       case 'slower': v.warp = WARPS[Math.max(0, WARPS.indexOf(v.warp) - 1)]; say(ctx, `Time ${v.warp}×`); break;
       case 'faster': v.warp = WARPS[Math.min(WARPS.length - 1, WARPS.indexOf(v.warp) + 1)]; say(ctx, `Time ${v.warp}×`); break;
-      case 'reset': again(ctx); break;
+      case 'reset': v.arrival?.stop();again(ctx); break;
       case 'help': return false;      // the page shows the help, which is the walk's while walking
       case 'quality': return false;   // the graphics tier: the walk follows it (frame)
       case 'scenes': case 'log': case 'places': case 'challenges': return false;    // the menu: choosing from it ends the walk (scenes.js)
@@ -734,6 +749,7 @@ export const walk = {
     }
     if (v.down && (v.down.t += dt) >= DOWN_S) v.down = null;
     const c = hands(ctx, dt);
+    if(c.use && wc.o.use===USE.board)v.arrival?.stop();
     if(ctx.atlas?.box.open) Object.assign(c,{fwd:0,right:0,jump:false,use:false,drop:false,toss:0});
     // the hangar's screen: E leans in to it, E again leans out
     const boarding=ringLine.controls(v,c);

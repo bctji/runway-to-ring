@@ -10,6 +10,7 @@ import { WALK } from './walk-core.js';
 import { cooling, overFloor, siteDirToRing, sunReach } from './walk-math.js';
 import { HALL } from './walk-yard-parts.js';
 import { hatchway } from './walk-hatch.js';
+import { ArrivalShip } from './arrival-ship.js';
 import { Shade } from './walk-shade.js';
 import { Yard, floorAxes } from './walk-yard.js';
 
@@ -84,12 +85,31 @@ export class OpenStage {
     const level = light.sunLight[1] * Math.max(0, light.sunUp);
     this.shade.both.uSun.value.set(...sun);
     this.shade.both.uShare.value = level / (level + light.fill[1]);
-    this.castInto(world, ctx.craft);
+    const watch=ctx.walk?.v.arrival;
+    const q=watch?.pose;
+    if(q){
+      const craft=ctx.craft;
+      this.scene.add(craft.group);
+      this.shade.craft.visible=this.shade.hatch.visible=false;
+      this.arrival??=new ArrivalShip(this.scene);
+      this.parked(craft,0,level);
+      this.arrival.pose(craft,this.ladder,q,watch.clock,view,pr,sun,lit,watch.changed);
+      this.turnReflections(craft,F,fr);
+      const r=Math.hypot(q.at[0],q.at[2]);
+      this.sun.intensity=lit && r>1 ? SUN*sunReach(q.at,sun,true) : 0;
+      this.sun.target.position.set(...q.at);
+      this.sun.position.copy(this.sun.target.position).addScaledVector(new THREE.Vector3(...sun),600);
+      this.sky.position.set(...q.up);
+      this.sky.intensity=.32+.45*litPart;
+      this.castInto(world,craft);
+      return;
+    }
+    this.arrival?.restore();
     // the craft, on its legs: where the flight's readouts have it at the step's end, which on the ring is where it is
     const craft = ctx.craft;
     craft.group.visible = this.shade.craft.visible = this.shade.hatch.visible = o.craft > 0.5;
     this.scene.add(craft.group);
-    if (!(o.craft > 0.5)) return;
+    if (!(o.craft > 0.5)) {this.castInto(world,craft);return;}
     floorAxes(o.craftS, o.craftC, this.shade.craft.matrix);
     const ch = Math.cos(o.craftTurn), sh = Math.sin(o.craftTurn), lx = WALK.ladderX - 0.1, ly = -WALK.ladderY - 0.2;
     this.shade.craft.material.uniforms.uTurn.value.set(ch, sh);
@@ -110,6 +130,8 @@ export class OpenStage {
     const over = Math.max(0, -(at[0] * earth[0] + at[2] * earth[2]) / Math.hypot(at[0], at[2]));   // how high the Earth stands over the deck
     this.sky.position.set(...up);
     this.sky.intensity = 0.3 + 0.45 * litPart * over;
+    craft.group.updateMatrixWorld(true);
+    this.castInto(world,craft);
   }
 
   // The Ring's plates are flat facets between lines on the floor, so between them they stand over it: by 10 mm at the most,
@@ -192,6 +214,7 @@ export class OpenStage {
 
   // The walk is over: the flight's things as the flight has them.
   leave(ctx) {
+    this.arrival?.dispose();this.arrival=null;
     if (this.casters) for (const [twin] of this.twins) this.casters.remove(twin);
     if (this.casters) for (const t of this.yard.casters) this.casters.remove(t);
     this.casters = null;

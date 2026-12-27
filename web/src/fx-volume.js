@@ -68,7 +68,7 @@ export class CraftDepth {
       this.target.depthTexture.minFilter = this.target.depthTexture.magFilter = THREE.NearestFilter;
       u.uCraftDepth.value = this.target.depthTexture;
     }
-    const far = craft.group.position.length() + 60, c = this.camera;
+    const far = craft.group.position.distanceTo(camera.position) + 60, c = this.camera;
     Object.assign(c, { fov: camera.fov, aspect: camera.aspect, near: far < 80 ? 0.15 : Math.max(0.5, far - 120), far });
     c.position.copy(camera.position);
     c.quaternion.copy(camera.quaternion);

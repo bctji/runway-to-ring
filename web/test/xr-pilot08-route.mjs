@@ -6,6 +6,7 @@ import {fileURLToPath} from 'node:url';
 import {seat,pose,press} from './xr-pilot08-fixture.mjs';
 import {DT,AUTO} from '../src/core.js';
 import {hasTrim} from '../src/xr-pilot08.js';
+import {decodeArrival} from '../src/arrival-track.js';
 import {FlightTape08} from '../src/flight-tape08.js';
 
 const clip=(v,lo,hi)=>Math.max(lo,Math.min(hi,v));
@@ -145,6 +146,17 @@ export async function run({plain=false,lead=.6,delay=lead,wait=0,trace=0,negativ
       assert.equal(saved.samples[n+device],1);assert.equal(saved.samples[n+owner],0);
     }
     assert(saved.events.some(e=>e.type==='Touchdown'));
+    const observed=decodeArrival(saved);
+    assert(observed,'The parked approach needs a playable on-foot history');
+    console.log('Observer',JSON.stringify({duration:observed.duration,touch:observed.touch,
+      width:saved.motion.width,first:observed.first,last:observed.last}));
+    assert.equal(observed.duration,300);
+    assert(observed.touch>260&&observed.touch<=300);
+    for(const at of [0,15,75,130,224,observed.touch,300]){
+      const f=observed.read(at);
+      assert([...f.at,...f.fwd,...f.up,...f.right].every(Number.isFinite));
+    }
+    assert(observed.read(300).onDeck);
   }
   const summary={
     plain,lead,delay,wait,negative,hz,frames,regrip,logged:c.recorder.count,clip:saved?.cause,finished:j.finished,fail:j.fail,stage:j.phase,t:rnd(s.t),phaseChanges:changes,

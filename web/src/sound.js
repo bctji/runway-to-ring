@@ -32,7 +32,7 @@ import { viewAxes } from './walk-math.js';
 export { CUES, Engine, REF_LUFS, TRIM } from './sound-engine.js';   // for the tests
 
 const SCENES = { flight: 0, ring: 1, hub: 2, car: 3 };
-const SETTABLE = ['heat', 'lift', 'walk', 'surface', 'path'];
+const SETTABLE = ['heat', 'lift', 'walk', 'surface', 'path', 'arrival'];
 const WALK_KEYS = ['w', 'a', 's', 'd', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'];
 // What a browser counts as the pilot acting: a key, a mouse button going down, a finger coming up.
 const GESTURES = ['keydown', 'mousedown', 'pointerup', 'touchend', 'click'];
@@ -600,7 +600,8 @@ function playWalk(ctx, walk) {
   const lived = st.simT >= 0 ? ctx.s.t - st.simT : 0, passed = lived > 0 && lived <= 1 ? lived : 0;
   st.simT = ctx.s.t;
   st.hot = heatOf(st.hot, 0, passed);
-  if (open && o.craft > 0.5 && st.random() < tickRate(st.hot, 0) * passed) {
+  // A recorded arrival temporarily replaces the parked aircraft's appearance.
+  if (open && !st.set.arrival && o.craft > 0.5 && st.random() < tickRate(st.hot, 0) * passed) {
     const a = o.craftS / RING.floor, R = RING.floor - 2.5, d = toListener(R * Math.sin(a) - o.eyeX, o.craftC - o.eyeY, R * Math.cos(a) - o.eyeZ, axes, st.ear);
     if (d < 120) e.tick(t, 0.25 + 0.75 * st.random() ** 2, d, [...st.ear]);
   }

@@ -1,6 +1,7 @@
 // Web 08. A rolling observation history, isolated from Flight Film and the vehicle.
 import {DT,AUTO,RING} from './core.js';
 import {RecordedView08} from './recorded-view08.js';
+import {ArrivalHistory,arrivalChannels} from './arrival-track.js';
 const HZ=Math.round(1/DT), OWNERS=['Pilot','Crew','Demo','Flight guard','City guard','Airport guard','Cruise','Level assist'];
 const PHASES=['Flight','Ascent','Transfer','Intercept','Ring turn','Pad 2','Parked','Training','Cruise','Mach pass'];
 const FRAMES=['Earth','Orbit','Ring'];
@@ -27,14 +28,14 @@ const isImpact=c=>!!(c.s.crashed||c.deck?.tdVerdict===2);
 const signs=['off','engaged'];
 const list=(buf,i,h)=>{for(const k of channels)buf[i++]=value(h?.[k]);return i;};
 export function expand08(bin){
-  const {samples,movie,...clip}=bin;
+  const {samples,movie,motion,...clip}=bin;
   const rows=[];
   for(let pos=0;pos<samples.length;pos+=bin.fields.length)
     rows.push(Array.from(samples.subarray(pos,pos+bin.fields.length),v=>Number.isFinite(v)?v:null));
   return {...clip,rows};
 }
 export function jsonLines08(clip){
-  const {rows,events,...header}=clip;
+  const {rows,events,motion,movie,...header}=clip;
   let line=0;
   const parts=[JSON.stringify({kind:'header',...header})+'\n'];
   for(const values of rows){
@@ -47,11 +48,12 @@ export class FlightTape08{
  constructor(ctx,save,seconds=300){
    this.ctx=ctx;this.save=save;this.enabled=true;
    this.capacity=1+Math.round(HZ*Math.max(1,Math.min(300,seconds)));
+   this.motion=new ArrivalHistory(this.capacity);
    this.buf=null;this.note='Ready';this.restart();
  }
  restart(){
    this.count=this.next=0;this.sealed=false;this.last=-1;
-   this.movie?.reset();
+   this.movie?.reset();this.motion.reset();
    this.events=[];this.eventStart=0;this.flight=id();this.submitted={};this.landing=false;this.parked=false;
    this.label='';
  }
@@ -84,7 +86,8 @@ export class FlightTape08{
    if(isImpact(c))this.impact();
  }
  write(c,initial){
-   const {s,deck:d,ringAir:air,guard}=c,C=this.ctx,city=C.cityGuard,route=C.direct07;
+   const local=arrivalChannels(c),{deck:d,ringAir:air}=local;
+   const {s,guard}=c,C=this.ctx,city=C.cityGuard,route=C.direct07;
    const ts=tickOf(c),frame=d&&s.ringRange<8000&&(air?.inside||d.onDeck||s.sas===5||Math.abs(d.c)<RING.width/2&&d.height>=0&&d.height<RING.floor-RING.hub)?2:s.alt>=58000?1:0;
    const rel=frame===2,travel=rel?Math.hypot(d.along,d.across,d.vertical):frame===1?s.vorb:s.tas;
    const buf=this.buf,n=this.next*width,old=((this.next+this.capacity-1)%this.capacity)*width;
@@ -100,6 +103,8 @@ export class FlightTape08{
      this.movie??=new RecordedView08(c);
      this.movie.take(c,h,ts);
    }
+   // Capture independently of render cadence and the shorter movie.
+   this.motion.take(local,ts);
    const command=initial||front||crew?null:this.submitted;
    const a=route?.active&&!route.j?.fail?(route.j.last??route.cue):C.padGuide?.active?C.padGuide.out:null;
    const aim=a?.aim&&Math.abs(a.t-s.t)<DT*1.6?a.aim:null;
@@ -184,6 +189,7 @@ export class FlightTape08{
    if(from+count>this.capacity)samples.set(this.buf.subarray(0,this.next*width),(end-from)*width);
    return {id:id(),flight:this.flight,version:1,title:this.label,cause,created:stamp(),hz:HZ,first,last:this.last,
      frames:FRAMES,phases:PHASES,owners:OWNERS,fields:fields08,
+     motion:this.motion.snapshot(first,this.last),
      movie:this.movie?.snapshot(this.ctx.core,this.ctx.input.hands,this.last),
      samples,events:this.events.slice(this.eventStart).filter(e=>e.tick>=first)};
  }

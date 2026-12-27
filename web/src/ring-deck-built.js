@@ -126,6 +126,10 @@ function mast(G, m, tier) {
   for (let i = 0; i < cans; i++) {
     const A = ((i + 0.5) / cans) * TAU, x = R * Math.cos(A), y = R * Math.sin(A), down = 0.5, L = Math.hypot(1, down), d = [away[0] / L, away[1] / L, -down / L], len = 0.62;
     G.ink('paint', TONE.dark).tube([[x - d[0] * 0.2, y - d[1] * 0.2, -0.6 - d[2] * 0.2, 0.2], [x + d[0] * len, y + d[1] * len, -0.6 + d[2] * len, 0.32]], tier > 1 ? 10 : 6);
+    // A short metal lip and dark end cap separate the individual heads.
+    const tubeAt=(z,radius)=>[x+d[0]*z,y+d[1]*z,-.6+d[2]*z,radius];
+    G.ink('steel',TONE.steel).tube([tubeAt(len-.11,.313),tubeAt(len+.015,.326)],tier>1?12:8);
+    G.ink('paint',TONE.dark).tube([tubeAt(-.17,.202),tubeAt(-.22,.202)],tier>1?10:6,true);
     G.ink('lens', [m.pad, 0, 0]);
     const e = [-away[1], away[0], 0], g = [d[1] * e[2] - d[2] * e[1], d[2] * e[0] - d[0] * e[2], d[0] * e[1] - d[1] * e[0]], o = [x + d[0] * (len - 0.03), y + d[1] * (len - 0.03), -0.6 + d[2] * (len - 0.03)], q = 0.27;
     G.quad(...[[-q, -q], [q, -q], [q, q], [-q, q]].map(([a, b]) => [0, 1, 2].map((k) => o[k] + e[k] * a + g[k] * b)), d);
@@ -443,9 +447,22 @@ export const BUILT_FRAGMENT = /* glsl */ `
       emit = vTint.rgb * mix(0.16, 0.62, night) * (0.7 + 0.5 * vnoise(vec2(u.x * 0.23, 3.0))) * glass;
       albedo = mix(vec3(0.03), vec3(0.4), bar);
       rough = 0.12;
-    } else if (what < 4.5) {                                      // a flood's lens, as bright as its pad's are
-      emit = LAMP_FLOOD * (0.5 + 26.0 * padLevel(vTint.r)) * night;
-      albedo = vec3(0.3);
+    } else if (what < 4.5) {                                      // four recessed emitters per flood
+      vec2 lens = u - vec2(0.27);
+      float radius = length(lens);
+      if (radius > 0.27) discard;
+      float rim = smoothstep(0.226,0.261,radius);
+      float face = smoothstep(0.02,0.34,dot(normalize(vN),v));
+      float detail = 1.0 - smoothstep(0.022,0.10,p1);
+      float chip = length(abs(lens) - vec2(0.096));
+      float aa = clamp(p1*0.55,0.002,0.055);
+      float led = 1.0 - smoothstep(0.071-aa,0.071+aa,chip);
+      float window = (1.0-rim) * face;
+      float flux = (0.14 + 3.6 * padLevel(vTint.r)) * night;
+      emit = LAMP_FLOOD * flux * window * mix(0.51,0.072+led,detail);
+      albedo = mix(vec3(0.044,0.056,0.067),vec3(0.32,0.39,0.43),rim);
+      rough = 0.26;
+      metal = rim * 0.7;
     } else if (what < 5.5) {                                      // stripes of warning
       float t = fract((u.x + u.y) / 0.9), e = p1 / 0.9;
       albedo = mix(vTint.rgb, vec3(0.03), mix(smoothstep(0.5 - e, 0.5 + e, t) * (1.0 - smoothstep(1.0 - e, 1.0 + e, t)), 0.5, smoothstep(0.3, 0.9, e)));
