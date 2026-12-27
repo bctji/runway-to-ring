@@ -126,7 +126,7 @@ export const fx = {
   ride(ctx, { t, floor, dense, strength }) {
     const s = ctx.s, view = ctx.VIEWS[ctx.state.view], share = view === 'cockpit' ? 1 : view === 'chase' ? 0.33 : 0;
     this.jolts = this.jolts.filter((j) => t >= j.t && t - j.t < 6);
-    if (share === 0 || s.crashed > 0.5) return;
+    if (ctx.xr?.active || share === 0 || s.crashed > 0.5) return;
     const g = roughness({ rolling: floor && this.motion.state.compress.some((c) => c > 0) ? floor.speed : 0, throttle: s.throttle, dense, attack: s.alpha, qbar: s.qbar, fire: strength });
     if (!(g > 0.002) && !this.jolts.length) return;
     const k = shake(t, { rms: g * share, blows: this.jolts.map((j) => ({ t: j.t, g: j.g * share })), calm: Boolean(ctx.boom && ctx.boom.calm), seed: 71 }), c = ctx.camera;
@@ -273,11 +273,20 @@ export const fx = {
 
     this.ride(ctx, { t, floor, dense, strength: glow.strength });
 
-    // the craft's own depth, for whatever is looked through this frame; low goes without but for an entry, whose fire is all
-    // round the craft
-    const through = [p.plumes.mesh, p.sheath.mesh, p.mist?.mesh].some((m) => m && m.visible);
-    if (through && drawn && (this.tier.craft.detail > 0 || p.sheath.mesh.visible) && ctx.ready(this.depth.material)) this.depth.draw(ctx.renderer, craft, ctx.camera, ctx.renderer.domElement.width, ctx.renderer.domElement.height);
-    else this.depth.uniforms.uCraftOn.value = 0;
+    // Clip hot gas against the opaque skin. Even the lowest tier needs
+    // depth when the lift jet or either wing post is firing underneath.
+    const through = p.plumes.mesh.visible || p.sheath.mesh.visible || p.mist?.mesh.visible;
+    const lifting = p.plumes.mesh.visible && p.plumes.geometry.instanceCount>2;
+    this.eyeDepth = !!(ctx.xr?.active && hasHull && (through || ctx.boom?.vapour?.mesh?.visible));
+    this.depth.uniforms.uCraftOn.value=0;
+    if(!ctx.xr?.active && through && hasHull && (this.tier.craft.detail>0 || lifting || p.sheath.mesh.visible)){
+      if(ctx.ready(this.depth.material)){
+        this.depth.draw(ctx.renderer,craft,ctx.camera,ctx.renderer.domElement.width,ctx.renderer.domElement.height);
+      }else if(lifting){
+        // Both aft ducts remain visible while the skin pass warms up.
+        p.plumes.geometry.instanceCount=2;
+      }
+    }
 
     this.strands(ctx, { t, air, moist, wind, gas, mist, glow, day, inRing, lived, sonic });
     this.floorWork(ctx, { flash, t, dt: lived, floor, onDeck, inRing, jets, pressure, pose, lamp, day, night, flicker, swivel });

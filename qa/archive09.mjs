@@ -1,5 +1,5 @@
 // Save an actual Web 08 approach in an isolated Chrome profile. Serve
-// Web 09 from the same origin, play the old clip inside a simulated
+// the current edition from the same origin, play the old clip inside a simulated
 // headset, then read the original from 08 to check bidirectional safety.
 import {chromium} from 'playwright';
 import {graphicsArgs} from './graphics.mjs';
@@ -13,10 +13,10 @@ import {execFileSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
 import assert from 'node:assert/strict';
 
-const root=resolve(import.meta.dirname,'..'),dir=resolve(root,'proof','archive09');
+const root=resolve(import.meta.dirname,'..'),dir=resolve(root,'proof',process.argv[3]||'archive09');
 mkdirSync(dir,{recursive:true});
 const old=process.argv[2]?readFileSync(process.argv[2]):execFileSync('git',['show','web-08:play/runway-to-ring.html'],{cwd:root,maxBuffer:32e6,windowsHide:true});
-const next=readFileSync(resolve(root,'build-web/index.html'));
+const next=readFileSync(resolve(root,process.argv[4]||'build-web/index.html'));
 const hash=b=>createHash('sha256').update(b).digest('hex');
 assert.equal(hash(old),'b7cd753e17fb2b3cbafbd2eb1a95e7cfcb27d0f460d9987bb0bca8b650e8f164');
 console.log('Old and new',hash(old),hash(next));
@@ -92,6 +92,10 @@ try{
  const img=await page.evaluate(()=>rig.img.split(',')[1]);
  writeFileSync(resolve(dir,'ring-replay.png'),Buffer.from(img,'base64'));
  assert(await page.evaluate(()=>rig.stats.gl===0&&rig.stats.diff>10000));
+ if(process.argv.includes('--exhaust')){
+   const {exhaust10}=await import('./exhaust10.mjs');
+   await exhaust10(page,dir,process.argv.includes('--before'));
+ }
  await page.evaluate(()=>rig.R.gamepad.buttons[5].pressed=true);await step();
  assert.deepEqual(await frozen(),before);
  assert.deepEqual(await check(),original);
@@ -99,5 +103,5 @@ try{
  await load('web-08/?q=low');
  assert.deepEqual(await check(),original);
  assert.deepEqual(errors,[]);
- console.log('PASS 08 to 09 stereo playback and back to 08. Pose data, event list and every telemetry sample unchanged.');
+ console.log('PASS 08 to current stereo playback and back to 08. Pose data, event list and every telemetry sample unchanged.');
 }finally{await b?.close();server.close();}

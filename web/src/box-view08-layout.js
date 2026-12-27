@@ -192,7 +192,7 @@ footer{display:flex;justify-content:space-between;align-items:baseline;gap:12px;
 <main>
 <header>
  <div class="identity"><svg class="avatar" viewBox="0 0 48 48" aria-hidden="true"><rect x="1" y="1" width="46" height="46" rx="10" fill="#302b22" stroke="#84623a"/><path d="M6 24H14L18 15 23 33 28 11 33 24H42" fill="none" stroke="#ffc472" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/><path d="M11 39H37" stroke="#c49b5d" stroke-width="2" stroke-dasharray="2 3"/></svg>
- <div><div class="titleline"><div class="eyebrow">Flight recorder &nbsp; / &nbsp; Web 09</div><span id="cause"></span></div><h1 id="title">Flight data</h1></div></div>
+ <div><div class="titleline"><div class="eyebrow">Flight recorder &nbsp; / &nbsp; Web 10</div><span id="cause"></span></div><h1 id="title">Flight data</h1></div></div>
  <div class="meta"><div class="tag"><svg class="icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M5 9V6a5 5 0 0 1 10 0v3M4 9h12v8H4z"/></svg>Read-only recording</div><time id="date"></time></div>
 </header>
 <section class="workspace" aria-label="Recorded flight">

@@ -1,0 +1,39 @@
+# Flight recorder · Web Edition 10
+
+**Black box** is in the opening menu and the Flight controls panel. It records measurements of this game on this device. To try it, start [The tank dry](https://bctji.github.io/runway-to-ring/?scene=glide&guard=on&hands=calm). The aircraft starts with no propellant. Pitch down and watch what happens to the requested and delivered thrust during a recovery.
+
+## Save and review
+
+1. Leave recording on for five minutes of rolling data or select **30 seconds** for a smaller buffer. **Recorder off** clears the unsaved window. Saved clips remain. The chosen setting is remembered when browser storage is available.
+2. In flight press **Shift+M** to bookmark, or open the black box with **Shift+K** and choose **Bookmark**. An impact freezes the window. Landing and coming to a stop with the engine off also saves a clip.
+3. In VR, press **B** and select **Black box**. After a crash that panel opens automatically. Select the impact with either trigger. **A** plays, **X** changes the camera, the left thumbstick seeks and **B** returns to the paused seat. The replay camera and live camera are independent. Your previous live view returns when you close the clip. See the [headset guide](quest-10.md) for all controls. For detailed charts and downloads use **Exit VR → Black box** on that same device.
+4. Select **Review**, choose an event and step through the 20 ms ticks. Use **Last 30 s**, **10 s** or **1 s** to zoom into a recovery. Space plays or pauses the report. Arrow keys move one tick, or one second with Shift. The profile and plan views show the track from different angles.
+5. **3D replay** reconstructs the final 30 seconds inside the game. Try Chase, Wing and Fly-by. Exit film returns to the report. The ordinary **Flight film** still records longer flights in the current tab and is available with **Shift+[**.
+6. **Save HTML** downloads an interactive report you can open offline. **Save JSONL** downloads one header, then numeric observations and timestamped events. Each tick uses the field order in the header. The portable reports contain the measurements. The game’s separate 3D replay stays in the browser.
+
+Edition 10 uses the same local archive as 08 and 09. Compatible recordings stay available when you update the site in the same browser profile. Opening a downloaded HTML file can give it different storage. The newest three impacts, two bookmarks and one stop roll over separately. The recordings use the current browser profile’s IndexedDB. Browser settings, disk pressure or clearing site data can remove them. If a save fails, the archive labels the clip **Session** so you can export it before closing. The recorder sends nothing to a server and records no audio, room images, identity, headset pose stream or desktop footage. Its automatic capture requires a simulated incident. It cannot guarantee recovery from a browser or device crash.
+
+## The dry-tank example
+
+In this [downloadable example](https://github.com/bctji/runway-to-ring/releases/download/web-10/Dry-Tank-10.html), a scripted pilot holds full forward stick and full lever from the glide start. The first handback is at 20.76 s. The airport guard hands back at 24.72 s while the plane is still descending. At 27.32 s the flight guard requests 24.93 MN·m of nose-up torque. Only 5.29 MN·m is available and the aircraft applies all of it. The guard switches to glide and lowers the gear at 28.56 s. Contact occurs at 33.22 s.
+
+The main drive supplies zero thrust throughout. Aerodynamic force and the separate maneuvering jets still act on the vehicle. The recording is one reproducible test with a specific scenery configuration. Different inputs or scenery can change the outcome.
+
+## Understand the evidence
+
+| Readout | Meaning |
+| --- | --- |
+| Pilot | Normalized control inputs after mapping. A dash means the channel was unavailable or someone else was flying. |
+| To core | Commands submitted after the airport or city check. These are suppressed when the native guard or crew supersedes them. |
+| Director | The current hand target, where that guide supplies one. |
+| Control | The authority recorded on that tick. A takeover starts an intervention. A later handback is a separate observation. A takeover counter alone does not establish that the craft survived. |
+| Drive request | Power requested by the selected controller before engine lag and fuel limits. |
+| Delivered | Actual main drive setting after lag and the empty-tank cutoff. The force readout uses newtons. |
+| Pitch request, limit and applied | Rotational moment in meganewton-metres. A controller can ask for more turning force than the available controls can supply. |
+| Small jets | The game’s separately modeled translation acceleration in m/s². The model has no separate consumable jet reservoir. |
+| Local Mach | Speed relative to the moving air divided by its local sound speed. In the Ring the temperature is 288.15 K throughout the air column. Pressure and density fall together. The barrier is about 340.3 m/s. The air layer ends 300 m above the floor. |
+| Force breakdown | Gravity, aerodynamic force, engine, translation jets, wheel contact and net acceleration projected along local up at the first physics evaluation of the interval. The Ring uses its inward normal when in Ring air. Measured vertical speed can also change because the frame moves. |
+
+Flight observations use a bounded 50 Hz buffer of 15,001 samples, or 1,501 in compact mode, including both ends. The positional replay keeps about 25 samples per second for the most recent 30 seconds, plus a final observation for an intervening impact. Playback interpolates vehicle poses and renders scenery. Consult the tick view for exact event timing. A new scene, reset or time discontinuity starts fresh data. An archive cannot take control of a vehicle or resume an earlier game state.
+
+[Open the game](https://bctji.github.io/runway-to-ring/) · [Controller guide](quest-10.md)

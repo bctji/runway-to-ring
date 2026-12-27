@@ -43,10 +43,11 @@ export function noiseBlock() {
 // volumes to stop at.
 export class CraftDepth {
   constructor() {
-    this.uniforms = { uCraftDepth: { value: null }, uCraftRange: { value: new THREE.Vector2(1, 400) }, uCraftOn: { value: 0 }, uPicture: { value: new THREE.Vector2(1, 1) }, uClear: { value: 0 } };   // uClear: from the seat, how far off the canopy is, m: what glows or hides begins outside it
+    this.uniforms = { uCraftDepth: { value: null }, uCraftRange: { value: new THREE.Vector2(1, 400) }, uCraftOn: { value: 0 }, uPicture: { value: new THREE.Vector2(1, 1) }, uOrigin: { value: new THREE.Vector2() }, uClear: { value: 0 } };   // uClear: from the seat, how far off the canopy is, m: what glows or hides begins outside it
     this.material = new THREE.MeshBasicMaterial({ colorWrite: false });
     this.material.onBeforeCompile = (shader) => { shader.vertexShader = oneBone(shader.vertexShader); };
     this.material.customProgramCacheKey = () => 'craft-depth';
+    this.material.userData.must = true;
     this.camera = new THREE.PerspectiveCamera();
     this.target = null;
   }
@@ -54,8 +55,12 @@ export class CraftDepth {
   // Its pass, for warm.js: [thing, camera]. (A thing with bones, as the craft is: to three.js that is another shader.)
   asides(craft) { return [[new THREE.SkinnedMesh(craft.mesh.geometry, this.material), this.camera]]; }
 
-  draw(renderer, craft, camera, width, height) {
-    const w = Math.max(1, width), h = Math.max(1, height), u = this.uniforms;
+  draw(renderer, craft, camera, width, height, viewport = null) {
+    // Reuse a single texture across both eyes, even if the compositor
+    // divides an odd-sized layer into slightly different viewports.
+    const w = Math.max(1,width,viewport ? this.target?.width || 0 : 0);
+    const h = Math.max(1,height,viewport ? this.target?.height || 0 : 0);
+    const u = this.uniforms;
     if (!this.target || this.target.width !== w || this.target.height !== h) {
       this.target?.dispose();
       this.target = new THREE.WebGLRenderTarget(w, h, { depthBuffer: true, stencilBuffer: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
@@ -68,22 +73,35 @@ export class CraftDepth {
     c.position.copy(camera.position);
     c.quaternion.copy(camera.quaternion);
     c.updateProjectionMatrix();
+    if(viewport){
+      // Use the headset's actual asymmetric projection, replacing only
+      // its Z mapping for high precision across the aircraft.
+      const projection=c.projectionMatrix.elements;
+      const a=projection[10], b=projection[14];
+      c.projectionMatrix.copy(camera.projectionMatrix);
+      projection[10]=a;projection[14]=b;
+      c.projectionMatrixInverse.copy(c.projectionMatrix).invert();
+    }
     c.updateMatrixWorld(true);
     u.uCraftRange.value.set(c.near, c.far);
     u.uPicture.value.set(width, height);
+    u.uOrigin.value.set(viewport?.x??0,viewport?.y??0);
     u.uCraftOn.value = 1;
     craft.group.updateMatrixWorld(true);
     const mesh = craft.mesh, was = mesh.material, before = mesh.onBeforeRender, target = renderer.getRenderTarget(), shadows = renderer.shadowMap.autoUpdate;
     mesh.material = this.material;
     mesh.onBeforeRender = () => {};
     renderer.shadowMap.autoUpdate = false;
-    renderer.setRenderTarget(this.target);
-    renderer.clear();
-    renderer.render(mesh, c);
-    renderer.setRenderTarget(target);
-    renderer.shadowMap.autoUpdate = shadows;
-    mesh.material = was;
-    mesh.onBeforeRender = before;
+    try {
+      renderer.setRenderTarget(this.target);
+      renderer.clear();
+      renderer.render(mesh, c);
+    } finally {
+      renderer.shadowMap.autoUpdate = shadows;
+      mesh.material = was;
+      mesh.onBeforeRender = before;
+      renderer.setRenderTarget(target);
+    }
   }
 
   dispose() {
@@ -98,7 +116,7 @@ export class CraftDepth {
 export const RAY = /* glsl */ `
   precision highp sampler3D;
   uniform sampler2D uCraftDepth;
-  uniform vec2 uCraftRange, uPicture;
+  uniform vec2 uCraftRange, uPicture, uOrigin;
   uniform float uCraftOn, uClear;
   uniform sampler3D uNoise;
   uniform float uClock;         // the flight's, s
@@ -117,7 +135,7 @@ export const RAY = /* glsl */ `
   // How far along the ray the craft is, m; far off where it is not. vView's length is the way to vHere.
   float toCraft() {
     if (uCraftOn < 0.5) return 1e9;
-    float z = texture2D(uCraftDepth, gl_FragCoord.xy / uPicture).r;
+    float z = texture2D(uCraftDepth, (gl_FragCoord.xy - uOrigin) / uPicture).r;
     if (z >= 1.0) return 1e9;
     float n = uCraftRange.x, f = uCraftRange.y, depth = n * f / (f - z * (f - n));
     return depth * length(vView) / max(-vView.z, 1e-4);

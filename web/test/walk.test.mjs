@@ -20,7 +20,7 @@ import { DECK, DECK_A, DECK_HALF, DECK_WALL, bulkheads } from '../src/ring-plan.
 import { SETTINGS, TIERS } from '../src/quality.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const header = readFileSync(join(here, '..', '..', 'core', 'orbit_walk.h'), 'utf8');
+const header = readFileSync(join(here, '..', '..', 'core', 'orbit_walk.h'), 'utf8').replace(/\r\n/g,'\n');
 const built = resolve(process.env.ORBIT_CORE || join(here, '..', '..', 'build-wasm', 'orbit_core.js'));
 const near = (a, b, tol, what) => assert.ok(Math.abs(a - b) <= tol, `${what}: ${a} against ${b}`);
 const camel = (n) => n.toLowerCase().replace(/_([a-z0-9])/g, (_, c) => c.toUpperCase());

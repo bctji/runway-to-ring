@@ -6,8 +6,8 @@ import { phaseLabel as phaseOfApproach } from './autoland-hud.js';
 import { PANEL,pointing,pointerHit } from './xr-seat.js';
 import { reviewPanel,reviewHit,TRANSPORT09 } from './xr-review-ui09.js';
 import { drawReview09 } from './xr-review-paint09.js';
-import { HUD08, owner08, read08 } from './xr-hud08.js';
-import { draw08, drawPanel08, panel08, glyph08 } from './xr-hud08-draw.js';
+import { HUD08, owner08, read08, liveIndicator10 } from './xr-hud08.js';
+import { draw08, drawPanel08, panel08, glyph08, drawLiveBadge10 } from './xr-hud08-draw.js';
 
 function plate(parent,width,height,w,h,x,y,z,filter=false) {
   const canvas=document.createElement('canvas');
@@ -52,7 +52,7 @@ export class XRConsole {
   constructor(){
     this.scene=new THREE.Scene();
     this.menu=plate(this.scene,PANEL.pixelsX,PANEL.pixelsY,PANEL.width,PANEL.height,PANEL.x,PANEL.y,PANEL.z,true);
-    this.hud=plate(this.scene,1060,162,1.115,.17,0,-.147,-1.19);
+    this.hud=plate(this.scene,1060,162,1.115,.17,0,-.147,-1.19,true);
     this.guide=plate(this.scene,HUD08.pixelsX,HUD08.pixelsY,HUD08.width,HUD08.height,HUD08.x,HUD08.y,HUD08.z,true);
     // A grip at armrest height can cross the lower end of the power tape.
     // Keep the guided readings in front. Paused rays stay above their menu.
@@ -150,17 +150,19 @@ export class XRConsole {
       return;
     }
     if(guided){
-      const v=this.snapshot=read08(ctx,xr,this.snapshot?.range);
+      const v=this.snapshot=read08(ctx,xr,this.snapshot?.range,now);
       // The sight rides the 50 Hz flight. Only text/scale canvas uploads
       // are rate limited. An ownership change always redraws immediately.
       for(const [name,{mesh}] of Object.entries(this.glyphs)){
         const at=v.sights[name];
         mesh.visible=!!at;
         if(!at)continue;
+        mesh.scale.setScalar(v.live.chase ? .77 : 1);
         mesh.position.set(at.x*3.5,at.y*3.5,-3.5);
         mesh.rotation.z=at.angle;
       }
-      const stamp=[v.owner,v.title,!!v.command,v.command?.stop,v.left,v.right,v.urgent,ctx.direct07.j?.pending,ctx.direct07.j?.armed].join('|');
+      const stamp=[v.owner,v.title,!!v.command,v.command?.stop,v.left,v.right,v.urgent,ctx.direct07.j?.pending,ctx.direct07.j?.armed,
+        v.live.name,v.live.changed,Math.ceil(v.live.hold*12)].join('|');
       if(this.mode==='guide'&&this.key===stamp&&now-this.last<48)return;
       this.key=stamp;this.last=now;this.mode='guide';
       draw08(this.guide.g,v);
@@ -168,7 +170,13 @@ export class XRConsole {
       return;
     }
     this.snapshot=null;
-    const key=[manual,parked,xr.note,xr.left!=null,xr.right!=null,owner08(ctx)].join('|');
+    // The cockpit strip sits at the dash. In Chase lower it clear of the
+    // centered airframe, at the same comfortable depth as the live panel.
+    const live=liveIndicator10(xr,now);
+    this.hud.mesh.position.y=live.chase?-.59:-.147;
+    this.hud.mesh.scale.setScalar(live.chase?1.19:1);
+    this.hud.mesh.renderOrder=live.chase?6:2;
+    const key=[manual,parked,xr.note,xr.left!=null,xr.right!=null,owner08(ctx),live.name,live.changed,Math.ceil(live.hold*12)].join('|');
     if(this.mode==='classic'&&key===this.key&&now-this.last<65)return;
     this.mode='classic';this.key=key;this.last=now;
     const {g,map}=this.hud;
@@ -178,7 +186,7 @@ export class XRConsole {
       g.clearRect(0,0,1060,162);
       box(g,0,0,1060,162,'rgba(5,15,25,.90)',20);
       label(g,reason,24,35,30,manual?amber:mint);
-      label(g,'B   PANEL',24,78,21);
+      drawLiveBadge10(g,live,24,75,198,true);
       label(g,(s.gear>.5?'GEAR DOWN':'GEAR UP')+(manual&&input.hands.brake>.5?'   BRK':''),24,120,19);
       const al=ctx.core.autoland, d=ctx.core.deck;
       const warning=ctx.core.guard?.flying>.5 || ctx.cityGuard?.active || ctx.cityGuard?.hit || s.crashed;

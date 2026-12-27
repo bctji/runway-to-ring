@@ -204,6 +204,7 @@ export const boom = {
 
   pose(ctx, base, { axes, P, up }) {
     const view = ctx.VIEWS[ctx.state.view], c = ctx.camera;
+    if(ctx.xr?.active){this.fov=ctx.xr.viewFov;return null;}
     this.fov = base.fov || 60;   // another feature's lens, where it has placed the eye (features.js, pose)
     const eye = view === GROUND_VIEW ? this.fromTheGround(ctx, P) : view === 'chase' ? this.fromTheFlank(ctx, base, axes, P, up) || this.fromBeside(ctx, P, up) : null;
     if (c.fov !== this.fov) { c.fov = this.fov; c.updateProjectionMatrix(); }
@@ -671,6 +672,8 @@ export const boom = {
 
   shaken(ctx, view, t) {
     this.blows = this.blows.filter((x) => t - x.t < 6);
+    // Shock effects and audio still run. Head motion comes from WebXR.
+    if(ctx.xr?.active)return;
     const b = ctx.core.boom, inside = view === 'cockpit' ? 1 : view === 'chase' ? 0.5 : 0;
     const blows = this.blows.filter((x) => !x.inside || inside > 0).map((x) => (x.inside ? { t: x.t, g: x.g * inside } : x)), rms = shudder(b.buffetG) * (view === 'cockpit' ? 0.8 : view === 'chase' ? 1 : 0);
     const hud = document.getElementById('hud');

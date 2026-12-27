@@ -8,6 +8,14 @@ export const HUD08 = { width:1.702,height:.5175,x:0,y:-.722,z:-1.25,pixelsX:1480
 export const GATE08 = { 2:'RELATIVE VELOCITY', 3:'ROLLING FRAME', 6:'DECK HOLD' };
 const PHASE = {launch:'17C',transfer:'TRANSFER',intercept:'INTERCEPT',sweep:'RING TURN',final:'PAD 2',parked:'PARKED'};
 const finite=Number.isFinite;
+// Both HUDs share a live-view indicator. The gesture and timer are owned by
+// XRFlight. A repeated draw must never change the view or read a controller.
+export function liveIndicator10(xr, now) {
+  const chase=xr.liveView==='chase';
+  const hold=finite(xr.viewHold)?Math.max(0,Math.min(1,xr.viewHold)):0;
+  const changed=finite(xr.viewChangedAt)&&xr.viewChangedAt>=0&&now>=xr.viewChangedAt&&now-xr.viewChangedAt<1250;
+  return {chase,hold,changed,name:chase?'Chase':'Cockpit',next:chase?'Cockpit':'Chase'};
+}
 const maxText=(text,n=38)=>String(text||'').trim().replace(/\s+/g,' ').slice(0,n);
 const numbers=v=>((v+360)%360+360)%360;
 export const pct08=(v,trim=false)=>finite(v)?(100*v).toFixed(trim?1:0)+'%':'—';
@@ -25,13 +33,13 @@ export function direction08(v,neg,pos,trim=false) {
 // Seat axes are right, up, aft. The shared directional group is translated
 // to the eye for each render, cancelling parallax only for directions at
 // infinity. The instrument glass and the controller rays stay in the seat.
-export function symbol08(axes,dir,right) {
-  if(!dir)return null;
+export function symbol08(axes,dir,right,chase=false) {
+  if(!axes || !dir)return null;
   const ahead=dot(axes.fwd,dir);
   if(!(ahead>1e-6))return null;
   const x=dot(axes.right,dir)/ahead,y=-dot(axes.down,dir)/ahead;
   // Restrict symbols to the open forward windshield. No edge clamping.
-  if(!(Math.abs(x)<.68 && y>-.35 && y<.52))return null;
+  if(!(Math.abs(x)<.68 && y>-.35 && y<(chase ? .73 : .52) && x*x+y*y<.88))return null;
   let angle=0;
   if(right){
     const z=dot(axes.fwd,right);
@@ -104,9 +112,10 @@ export function jetRows08(hand,aim) {
     .map(([k,thumb,lo,hi])=>({k,thumb,actual:direction08(hand[k]??0,lo,hi),want:direction08(aim?.[k],lo,hi)}));
 }
 
-export function read08(ctx,xr,lastRange) {
+export function read08(ctx,xr,lastRange,now=ctx.now) {
   const d=ctx.direct07,s=ctx.s,owner=owner08(ctx);
-  const show=!xr.menu && !xr.waiting && !ctx.replay?.playing && !ctx.cinema?.playing &&
+  const live=liveIndicator10(xr,now);
+  const show=!xr.menu && !xr.waiting && !xr.review?.active && !ctx.replay?.playing && !ctx.cinema?.playing &&
     !ctx.autoland?.film?.on && !ctx.walk?.v?.on && ctx.state.warp>0 && ctx.state.running!==0;
   const command=show && isFresh08(ctx)?guidance(ctx,false):null;
   const manual=owner==='PILOT'||owner==='DEMO';
@@ -115,10 +124,13 @@ export function read08(ctx,xr,lastRange) {
   const label=command && d.cue.label?.toUpperCase(),ab=PHASE[phase]||'FLIGHT';
   const title=owner==='PARKED'?'PAD 2':d.j?.fail?maxText(d.j.fail,24):
     !label||label===ab||phase==='sweep'||phase==='transfer'?ab:ab+'  /  '+maxText(label,20);
-  const up=ctx.axes;
+  // The sight rays remain world directions. Use the actual tracking mount
+  // as the optical basis, leaving motion and the submitted hand in the
+  // aircraft frame. Head rotation and lens asymmetry are applied per eye.
+  const basis=live.chase?xr.viewAxes:ctx.axes;
   const sights=show && !d.ready && owner!=='IMPACT' && owner!=='PARKED' ? {
-    nose:symbol08(up,up.fwd,up.right), travel:symbol08(up,m.velocity),
-    attitude:symbol08(up,command?.ref?.fwd,command?.ref?.right)
+    nose:symbol08(basis,ctx.axes.fwd,ctx.axes.right,live.chase), travel:symbol08(basis,m.velocity,null,live.chase),
+    attitude:symbol08(basis,command?.ref?.fwd,command?.ref?.right,live.chase)
   }:{};
   const active=xr.user||{};
   const grip=k=>{
@@ -129,7 +141,7 @@ export function read08(ctx,xr,lastRange) {
     if(active['grip'+k])return active['fine'+k]?'FINE':'HELD';
     return k==='R' && active.trim?'TRIM SET':'RELEASED';
   };
-  return {owner,title,command,hand:h,sights,frame:m.frame,pitch:m.pitch,path:m.path,
+  return {owner,title,command,hand:h,sights,live,frame:m.frame,pitch:m.pitch,path:m.path,
     heading:String(Math.round(numbers(m.heading))%360).padStart(3,'0'),
     height:m.height,vertical:m.vertical,speed:m.speed,
     range:vsiRange(m.vertical,m.frame==='RING' && m.height<40,lastRange),

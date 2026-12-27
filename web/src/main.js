@@ -32,6 +32,7 @@ import { CityGuard } from './city-guard.js';
 import { CruiseView } from './cruise-view.js';
 import { LoopPractice } from './loop-practice.js';
 import { XRFlight } from './xr-flight.js';
+import { XRChase10 } from './xr-chase10.js';
 import { Hud } from './hud.js';
 import { mountBox08 } from './box-panel08.js';
 import { Input } from './input.js';
@@ -561,9 +562,12 @@ async function main() {
   const schedule = () => {
     if (!xr.active && !raf) raf = requestAnimationFrame(frame);
   };
+  const chaseXR = new XRChase10();
   const xr = ctx.xr = new XRFlight(ctx, {
     frame,
     enter() {
+      chaseXR.reset();
+      sky.telescope=sky.narrowed=false;
       cancelAnimationFrame(raf);
       raf = 0;
       previousQuality = { ...quality };
@@ -720,14 +724,21 @@ async function main() {
     const up = unit(add(P, [0, 0, RE]));
     const axes = bodyAxes([s.qw, s.qx, s.qy, s.qz]);
     let pose = player ? xr.review.mount(player,ctx.groundUnder) : film ? ctx.cinema.pose(ctx) : cameraPose(s, axes, P, up);
-    // Seated VR keeps the pilot's real eye position in the craft. No automatic
-    // camera cuts, panning, lens zoom, bob or roll offsets in the headset.
-    // Several pose hooks also update guidance coordinates and lens state.
+    // The desktop pose hooks also calculate the reference frame for
+    // flight and navigation. Only the headset mount controls the XR view.
     if(!film)for (const f of visual) if (f!==ctx.cinema && f.pose) pose = f.pose(ctx, pose, { axes, P, up }) || pose;
     if (immersive) {
       if(!film){
-        pose = cameraPose(s, axes, P, up);
-        pose.target = add(pose.eye, axes.fwd);
+        // Track the same moving horizon even from the cockpit, so a switch
+        // made mid-loop or during the Ring turn starts with a settled camera.
+        if(state.cut)chaseXR.reset();
+        const outside=chaseXR.pose(ctx,axes,P,up,dt);
+        if(xr.liveView==='chase')pose=outside;
+        else {
+          const bodyUp=scale(axes.down,-1);
+          const eye=add(add(P,scale(axes.fwd,EYE[0])),scale(bodyUp,EYE[1]));
+          pose={eye,target:add(eye,axes.fwd),up:bodyUp};
+        }
       }
       camera.fov = xr.viewFov;
       camera.updateProjectionMatrix();
@@ -744,6 +755,15 @@ async function main() {
     camera.up.set(...three(pose.up));
     camera.lookAt(new THREE.Vector3(...rel(pose.target)));
     camera.updateMatrixWorld();
+    if(immersive){
+      // Three uses east, up, south. Share the mount's true forward, right
+      // and down directions in site coordinates for the guide. Eye pose
+      // is applied later, without changing pilot wrists or guidance.
+      const e=camera.matrixWorld.elements;
+      xr.viewAxes=!film && xr.liveView==='chase' ? {
+        fwd:[-e[8],e[10],-e[9]],right:[e[0],-e[2],e[1]],down:[-e[4],e[6],-e[5]]
+      } : null;
+    }
 
     const alt = heightOf(cam);
     const sunSite = [s.sunE, s.sunN, s.sunU], sun = three(sunSite);

@@ -11,16 +11,24 @@ import {rig} from './xr-runtime.mjs';
 import {reviewPanel,reviewTargets} from '../web/src/xr-review-ui09.js';
 const out=resolve(import.meta.dirname,'../proof',process.argv[2]||'review09');
 mkdirSync(out,{recursive:true});
-const url=pathToFileURL(resolve(process.argv[3]||'build-web/index.html')).href;
+const liveSite=process.argv[3]==='https://bctji.github.io/runway-to-ring/';
+const url=liveSite?process.argv[3]:pathToFileURL(resolve(process.argv[3]||'build-web/index.html')).href;
 const browser=await chromium.launch({channel:'chrome',headless:true,args:graphicsArgs(true)});
 try{
  const p=await browser.newPage({viewport:{width:860,height:520}});
  const errors=[];
  p.setDefaultTimeout(140000);
  p.on('pageerror',e=>{console.log(String(e));errors.push(String(e));});
- p.on('console',m=>{if(m.type()==='error'||/GL_INVALID|shader error/i.test(m.text())){console.log(m.text().slice(0,420));errors.push(m.text());}});
+ p.on('console',m=>{if(liveSite && m.location().url==='https://bctji.github.io/favicon.ico' && m.text().includes('404'))return;
+   if(m.type()==='error'||/GL_INVALID|shader error/i.test(m.text())){console.log(m.text().slice(0,420));errors.push(m.text());}});
  await p.addInitScript(rig);
- await p.goto(url+'?q=low&vr');
+ const response=await p.goto(url+(liveSite?'?vr':'?q=low&vr'));
+ if(liveSite){
+   const {readFileSync}=await import('node:fs');
+   assert.equal(response.status(),200);
+   assert((await response.body()).equals(readFileSync(resolve(import.meta.dirname,'../play/runway-to-ring.html'))));
+   console.log('Public HTTPS build matched',p.url());
+ }
  const wait=(f,a)=>p.waitForFunction(f,a,{polling:105,timeout:140000});
  await wait(()=>window.orbitSketch?.state.whole&&document.querySelector('#enter-vr'));
  const btn=p.locator('#enter-vr');
@@ -156,6 +164,10 @@ try{
  await tap('clip-0');await A();await B();assert.deepEqual(await frozen(),mid);
  assert(!(await B()).menu);await step(()=>{},3);assert((await B()).menu);
  assert((await frozen())[1]>mid[1]);
+ if(process.argv.includes('--live-camera')){
+   const {liveView10}=await import('./live-view10.mjs');
+   await liveView10({p,step,loaded,point,press,tap,wait,B,shot,frozen});
+ }
  const t=tile(VR_MENU.findIndex(x=>x[0]==='leave'));
  await p.evaluate(x=>Object.assign(rig.R.targetRaySpace.position,x),{x:PANEL.x+((t.x+t.w/2)/PANEL.pixelsX-.5)*PANEL.width,y:PANEL.y+(.5-(t.y+t.h/2)/PANEL.pixelsY)*PANEL.height,z:-.32});
  await step();

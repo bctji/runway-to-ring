@@ -16,11 +16,15 @@ export const VR_MENU = [
   ['return','RETURN','Crew to 17C'], ['goal','DIRECTOR','Next goal'],
   ['sonic','MACH 1 PASS','Level assist · Ring'],
   ['black-box','BLACK BOX','3D replays'],
+  ['live-view','LIVE VIEW','Hold Y while flying'],
 ];
 // Larger angular targets while maintaining the same pixel boundaries for
 // pointerHit and an inset around all four edges in both seated eyes.
 export const PANEL={width:1.6992,height:1.20832,x:0,y:-.045,z:-1.19,pixelsX:1440,pixelsY:1024};
 export function tile(i) {
+  // The live camera has its own switch in the header. Existing ray targets,
+  // including the replay button, keep their positions.
+  if(i===29)return {x:922,y:15,w:488,h:88};
   // The 08 command indices stay stable. Only the top row has a fifth
   // button, directly beside Fly, within reach after an impact as well.
   if(i<3||i===27||i===28)return {x:30+[0,28,27,1,2].indexOf(i)*278,y:116,w:268,h:85};
@@ -33,6 +37,7 @@ export function tileEnabled(id,ctx,xr) {
   const d=ctx.direct07, route=!!d?.active, s=ctx.s||ctx.core.s, manual=s.auto===0;
   if (['leave','center','reset','guide-start','guide-orbit','sonic','black-box'].includes(id) || id.startsWith('scene-')) return true;
   if (id==='bookmark') return typeof ctx.blackbox?.bookmark==='function';
+  if (id==='live-view') return !!xr?.menu && !xr?.review?.active;
   if (id==='guide-end') return route;
   if (s.crashed || ctx.cityGuard?.hit) return false;
   if (id==='resume') return true;

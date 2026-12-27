@@ -8,6 +8,7 @@ import { reviewHit } from './xr-review-ui09.js';
 import { XRConsole } from './xr-console.js';
 import { VR_MENU, inSeat, seatOrigin, pointerHit, pointing, xrButtons, pressEdges, layerDepth, tileEnabled } from './xr-seat.js';
 
+const VIEW_HOLD_MS = 550;
 const springs = ['pitch','roll','yaw','tx','ty','tz'];
 const word = (s) => String(s || '').replace(/\s+/g,' ').trim().slice(0,112);
 
@@ -17,6 +18,7 @@ export class XRFlight {
     this.hooks=hooks;
     this.hands=new XRPilot08();
     this.review=new XRReview09(ctx);
+    this.newSeat();
     this.menu=true;
     this.readCount=this.consumed=0;
     this.active=this.busy=false;
@@ -41,7 +43,7 @@ export class XRFlight {
     const b=this.button=document.createElement('button');
     b.id='enter-vr'; b.type='button';
     b.textContent=ok?'Enter VR':'VR unavailable';
-    b.title=ok?'Experimental seated cockpit with two tracked controllers':'Use a headset browser with immersive WebXR over HTTPS';
+    b.title=ok?'Fly in Cockpit or stabilized Chase with two tracked controllers':'Use a headset browser with immersive WebXR over HTTPS';
     b.disabled=!ok;
     this.slot.replaceChildren(b);
     if(ok)b.addEventListener('click',e=>{e.stopPropagation();this.start();});
@@ -72,6 +74,7 @@ export class XRFlight {
       target.scissorTest=true;
       this.panel=new XRConsole();
       this.origin=null;
+      this.newSeat();
       this.active=true;
       this.frames=0;
       this.exiting=false;
@@ -150,7 +153,46 @@ export class XRFlight {
     }
   }
 
+  // Live camera preference belongs to one headset session. Menus, retry,
+  // recentering and the independent black box player do not replace it.
+  newSeat(){
+    this.liveView='cockpit';
+    this.viewAxes=null;
+    this.viewChangedAt=-Infinity;
+    this.cancelViewPress();
+  }
+
+  cancelViewPress(){
+    this.viewPress=null;
+    this.viewHold=0;
+  }
+
+  changeView(now){
+    this.cancelViewPress();
+    this.liveView=this.liveView==='cockpit'?'chase':'cockpit';
+    this.ctx.state.view=this.liveView==='chase'?0:1;
+    this.viewAxes=null;
+    this.viewChangedAt=now;
+  }
+
+  // This gesture uses elapsed XR timestamps so 72, 90 and 120 Hz all
+  // feel alike. Only a fresh down edge arms it. After a switch the held
+  // button has no further authority, including on release.
+  cameraKey(down,now){
+    if(down)this.viewPress=now;
+    if(this.viewPress===null)return false;
+    const elapsed=now-this.viewPress;
+    if(elapsed>=VIEW_HOLD_MS){
+      this.changeView(now);
+    }else if(!this.left?.secondary){
+      this.dispatch('center',now);
+      return true;
+    }else this.viewHold=elapsed/VIEW_HOLD_MS;
+    return false;
+  }
+
   reset(note){
+    this.cancelViewPress();
     this.review.interrupt();
     this.neutral();
     this.left=this.right=null;
@@ -159,7 +201,7 @@ export class XRFlight {
     this.menu=true;
     this.note=note;
     this.until=Infinity;
-    Object.assign(this.ctx.state,{warp:0,skipping:false,debt:0,view:1,last:performance.now()});
+    Object.assign(this.ctx.state,{warp:0,skipping:false,debt:0,view:this.liveView==='chase'?0:1,last:performance.now()});
   }
 
   holdReason() {
@@ -183,7 +225,15 @@ export class XRFlight {
       this.reset('Seat centered. Release the grips, then choose Fly.');
       return;
     }
+    if(id==='live-view'){
+      if(!this.review.active && tileEnabled(id,ctx,this)){
+        this.changeView(now);
+        if(this.menu)say((this.liveView==='chase'?'Stabilized Chase':'Cockpit')+' · Hold Y in flight to switch.');
+      }
+      return;
+    }
     if(id==='black-box'){
+      this.cancelViewPress();
       if(this.menu)this.review.open();
       return;
     }
@@ -196,6 +246,7 @@ export class XRFlight {
       if(reason){say(reason);return;}
       if(d?.active && d.ready)ctx.command('guide-go');
       if(d?.active && d.ready){say('Flight still on standby. Choose Retry.');return;}
+      this.cancelViewPress();
       this.neutral();
       this.menu=false;
       Object.assign(ctx.state,{debt:0,warp:1,last:now});
@@ -310,12 +361,15 @@ export class XRFlight {
     }
     // Only a fresh edge has authority. Select a demo from the panel, never
     // from an accidental A press while following the guide.
-    if(R.secondary)this.dispatch(this.menu?'resume':'panel',now);
-    else if(L.secondary)this.dispatch('center',now);
-    else if(this.menu){
+    if(R.secondary){this.dispatch(this.menu?'resume':'panel',now);return;}
+    if(this.menu){
+      if(L.secondary){this.dispatch('center',now);return;}
       const tile=(R.trigger?this.right:L.trigger?this.left:null)?.hit?.index;
       if(tile>=0)this.dispatch(VR_MENU[tile][0],now);
-    }else if(R.primary)this.dispatch(d?.active?(d.demo?'guide-resume':'guide-arm'):'crew',now);
+      return;
+    }
+    if(this.cameraKey(L.secondary,now))return;
+    if(R.primary)this.dispatch(d?.active?(d.demo?'guide-resume':'guide-arm'):'crew',now);
     else if(L.primary)this.dispatch('gear',now);
     else if(L.thumb)this.dispatch('brake',now);
     else if(R.thumb)this.dispatch('cut',now);
@@ -325,7 +379,7 @@ export class XRFlight {
     const ctx=this.ctx,{state,core,input}=ctx;
     if(this.readCount===this.consumed && !this.menu)this.reset('Waiting for fresh controller poses.');
     this.consumed=this.readCount;
-    state.view=1;
+    state.view=this.liveView==='chase'?0:1;
     state.skipping=false;
     state.warp=this.menu?0:1;
     if(this.menu)state.debt=0;
@@ -380,6 +434,11 @@ export class XRFlight {
           eye.quaternion.fromArray(local.quat).premultiply(camera.quaternion);
           this.ctx.earth.viewportHeight=v.height;
           eye.updateMatrixWorld(true);
+          // Depth for ray-marched jets must use this exact eye, pose,
+          // asymmetric lens and viewport. The second eye reuses the
+          // first eye's target only after the first has finished drawing.
+          const {fx,craft}=this.ctx;
+          if(fx?.eyeDepth)fx.depth.draw(renderer,craft,eye,v.width,v.height,v);
           if(this.ctx.ring.open)this.ctx.ring.open.camera=eye;
           render(far,1e4,1e8);
           for(const slice of slices){
@@ -407,6 +466,7 @@ export class XRFlight {
     if(this.session!==session)return;
     this.session=null;
     this.review.close();
+    this.newSeat();
     if(this.ctx.ring.open?.camera===this.eye)this.ctx.ring.open.camera=this.ctx.camera;
     const started=this.active;
     this.active=false;this.exiting=false;
@@ -421,7 +481,7 @@ export class XRFlight {
       this.neutral();
       const ctx=this.ctx,d=ctx.direct07;
       this.menu=true;
-      Object.assign(ctx.state,{warp:0,debt:0,skipping:false});
+      Object.assign(ctx.state,{view:1,warp:0,debt:0,skipping:false});
       // Carry only a deliberate manual velocity setting across to the
       // paused desktop. The normal desktop trim policy then owns pickup.
       if(d?.active && pilotOwns(ctx) && hasTrim(ctx.core)){

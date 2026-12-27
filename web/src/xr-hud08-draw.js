@@ -1,5 +1,5 @@
 // Seated WebXR glass. One texture per instrument, reused across both eyes. MIT.
-import { pct08, signed08, direction08, GATE08 } from './xr-hud08.js';
+import { pct08, signed08, direction08, GATE08, liveIndicator10 } from './xr-hud08.js';
 import { VR_MENU, PANEL, tile, tileEnabled } from './xr-seat.js';
 import { needle, stickXY } from './windshield-draw.js';
 
@@ -139,6 +139,26 @@ function translation(g,jets){
   }
 }
 
+// A small progress indication in the existing panel, never over a steering
+// cue or safety message. In Chase the selected view stays visible.
+export function drawLiveBadge10(g,live,x,y,w,compact=false){
+  const held=live.hold>0, accent=held||live.changed;
+  const col=accent?GOLD:live.chase?MINT:MUTED;
+  if(compact){
+    text(g, held?'HOLD Y FOR '+live.next.toUpperCase():'B  PANEL   ·   '+live.name.toUpperCase(),
+      x,y,21,col,w,'left');
+  }else{
+    if(accent)rect(g,x,y-28,w,56,'#2f3336',10,GOLD);
+    text(g,held?'HOLD Y FOR':'B   PANEL',x+w/2,y-11,21,WHITE,w-10);
+    text(g,(held?live.next:live.name).toUpperCase(),x+w/2,y+13,22,col,w-12);
+  }
+  if(held){
+    const yy=y+(compact?18:32);
+    line(g,LINE,5,[x,yy],[x+w,yy]);
+    line(g,GOLD,5,[x,yy],[x+w*live.hold,yy]);
+  }
+}
+
 export function draw08(g,v){
   back(g,1480,450);
   const col=ownerColor(v.owner);
@@ -147,7 +167,7 @@ export function draw08(g,v){
   text(g,v.title,224,40,28,WHITE,372,'left',sans,700);
   if(v.urgent)rect(g,610,14,685,50,'#144d79',10,BLUE);
   text(g,v.action,952,40,27,v.urgent?WHITE:v.owner==='GUARD'||v.owner==='IMPACT'?RED:BLUE,660);
-  text(g,'B   PANEL',1381,40,24,WHITE,142);
+  drawLiveBadge10(g,v.live,1312,38,146);
   line(g,LINE,2,[22,76],[1458,76]);
   line(g,LINE,2,[22,374],[1458,374]);
   for(const x of [286,475,1005,1226])line(g,LINE,2,[x,94],[x,353]);
@@ -201,6 +221,7 @@ export function glyph08(g,id){
 const maxLine=(s,n)=>String(s||'').replace(/\s+/g,' ').trim().slice(0,n);
 export function panel08(ctx,xr,waiting,owner,summary){
   const d=ctx.direct07,route=!!d?.active,j=d?.j,s=ctx.s;
+  const live=liveIndicator10(xr,ctx.now);
   const lock=xr.holdReason?.()||'';
   const note=waiting||lock||xr.note||'Aim at a switch and press the index trigger.';
   const gate=j?.pending||j?.armed;
@@ -231,12 +252,16 @@ export function panel08(ctx,xr,waiting,owner,summary){
     if(id==='approach' && ctx.core.deck?.onDeck){name='TAKE OFF';sub='Crew departure';}
     if(id==='bookmark')sub=summary?clips+' clip'+(clips===1?'':'s')+'  ·  Save last '+Math.floor(summary.seconds||0)+' s':'Recorder unavailable';
     if(id==='black-box' && owner==='IMPACT')sub='Review recordings';
+    if(id==='live-view'){
+      name='Switch to '+live.next;
+      sub='In flight    Hold Y 0.55 s   ·   Tap Y to recenter';
+    }
     return {id,name,sub,enabled};
   });
-  const top=route?'DFW   /   PAD 2      '+(d.lead??.6).toFixed(1)+' s LEAD':'SEATED VR';
+  const top=route?'DFW → PAD 2  ·  '+(d.lead??.6).toFixed(1)+' s LEAD':'SEATED VR';
   const log=summary?'BLACK BOX   '+(summary.note && summary.note!=='Ready' ?
     maxLine(summary.note,30):Math.floor(summary.seconds||0)+' s    /    '+clips+' clips'):'';
-  return {state,top,note:maxLine(note,98),owner,entries,log,lock,route,demo:route&&d.demo};
+  return {state,top,note:maxLine(note,98),owner,entries,log,lock,route,demo:route&&d.demo,live:live.name};
 }
 
 export function drawPanel08(g,p,hover) {
@@ -244,8 +269,8 @@ export function drawPanel08(g,p,hover) {
   rect(g,30,22,172,43,ownerColor(p.owner),11);
   text(g,p.owner,116,44,25,DARK,158);
   text(g,p.state,226,45,29,WHITE,353,'left');
-  text(g,p.top,1406,44,25,MINT,690,'right',mono);
-  text(g,p.note,32,87,26,p.lock?GOLD:WHITE,1376,'left',sans,600);
+  text(g,p.top,894,44,25,MINT,314,'right',mono);
+  text(g,p.note,32,87,26,p.lock?GOLD:WHITE,864,'left',sans,600);
   for(const [y,left,right] of [[226,'01    /    GUIDED FLIGHT','White controls   →   Blue targets'],[538,'02    /    CLASSIC FLIGHT','New starts replace this flight']]){
     text(g,left,32,y,23,MINT,350,'left',mono);
     text(g,right,1406,y,23,MUTED,396,'right');
@@ -255,6 +280,14 @@ export function drawPanel08(g,p,hover) {
     const {x,y,w,h}=tile(i);
     const focus=enabled&&hover.includes(i),start=id==='guide-start'||id==='guide-orbit',
       arm=id==='guide-arm'&&enabled,primary=id==='resume'&&enabled,leave=id==='leave';
+    if(id==='live-view'){
+      rect(g,x,y,w,h,focus?GOLD:enabled?'#123d56':'#101f2c',12,focus?GOLD:enabled?BLUE:LINE);
+      rect(g,x+14,y+10,164,34,focus?DARK:enabled?BLUE:LINE,8);
+      text(g,p.live.toUpperCase(),x+96,y+28,23,focus?GOLD:enabled?DARK:MUTED,148,'center',mono,700);
+      text(g,name,x+200,y+27,28,focus?DARK:enabled?WHITE:MUTED,w-214,'left',sans,700);
+      text(g,sub,x+16,y+65,23,focus?DARK:enabled?'#d8f1ff':MUTED,w-32,'left');
+      continue;
+    }
     if(id==='black-box'){
       const impact=p.owner==='IMPACT';
       rect(g,x,y,w,h,focus?GOLD:impact?'#582c2a':'#17384c',12,focus?GOLD:impact?RED:MINT);

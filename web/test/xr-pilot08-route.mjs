@@ -34,7 +34,7 @@ function thumb(device,x,y){
   device.gamepad.axes=[0,0,a/n,b/n];
 }
 
-export async function run({plain=false,lead=.6,delay=lead,wait=0,trace=0,negative=false,limit=4380,hz=50,regrip=0}={}){
+export async function run({plain=false,lead=.6,delay=lead,wait=0,trace=0,negative=false,limit=4380,hz=50,regrip=0,sample=null}={}){
   assert(hz>=20 && hz<=144);
   const dt=1/hz;
   const releaseFrames=Math.max(1,Math.round(regrip*hz));
@@ -126,7 +126,9 @@ export async function run({plain=false,lead=.6,delay=lead,wait=0,trace=0,negativ
     right.gripSpace=pose(.25,-.3,-.26,wrist(dp,dr));
     press(right,aR,anchor?1:-1,fine?0:-1);
     thumb(right,user.yaw/gain,user.tz);
+    sample?.buttons?.(flight,dt);
     read(dt*1000);
+    sample?.camera?.(flight,dt);
     frames++;
     if(xr.user.fineR)fineTime+=dt;
     highestBank=Math.max(highestBank,Math.abs(s.roll));
