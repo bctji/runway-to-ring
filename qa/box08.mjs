@@ -54,7 +54,9 @@ try{
  await page.waitForTimeout(500);await shot('report');
  for(const ext of ['html','json']){
     const waiting=page.waitForEvent('download');await click('#rec-'+ext);
-    const f=await waiting;await f.saveAs(resolve(dir,'impact.'+(ext==='json'?'jsonl':'html')));
+    const f=await waiting;
+    assert.match(f.suggestedFilename(),/^Runway-to-Ring-09-Impact-/);
+    await f.saveAs(resolve(dir,'impact.'+(ext==='json'?'jsonl':'html')));
  }
  const lines=readFileSync(resolve(dir,'impact.jsonl'),'utf8').trim().split('\n').map(JSON.parse);
  const ticks=lines.filter(x=>x.kind==='tick'),events=lines.filter(x=>x.kind==='event');

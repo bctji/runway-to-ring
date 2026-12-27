@@ -55,5 +55,17 @@ try{
  await p.frameLocator('#rec08 iframe').locator('#recording').waitFor({state:'attached'});await p.waitForTimeout(450);await shot('recorder');
  await p.locator('#rec-close').click();await p.keyboard.press('Space');await wait(()=>!orbitSketch.ctx.sonic.active);
  assert.equal(await p.evaluate(()=>orbitSketch.core.s.auto),0);
+ // Deterministic variant of the very short close-to-Space interval.
+ // The queued dialog close must not clear the next pilot command.
+ await p.keyboard.press('Shift+k');
+ await p.waitForSelector('#rec08[open]');
+ const fresh=await p.evaluate(()=>new Promise(resolve=>{
+   const d=document.getElementById('rec08');
+   d.addEventListener('close',()=>resolve(orbitSketch.ctx.input.commands.includes('view') || orbitSketch.state.view!==before),{once:true});
+   const before=orbitSketch.state.view;
+   document.getElementById('rec-close').click();
+   for(const type of ['keydown','keyup'])window.dispatchEvent(new KeyboardEvent(type,{key:'v',code:'KeyV',bubbles:true,cancelable:true}));
+ }));
+ assert(fresh,'Next control lost to deferred dialog cleanup');
  assert.deepEqual(errors,[]);console.log('PASS sonic pass, returning booms, measured recorder, handback');
 }finally{await b.close();}

@@ -153,26 +153,31 @@ export function mountBox08(ctx){
    if(b)b.addEventListener('click',e=>{e.stopPropagation();b.blur();api.open(b===crash||b===impact);});
  }
  mode.onchange=()=>{store.configure(mode.value);library();};
- find('#rec-close').onclick=()=>dialog.close();
+ // The browser queues the close event for a later animation frame.
+ // Discard only input made while the dialog was open. A fresh press
+ // after the pilot clicks Close belongs to the aircraft immediately.
+ const dismiss=()=>{oldFocus();ctx.state.last=performance.now();dialog.close();};
+ dialog.addEventListener('cancel',oldFocus);
+ find('#rec-close').onclick=dismiss;
  find('#rec-back').onclick=library;
  function save(kind){
    if(!active)return;
-   const name='Runway-to-Ring-08-'+active.cause+'-'+active.created.replace(/[^0-9T]/g,'').slice(0,15);
+   const name='Runway-to-Ring-09-'+active.cause+'-'+active.created.replace(/[^0-9T]/g,'').slice(0,15);
    if(kind==='html')download(report,name+'.html','text/html');
    else download(jsonLines08(active),name+'.jsonl','application/x-ndjson');
  }
  find('#rec-html').onclick=()=>save('html');find('#rec-json').onclick=()=>save('jsonl');
  find('#rec-film').onclick=()=>{
    if(!film||ctx.cinema.playing)return;
-   returnFromReplay=true;dialog.close();
+   returnFromReplay=true;dismiss();
    ctx.cinema.start(ctx,film,()=>{
      returnFromReplay=false;oldFocus();ctx.state.last=performance.now();
      if(!dialog.open)dialog.showModal();
    });
  };
- dialog.addEventListener('close',()=>{++generation;if(!returnFromReplay)clear();oldFocus();ctx.state.last=performance.now();});
+ dialog.addEventListener('close',()=>{if(!dialog.open){++generation;if(!returnFromReplay)clear();}});
  const trap=e=>{
-   if(dialog.open){e.stopImmediatePropagation();if(e.type==='keydown'&&e.key==='Escape'){e.preventDefault();dialog.close();}return;}
+   if(dialog.open){e.stopImmediatePropagation();if(e.type==='keydown'&&e.key==='Escape'){e.preventDefault();dismiss();}return;}
    if(!e.shiftKey||e.altKey||e.metaKey||e.ctrlKey||!['KeyK','KeyM'].includes(e.code)||ctx.xr?.active||ctx.cinema?.playing||ctx.atlas?.box?.open||e.target?.matches?.('input,select,textarea'))return;
    e.preventDefault();e.stopImmediatePropagation();
    if(e.type==='keydown'&&!e.repeat){

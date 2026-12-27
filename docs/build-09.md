@@ -12,10 +12,10 @@ node tools/web-check.mjs baseline
 
 The bundler uses Three.js 0.186.1 and esbuild 0.28.2 from the root lockfile. It resolves the airport and atmosphere sources in `vendor/flight-web/`. It writes `build-web/index.html` and extracts the two embedded simulation modules to `build-web-core/` for testing. No network connection is needed to play the downloaded file.
 
-At the `web-09` tag the HTML should be 8,704,188 bytes with this SHA-256 digest.
+At the `web-09` tag the HTML should be 8,704,230 bytes with this SHA-256 digest.
 
 ```text
-b3c41a6d109c33cdba05cdc91deccbc2addaf153cd1d324be00377e719fbe030
+1ed02be7736f42e6331a78427867f19c6e0cf8562e1f7d174f46ba21e84f6873
 ```
 
 The baseline test verifies [Handover 6](../play/handover-6.html) separately, compares the new page to [the published copy](../play/runway-to-ring.html), checks the embedded modules and reproduces the original crew ascent. If you change the game, review your rebuilt page before deliberately updating the tracked playable copy. Preserve the historical page.
