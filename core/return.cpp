@@ -1284,6 +1284,8 @@ void senseWind(State& s, const Local& L, const V3& felt, bool have) {
 void commands(State& s, const State& seen) {
     s.ret = seen.ret;
     s.torque = seen.torque;
+    s.torqueRequest08=seen.torqueRequest08;
+    s.torqueLimit08=seen.torqueLimit08;
     s.rcs = seen.rcs;
     s.gear = seen.gear;
     s.brake = seen.brake;

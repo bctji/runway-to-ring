@@ -3,14 +3,18 @@ import * as THREE from 'three';
 import { fdLabel, fdCues } from './fd-hud.js';
 import { thrusterCue } from './fd-goal.js';
 import { phaseLabel as phaseOfApproach } from './autoland-hud.js';
-import { VR_MENU, PANEL, tile } from './xr-seat.js';
+import { PANEL } from './xr-seat.js';
+import { HUD08, owner08, read08 } from './xr-hud08.js';
+import { draw08, drawPanel08, panel08, glyph08 } from './xr-hud08-draw.js';
 
-function plate(parent,width,height,w,h,x,y,z) {
+function plate(parent,width,height,w,h,x,y,z,filter=false) {
   const canvas=document.createElement('canvas');
   canvas.width=width;canvas.height=height;
   const map=new THREE.CanvasTexture(canvas);
   map.colorSpace=THREE.SRGBColorSpace;
-  map.minFilter=THREE.LinearFilter;map.generateMipmaps=false;
+  // A coarse headset view can sample one display texel in three. Filter
+  // the fine lettering and reticle strokes before the two eye passes.
+  map.minFilter=filter?THREE.LinearMipmapLinearFilter:THREE.LinearFilter;map.generateMipmaps=filter;
   const mesh=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({map,transparent:true,depthTest:false,depthWrite:false,toneMapped:false}));
   mesh.position.set(x,y,z);
   mesh.renderOrder=2;
@@ -45,15 +49,38 @@ function box(g,x,y,w,h,color,rad=12){
 export class XRConsole {
   constructor(){
     this.scene=new THREE.Scene();
-    this.menu=plate(this.scene,PANEL.pixelsX,PANEL.pixelsY,PANEL.width,PANEL.height,PANEL.x,PANEL.y,PANEL.z);
+    this.menu=plate(this.scene,PANEL.pixelsX,PANEL.pixelsY,PANEL.width,PANEL.height,PANEL.x,PANEL.y,PANEL.z,true);
     this.hud=plate(this.scene,1060,162,1.115,.17,0,-.147,-1.19);
+    this.guide=plate(this.scene,HUD08.pixelsX,HUD08.pixelsY,HUD08.width,HUD08.height,HUD08.x,HUD08.y,HUD08.z,true);
+    // A grip at armrest height can cross the lower end of the power tape.
+    // Keep the guided readings in front. Paused rays stay above their menu.
+    this.guide.mesh.renderOrder=6;
+    this.sight=new THREE.Group();
+    this.scene.add(this.sight);
+    this.glyphs={};
+    for(const key of ['nose','attitude','travel']){
+      const item=this.glyphs[key]=plate(this.sight,192,192,.45,.45,0,0,-3.5,true);
+      glyph08(item.g,key);
+      item.mesh.renderOrder=1;
+      item.mesh.visible=false;
+    }
+    // A three-dimensional compass direction has zero parallax. Cancel just
+    // the translation of the active eye for these three distant symbols. The
+    // menu, hands and glass retain the physical disparity of their distances.
+    this.scene.onBeforeRender=(_renderer,_scene,eye)=>{
+      if(!this.sight.visible)return;
+      this.sight.position.copy(eye.position);
+      this.sight.updateMatrixWorld(true);
+    };
     this.models={left:mark(this.scene,true),right:mark(this.scene,false)};
     this.last=-1e6;
   }
   draw(ctx,xr,now,waiting=''){
     const {s,input}=ctx, paused=xr.menu||!!waiting, manual=Math.round(s.auto)===ctx.AUTO.off;
     const active=xr.user||{}, parked=ctx.core.deck?.onDeck>.5;
-    this.hud.mesh.visible=!paused;
+    const guided=!!ctx.direct07?.active;
+    this.hud.mesh.visible=!paused&&!guided;
+    this.guide.mesh.visible=this.sight.visible=!paused&&guided;
     this.menu.mesh.visible=paused;
     const hover=[];
     for(const k of ['left','right']){
@@ -67,42 +94,58 @@ export class XRConsole {
       beam.visible=true;beam.position.fromArray(ray.pos);beam.quaternion.fromArray(ray.quat);
       beam.scale.z=hit?hit.distance:.72;
       if(hit){
-        point.visible=true;point.position.set((hit.x-560)/1000,PANEL.y-(hit.y-340)/1000,PANEL.z+.003);
-        hover.push(hit.index);
+        point.visible=true;point.position.set(PANEL.x+(hit.x/PANEL.pixelsX-.5)*PANEL.width,
+          PANEL.y+(.5-hit.y/PANEL.pixelsY)*PANEL.height,PANEL.z+.003);
+        if(hit.index>=0)hover.push(hit.index);
       }
     }
-    const key=[paused,hover.join(','),manual,parked,waiting,xr.note,xr.left!=null,xr.right!=null].join('|');
-    if(key===this.key&&(paused||now-this.last<65))return;
-    this.key=key;this.last=now;
-    const {g,map}=paused?this.menu:this.hud;
     if(paused){
-      g.clearRect(0,0,1120,680);
-      box(g,0,0,1120,680,'rgba(6,17,28,0.97)',26);
-      box(g,28,27,5,60,amber,2);
-      label(g,'ZERO-ONE   /   SEATED VR',54,39,24,amber);
-      label(g,waiting || xr.note || 'Aim at a switch and press the index trigger.',54,79,25,ink,'left',500,995);
-      for(let i=0;i<VR_MENU.length;i++){
-        const [id,word,sub]=VR_MENU[i],{x,y,w,h}=tile(i);
-        const hi=hover.includes(i);
-        box(g,x,y,w,h,hi?amber:id==='resume'?'#265f62':'#192d40');
-        const takeoff=id==='approach'&&parked;
-        const heading=takeoff?'TAKE OFF':id==='crew'?(manual?'CALL CREW':'TAKE CONTROL'):id==='scene-approach'?'STRIP LANDING':word;
-        const legend=takeoff?'Crew departure':id==='scene-approach'?'Pad 2 · One minute':id==='resume'?'Continue at 1×':sub;
-        label(g,heading,x+18,y+22,26,hi?'#0b1d2b':ink);
-        label(g,legend,x+18,y+49,21,hi?'#183049':mint,'left',400);
+      this.snapshot=null;
+      if(this.logAt==null||now-this.logAt>180||this.logNote!==xr.note||this.mode!=='menu'){
+        this.record=ctx.blackbox?.summary?.();
+        this.logAt=now;this.logNote=xr.note;
       }
-      label(g,'RIGHT GRIP   Tilt wrist to fly       LEFT GRIP   Slide to set power',30,596,24,ink);
-      label(g,'A   Control      B   Pause / panel      X   Gear      Y   Recenter',30,633,23,amber);
-      label(g,'Thumbsticks     Left  ·  ahead / across       Right  ·  yaw / vertical',30,662,20,mint);
-    } else {
-      const onDeck=ctx.core.deck?.onDeck>.5, reason=s.crashed>0?'FLIGHT ENDED':onDeck?'DECK':manual?'PILOT':'CREW';
+      const data=panel08(ctx,xr,waiting,owner08(ctx),this.record);
+      const stamp=JSON.stringify([data,hover]);
+      if(this.mode==='menu'&&this.key===stamp)return;
+      this.key=stamp;this.mode='menu';
+      drawPanel08(this.menu.g,data,hover);
+      this.menu.map.needsUpdate=true;
+      return;
+    }
+    if(guided){
+      const v=this.snapshot=read08(ctx,xr,this.snapshot?.range);
+      // The sight rides the 50 Hz flight. Only text/scale canvas uploads
+      // are rate limited. An ownership change always redraws immediately.
+      for(const [name,{mesh}] of Object.entries(this.glyphs)){
+        const at=v.sights[name];
+        mesh.visible=!!at;
+        if(!at)continue;
+        mesh.position.set(at.x*3.5,at.y*3.5,-3.5);
+        mesh.rotation.z=at.angle;
+      }
+      const stamp=[v.owner,v.title,!!v.command,v.command?.stop,v.left,v.right,v.urgent,ctx.direct07.j?.pending,ctx.direct07.j?.armed].join('|');
+      if(this.mode==='guide'&&this.key===stamp&&now-this.last<48)return;
+      this.key=stamp;this.last=now;this.mode='guide';
+      draw08(this.guide.g,v);
+      this.guide.map.needsUpdate=true;
+      return;
+    }
+    this.snapshot=null;
+    const key=[manual,parked,xr.note,xr.left!=null,xr.right!=null,owner08(ctx)].join('|');
+    if(this.mode==='classic'&&key===this.key&&now-this.last<65)return;
+    this.mode='classic';this.key=key;this.last=now;
+    const {g,map}=this.hud;
+    {
+      const onDeck=ctx.core.deck?.onDeck>.5, reason=s.crashed>0||ctx.cityGuard?.hit?'FLIGHT ENDED':
+        ctx.core.guard?.flying||ctx.cityGuard?.active?'GUARD':onDeck?'DECK':manual?'PILOT':'CREW';
       g.clearRect(0,0,1060,162);
       box(g,0,0,1060,162,'rgba(5,15,25,.90)',20);
       label(g,reason,24,35,30,manual?amber:mint);
       label(g,'B   PANEL',24,78,21);
       label(g,(s.gear>.5?'GEAR DOWN':'GEAR UP')+(manual&&input.hands.brake>.5?'   BRK':''),24,120,19);
       const al=ctx.core.autoland, d=ctx.core.deck;
-      const warning=ctx.core.guard?.flying>.5 || ctx.cityGuard?.active;
+      const warning=ctx.core.guard?.flying>.5 || ctx.cityGuard?.active || ctx.cityGuard?.hit || s.crashed;
       const onFinal=al?.fdValid>.5 && al.phase>=3 && al.phase<=7;
       const clamp=e=>46*e/(Math.abs(e)+1.35);
       const push=ctx.core.fdo&&manual?thrusterCue(s,ctx.core.fdo,46):null;
@@ -114,7 +157,7 @@ export class XRConsole {
         push?'RCS   '+(push.ahead>0?'FWD  ':'BACK  ')+Math.abs(push.ahead).toFixed(2)+' m/s':cue?(fdLabel(s.fdPhase)||'DIRECTOR'):'FREE FLIGHT';
       const text=ctx.cityGuard?.hit?'COLLISION   /   B   New flight':s.crashed>0?'B   Choose a fresh start':warning?'GUARD   /   Recovering':xr.note||ctx.fdAssist?.text||phase;
       label(g,text,244,34,26,amber,'left',600,510);
-      label(g,'POWER   '+Math.round((manual?input.hands.throttle:s.throttle)*100)+'%'+(onFinal?'    V/S  '+d.vertical.toFixed(1)+' m/s':Number.isFinite(cue?.throttle)?'    FD   '+Math.round(cue.throttle*100)+'%':''),244,80,24,ink);
+      label(g,'POWER   '+Math.round((manual&&!warning?input.hands.throttle:s.throttle)*100)+'%'+(onFinal?'    V/S  '+d.vertical.toFixed(1)+' m/s':Number.isFinite(cue?.throttle)?'    FD   '+Math.round(cue.throttle*100)+'%':''),244,80,24,ink);
       label(g,(!xr.left?'L missing':active.gripL?'L throttle held':'L squeeze for power')+'    /    '+(!xr.right?'R missing':active.gripR?'R stick held':'R squeeze to fly'),244,123,20,mint,'left',500,511);
       g.strokeStyle='#89a9bc';g.lineWidth=2;g.strokeRect(824,20,120,120);
       g.beginPath();g.moveTo(824,80);g.lineTo(944,80);g.moveTo(884,20);g.lineTo(884,140);g.stroke();
@@ -130,6 +173,6 @@ export class XRConsole {
   }
   dispose(){
     this.scene.traverse(o=>{o.geometry?.dispose();o.material?.dispose()});
-    this.menu.map.dispose();this.hud.map.dispose();
+    for(const obj of [this.menu,this.hud,this.guide,...Object.values(this.glyphs)])obj.map.dispose();
   }
 }

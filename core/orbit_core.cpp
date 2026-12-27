@@ -34,6 +34,12 @@ Drift drift;
 
 namespace {
 double out[OC_COUNT];
+// Independent instrumentation, deliberately outside State and all physics hashes.
+// The public last-tick readout is captured only on an explicit live step.
+double measured08[30] = {-1};
+static inline double driveForce08(const State& s, double prop) {
+    return prop > 0 ? s.thr * T_MAX * (1 + s.deck.dThrust) : 0;
+}
 }
 
 // ---- vectors and quaternions ------------------------------------------------------------------
@@ -416,15 +422,38 @@ Deriv deriv(const State& s, double t, V3 r, V3 v, Q q, V3 w, double prop) {
     const bool inRing = inRingAir(s, t, r, v, &there, &vAir, &turn);   // the open Ring's instead, in it (ring_air.cpp)
     V3 fBody{0, 0, 0};
     airPush(irot(q, vAir), inRing ? there : atmosphere(rm - RE), inRing ? w - irot(q, turn) : w, inRing ? 0 : STILL, &fBody, &mom);
+    // Split the actual forces at the first live RK4 sample. These are inertial
+    // projections on local up, without fictitious rotating-frame acceleration.
+    const bool log08 = &s==&g && measured08[0]==s.n+1 && t==timeOf(s);
+    V3 up08{}, aero08{}, main08{};
+    if(log08){
+        up08 = r*(1./rm);
+        if(inRing){
+            const auto frame=deck::frameAt(t);
+            const auto over=deck::overOf(r,v,frame);
+            up08=deck::fromRing(frame,over.out)*-1.;
+        }
+        aero08=fBody;
+        measured08[17]=inRing?1.:0.;
+        measured08[18]=dot(acc,up08);
+        measured08[19]=dot(rot(q,aero08),up08)/mass;
+        measured08[20]=dot(rot(q,s.rcs),up08);
+    }
     // the drive and the small thrusters
-    const double thrust = prop > 0 ? s.thr * T_MAX * (1 + s.deck.dThrust) : 0;   // the drive as it is, not as asked (oc_deck_disturb; 0 unless a test says)
+    const double thrust = driveForce08(s, prop);   // the drive as it is, not as asked (oc_deck_disturb; 0 unless a test says)
     if (s.tv.flying) {   // thrust vectoring: the drive pushes where its bells point, on their arm (tv.cpp)
         V3 push, twist;
         tvDrive(s, thrust, &push, &twist);
+        if(log08){
+            main08=push;
+            measured08[7]+=twist.x;measured08[8]+=twist.y;measured08[9]+=twist.z;
+        }
         fBody = fBody + push + s.rcs * mass;
         mom = mom + twist;
     } else {
-        fBody = fBody + (s.nozzle != 0 ? thrustAxis(s.nozzle) * thrust : V3{thrust, 0, 0}) + s.rcs * mass;
+        const V3 push=s.nozzle != 0 ? thrustAxis(s.nozzle)*thrust : V3{thrust,0,0};
+        if(log08)main08=push;
+        fBody = fBody + push + s.rcs * mass;
     }
     acc = acc + rot(q, fBody) * (1.0 / mass);
     if (ringOpen(s)) acc = acc + ringSuck(s, t, r, q, thrust) * ((1 + s.ringAir.suckOff) / mass);   // the jets near the open Ring's floor (ring_air.cpp)
@@ -436,6 +465,11 @@ Deriv deriv(const State& s, double t, V3 r, V3 v, Q q, V3 w, double prop) {
     acc = acc + dl.force * (1.0 / mass);
     mom = mom + dl.moment;
 
+    if(log08){
+        measured08[21]=dot(rot(q,main08),up08)/mass;
+        measured08[22]=dot(gl.force+dl.force,up08)/mass;
+        measured08[23]=dot(acc,up08);
+    }
     d.rd = v;
     d.vd = acc;
     d.qd = qmul(q, Q{0, w.x * 0.5, w.y * 0.5, w.z * 0.5});
@@ -513,6 +547,8 @@ void rateLoop(State& s, const Local& L, V3 wc) {
     const V3 air = L.tas > 0.5 && L.qbar > 1e-6 ? airMoment(L.qbar, L.tas, L.alpha, L.beta, L.mach, s.w - L.airTurn) : V3{0, 0, 0};
     const V3 gyro = cross(s.w, V3{IXX * s.w.x, IYY * s.w.y, IZZ * s.w.z});
     const V3 need = V3{IXX * gain * (wc.x - s.w.x), IYY * gain * (wc.y - s.w.y), IZZ * gain * (wc.z - s.w.z)} + gyro - air;
+    s.torqueRequest08=need;
+    s.torqueLimit08={lim[0],lim[1],lim[2]};
     s.torque = {clampd(need.x, -lim[0], lim[0]), clampd(need.y, -lim[1], lim[1]), clampd(need.z, -lim[2], lim[2])};
 }
 
@@ -925,6 +961,7 @@ void stepOnce(State& s) {
     if (s.autoMode!=OC_AUTO_OFF || s.guard.flying || s.crashed || s.bankController) s.ringPitch=0;
     if (dockRide(s)) { ++s.n; stonesAfterStep(s); nerveAfterStep(s); jobAfterStep(s); return; }   // docked, or wrecked on the ring: the ring carries the craft (dock.cpp)
     if (s.crashed) { lieStill(s); ++s.n; return; }
+    s.torqueRequest08=s.torqueLimit08=V3{NAN,NAN,NAN};
     const Local L = localOf(s);
     if (s.hover.on && s.autoMode != OC_AUTO_OFF) hoverLetGo(s, OC_HOVER_NO_CREW);   // a crew called takes the craft from the hover too
     boomSee(s, L);     // the sound barrier only looks (boom.cpp)
@@ -948,6 +985,19 @@ void stepOnce(State& s) {
     if(s.circuit && (s.guard.flying || s.autoMode!=OC_AUTO_OFF || !s.ringPitch))lap::release(s);
     fdAfter(s, L, throttle);
     driveFollows(s, throttle);
+    if (&s == &g) {
+        // Sample the force used by the first integrator evaluation. A request
+        // can be nonzero on a dry tank. The independent jets are acceleration.
+        const double r[] = { double(s.n+1), throttle, driveForce08(s, s.prop), norm(s.rcs),
+            s.rcs.x, s.rcs.y, s.rcs.z, s.torque.x, s.torque.y, s.torque.z, s.prop,
+            double(s.guard.flying), double(s.guard.doing), double(s.guard.hopeless),
+            double(s.autoMode), double(s.formation), s.prop > 0 ? T_MAX*(1+s.deck.dThrust) : 0. };
+        static_assert(sizeof(r)+13*sizeof(double)==sizeof(measured08));
+        std::memcpy(measured08, r, sizeof r);
+        const auto request=s.torqueRequest08,limit=s.torqueLimit08;
+        measured08[24]=request.x; measured08[25]=request.y; measured08[26]=request.z;
+        measured08[27]=limit.x; measured08[28]=limit.y; measured08[29]=limit.z;
+    }
     const double vsBefore = L.vs;
     integrate(s);
     ++s.n;
@@ -1245,12 +1295,15 @@ void oc_sas(int mode) {
     writeOut();
 }
 
+const double* oc_flight_sample(void) { return measured08; }
+
 void oc_step(int n) {
-    for (int i = 0; i < n; ++i) stepOnce(g);
+    for (int i = 0; i < n; ++i) { measured08[0]=-1; stepOnce(g); }
     writeOut();
 }
 
 void oc_bank_step(void) {
+    measured08[0]=-1;
     g.bankController=1;
     stepOnce(g);
     g.bankController=0;

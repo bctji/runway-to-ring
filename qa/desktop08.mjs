@@ -1,0 +1,117 @@
+import {chromium} from 'playwright';
+import {mkdirSync} from 'node:fs';
+import {resolve} from 'node:path';
+import {pathToFileURL} from 'node:url';
+import {createServer} from 'node:http';
+import {readFileSync} from 'node:fs';
+import assert from 'node:assert/strict';
+const out=resolve(import.meta.dirname,'../proof',process.argv[2]||'desktop');
+mkdirSync(out,{recursive:true});
+const file=resolve(process.argv[3]||'build-web/index.html');
+let base=pathToFileURL(file).href,server;
+if(process.argv[4]==='localhost'){
+ const bytes=readFileSync(file);
+ server=createServer((req,res)=>{
+   if(!req.url.startsWith('/ring/')){res.writeHead(204);res.end();return;}
+   res.setHeader('Content-Type','text/html; charset=utf-8');
+   res.end(bytes);
+ });
+ await new Promise(done=>server.listen(0,'127.0.0.1',done));
+ base='http://127.0.0.1:'+server.address().port+'/ring/';
+}
+const browser=await chromium.launch({channel:'chrome',headless:true,args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist','--mute-audio','--disable-background-networking']});
+try{
+ const p=await browser.newPage({viewport:{width:1280,height:720}}), errors=[];
+ p.setDefaultTimeout(125000);
+ p.on('pageerror',e=>{console.log('error',String(e).slice(0,500));errors.push(e.message);});
+ p.on('console',m=>{if(m.type()==='error'||/GL_INVALID|shader error/i.test(m.text())){console.log(m.text().slice(-800));errors.push(m.text().slice(-240));}});
+ await p.addInitScript(()=>{
+   const buttons=()=>Array.from({length:12},()=>({pressed:false,value:0}));
+   window.stick={id:'A Flight Stick (Vendor: 0abc Product: 0001)',index:0,mapping:'',connected:true,axes:[0,0,0,0,0,0,1,0,0,3.2857],buttons:buttons()};
+   window.levers={id:'Some Throttle Unit (Vendor: 0abc Product: 0002)',index:1,mapping:'',connected:true,axes:[0,0,1,0,0,0],buttons:buttons()};
+   window.feet={id:'Rudder Pedals Test',index:2,mapping:'',connected:true,axes:[-1,-1,0],buttons:buttons()};
+   window.plugged=[stick,levers,feet];
+   Object.defineProperty(navigator,'getGamepads',{value:()=>plugged});
+ });
+ const wait=f=>p.waitForFunction(f,null,{polling:110});
+ const frame=()=>p.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done(true)))));
+ const shot=async name=>{await p.screenshot({path:out+'/'+name+'.png'});console.log(name,(await p.evaluate(()=>[orbitSketch.core.s.t,document.body.className,orbitSketch.ctx.sound.state])));assert.equal(errors.length,0,errors[0]);};
+ const hidden=async(open=false)=>{
+   assert.equal(await p.locator('#btn-controls').getAttribute('aria-expanded'),String(open));
+   assert.equal(await p.locator('#buttons').isVisible(),open);
+   assert.equal(await p.locator('#btn-gear').isVisible(),open);
+ };
+ const hands=()=>p.evaluate(()=>({...orbitSketch.ctx.input.hands}));
+ const click=async id=>{await p.locator(id).click();await frame()};
+ const key=async id=>{await p.keyboard.press(id);await frame()};
+ const move=async()=>{
+   await p.mouse.move(1264,15);await p.mouse.move(1180,132);await p.mouse.move(1270,655);
+   await p.mouse.move(330,250);await p.mouse.down();await p.mouse.move(470,310,{steps:3});await p.mouse.up();await frame();
+ };
+ console.log(browser.version(),base.startsWith('http')?'localhost':'file');
+ await p.goto(base+'?sticks&q=low&res=fixed');
+ await wait(()=>window.orbitSketch?.ctx.input.pads.devices.length===3&&document.querySelector('#sticks.shown .overlap .row'));
+ const waitCount=async n=>{await p.waitForFunction(k=>document.querySelectorAll('#sticks [data-use]').length===k,n,{timeout:12000});};
+ const t=await p.evaluate(()=>orbitSketch.core.s.t);
+ await shot('setup');
+ console.log('Axis conflict',await p.locator('.overlap').innerText());
+ const overlap=p.locator('#sticks [data-use]');
+ assert.equal(await overlap.count(),4);
+ await p.locator('[data-use="yaw"]').filter({hasText:/pedal/i}).click();await waitCount(2);
+ await p.locator('[data-use="throttle"]').filter({hasText:/throttle unit/i}).click();await waitCount(0);
+ assert.equal(await overlap.count(),0);
+ const undo=p.locator('#sticks .overlap h3 button');
+ await undo.click();await frame();console.log('undo',await p.locator('#sticks .overlap').innerText(),await p.evaluate(()=>orbitSketch.ctx.input.pads.conflicts().map(x=>x.does)));await waitCount(2);assert.equal(await overlap.count(),2);
+ await p.locator('[data-use="throttle"]').filter({hasText:/throttle unit/i}).click();await waitCount(0);
+ await click('#sticks [data-pickup]');
+ assert.equal(await p.locator('#sticks [data-pickup]').getAttribute('aria-pressed'),'true');
+ await p.evaluate(()=>{stick.axes[0]=.75;stick.axes[1]=.4;feet.axes[2]=.5});await frame();
+ assert.equal(await p.evaluate(()=>orbitSketch.core.s.t),t);
+ await shot('pickup');
+ await p.evaluate(()=>{stick.axes[0]=stick.axes[1]=feet.axes[2]=0});
+ await key('Escape');await wait(()=>!!orbitSketch.ctx.front.first&&!document.querySelector('#sticks.shown'));
+ await click('[data-first="places"]');
+ await click('[data-scene="aerobatics"]');
+ await wait(()=>orbitSketch.state.whole&&orbitSketch.core.s.auto===0);
+ await move();await hidden();
+ const start=await hands();
+ await p.evaluate(()=>{stick.axes[0]=.6;stick.axes[1]=.4;feet.axes[2]=.5;levers.axes[2]=.85});
+ await frame();const miss=await hands();console.log({start,miss});
+ assert(miss.roll>.15&&Math.abs(miss.pitch)>.1&&miss.yaw>.1);
+ assert.equal(miss.throttle,start.throttle);
+ await p.evaluate(()=>{levers.axes[2]=-.2;stick.axes[0]=stick.axes[1]=feet.axes[2]=0});await frame();
+ const grabbed=await hands();
+ console.log('Pickup across the held setting',grabbed);
+ // Physical axes in v6 have a 5% idle detent and 98% full-power stop.
+ assert(Math.abs(grabbed.throttle-(.6-.05)/(.98-.05))<1e-6);
+ await hidden();await shot('flying');
+ await click('#btn-controls');await hidden(true);await shot('expanded');
+ await click('#btn-controls');await hidden();await move();await hidden();
+ await p.evaluate(()=>window.plugged=[]);await frame();const gone=await hands();
+ assert.equal(gone.roll,0);assert.equal(gone.yaw,0);assert.equal(gone.throttle,grabbed.throttle);
+ await p.evaluate(()=>{window.plugged=[stick,levers,feet]});await frame();await hidden();
+ await key('r');await wait(()=>orbitSketch.core.s.auto!==0);
+ await p.evaluate(()=>{stick.buttons[1]={pressed:true,value:1}});await wait(()=>orbitSketch.core.s.auto===0);await hidden();
+ console.log('Crew handed back on stick button',await hands());
+ await p.evaluate(()=>{stick.buttons[1]={pressed:false,value:0}});await key('Home');
+ await wait(()=>!!orbitSketch.ctx.front.first);
+ await click('[data-first="scene-approach"]');await wait(()=>orbitSketch.core.autoland?.phase===4&&orbitSketch.state.whole&&!orbitSketch.state.held);
+ await move();await hidden();await shot('arrival-compact');
+ assert(!await p.locator('#autoland-panel').isVisible());
+ await click('#btn-controls');await hidden(true);
+ assert(await p.locator('#autoland-panel').isVisible());
+ await click('#btn-controls');await move();await hidden();
+ await key(']');await move();await hidden();
+ assert(await p.evaluate(()=>document.body.classList.contains('clear')));
+ assert(!await p.locator('#controls-strip').isVisible());await shot('clear');
+ await key(']');await hidden();await key('Space');
+ await wait(()=>orbitSketch.core.s.auto===0);
+ assert(await p.locator('#autoland-panel').isVisible());
+ await hidden();await shot('arrival-manual');
+ await key('Home');await wait(()=>!!orbitSketch.ctx.front.first);
+ await click('[data-first="pads"]');await wait(()=>!!document.querySelector('#sticks.shown [data-pickup]'));
+ assert.equal(await overlap.count(),0);
+ assert.equal(await p.locator('[data-pickup]').getAttribute('aria-pressed'),'true');await key('Escape');
+ assert.equal(errors.length,0);
+ console.log('PASS. Joystick, throttle and pedals, setup pause, reversible assignments, throttle pickup, disconnection, controller handoff, explicit controls only, approach and clear view.');
+}finally{await browser.close();server?.close();}

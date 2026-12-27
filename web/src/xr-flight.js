@@ -2,9 +2,9 @@
 // per headset frame. A native layer lets us keep all the game's separate depth
 // ranges. Three's automatic XR camera would replace their projections. MIT.
 import * as THREE from 'three';
-import { XRHands } from './xr-hands.js';
+import { XRPilot08, heldReason, hasTrim, pilotOwns, tracked } from './xr-pilot08.js';
 import { XRConsole } from './xr-console.js';
-import { VR_MENU, inSeat, seatOrigin, pointerHit, pointing, xrButtons, pressEdges, layerDepth } from './xr-seat.js';
+import { VR_MENU, inSeat, seatOrigin, pointerHit, pointing, xrButtons, pressEdges, layerDepth, tileEnabled } from './xr-seat.js';
 
 const springs = ['pitch','roll','yaw','tx','ty','tz'];
 const word = (s) => String(s || '').replace(/\s+/g,' ').trim().slice(0,112);
@@ -13,7 +13,9 @@ export class XRFlight {
   constructor(ctx, hooks) {
     this.ctx=ctx;
     this.hooks=hooks;
-    this.hands=new XRHands();
+    this.hands=new XRPilot08();
+    this.menu=true;
+    this.readCount=this.consumed=0;
     this.active=this.busy=false;
     this.left=this.right=this.session=null;
     this.eye=new THREE.PerspectiveCamera();
@@ -71,6 +73,7 @@ export class XRFlight {
       this.frames=0;
       this.exiting=false;
       this.lastSource={};
+      this.outcome=this.manual=this.trim=undefined;
       this.hooks.enter();
       this.ctx.front.leave();
       this.ctx.command('world-open');
@@ -90,7 +93,10 @@ export class XRFlight {
           session.requestAnimationFrame(pump);
           if(session.visibilityState && session.visibilityState!=='visible'){this.ctx.state.last=now;return;}
           const pose=frame.getViewerPose(ref);
-          if(!pose||!pose.views.length){this.reset('Head tracking interrupted. Choose Fly when ready.');this.ctx.state.last=now;return;}
+          if(!pose?.views?.length||!tracked(pose.transform)){
+            this.reset('Head tracking interrupted. Choose Fly when ready.');
+            this.ctx.state.last=now;return;
+          }
           if(!this.origin)this.origin=seatOrigin(pose.transform);
           this.pose=pose;
           this.viewFov=2*Math.atan(1/pose.views[0].projectionMatrix[5])*180/Math.PI;
@@ -120,7 +126,7 @@ export class XRFlight {
   }
 
   neutral() {
-    const {input}=this.ctx;
+    const {input,core}=this.ctx;
     this.hands.reset();
     this.user=null;
     input.held.clear();
@@ -129,100 +135,194 @@ export class XRFlight {
     input.look.dragging=false;
     input.throttleHeld=input.throttleDrag=input.throttleOnScreen=false;
     input.throttleBy=null;
-    for(const k of springs)input.hands[k]=0;
-    this.blocked=new Set(['left','right']);
+    const trim=hasTrim(core) && pilotOwns(this.ctx);
+    for(const k of springs) {
+      if(!trim || (k!=='pitch' && k!=='roll')) input.hands[k]=0;
+    }
+    this.blocked=new Set();
+    for(const side of ['left','right']){
+      // A freshly observed release counts on the very frame of a mode change.
+      if(this[side]?.rawSqueeze!==false)this.blocked.add(side);
+      if(this[side])this[side].squeeze=false;
+    }
   }
+
   reset(note){
     this.neutral();
     this.left=this.right=null;
+    this.blocked=new Set(['left','right']);
+    this.lastRead=undefined;
     this.menu=true;
     this.note=note;
     this.until=Infinity;
     Object.assign(this.ctx.state,{warp:0,skipping:false,debt:0,view:1,last:performance.now()});
   }
+
+  holdReason() {
+    if(this.ctx.core.s.crashed || this.ctx.cityGuard?.hit)return 'Flight ended. Select Retry or a new flight.';
+    return heldReason(this.left,this.right,this.ctx.direct07?.active);
+  }
+  canFly(){return !this.holdReason();}
+
+  message(text,now){
+    this.note=word(text);
+    this.until=this.menu?Infinity:now+2300;
+  }
+
   dispatch(id,now){
-    const ctx=this.ctx;
-    if(id==='approach'&&ctx.core.deck?.onDeck>.5)id='takeoff';
+    const ctx=this.ctx, d=ctx.direct07, c=ctx.core;
+    const say=text=>this.message(text,now);
     if(id==='leave'){this.end();return;}
+    if(id==='panel'){this.reset('Paused. Aim and press an index trigger.');return;}
     if(id==='center'){
       this.origin=seatOrigin(this.pose.transform);
-      this.neutral();
-      this.left=this.right=null;
-      this.note='Seat centered. Release both grips before grabbing again.';
-    }else if(id==='resume' || id==='panel'){
-      this.menu=id==='panel';
-      this.neutral();
-      this.note=this.menu?'Paused. Aim at a switch and press the index trigger.':'';
-    }else if(id.startsWith('scene-')){
-      ctx.command(id);
+      this.reset('Seat centered. Release the grips, then choose Fly.');
+      return;
+    }
+    if(id==='bookmark'){
+      say(ctx.blackbox?.bookmark?.() || 'Recorder unavailable');
+      return;
+    }
+    if(id==='resume' || id==='guide-go'){
+      const reason=this.holdReason();
+      if(reason){say(reason);return;}
+      if(d?.active && d.ready)ctx.command('guide-go');
+      if(d?.active && d.ready){say('Flight still on standby. Choose Retry.');return;}
       this.neutral();
       this.menu=false;
-      this.note=id==='scene-approach'?'PAD 2   /   Crew on final':VR_MENU.find(row=>row[0]===id)?.[1]||'';
-    }else{
-      const say=document.getElementById('say');
-      if(say)say.textContent='';
-      ctx.command(id);
-      if(id==='crew')this.neutral();
-      this.note=word(say?.textContent)||'';
+      Object.assign(ctx.state,{debt:0,warp:1,last:now});
+      say(d?.demo?'Demo pilot flying · A to take over':'');
+      return;
     }
-    this.until=this.menu?Infinity:now+2300;
+    if(!tileEnabled(id,ctx,this)){
+      say(id==='guide-arm'?'Wait for a mode prompt.':'Unavailable in this flight mode.');
+      return;
+    }
+    if(id==='guide-arm' && (!d?.cue?.valid || d.cue.stale || d.cue.stage!==d.j.phase ||
+        !d.cue.action || d.cue.action!==d.j.pending || d.cue.t!==c.s.t)){
+      say('Wait for a fresh mode prompt.');return;
+    }
+    if(id==='gear' && c.s.gear && ctx.input.hands.gear && (c.s.onGround || c.deck?.onDeck)){
+      say('Gear locked · weight on wheels');return;
+    }
+    if(id==='approach' && c.deck?.onDeck>.5)id='takeoff';
+    const start=id==='guide-start'||id==='guide-orbit';
+    const scene=id.startsWith('scene-');
+    const message=document.getElementById('say');
+    if(message)message.textContent='';
+    if(start && ctx.cityGuard?.hit)ctx.command('reset');
+    ctx.command(id);
+    if(start || scene || id==='reset'){
+      // Retry never silently reinstates a previous demo. All starts wait
+      // for a separate Fly gesture with the sticks and grips released.
+      if(id==='reset' && d?.active && d.demo)ctx.command('guide-resume');
+      this.outcome=null;
+      const label=d?.active ? d.initial==='launch'?'17C to Pad 2 · Hand flight':'Orbit to Pad 2 · Hand flight' :
+        VR_MENU.find(row=>row[0]===id)?.[1] || 'Ready';
+      this.reset(label+' · Choose Fly when ready.');
+      return;
+    }
+    if(['crew','guide-watch','guide-resume','guide-end'].includes(id))this.neutral();
+    if(id==='cut'){
+      // An idle click while the left grip is still held must not make
+      // the old rail send its previous value on the following frame.
+      this.hands.lever=null;
+      this.blocked.add('left');
+      if(this.left)this.left.squeeze=false;
+      ctx.input.throttleWas=ctx.input.hands.throttle;
+    }
+    if(id==='guide-watch')say(d.demo?'Demo selected · Fly starts it · A to take over':'Demo unavailable');
+    else if(id==='guide-resume')say(d.demo?'Demo still active':'Your controls · release grips to pick up');
+    else if(id==='guide-end')say(d.active?'Guide still active':'Guide closed · free flight');
+    else say(message?.textContent||'');
     ctx.state.debt=0;
+    if(this.menu)ctx.state.warp=0;
   }
 
   read(frame,now) {
-    const oldL=this.left, oldR=this.right;
+    const d=this.ctx.direct07, c=this.ctx.core;
+    this.readCount++;
+    if(!this.menu && Number.isFinite(this.lastRead) && (now<this.lastRead || now-this.lastRead>500)){
+      this.reset('Tracking gap. Check controllers, then choose Fly.');return;
+    }
+    this.lastRead=now;
+    const result=d?.everDemo?'Demo used':d?.initial==='transfer'?'Orbit practice':'Hand flown';
+    const offset=d?.j?.finished && Number.isFinite(c.deck?.tdOff)?' · '+c.deck.tdOff.toFixed(1)+' m from center':'';
+    const outcome=c.s.crashed || this.ctx.cityGuard?.hit ? 'Flight ended · Retry or choose another flight' :
+      d?.active && d.j.finished ? 'Parked on Pad 2 · '+result+offset+' · Bookmark or choose a flight' :
+      d?.active && d.j.fail ? d.j.fail+' · Retry or exit guide' : null;
+    if(outcome && outcome!==this.outcome){
+      this.outcome=outcome;
+      this.reset(outcome);return;
+    }
+    this.outcome=outcome;
+    const oldL=this.left,oldR=this.right;
     this.left=this.right=null;
     for(const source of frame.session.inputSources){
       const k=source.handedness;
-      if(!['left','right'].includes(k)||!source.gripSpace||!source.gamepad||this[k])continue;
+      if(!['left','right'].includes(k)||!source.gripSpace||!source.gamepad||
+         source.gamepad.connected===false||this[k])continue;
       const grip=frame.getPose(source.gripSpace,this.space);
-      if(!grip)continue;
+      if(!tracked(grip?.transform)||grip.emulatedPosition)continue;
+      const buttons=xrButtons(source.gamepad);
+      if(!buttons.axes.every(Number.isFinite))continue;
       const t=source.targetRaySpace && frame.getPose(source.targetRaySpace,this.space);
-      const ray=t && inSeat(t.transform,this.origin);
-      const sample=this[k]={...inSeat(grip.transform,this.origin),...xrButtons(source.gamepad),source,ray,
-                            hit:ray && pointerHit(ray.pos,pointing(ray.quat))};
+      const ray=tracked(t?.transform) && inSeat(t.transform,this.origin);
+      const sample=this[k]={...inSeat(grip.transform,this.origin),...buttons,rawSqueeze:buttons.squeeze,
+                            source,ray,hit:ray && pointerHit(ray.pos,pointing(ray.quat))};
       if(this.lastSource[k]!==source)this.blocked.add(k);
       this.lastSource[k]=source;
       if(!sample.squeeze)this.blocked.delete(k);
       if(this.blocked.has(k))sample.squeeze=false;
     }
-    const lost=(a,b)=>a&&a.source!==b?.source;
-    if(!this.menu && (lost(oldL,this.left)||lost(oldR,this.right))){
-      this.reset('Controller tracking interrupted. Recenter if needed, then choose Fly.');
+    const changed=(a,b)=>a?.source!==b?.source;
+    if(!this.menu && (changed(oldL,this.left)||changed(oldR,this.right)||
+        (d?.active && (!this.left||!this.right)))){
+      this.reset('Controller tracking changed. Release grips, then choose Fly.');
       return;
     }
-    const delta=(a,b)=>pressEdges(a?.source===b?.source?a:null,b);
+    const delta=(a,b)=>pressEdges(changed(a,b)?null:a,b);
     const L=delta(oldL,this.left),R=delta(oldR,this.right);
     if(now>this.until)this.note='';
-    // One discrete action per frame. Returning with a trigger down cannot click a switch.
+    // Only a fresh edge has authority. Select a demo from the panel, never
+    // from an accidental A press while following the guide.
     if(R.secondary)this.dispatch(this.menu?'resume':'panel',now);
     else if(L.secondary)this.dispatch('center',now);
     else if(this.menu){
       const tile=(R.trigger?this.right:L.trigger?this.left:null)?.hit?.index;
       if(tile>=0)this.dispatch(VR_MENU[tile][0],now);
-    }else if(R.primary)this.dispatch('crew',now);
+    }else if(R.primary)this.dispatch(d?.active?(d.demo?'guide-resume':'guide-arm'):'crew',now);
     else if(L.primary)this.dispatch('gear',now);
+    else if(L.thumb)this.dispatch('brake',now);
+    else if(R.thumb)this.dispatch('cut',now);
   }
 
   poll(dt) {
-    const {state,s,AUTO,input}=this.ctx;
+    const ctx=this.ctx,{state,core,input}=ctx;
+    if(this.readCount===this.consumed && !this.menu)this.reset('Waiting for fresh controller poses.');
+    this.consumed=this.readCount;
     state.view=1;
     state.skipping=false;
     state.warp=this.menu?0:1;
     if(this.menu)state.debt=0;
     input.commands.length=0;
     input.held.clear();
-    const manual=Math.round(s.auto)===AUTO.off;
-    if(manual!==this.manual){this.hands.reset();this.manual=manual;}
-    const h=input.hands;
-    const user=this.user=this.hands.update({left:this.left,right:this.right,dt,throttle:h.throttle,enabled:manual&&!this.menu});
-    for(const k of springs)h[k]=user[k];
+    const manual=pilotOwns(ctx),trim=hasTrim(core);
+    if(manual!==this.manual||trim!==this.trim){
+      // A rate stick is never carried into velocity trim or back into
+      // deck hold. The pilot re-grips at neutral in the new reference.
+      this.neutral();
+      this.manual=manual;this.trim=trim;
+    }
+    const h=input.hands, enabled=manual&&!this.menu&&!ctx.direct07?.ready;
+    const user=this.user=this.hands.update({left:this.left,right:this.right,dt,hand:h,trim,enabled});
+    if(enabled)for(const k of springs)h[k]=user[k];
     if(user.throttleMoved){
       input.pads.letGo();
       input.throttleBy='xr';
       h.throttle=input.throttleWas=user.throttle;
     }
-    input.throttleHeld=user.gripL||input.throttleBy==='xr';
+    input.throttleHeld=user.gripL;
   }
 
   draw(far,slices,camera,now,waiting='') {
@@ -293,6 +393,16 @@ export class XRFlight {
     this.lastSource={};
     if(started){
       this.neutral();
+      const ctx=this.ctx,d=ctx.direct07;
+      this.menu=true;
+      Object.assign(ctx.state,{warp:0,debt:0,skipping:false});
+      // Carry only a deliberate manual velocity setting across to the
+      // paused desktop. The normal desktop trim policy then owns pickup.
+      if(d?.active && pilotOwns(ctx) && hasTrim(ctx.core)){
+        d.pilot.release();
+        d.pilot.trim={...ctx.input.hands,clock:{},rollKey:true,pitchKey:true,throttleKey:true};
+        d.pilot.last={...ctx.input.hands};
+      }
       this.hooks.exit(this.error);
       this.error='';
     }

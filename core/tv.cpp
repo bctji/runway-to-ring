@@ -94,6 +94,8 @@ V3 fastest(const Reach& r, const Local& L, V3 way) {
 // A moment in; the bells, the surfaces and the thrusters out. The bells take the share of it that they have of the whole, so
 // that nothing is spent before the rest; they move at their own rate, and the others make up what they have not reached.
 void shareOut(State& s, const Reach& r, V3 need) {
+    s.torqueRequest08=need;
+    s.torqueLimit08=r.all;
     TvState& k = s.tv;
     const V3 m{clampd(need.x, -r.all.x, r.all.x), clampd(need.y, -r.all.y, r.all.y), clampd(need.z, -r.all.z, r.all.z)};
     const double T = thrustNow(s);

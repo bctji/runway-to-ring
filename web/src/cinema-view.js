@@ -132,14 +132,15 @@ export const cinema = {
     return true;
   },
 
-  start(ctx) {
-    this.observe(ctx, true);
-    const film = this.recorder.film();
+  start(ctx, archive=null, returnToLibrary=null) {
+    if(!archive)this.observe(ctx, true);
+    const film = archive || this.recorder.film();
     if (!film) {
       ctx.say('Flight film starts when the flight moves.');
       return;
     }
     const p = this.playing = new Player(film);
+    if(archive){p.start=0;p.seek(0);p.returnToLibrary=returnToLibrary;}
     // Terrain and waves may look up a height. No control, step, reset, or
     // read functions from the live core are available to the film.
     const m = ctx.core.m;
@@ -171,6 +172,7 @@ export const cinema = {
     ctx.input.commands.length = 0;
     ctx.input.look.dragging = false;
     ctx.state.last = performance.now();
+    if(p.returnToLibrary)p.returnToLibrary();
   },
 
   // Only scenery and vehicle art can run. In particular no flight director,

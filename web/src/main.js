@@ -32,6 +32,7 @@ import { CruiseView } from './cruise-view.js';
 import { LoopPractice } from './loop-practice.js';
 import { XRFlight } from './xr-flight.js';
 import { Hud } from './hud.js';
+import { mountBox08 } from './box-panel08.js';
 import { Input } from './input.js';
 import { Governor, TARGET } from './adapt.js';
 import { hands, inWorker, serve } from './hands.js';
@@ -289,6 +290,7 @@ async function main() {
     pilotLaw.ask(ctx);nativeGuard.ask(ctx);
     ctx.loopPractice=new LoopPractice(core,repeat);
   };
+  const recorder = mountBox08(ctx);
   for (const f of FEATURES) if (f.init) f.init(ctx);
   const dfwDetail = new DFWDetail(ctx);
   // the Milky Way and the Moon's face come when they are painted, but where the first picture is one of the night sky
@@ -407,6 +409,7 @@ async function main() {
   };
 
   function command(c, now) {
+    if(c==='black-box'){recorder.open();return;}
     if(ctx.cinema?.command(c,ctx))return;
     if (city.hit && c==='menu') {city.reset();cityStatus();}
     if (c==='reset'||c.startsWith('scene-')||c.startsWith('job-')||c.startsWith('tour')){city.reset();ctx.cinema?.reset();}
@@ -575,11 +578,11 @@ async function main() {
       const title = document.createElement('strong');
       title.textContent = (error || 'VR ended') + ' · Flight paused';
       dialog.append(title, document.createElement('br'));
-      for (const [label, home] of [['Continue on screen', false], ['Main menu', true]]) {
+      for (const [label, target] of [['Continue on screen','resume'], ['Black box','review'], ['Main menu','home']]) {
         const button = document.createElement('button');
         button.textContent = label;
         button.style.cssText = 'padding:10px;margin:18px 12px 0 0;color:white;background:#294660;border:1px solid #97b8d1;border-radius:6px;cursor:pointer';
-        button.onclick = () => dialog.close(home ? 'home' : 'resume');
+        button.onclick = () => dialog.close(target);
         dialog.append(button);
       }
       dialog.addEventListener('close', () => {
@@ -589,6 +592,10 @@ async function main() {
         state.warp = 1;
         state.last = performance.now();
         if (dialog.returnValue === 'home') ctx.command('menu');
+        else if(dialog.returnValue==='review'){
+          state.warp=0;
+          recorder.open(ctx.blackbox.tape.sealed);
+        }
         schedule();
       }, { once: true });
       document.body.append(dialog);
@@ -597,6 +604,7 @@ async function main() {
   });
   function frame(now, immersive = false) {
     if (xr.active !== immersive) return;
+    if(!immersive && recorder.dialog.open){raf=0;state.last=now;schedule();return;}
     if (!immersive) raf = 0;
     if (state.held) {
       if (!state.held.until()) { statusEl.textContent = state.held.words; state.last = now; state.stood++; schedule(); return; }
@@ -674,6 +682,7 @@ async function main() {
       city.centred=false;
       say('City guard · Deck hold · Power centered',now);
     }
+    recorder.observe();
     cityStatus();
     const flier = Math.round(s.auto);
     if (flier === AUTO.off && state.flier !== undefined && state.flier !== AUTO.off && state.warp > 1) {

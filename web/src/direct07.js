@@ -11,7 +11,7 @@ import {Journey07,stageNames,inMotion,modeNames,keyNames,idle07} from './journey
 import {Pilot07} from './manual07.js';
 import {DirectPanel} from './direct-panel07.js';
 
-const blocked=ctx=>ctx.cinema?.playing||ctx.replay?.playing||ctx.autoland?.film?.on||ctx.walk?.v?.on||ctx.xr?.active||ctx.input.pads.quiet;
+const blocked=ctx=>ctx.cinema?.playing||ctx.replay?.playing||ctx.autoland?.film?.on||ctx.walk?.v?.on||ctx.input.pads.quiet;
 const clip=(x,a,b)=>Math.max(a,Math.min(b,x));
 const move=(x,y,n)=>x+clip(y-x,-n,n);
 const continuous=['pitch','roll','yaw','tx','ty','tz','throttle'];
@@ -136,7 +136,9 @@ export const direct07={
   },
   slow(ctx){
     if(!this.active)return Infinity;
-    if(this.ready)return 0;
+    if(this.ready||ctx.xr?.active&&ctx.xr.menu)return 0;
+    // Immersive time is always 1x, including an explicitly selected demo.
+    if(ctx.xr?.active)return 1;
     if(this.demo&&!this.j.fail&&!this.j.finished){
       // Smooth pacing uses wall time only. Every simulation step is flown.
       const phase=this.j.phase,elapsed=ctx.s.t-this.startedAt;
@@ -148,7 +150,9 @@ export const direct07={
   },
   warp(warp){return this.active&&this.demo&&warp>0?100:warp;},
   steer(ctx){
-    if(!this.active||this.demo||this.j.fail||this.j.finished||blocked(ctx))return;
+    // The XR poll already shaped the two physical grips. Do not apply
+    // desktop keyboard trim to a second input source.
+    if(!this.active||ctx.xr?.active||this.demo||this.j.fail||this.j.finished||blocked(ctx))return;
     const raw=ctx.input.hands;
     // Only explicit commands start a briefing. A resting physical lever can be nonzero.
     if(this.ready||ctx.state.warp===0)return;
@@ -157,7 +161,7 @@ export const direct07={
   },
   step(ctx,n){
     const j=this.j,c=ctx.core,city=ctx.cityGuard,input=ctx.input;
-    if(!this.active||this.ready||n<=0)return c.s;
+    if(!this.active||this.ready||n<=0||ctx.xr?.active&&ctx.xr.menu)return c.s;
     const frame={...input.hands};
     for(let i=0;i<n&&!city.hit&&!c.s.crashed;i++){
       if(j.finished||j.fail){city.step(c,input.hands,n-i);break;}

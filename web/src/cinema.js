@@ -16,7 +16,7 @@ const SWITCHES = new Set(['phase', 'fdPhase', 'auto', 'sas', 'crashed', 'gear', 
 const ANGLES = new Set(['hdg', 'roll', 'pitch', 'heading', 'yaw', 'bank', 'angle']);
 const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
 
-function layout(core) {
+export function layout(core) {
   return [{ key: 's', names: [...OUT, 'ringRoll', 'ringPitch'] },
     ...core.blocks.filter(b => BLOCKS.has(b.key)).map(({ key, names }) => ({ key, names })),
     { key: 'pilot', names: ['pitch', 'roll', 'yaw', 'throttle'] }];

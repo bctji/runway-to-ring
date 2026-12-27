@@ -50,11 +50,13 @@ export class Core {
   }
 
   reset(start = START) {
+    this.recorder?.restart();
     this.m._oc_reset(start.lat, start.lon, start.hdg);
     return this.read();
   }
 
   controls(c) {
+    if(this.recorder)this.recorder.input(c);
     this.m._oc_controls(c.pitch, c.roll, c.yaw, c.throttle, c.tx, c.ty, c.tz, c.gear ? 1 : 0, c.brake);
   }
 
@@ -63,6 +65,20 @@ export class Core {
   sas(mode) { this.m._oc_sas(mode); this.read(); }
 
   step(n,bankController=false) {
+    // The browser can group many fixed steps into a single frame. Only emit
+    // real pilot ticks, never the copies used by the predictors.
+    const tape=this.recorder;
+    if(n>0 && tape?.recording()){
+      for(let i=0;i<n;i++){
+        try{tape.before(this);}catch(error){this.failRecorder(error);}
+        if(bankController&&n===1&&this.m._oc_bank_step)this.m._oc_bank_step();
+        else this.m._oc_step(1);
+        this.read();
+        if(this.recorder)try{tape.after(this);}catch(error){this.failRecorder(error);}
+        if((!this.recorder||tape.sealed)&&i+1<n){this.m._oc_step(n-i-1);this.read();break;}
+      }
+      return this.s;
+    }
     if (bankController && n===1 && this.m._oc_bank_step) this.m._oc_bank_step();
     else if (n > 0) this.m._oc_step(n);
     return this.read();
@@ -72,6 +88,15 @@ export class Core {
   // them the original law for one tick without changing pilot preferences.
   bankStep() {
     return this.step(1,true);
+  }
+
+  failRecorder(error) {
+    // Flight remains live if the observation buffer ever fails to allocate.
+    const tape=this.recorder;
+    this.recorder=null;tape.enabled=false;
+    const store=tape.ctx?.blackbox;
+    if(store)store.note='Recorder stopped · Review saved clips';
+    console.error('Recorder stopped',error);
   }
 
   hash() { return this.m._oc_hash() >>> 0; }

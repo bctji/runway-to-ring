@@ -52,20 +52,26 @@ export class XRHands {
 
   // One frame. dt in seconds. throttle is the current commanded setting, 0..1. Either hand
   // may be null. Squeezing again anywhere picks up the stick at centre and the lever in place.
-  update({ left, right, dt = 1 / 72, throttle, enabled = true } = {}) {
+  update({ left, right, dt = 1 / 72, throttle, enabled = true, precision = false } = {}) {
     const l = enabled && orientation(left), r = enabled && orientation(right);
     if (!r || !right.squeeze) this.stick = null;
-    else if (!this.stick) this.stick = { grab: r, pitch: 0, roll: 0 };
+    // Select the throw when grabbing. Pressing or releasing the trigger
+    // while tilted cannot jump from a fine command to the full one.
+    else if (!this.stick) this.stick = { grab: r, pitch: 0, roll: 0, fine: precision && !!right.trigger };
     else tilt(this.stick, r, this.full, Number.isFinite(dt) && dt >= 0 ? dt : 1 / 72);
 
     if (!l || !left.squeeze || !Number.isFinite(throttle)) this.lever = null;
     else {
       const z = left.pos[2], at = clamp(throttle, 0, 1);
-      if (!this.lever) this.lever = { z, at, moved: false };
+      if (!this.lever) this.lever = { z, at, moved: false, fine: precision && !!left.trigger };
       const lever = this.lever, push = lever.z - z;
       if (!lever.moved) lever.at = at;  // follow the crew until the pilot actually slides the lever
-      if (Math.abs(push) > PLAY) {
-        const next = clamp(lever.at + push / this.travel, 0, 1);
+      const target = lever.at + push / this.travel * (lever.fine ? .2 : 1);
+      // A slow slide to a physical stop can end with less than 2.5 mm
+      // left to travel. Once moving, accept that last fraction as well.
+      const stop = lever.moved && (target <= 1e-9 || target >= 1 - 1e-9);
+      if (Math.abs(push) > PLAY || stop) {
+        const next = stop ? Number(target > .5) : clamp(target, 0, 1);
         if (next !== lever.at) lever.moved = true;
         lever.at = next;
         lever.z = z;   // let the hand come straight back even after pushing past the stop
@@ -75,13 +81,15 @@ export class XRHands {
     // Thumbsticks work with or without a grip. Raw Y is negative forward. The flight core's
     // positive translation axes point ahead, right and down respectively (as in pads.js).
     const tx = axis(-left?.axes?.[1]), ty = axis(left?.axes?.[0]);
-    const yaw = axis(right?.axes?.[0]), tz = axis(right?.axes?.[1]);
+    const yaw = axis(right?.axes?.[0]) * (precision && right?.trigger ? .2 : 1);
+    const tz = axis(right?.axes?.[1]);
     if (!l) this.waitL = true;
     else if (!tx && !ty) this.waitL = false;
     if (!r) this.waitR = true;
     else if (!yaw && !tz) this.waitR = false;
+    const gain = this.stick?.fine ? .2 : 1;
     return {
-      pitch: this.stick?.pitch ?? 0, roll: this.stick?.roll ?? 0,
+      pitch: (this.stick?.pitch ?? 0) * gain, roll: (this.stick?.roll ?? 0) * gain,
       yaw: this.waitR ? 0 : yaw, tx: this.waitL ? 0 : tx, ty: this.waitL ? 0 : ty, tz: this.waitR ? 0 : tz,
       throttle: this.lever?.at ?? null, throttleMoved: this.lever?.moved ?? false,
       gripL: !!this.lever, gripR: !!this.stick,

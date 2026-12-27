@@ -41,7 +41,7 @@ test('each switch has a unique reachable interior, including recenter, strip and
     const o = [PANEL.x+((x+w/2)/PANEL.pixelsX-.5)*PANEL.width,
                PANEL.y+(.5-(y+h/2)/PANEL.pixelsY)*PANEL.height,-.25];
     const hit=pointerHit(o,[0,0,-1]);
-    assert.equal(hit.index,i);close(hit.distance,.67);
+    assert.equal(hit.index,i);close(hit.distance,-PANEL.z-.25);
     assert.equal(tileAt(x+w+1,y+1),-1);
   });
   for(const key of ['resume','leave','center','scene-approach'])assert(seen.has(key));

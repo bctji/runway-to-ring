@@ -1,0 +1,39 @@
+// Standalone v1 recorder export. All interaction stays in the new document.
+// The portable HTML and the allow-scripts sandbox receive exactly the same bytes.
+// MIT.
+import { boxLayout08 } from './box-view08-layout.js';
+import { boxPlots08 } from './box-view08-plots.js';
+import { boxReader08 } from './box-view08-reader.js';
+
+const literal = value => JSON.stringify(value).replace(/[<>&\u2028\u2029]/g,
+  c => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0'));
+const str = value => typeof value === 'string' ? value : '';
+const names = value => Array.isArray(value) ? value.map(str) : [];
+
+export function reviewHTML(clip) {
+  const {version,hz,fields,rows} = clip || {};
+  if (version !== 1 || !(hz > 0) || !Number.isFinite(hz) ||
+      !Array.isArray(fields) || !fields.every(k=>typeof k==='string') ||
+      !fields.includes('tick') || new Set(fields).size!==fields.length ||
+      !Array.isArray(rows) || !rows.length) throw Error('A nonempty version 1 flight recording is required.');
+  const tick = fields.indexOf('tick');
+  let previous = -Infinity;
+  for (const row of rows) {
+    if (!Array.isArray(row) || row.length !== fields.length || !Number.isSafeInteger(row[tick]) ||
+        row[tick]<=previous || !row.every(v=>v===null || Number.isFinite(v))) {
+      throw Error('Expected one numeric observation per increasing tick.');
+    }
+    previous = row[tick];
+  }
+  // Only the public recording crosses the document boundary. Ignore storage
+  // keys, transient UI state and any additional properties outside the schema.
+  const events = Array.isArray(clip.events) ? clip.events
+    .filter(e=>e && Number.isSafeInteger(e.tick))
+    .map(e=>({tick:e.tick,type:str(e.type),detail:str(e.detail)})) : [];
+  const data = literal({version,hz,fields,rows,events,title:str(clip.title),cause:str(clip.cause),
+    created:str(clip.created),owners:names(clip.owners),phases:names(clip.phases),frames:names(clip.frames)});
+  const close = '</'+'script>';
+  return boxLayout08 + '<script type="application/json" id="recording">' + data + close +
+    '<script>(()=>{"use strict";\n' + boxPlots08 + '\n' + boxReader08 + '\n})();' +
+    close + '</body></html>';
+}

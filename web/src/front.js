@@ -14,7 +14,7 @@ export const GROUPS = {
   go: ['scenes', 'places', 'challenges', 'tour', 'tour-landing', 'show', 'world', 'wind', 'wave', 'replay'],
   crew: ['crew', 'orbit', 'approach', 'dock', 'autoland', 'deck', 'takeoff', 'return', 'walk'],
   craft: ['gear', 'brake', 'sas-next', 'goal', 'hover', 'tv', 'hands'],
-  view: ['view', 'map', 'flight-path', 'windshield', 'cinema', 'pad-guide', 'slower', 'faster'],
+  view: ['view', 'map', 'flight-path', 'windshield', 'cinema', 'black-box', 'pad-guide', 'slower', 'faster'],
   page: ['help', 'sound', 'music', 'pads', 'clear', 'guard', 'reset', 'quality', 'more'],
 };
 

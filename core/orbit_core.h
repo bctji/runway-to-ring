@@ -205,6 +205,14 @@ void oc_sas(int mode);
 
 /* Advance n whole steps. */
 void oc_step(int n);
+/* Last live integration interval, 30 doubles. Invalid when tick is -1.
+ * End tick, drive demand, initial thrust N, body jet acceleration magnitude
+ * and xyz (m/s^2), total commanded actuator torque xyz (N m), initial fuel kg, guard flying, action,
+ * no solution flag, auto mode, formation law, initial available thrust N.
+ * Then up basis (0 Earth, 1 Ring) and inertial acceleration projections
+ * in m/s^2 for gravity, air, jets, main drive, wheels and net.
+ * Finally xyz controller requests and nominal limits (N m), NaN outside that law. */
+const double* oc_flight_sample(void);
 /* Realized pilot law of the last simulated tick. Free hands is a preference;
    this becomes one only in manual, wing-borne Ring rate control. */
 int oc_ring_roll(void);

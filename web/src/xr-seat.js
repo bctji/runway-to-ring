@@ -1,15 +1,46 @@
 // Seat space is in metres. Local -Z is forward. Head turns never change the hand basis.
 // Only pose acquisition and intentional recentring choose that basis. MIT.
 export const VR_MENU = [
-  ['resume','FLY','Close panel'], ['center','RECENTER','Look forward'], ['leave','EXIT VR','Return to screen'],
-  ['scene-deck','PAD 2','Parked'], ['scene-runway','17C','Runway'], ['scene-approach','THE RING','Crew on final'],
-  ['scene-aerobatics','DALLAS','Free flight'], ['scene-orbit','ORBIT','25 km out'], ['scene-port','DOCK','Near the port'],
-  ['crew','CONTROL','Hand / crew'], ['gear','GEAR','Toggle'], ['brake','BRAKE','Toggle'],
-  ['goal','DIRECTOR','Next goal'], ['sas-next','HOLD','Cycle SAS'], ['hover','HOVER','Toggle hold'],
-  ['approach','APPROACH','To hub'], ['autoland','AUTOLAND','To pad'], ['return','HOME','Fly to 17C'],
+  ['resume','FLY','B  ·  Resume flight'], ['center','RECENTER','Y  ·  Look forward'], ['leave','EXIT VR','Return to screen'],
+  ['guide-start','17C TO PAD 2','New guided hand flight'], ['guide-orbit','FROM ORBIT','Practice by hand'],
+  ['guide-arm','ARM MODE','Wait for prompt'], ['reset','RETRY','Restart flight'],
+  ['guide-watch','WATCH DEMO','Demo pilot takes over'], ['guide-resume','TAKE OVER','Your controls'],
+  ['guide-end','EXIT GUIDE','Stay in flight'], ['bookmark','BOOKMARK','Save recent flight'],
+  ['gear','GEAR','X  ·  Toggle gear'], ['brake','BRAKES','Left stick click'],
+  ['cut','IDLE','Right stick click'], ['crew','CALL CREW','Autopilot'],
+  ['scene-runway','17C RUNWAY','Crew departure'], ['scene-orbit','IN ORBIT','25 km out'],
+  ['scene-approach','STRIP LANDING','Crew  ·  Pad 2 final'], ['scene-deck','PAD 2','Parked'],
+  ['scene-aerobatics','DALLAS','Free flight'], ['scene-port','AT THE HUB','Near the port'],
+  ['sas-next','HOLD','Cycle SAS'], ['hover','HOVER','Toggle hold'],
+  ['approach','APPROACH','To hub'], ['autoland','AUTOLAND','To pad'],
+  ['return','RETURN','Crew to 17C'], ['goal','DIRECTOR','Next goal'],
 ];
-export const PANEL={width:1.12,height:.68,x:0,y:-.048,z:-.92,pixelsX:1120,pixelsY:680};
-export const tile=(i)=>({x:24+(i%3)*360,y:114+Math.floor(i/3)*77,w:352,h:69});
+// Larger angular targets while maintaining the same pixel boundaries for
+// pointerHit and an inset around all four edges in both seated eyes.
+export const PANEL={width:1.6992,height:1.20832,x:0,y:-.045,z:-1.19,pixelsX:1440,pixelsY:1024};
+export function tile(i) {
+  if (i<3) return {x:30+i*464,y:116,w:452,h:85};
+  const row = Math.floor((i-3)/4),col=(i-3)%4;
+  return {x:30+col*348,y:248+row*89+(row>=3?45:0),w:336,h:79};
+}
+// The painted state and the trigger test share a gate. XRFlight still owns
+// grip release, tracking and any refusal from the actual flight controls.
+export function tileEnabled(id,ctx,xr) {
+  const d=ctx.direct07, route=!!d?.active, s=ctx.s||ctx.core.s, manual=s.auto===0;
+  if (['leave','center','reset','guide-start','guide-orbit'].includes(id) || id.startsWith('scene-')) return true;
+  if (id==='bookmark') return typeof ctx.blackbox?.bookmark==='function';
+  if (id==='guide-end') return route;
+  if (s.crashed || ctx.cityGuard?.hit) return false;
+  if (id==='resume') return true;
+  const safe=manual && !ctx.core.guard?.flying && !ctx.cityGuard?.active;
+  const live=route && safe && !d.j?.fail && !d.j?.finished;
+  if (id==='guide-arm') return live && !d.ready && !d.demo && !!d.j?.pending && !d.j.armed &&
+    !!d.cue?.valid && !d.cue.stale && d.cue.t===s.t && d.cue.action===d.j.pending;
+  if (id==='guide-watch') return live && !d.demo;
+  if (id==='guide-resume') return live && !!d.demo;
+  if (['gear','brake','cut'].includes(id)) return safe && !(route && (d.ready || d.demo));
+  return !route;
+}
 export function tileAt(x,y){
   return VR_MENU.findIndex((_,i)=>{const b=tile(i);return x>=b.x && x<b.x+b.w && y>=b.y && y<b.y+b.h;});
 }
@@ -46,11 +77,11 @@ export function pointing(q){
 export function xrButtons(gamepad){
   const b=gamepad?.buttons||[],a=gamepad?.axes||[];
   const down=(i)=>!!b[i]&&(!!b[i].pressed||b[i].value>.65);
-  return {trigger:down(0),squeeze:down(1),primary:down(4),secondary:down(5),
+  return {trigger:down(0),squeeze:down(1),thumb:down(3),primary:down(4),secondary:down(5),
           axes:a.length>=4?[a[2],a[3]]:a.length===2?[a[0],a[1]]:[0,0]};
 }
 export function pressEdges(previous,next){
   const now={};
-  for(const k of ['primary','secondary','trigger'])now[k]=!!previous && !previous[k] && !!next?.[k];
+  for(const k of ['primary','secondary','trigger','thumb'])now[k]=!!previous && !previous[k] && !!next?.[k];
   return now;
 }

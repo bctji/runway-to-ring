@@ -200,6 +200,9 @@ struct State {
     int holdValid;
     // the step's commands, held across it
     V3 torque;         // N m, body
+    // Follow a candidate controller through guard selection, just like its
+    // actuator output. Never read by the flight model or its state hash.
+    V3 torqueRequest08, torqueLimit08;
     V3 rcs;            // m/s2, body
     double steer, brake;
     double nozzle;     // rad: the drive's swivel, 0 aft to NOZZLE_MAX down; it follows nozzleCmd at NOZZLE_RATE

@@ -1,0 +1,195 @@
+// Web 08. A rolling observation history, isolated from Flight Film and the vehicle.
+import {DT,AUTO,RING} from './core.js';
+import {RecordedView08} from './recorded-view08.js';
+const HZ=Math.round(1/DT), OWNERS=['Pilot','Crew','Demo','Flight guard','City guard','Airport guard','Cruise'];
+const PHASES=['Flight','Ascent','Transfer','Intercept','Ring turn','Pad 2','Parked','Training','Cruise'];
+const FRAMES=['Earth','Orbit','Ring'];
+const stages={launch:1,transfer:2,intercept:3,sweep:4,final:5,parked:6};
+const modes=['clear','roll','pull','stand','flare','ease','glide','brake','avoid','hover'];
+const channels=['pitch','roll','yaw','throttle','tx','ty','tz'];
+const columns=['Pitch','Roll','Yaw','Lever','X','Y','Z'];
+export const fields08=[
+  'tick','time','owner','phase','frame','x','y','z','pitch','roll','heading','alt','height','speed','vs','g','fuel',
+  'drive','demand','thrust','rcs','guard','taken','saves','gear','brake','crash','clearance','arc','across','nozzle',
+  'sas','auto','form','device',...['p','a','d'].flatMap(k=>columns.map(c=>k+c)),
+  'fuelBefore','available','action','hopeless','jetX','jetY','jetZ','torqueX','torqueY','torqueZ',
+  'qw','qx','qy','qz','ringE','ringN','ringU','mach','airSpeed','orbitSpeed','deckHeight','ground','onDeck',
+  'goal','pad','gearRequest','brakeRequest','guardMargin','guardTime','sweepError','flightPhase','view',
+  'upBasis','gravityUp','aeroUp','jetsUp','mainUp','wheelsUp','netUp','wantRollNm','wantPitchNm','wantYawNm','maxRollNm','maxPitchNm','maxYawNm'
+];
+const width=fields08.length, index=Object.fromEntries(fields08.map((k,i)=>[k,i]));
+const value=x=>Number.isFinite(x)?x:NaN;
+const stamp=()=>new Date().toISOString();
+let sequence=0;
+const id=()=>globalThis.crypto?.randomUUID?.()||Date.now().toString(36)+'-'+(++sequence)+'-'+Math.random().toString(36).slice(2);
+const tickOf=c=>Math.round(c.s.t*HZ);
+const isImpact=c=>!!(c.s.crashed||c.deck?.tdVerdict===2);
+const signs=['off','engaged'];
+const list=(buf,i,h)=>{for(const k of channels)buf[i++]=value(h?.[k]);return i;};
+export function expand08(bin){
+  const {samples,movie,...clip}=bin;
+  const rows=[];
+  for(let pos=0;pos<samples.length;pos+=bin.fields.length)
+    rows.push(Array.from(samples.subarray(pos,pos+bin.fields.length),v=>Number.isFinite(v)?v:null));
+  return {...clip,rows};
+}
+export function jsonLines08(clip){
+  const {rows,events,...header}=clip;
+  let line=0;
+  const parts=[JSON.stringify({kind:'header',...header})+'\n'];
+  for(const values of rows){
+    parts.push(JSON.stringify({kind:'tick',values})+'\n');
+    while(line<events.length&&events[line].tick<=values[0])parts.push(JSON.stringify({kind:'event',...events[line++]})+'\n');
+  }
+  return parts.join('');
+}
+export class FlightTape08{
+ constructor(ctx,save,seconds=300){
+   this.ctx=ctx;this.save=save;this.enabled=true;
+   this.capacity=1+Math.round(HZ*Math.max(1,Math.min(300,seconds)));
+   this.buf=null;this.note='Ready';this.restart();
+ }
+ restart(){
+   this.count=this.next=0;this.sealed=false;this.last=-1;
+   this.movie?.reset();
+   this.events=[];this.eventStart=0;this.flight=id();this.submitted={};this.landing=false;this.parked=false;
+   this.label='';
+ }
+ recording(){
+   const c=this.ctx;
+   return this.enabled&&!this.sealed&&!c.front?.first&&!c.cinema?.playing&&!c.replay?.playing&&!c.walk?.v?.on&&!c.autoland?.film?.on;
+ }
+ input(h){
+   // Capture exactly the inputs given to the flight core, including any
+   // obstacle correction. The player's separate channel is sampled below.
+   for(const k of channels)this.submitted[k]=h[k]??0;
+   this.submitted.gear=!!h.gear;this.submitted.brake=h.brake||0;
+ }
+ event(type,detail){
+   if(!this.count)return;
+   this.events.push({tick:this.last,type,detail:String(detail).slice(0,170)});
+   if(this.events.length>4096){this.events=this.events.slice(-3072);this.eventStart=0;}
+ }
+ before(c){
+   if(this.count&&tickOf(c)!==this.last)this.restart();
+   if(!this.count){
+     this.buf??=new Float64Array(this.capacity*width);
+     this.write(c,true);
+   }
+ }
+ after(c){
+   if(this.sealed||tickOf(c)===this.last)return;
+   if(this.count&&tickOf(c)!==this.last+1)this.restart();
+   this.write(c,!this.count);
+   if(isImpact(c))this.impact();
+ }
+ write(c,initial){
+   const {s,deck:d,ringAir:air,guard}=c,C=this.ctx,city=C.cityGuard,route=C.direct07;
+   const ts=tickOf(c),frame=d&&s.ringRange<8000&&(air?.inside||d.onDeck||s.sas===5||Math.abs(d.c)<RING.width/2&&d.height>=0&&d.height<RING.floor-RING.hub)?2:s.alt>=58000?1:0;
+   const rel=frame===2,travel=rel?Math.hypot(d.along,d.across,d.vertical):frame===1?s.vorb:s.tas;
+   const buf=this.buf,n=this.next*width,old=((this.next+this.capacity-1)%this.capacity)*width;
+   const m=c.m,ptr=m._oc_flight_sample?.()/8,u=m.HEAPF64,has=!initial&&ptr>0&&u[ptr]===ts;
+   const front=!!(has?u[ptr+11]:guard?.flying),back=!!city?.active;
+   const autopilot=has?u[ptr+14]:s.auto,crew=autopilot!==AUTO.off;
+   const demo=route?.active&&route.demo;
+   const actor=front?3:back?(city.message?.startsWith('Airport')?5:4):C.cruise?.active?6:crew?1:demo?2:0;
+   const intervention=actor>=3&&actor<=5;
+   const stage=route?.active?stages[route.j?.phase]??0:C.cruise?.active?8:C.loopPractice||C.padGuide?.active?7:d?.onDeck?6:s.auto===7?5:0;
+   const h=C.input?.hands||this.submitted, request=demo||C.cruise?.active||crew?null:h;
+   if((C.cinema?.panel||C.recordVisuals)&&c.blocks){
+     this.movie??=new RecordedView08(c);
+     this.movie.take(c,h,ts);
+   }
+   const command=initial||front||crew?null:this.submitted;
+   const a=route?.active&&!route.j?.fail?(route.j.last??route.cue):C.padGuide?.active?C.padGuide.out:null;
+   const aim=a?.aim&&Math.abs(a.t-s.t)<DT*1.6?a.aim:null;
+   const device=C.xr?.active?1:C.input?.pads?.devices?.length?2:0;
+   let k=n;
+   buf[k++]=ts;buf[k++]=s.t;buf[k++]=actor;buf[k++]=stage;buf[k++]=frame;
+   buf[k++]=s.siteE;buf[k++]=s.siteN;buf[k++]=s.siteU;
+   buf[k++]=rel?air?.pitch??s.pitch:s.pitch;buf[k++]=rel?air?.bank??s.roll:s.roll;buf[k++]=rel?d.heading:s.hdg;
+   buf[k++]=s.alt;buf[k++]=rel?d.height:s.alt;buf[k++]=travel;buf[k++]=rel?d.vertical:s.vs;buf[k++]=s.g;buf[k++]=s.prop;
+   buf[k++]=s.throttle;buf[k++]=has?u[ptr+1]:NaN;buf[k++]=has?u[ptr+2]:NaN;buf[k++]=has?u[ptr+3]:NaN;
+   buf[k++]=value(guard?.on);buf[k++]=+intervention;buf[k++]=value(guard?.saves);buf[k++]=s.gear;
+   buf[k++]=command?.brake??NaN;buf[k++]=+isImpact(c);buf[k++]=value(city?.clearance);
+   buf[k++]=value(d?.sectorS);buf[k++]=value(d?.c);buf[k++]=value(d?.nozzle);
+   buf[k++]=s.sas;buf[k++]=autopilot;buf[k++]=has?u[ptr+15]:m._oc_form_active?.()||0;buf[k++]=device;
+   k=list(buf,k,request);k=list(buf,k,command);k=list(buf,k,aim);
+   buf[k++]=has?u[ptr+10]:NaN;buf[k++]=has?u[ptr+16]:NaN;buf[k++]=has?u[ptr+12]:value(guard?.doing);
+   buf[k++]=has?u[ptr+13]:value(guard?.hopeless);
+   for(let i=4;i<=9;i++)buf[k++]=has?u[ptr+i]:NaN;
+   buf[k++]=s.qw;buf[k++]=s.qx;buf[k++]=s.qy;buf[k++]=s.qz;
+   buf[k++]=s.ringE;buf[k++]=s.ringN;buf[k++]=s.ringU;
+   buf[k++]=s.mach;buf[k++]=s.tas;buf[k++]=s.vorb;buf[k++]=value(d?.height);
+   buf[k++]=s.onGround;buf[k++]=value(d?.onDeck);buf[k++]=value(c.fdo?.goal);buf[k++]=d&&d.pad>=0?d.pad+1:NaN;
+   buf[k++]=request?+!!request.gear:NaN;buf[k++]=value(request?.brake);buf[k++]=value(guard?.keep);
+   buf[k++]=value(guard?.left);buf[k++]=value(a?.err);buf[k++]=s.phase;buf[k++]=value(C.state?.view);
+   for(let i=17;i<30;i++)buf[k++]=has?u[ptr+i]:NaN;
+   if(k!==n+width)throw Error('Flight data layout mismatch');
+   this.last=ts;this.next=(this.next+1)%this.capacity;this.count=Math.min(this.capacity,this.count+1);
+   if(initial){
+     this.label=route?.active?(route.initial==='transfer'?'Orbit practice':'DFW to Pad 2'):C.cruise?.active?'Ring cruise':!s.prop?'Dry tank':C.loopPractice?'Loop practice':C.padGuide?.active?'Pad 2 practice':rel?'Ring flight':frame===1?'Orbital flight':'Earth flight';
+     this.event('Start',this.label+' · '+OWNERS[actor]);
+   }else{
+     const change=key=>buf[old+index[key]]!==buf[n+index[key]];
+     if(change('owner')){
+       const prev=buf[old+index.owner],was=buf[old+index.taken];
+       const reason=front?modes[buf[n+index.action]]:city?.message?.replace(/^(City|Airport) guard · /,'');
+       if(was&&!intervention)this.event('Handback',OWNERS[prev]+' → '+OWNERS[actor]);
+       else if(intervention)this.event('Takeover',OWNERS[actor]+(reason?' · '+reason:''));
+       else this.event('Authority',OWNERS[prev]+' → '+OWNERS[actor]);
+     }
+     if(change('guard')&&guard)this.event('Guard','Protection '+signs[+!!guard.on]);
+     if(change('hopeless')&&buf[n+index.hopeless]>0)this.event('Recovery','Guard reports no viable recovery');
+     if(front&&!change('owner')&&change('action'))this.event('Response','Flight guard · '+(modes[buf[n+index.action]]||'change'));
+     if(change('gear'))this.event('Gear',s.gear?'Gear down':'Gear up');
+     if(change('phase')||change('form')||change('sas'))this.event('Mode',PHASES[stage]+' · '+(buf[n+index.form]===1?'relative velocity':buf[n+index.form]===2?'rolling frame':s.sas===5?'deck hold':'hold '+s.sas));
+     if(change('frame'))this.event('Reference',FRAMES[frame]);
+     if(!s.onGround&&buf[old+index.ground])this.event('Liftoff','Wheels clear');
+     if(!s.crashed&&((s.onGround&&!buf[old+index.ground])||(d?.onDeck&&!buf[old+index.onDeck]))){
+       this.landing=true;this.parked=false;
+       this.event('Touchdown',d?.onDeck?'Pad '+(d.tdPad+1)+' · '+d.tdSink.toFixed(2)+' m/s sink · '+d.tdOff.toFixed(2)+' m from center':'Wheels on ground');
+     }
+     if(!d?.onDeck&&!s.onGround)this.landing=false;
+   }
+   if(s.prop<=0&&(initial||buf[old+index.fuel]>0))this.event('Dry tank','No main propellant');
+   if(!initial&&this.landing&&!this.parked&&!s.crashed&&s.throttle===0&&travel<.28&&(s.onGround||d?.onDeck)){
+     this.parked=true;this.event('Parked','Drive stopped · '+(d?.onDeck?'Pad '+(d.tdPad+1):'Runway'));
+     this.store('Parked');
+   }
+   while(this.eventStart<this.events.length&&this.events[this.eventStart].tick<ts-this.count+1)this.eventStart++;
+ }
+ impact(hit){
+   if(this.sealed||!this.count||!this.enabled)return;
+   this.sealed=true;const row=(this.next+this.capacity-1)%this.capacity*width;
+   this.buf[row+index.crash]=1;
+   const target=[hit?.object,hit?.id,hit?.zone].filter(Boolean).join(' · ');
+   this.event('Impact',target||'Flight core reported a crash');
+   this.store('Impact');
+ }
+ snapshot(cause='Review',seconds=300){
+   const count=Math.min(this.count,1+Math.round(seconds*HZ));if(!count)return null;
+   const first=this.last-count+1,from=(this.next+this.capacity-count)%this.capacity;
+   const samples=new Float64Array(width*count);
+   const end=Math.min(from+count,this.capacity);
+   samples.set(this.buf.subarray(from*width,end*width));
+   if(from+count>this.capacity)samples.set(this.buf.subarray(0,this.next*width),(end-from)*width);
+   return {id:id(),flight:this.flight,version:1,title:this.label,cause,created:stamp(),hz:HZ,first,last:this.last,
+     frames:FRAMES,phases:PHASES,owners:OWNERS,fields:fields08,
+     movie:this.movie?.snapshot(this.ctx.core,this.ctx.input.hands,this.last),
+     samples,events:this.events.slice(this.eventStart).filter(e=>e.tick>=first)};
+ }
+ store(cause){
+   if(!this.count||!this.enabled)return;
+   const clip=this.snapshot(cause);
+   if(this.save)this.save(clip);
+   return clip;
+ }
+ bookmark(){
+   if(!this.enabled)return 'Recorder off';
+   if(!this.count)return 'Fly first to record a clip';
+   if(this.sealed)return 'Impact already captured';
+   this.event('Bookmark','Pilot mark');this.store('Bookmark');return 'Bookmark captured';
+ }
+ summary(){return {count:this.count,seconds:Math.max(0,(this.count-1)/HZ),clips:0,note:this.note};}
+}

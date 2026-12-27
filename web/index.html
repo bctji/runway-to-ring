@@ -261,6 +261,9 @@
   #first #open-atlas:hover, #first .practice-row button:hover {color:var(--sun);background:#0e2034d9;}
   #first .practice-row .direct-button {background:#0c3456e8;border-color:#9bcfffbd;color:#f2fbff}
   #first .practice-row .direct-button svg {color:#9edaff}
+  #first #box-library08 svg {color:#ffbf64}
+  @media(max-width:1050px){#first #box-library08 span{display:none} #first #box-library08{min-width:34px;justify-content:center}}
+  @media(max-width:790px){#first .tools{flex-wrap:wrap;justify-content:flex-end;row-gap:0} #first .tools button{min-height:35px}}
   #first #open-atlas:disabled {opacity:0;}
   #city-guide {background:radial-gradient(ellipse at 22% 42%,#182e42,#0b1723 55%,#08111a);
     color:#f2f7fb;border:1px solid #475b70;border-radius:16px;box-sizing:border-box;
@@ -559,7 +562,7 @@
         <path d="M11 22a14 14 0 1 1 5 8M8 29l32-17M3 30l11-6" stroke-width="2"/>
         <path d="M10 29 44 9 25 29l-1-7Z" fill="currentColor" stroke="none"/>
       </svg>
-      <span>Web &nbsp;/&nbsp; 07</span><span>KDFW &nbsp;17C</span>
+      <span>Web &nbsp;/&nbsp; 08</span><span>KDFW &nbsp;17C</span>
     </div>
     <div class="tools">
       <button type="button" id="welcome-sound" aria-pressed="false" disabled>
@@ -573,6 +576,9 @@
       <button type="button" data-first="pads" aria-haspopup="dialog">
         <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M8 14H5l-3 4v3h20v-3l-3-4h-3M2 18h20M12 9v6"/><circle cx="12" cy="5.5" r="3.5"/></svg>
         Joystick setup <kbd>/</kbd>
+      </button>
+      <button id="box-library08" type="button" aria-label="Black box" title="Black box · Shift+K" aria-haspopup="dialog">
+        <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="1.5" y="4" width="21" height="16" rx="3"/><path d="M4 12h4l2-4 3.5 8 2-4H20"/></svg><span>Black box</span>
       </button>
       <span id="xr-entry-slot"></span>
     </div>
