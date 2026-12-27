@@ -28,7 +28,7 @@ function recording() {
 
 test('All guided and classic actions are reachable by either controller without head aiming',()=>{
   for(const id of ['resume','center','leave','guide-start','guide-orbit','guide-arm','guide-watch','guide-resume',
-      'guide-end','bookmark','gear','brake','cut','reset','scene-approach','scene-runway','scene-orbit','scene-deck']){
+      'guide-end','sonic','bookmark','gear','brake','cut','reset','scene-approach','scene-runway','scene-orbit','scene-deck']){
     assert(idIndex(id)>=0,id);
   }
   for(let i=0;i<VR_MENU.length;i++){

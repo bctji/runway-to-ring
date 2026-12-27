@@ -63,6 +63,9 @@ function forces(i){
 const state=[
  ['Pitch',i=>val(get(i,'pitch'),1,'°')],['Bank',i=>val(get(i,'roll'),1,'°')],['Heading',i=>val(get(i,'heading'),1,'°')],
  ['Altitude MSL',i=>quantity(get(i,'alt'))],['Frame height',i=>quantity(get(i,'height'))],
+ ['Local Mach',i=>val(get(i,'localMach'),3,'')],['Sound speed',i=>val(get(i,'sound'),1,' m/s')],
+ ['Air temperature',i=>valid(get(i,'airK'))?val(get(i,'airK')-273.15,1,' °C'):missing],
+ ['Ring density',i=>pct(get(i,'ringDensityRatio'))],['Through Ring air',i=>val(get(i,'ringAirSpeed'),1,' m/s')],
  ['Load',i=>val(get(i,'g'),2,' g')],['Clearance',i=>quantity(get(i,'clearance'))],
  ['Main thrust available',i=>val(get(i,'available'),0,' N')],['Fuel before tick',i=>val(get(i,'fuelBefore'),2,' kg')],
  ['Translation jets',i=>val(get(i,'rcs'),3,' m/s²')],['Nozzle',i=>val(get(i,'nozzle'),1,'°')],

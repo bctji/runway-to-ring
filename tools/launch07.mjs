@@ -30,7 +30,7 @@ export async function ready({core,plain=false,wind=1,law=0}={}) {
     field = new Standing({}, [START.lat, START.lon]);
     field.set(noiseBlocks(64), 1, 2600);
   }
-  core ??= await vessel(plain ? resolve('build-web-core/orbit_core_plain.js') : built);
+  core ??= await vessel(plain ? resolve(import.meta.dirname,'../build-web-core/orbit_core_plain.js') : built);
   for(const [key,name,fields] of [['fdo','fd',FDO],['guard','guard',GUARD_OUT],['tv','tv',TV_OUT],
     ['deck','deck',DECK_OUT],['ringAir','ring_air',RING_AIR_OUT]]){
     if(!core[key]) core.addBlock(key,'_oc_'+name+'_out','_oc_'+name+'_out_len',fields);

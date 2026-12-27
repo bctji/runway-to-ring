@@ -134,7 +134,7 @@ export function guidance(ctx, shown) {
   const { s, state, core, direct07: route, padGuide, fdAssist } = ctx;
   const direct = !!route?.active, pad = !direct && !!padGuide?.active;
   const ready = direct ? route.ready : pad && padGuide.ready;
-  if (s.auto !== AUTO.off || s.crashed || core.guard?.flying ||
+  if (ctx.sonic?.active || s.auto !== AUTO.off || s.crashed || core.guard?.flying ||
       core.dock?.docked || ctx.cityGuard?.active || ctx.cityGuard?.hit || ctx.input.pads?.quiet ||
       state.skipping || (!ready && (state.warp === 0 || state.running === 0)) || !finite(s.t)) return null;
   const stop = direct && route.cue?.stage === 'final' && route.cue.aim?.brake > .5 &&

@@ -1,4 +1,4 @@
-# Runway to Ring · Flight director
+# Runway to Ring · Desktop flight director
 
 **Open [Runway-to-Ring-07.html](https://bctji.github.io/runway-to-ring/?guided) in Chrome on Windows.** Under the gold landing button, choose **Fly DFW to Pad 2**. The briefing waits for you. Leave cue lead at **0.6 s** for a first try. Choose **Fly by hand** or **Watch demo**. The full trip takes about 33 minutes at real time on the reference flight.
 
@@ -47,4 +47,4 @@ The guard starts armed on the route unless the URL explicitly selects guard off.
 - The screen overlay is for manual cockpit and Chase flight, including the named demo. It steps aside for the original crew, guard takeovers, the immersive headset, cruise, walking and flight film. The other cameras keep their own views.
 - **/** opens joystick setup. Calibrate a physical lever and check pickup before a flight. The full route is designed for desktop keyboard or a mapped stick with access to the discrete keys or buttons. Real hardware and human handling still need a pilot trial.
 
-[Back to the game](https://bctji.github.io/runway-to-ring/) and [offline downloads](https://github.com/bctji/runway-to-ring/releases/tag/web-07)
+[Back to the game](https://bctji.github.io/runway-to-ring/) and [offline downloads](https://github.com/bctji/runway-to-ring/releases/tag/web-08)

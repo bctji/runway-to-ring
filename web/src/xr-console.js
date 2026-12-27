@@ -149,13 +149,14 @@ export class XRConsole {
       const onFinal=al?.fdValid>.5 && al.phase>=3 && al.phase<=7;
       const clamp=e=>46*e/(Math.abs(e)+1.35);
       const push=ctx.core.fdo&&manual?thrusterCue(s,ctx.core.fdo,46):null;
-      const cue=warning||onDeck?null:onFinal?
+      const cue=warning||onDeck||ctx.sonic?.active?null:onFinal?
         {lateral:clamp(d.across-al.fdAcross),pitch:clamp(d.vertical-al.fdVertical),tag:'PATH'}:
         push?{lateral:push.arrow[0],pitch:push.arrow[1],tag:'RCS'}:
         s.fdValid>.5&&s.fdOn>.5?fdCues(s,46):null;
       const phase=onDeck?'PARKED   /   Pad '+(Math.round(d.pad)+1):onFinal?phaseOfApproach(al.phase)+'   '+Math.max(0,al.height-3).toFixed(0)+' m   ·   '+al.speed.toFixed(0)+' m/s':
         push?'RCS   '+(push.ahead>0?'FWD  ':'BACK  ')+Math.abs(push.ahead).toFixed(2)+' m/s':cue?(fdLabel(s.fdPhase)||'DIRECTOR'):'FREE FLIGHT';
-      const text=ctx.cityGuard?.hit?'COLLISION   /   B   New flight':s.crashed>0?'B   Choose a fresh start':warning?'GUARD   /   Recovering':xr.note||ctx.fdAssist?.text||phase;
+      const sonic=ctx.sonic?.active?(ctx.sonic.ready?'LEFT GRIP  /  Full power to start':'LEVEL ASSIST  /  MACH '+s.mach.toFixed(2)+'  ·  '+Math.round(d.height)+' m'):'';
+      const text=ctx.cityGuard?.hit?'COLLISION   /   B   New flight':s.crashed>0?'B   Choose a fresh start':warning?'GUARD   /   Recovering':sonic||xr.note||ctx.fdAssist?.text||phase;
       label(g,text,244,34,26,amber,'left',600,510);
       label(g,'POWER   '+Math.round((manual&&!warning?input.hands.throttle:s.throttle)*100)+'%'+(onFinal?'    V/S  '+d.vertical.toFixed(1)+' m/s':Number.isFinite(cue?.throttle)?'    FD   '+Math.round(cue.throttle*100)+'%':''),244,80,24,ink);
       label(g,(!xr.left?'L missing':active.gripL?'L throttle held':'L squeeze for power')+'    /    '+(!xr.right?'R missing':active.gripR?'R stick held':'R squeeze to fly'),244,123,20,mint,'left',500,511);

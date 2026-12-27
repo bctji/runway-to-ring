@@ -1,8 +1,8 @@
 // Web 08. A rolling observation history, isolated from Flight Film and the vehicle.
 import {DT,AUTO,RING} from './core.js';
 import {RecordedView08} from './recorded-view08.js';
-const HZ=Math.round(1/DT), OWNERS=['Pilot','Crew','Demo','Flight guard','City guard','Airport guard','Cruise'];
-const PHASES=['Flight','Ascent','Transfer','Intercept','Ring turn','Pad 2','Parked','Training','Cruise'];
+const HZ=Math.round(1/DT), OWNERS=['Pilot','Crew','Demo','Flight guard','City guard','Airport guard','Cruise','Level assist'];
+const PHASES=['Flight','Ascent','Transfer','Intercept','Ring turn','Pad 2','Parked','Training','Cruise','Mach pass'];
 const FRAMES=['Earth','Orbit','Ring'];
 const stages={launch:1,transfer:2,intercept:3,sweep:4,final:5,parked:6};
 const modes=['clear','roll','pull','stand','flare','ease','glide','brake','avoid','hover'];
@@ -15,7 +15,7 @@ export const fields08=[
   'fuelBefore','available','action','hopeless','jetX','jetY','jetZ','torqueX','torqueY','torqueZ',
   'qw','qx','qy','qz','ringE','ringN','ringU','mach','airSpeed','orbitSpeed','deckHeight','ground','onDeck',
   'goal','pad','gearRequest','brakeRequest','guardMargin','guardTime','sweepError','flightPhase','view',
-  'upBasis','gravityUp','aeroUp','jetsUp','mainUp','wheelsUp','netUp','wantRollNm','wantPitchNm','wantYawNm','maxRollNm','maxPitchNm','maxYawNm'
+  'upBasis','gravityUp','aeroUp','jetsUp','mainUp','wheelsUp','netUp','wantRollNm','wantPitchNm','wantYawNm','maxRollNm','maxPitchNm','maxYawNm','sound','localMach','crossings','inRingAir','airK','ringDensityRatio','ringPressurePa','dynamicPressurePa','ringAirSpeed'
 ];
 const width=fields08.length, index=Object.fromEntries(fields08.map((k,i)=>[k,i]));
 const value=x=>Number.isFinite(x)?x:NaN;
@@ -92,9 +92,9 @@ export class FlightTape08{
    const front=!!(has?u[ptr+11]:guard?.flying),back=!!city?.active;
    const autopilot=has?u[ptr+14]:s.auto,crew=autopilot!==AUTO.off;
    const demo=route?.active&&route.demo;
-   const actor=front?3:back?(city.message?.startsWith('Airport')?5:4):C.cruise?.active?6:crew?1:demo?2:0;
+   const actor=front?3:back?(city.message?.startsWith('Airport')?5:4):C.cruise?.active?6:C.sonic?.active?7:crew?1:demo?2:0;
    const intervention=actor>=3&&actor<=5;
-   const stage=route?.active?stages[route.j?.phase]??0:C.cruise?.active?8:C.loopPractice||C.padGuide?.active?7:d?.onDeck?6:s.auto===7?5:0;
+   const stage=route?.active?stages[route.j?.phase]??0:C.cruise?.active?8:C.sonic?.active?9:C.loopPractice||C.padGuide?.active?7:d?.onDeck?6:s.auto===7?5:0;
    const h=C.input?.hands||this.submitted, request=demo||C.cruise?.active||crew?null:h;
    if((C.cinema?.panel||C.recordVisuals)&&c.blocks){
      this.movie??=new RecordedView08(c);
@@ -125,10 +125,16 @@ export class FlightTape08{
    buf[k++]=request?+!!request.gear:NaN;buf[k++]=value(request?.brake);buf[k++]=value(guard?.keep);
    buf[k++]=value(guard?.left);buf[k++]=value(a?.err);buf[k++]=s.phase;buf[k++]=value(C.state?.view);
    for(let i=17;i<30;i++)buf[k++]=has?u[ptr+i]:NaN;
+   const localAir=!!air?.inside||s.alt<90000;
+   buf[k++]=localAir?value(c.boom?.sound):NaN;buf[k++]=localAir?value(c.boom?.mach):NaN;
+   buf[k++]=value(c.boom?.crossings);buf[k++]=+!!air?.inside;
+   buf[k++]=localAir?value(c.boom?.temp):NaN;
+   buf[k++]=air?.inside?air.sigma:NaN;buf[k++]=air?.inside?air.pressure:NaN;
+   buf[k++]=s.qbar;buf[k++]=air?.inside?air.airspeed:NaN;
    if(k!==n+width)throw Error('Flight data layout mismatch');
    this.last=ts;this.next=(this.next+1)%this.capacity;this.count=Math.min(this.capacity,this.count+1);
    if(initial){
-     this.label=route?.active?(route.initial==='transfer'?'Orbit practice':'DFW to Pad 2'):C.cruise?.active?'Ring cruise':!s.prop?'Dry tank':C.loopPractice?'Loop practice':C.padGuide?.active?'Pad 2 practice':rel?'Ring flight':frame===1?'Orbital flight':'Earth flight';
+     this.label=route?.active?(route.initial==='transfer'?'Orbit practice':'DFW to Pad 2'):C.cruise?.active?'Ring cruise':C.sonic?.active?'Mach 1 pass':!s.prop?'Dry tank':C.loopPractice?'Loop practice':C.padGuide?.active?'Pad 2 practice':rel?'Ring flight':frame===1?'Orbital flight':'Earth flight';
      this.event('Start',this.label+' · '+OWNERS[actor]);
    }else{
      const change=key=>buf[old+index[key]]!==buf[n+index[key]];
@@ -142,6 +148,8 @@ export class FlightTape08{
      if(change('guard')&&guard)this.event('Guard','Protection '+signs[+!!guard.on]);
      if(change('hopeless')&&buf[n+index.hopeless]>0)this.event('Recovery','Guard reports no viable recovery');
      if(front&&!change('owner')&&change('action'))this.event('Response','Flight guard · '+(modes[buf[n+index.action]]||'change'));
+     if(air?.inside&&buf[old+index.inRingAir]&&c.boom?.crossUp&&c.boom.crossings>buf[old+index.crossings])
+       this.event('Mach 1','Ring air · '+c.boom.crossTas.toFixed(1)+' m/s · '+d.height.toFixed(1)+' m above floor');
      if(change('gear'))this.event('Gear',s.gear?'Gear down':'Gear up');
      if(change('phase')||change('form')||change('sas'))this.event('Mode',PHASES[stage]+' · '+(buf[n+index.form]===1?'relative velocity':buf[n+index.form]===2?'rolling frame':s.sas===5?'deck hold':'hold '+s.sas));
      if(change('frame'))this.event('Reference',FRAMES[frame]);

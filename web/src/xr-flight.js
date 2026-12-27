@@ -206,7 +206,7 @@ export class XRFlight {
       say('Gear locked · weight on wheels');return;
     }
     if(id==='approach' && c.deck?.onDeck>.5)id='takeoff';
-    const start=id==='guide-start'||id==='guide-orbit';
+    const start=id==='guide-start'||id==='guide-orbit'||id==='sonic';
     const scene=id.startsWith('scene-');
     const message=document.getElementById('say');
     if(message)message.textContent='';
@@ -219,7 +219,7 @@ export class XRFlight {
       this.outcome=null;
       const label=d?.active ? d.initial==='launch'?'17C to Pad 2 · Hand flight':'Orbit to Pad 2 · Hand flight' :
         VR_MENU.find(row=>row[0]===id)?.[1] || 'Ready';
-      this.reset(label+' · Choose Fly when ready.');
+      this.reset(ctx.sonic?.active?'Mach pass · Fly, then slide the left grip forward. A takes control.':label+' · Choose Fly when ready.');
       return;
     }
     if(['crew','guide-watch','guide-resume','guide-end'].includes(id))this.neutral();

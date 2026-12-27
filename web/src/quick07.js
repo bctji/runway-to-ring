@@ -39,9 +39,9 @@ export function switchStates(ctx) {
   const gearKnown = Number.isFinite(s.gear), down = s.gear > .5, locked = down && weight(core);
   return {
     crew: {
-      value: demo ? 'DEMO' : !crewKnown ? '—' : ap ? 'ON' : 'OFF', pressed:ap, tone:ap ? 'blue' : 'idle',
+      value: ctx.sonic?.active?'LVL':demo ? 'DEMO' : !crewKnown ? '—' : ap ? 'ON' : 'OFF', pressed:ap, tone:ap ? 'blue' : 'idle',
       disabled:!demo && !crewKnown,
-      action: demo ? 'Take control from the demo' : route ? 'Start demo pilot · Space to take over' :
+      action: ctx.sonic?.active?'Take manual control from level assist':demo ? 'Take control from the demo' : route ? 'Start demo pilot · Space to take over' :
         ap ? 'Take manual control' : 'Request crew control',
     },
     guard: {

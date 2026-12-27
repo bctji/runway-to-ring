@@ -411,6 +411,9 @@ async function main() {
   function command(c, now) {
     if(c==='black-box'){recorder.open();return;}
     if(ctx.cinema?.command(c,ctx))return;
+    if(ctx.sonic?.active && c==='guard')ctx.sonic.changedGuard=true;
+    if(ctx.sonic?.active && (c==='cruise'||c.startsWith('tour')||c==='menu'))ctx.sonic.stop(ctx);
+    if(c==='sonic' && ctx.direct07?.active)ctx.direct07.leave(ctx);
     if (city.hit && c==='menu') {city.reset();cityStatus();}
     if (c==='reset'||c.startsWith('scene-')||c.startsWith('job-')||c.startsWith('tour')){city.reset();ctx.cinema?.reset();}
     if (city.hit && c!=='menu' && c!=='quality' && c!=='sound' && c!=='guard')return;
@@ -662,7 +665,8 @@ async function main() {
       const cap = Math.max(5, Math.ceil((warp * 0.1) / DT));   // past this the debt is dropped, not run
       if (n > cap) { n = cap; state.debt = 0; } else state.debt -= n * DT;
       const practice=ctx.loopPractice;
-      if(ctx.direct07.active)s=ctx.direct07.step(ctx,n);
+      if(ctx.sonic.active)s=ctx.sonic.step(ctx,n);
+      else if(ctx.direct07.active)s=ctx.direct07.step(ctx,n);
       else if(ctx.cruise.active)s=ctx.cruise.step(n);
       else if(practice && !practice.aborted && (!practice.end || practice.repeat)){
         if(practice.waiting(ctx))state.debt=0;
@@ -863,7 +867,7 @@ async function main() {
     }
     ctx.going = vel;   // for a feature that draws about that mark, a frame on
     const moving = length(vel) > 0.5 && (s.tas > 5 || s.ringRange < 2e5);
-    hud.draw(s, { warp: ctx.direct07.ready ? 1 : state.skipping ? 'MAX' : Math.round(state.running ?? state.warp), view: VIEWS[state.view], hands: input.hands, from: ctx.game && ctx.game.from, ground: ctx.groundUnder ? ctx.groundUnder(P) : 0, over: ctx.heightOver }, {
+    hud.draw(s, { warp: ctx.direct07.ready||ctx.sonic.active&&ctx.sonic.ready ? 1 : state.skipping ? 'MAX' : Math.round(state.running ?? state.warp), view: VIEWS[state.view], hands: input.hands, from: ctx.game && ctx.game.from, ground: ctx.groundUnder ? ctx.groundUnder(P) : 0, over: ctx.heightOver }, {
       velocity: moving ? screenOf(scale(three(unit(vel)), 1e4)) : null,
       ring: screenOf(ringRel),
     }, now, {
@@ -881,6 +885,7 @@ async function main() {
   if(params.has('guided')&&!['scene','lesson','tour','job','walk','challenge','at'].some(k=>params.has(k))){
     ctx.command(({orbit:'guide-orbit',demo:'guide-demo'})[params.get('guided')] || 'guide-start');
   }
+  if(params.has('sonic')&&!['scene','lesson','guided','cruise','screensaver','district','tour','job','walk','challenge','at'].some(k=>params.has(k)))ctx.command('sonic');
   const chosen=DISTRICTS.find(d=>d.id===params.get('district'));
   if ((chosen || params.has('cruise') || params.has('screensaver')) && !['scene', 'lesson', 'guided', 'job', 'tour', 'walk', 'sticks', 'challenge', 'at'].some(k => params.has(k))) ctx.cruise.enter(chosen);
   window.orbitSketch = { core, renderer, earth, ring, craft, state, ctx, quality, pipeline, governor, gpuTime, warmer, hands, command: (c) => command(c, performance.now()) };   // for tests

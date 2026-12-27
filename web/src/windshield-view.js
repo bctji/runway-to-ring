@@ -134,6 +134,7 @@ export const windshield = {
         else top = Math.max(top,rail.bottom);
       }
     }
+    if(ctx.sonic?.active&&!this.touch.matches&&w>880)bottom=Math.max(bottom,55);
     const right = w >= 1100 ? w-(this.tools?.getBoundingClientRect().left || w-200)+12 : w;
     const room = Math.floor(w-right-status.right-36);
     classes.toggle('ws-room',room >= 235);

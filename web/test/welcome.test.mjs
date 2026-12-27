@@ -22,7 +22,7 @@ test('an idle visitor keeps the menu and cannot leave the brakes behind', () => 
 });
 
 test('all entry routes are present in the offline template, including the XR insertion point', () => {
-  assert.deepEqual([...html.matchAll(/data-first="([a-z-]+)"/g)].map((m) => m[1]), ['help', 'pads', 'scene-approach', 'guide-start', 'pad-start', 'scene-loops', 'log', 'places', 'tour-landing', 'tour', 'cruise']);
+  assert.deepEqual([...html.matchAll(/data-first="([a-z-]+)"/g)].map((m) => m[1]), ['help', 'pads', 'scene-approach', 'guide-start', 'pad-start', 'sonic', 'scene-loops', 'log', 'places', 'tour-landing', 'tour', 'cruise']);
   for (const marker of ['id="xr-entry-slot"', 'id="sound-invite"', '<!--BODY-->', '<!--SCRIPTS-->']) assert.equal(html.split(marker).length, 2, marker);
 });
 

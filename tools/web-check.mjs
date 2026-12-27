@@ -15,7 +15,7 @@ const corePath = '../build-web-core/orbit_core.js';
 // Deliberately explicit. Several otherwise mathematical suites start a browser or look
 // up system packages on import. Export fixtures, all-job rehearsals and load tests stay out.
 const suites = `
-  launch07 transfer07 windshield quick07 xr-pilot08 xr-hud08 box-review08 flight-tape08
+  launch07 transfer07 windshield quick07 xr-pilot08 xr-hud08 box-review08 flight-tape08 sonic08
   shuttle-motion traffic-flight traffic-index ring-edges city-recovery airspace city-guard city-guard-native city-guard-plain city-guard-routes city-render city-render-planting
   dfw-recovery dfw-detail dfw-guard transit transit-view visit-gait visit-render visit-walk
   adapt air arrival-view autoland autoland-core autoland-replay autoland-way

@@ -14,12 +14,13 @@ export const VR_MENU = [
   ['sas-next','HOLD','Cycle SAS'], ['hover','HOVER','Toggle hold'],
   ['approach','APPROACH','To hub'], ['autoland','AUTOLAND','To pad'],
   ['return','RETURN','Crew to 17C'], ['goal','DIRECTOR','Next goal'],
+  ['sonic','MACH 1 PASS','Level assist · Ring'],
 ];
 // Larger angular targets while maintaining the same pixel boundaries for
 // pointerHit and an inset around all four edges in both seated eyes.
 export const PANEL={width:1.6992,height:1.20832,x:0,y:-.045,z:-1.19,pixelsX:1440,pixelsY:1024};
 export function tile(i) {
-  if (i<3) return {x:30+i*464,y:116,w:452,h:85};
+  if(i<3||i===27)return {x:30+(i===27?3:i)*348,y:116,w:336,h:85};
   const row = Math.floor((i-3)/4),col=(i-3)%4;
   return {x:30+col*348,y:248+row*89+(row>=3?45:0),w:336,h:79};
 }
@@ -27,7 +28,7 @@ export function tile(i) {
 // grip release, tracking and any refusal from the actual flight controls.
 export function tileEnabled(id,ctx,xr) {
   const d=ctx.direct07, route=!!d?.active, s=ctx.s||ctx.core.s, manual=s.auto===0;
-  if (['leave','center','reset','guide-start','guide-orbit'].includes(id) || id.startsWith('scene-')) return true;
+  if (['leave','center','reset','guide-start','guide-orbit','sonic'].includes(id) || id.startsWith('scene-')) return true;
   if (id==='bookmark') return typeof ctx.blackbox?.bookmark==='function';
   if (id==='guide-end') return route;
   if (s.crashed || ctx.cityGuard?.hit) return false;

@@ -264,6 +264,14 @@
   #first #box-library08 svg {color:#ffbf64}
   @media(max-width:1050px){#first #box-library08 span{display:none} #first #box-library08{min-width:34px;justify-content:center}}
   @media(max-width:790px){#first .tools{flex-wrap:wrap;justify-content:flex-end;row-gap:0} #first .tools button{min-height:35px}}
+  body.sonic-pass :is(#fd-display,#fd-hands,#goal,#target){display:none!important}
+  #sonic08 {position:absolute;bottom:var(--edge-b);left:50%;transform:translateX(-50%);display:flex;gap:6px;pointer-events:auto}
+  #sonic08[hidden],body.filming #sonic08,body.first #sonic08{display:none}
+  #sonic08 button{cursor:pointer;background:#101d29e8;border:1px solid #7994a8;border-radius:6px;color:white;font:600 13px var(--sans);white-space:nowrap;padding:10px 14px}
+  #sonic08 button:first-child {background:#ffc06a;color:#0c1824;border-color:#ffc06a}
+  #sonic08 button:hover {filter:brightness(1.24)}
+  body.ws-view #sonic08{left:var(--edge-l);transform:none}
+  @media(max-width:880px),(pointer:coarse){#sonic08 {top:calc(var(--edge-t) + 68px);bottom:auto}#sonic08 button{padding:9px 6px;font-size:11px}}
   #first #open-atlas:disabled {opacity:0;}
   #city-guide {background:radial-gradient(ellipse at 22% 42%,#182e42,#0b1723 55%,#08111a);
     color:#f2f7fb;border:1px solid #475b70;border-radius:16px;box-sizing:border-box;
@@ -606,6 +614,10 @@
       <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24"><path d="M2 12h6l4 4 4-4h6M12 2v6m0 10v4"/><circle cx="12" cy="12" r="9"/></svg>
       Pad 2 practice
     </button>
+    <button type="button" data-first="sonic" title="Set the throttle and fly through the sound barrier with level assist">
+      <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24"><path d="M3 5l9 7-9 7M10 5l9 7-9 7M21 4v16"/></svg>
+      Mach 1 pass
+    </button>
     <button type="button" data-first="scene-loops" title="Sustained pull with pitch and throttle assistance">
       <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24"><path d="M1 20C19 20 23 4 12 4S5 20 23 20m-4-4 4 4-4 3"/></svg>
       Continuous loops
@@ -642,7 +654,7 @@
   // link leaves this same menu in the document for Home and for the optional VR entry.
   (function () {
     var first = document.getElementById('first');
-    if (/[?&](at|scene|challenge|job|tour|walk|sticks|bare|cruise|screensaver|lesson|guided)\b/.test(location.search)) return;
+    if (/[?&](at|scene|challenge|job|tour|walk|sticks|bare|cruise|screensaver|lesson|guided|sonic)\b/.test(location.search)) return;
     document.body.classList.add('first');
     function ask(way) {
       if (!way || first.dataset.ready) return;
