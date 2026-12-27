@@ -42,15 +42,19 @@ test('the title first, then the controls and what to do with them; the help hold
   const browser = await chromium.launch({ args: ARGS });
   try {
     const { p, context, errors } = await open(browser, '?q=low', { viewport: { width: 1280, height: 720 } });
-    // the title alone: what it is, three ways, and what happens if none is taken
+    // the arrival, four other choices, and device setup
     assert.ok(await p.isVisible('#first h1'));
-    assert.equal(await p.$$eval('#first .ways button', (b) => b.length), 3);
+    assert.equal(await p.$$eval('#first .ways button', (b) => b.length), 5);
+    assert.ok(await p.isVisible('[data-first="scene-approach"]'));
     for (const id of ['#buttons', '#readouts', '#top', '#touch']) assert.ok(!(await p.isVisible(id)), `${id} waits behind the title`);
-    await p.waitForFunction(() => /lets the brakes go in \d+ seconds/.test(document.querySelector('#first .wait').textContent), null, WAIT);
+    await p.click('[data-first="pads"]');
+    await p.waitForSelector('#sticks.shown');
+    await p.keyboard.press('Escape');
+    await p.waitForSelector('#first .landing');
     // the arrows go from way to way, and fly nothing
     await p.keyboard.press('ArrowRight');
     await p.keyboard.press('ArrowRight');
-    assert.equal(await p.evaluate(() => document.activeElement.dataset.first), 'places');
+    assert.equal(await p.evaluate(() => document.activeElement.dataset.first), 'log');
     await p.evaluate(() => document.activeElement.blur());
 
     // the first shot stands behind the words, and the look round the craft is the page's own under it (look-page.test.mjs)
@@ -58,10 +62,22 @@ test('the title first, then the controls and what to do with them; the help hold
 
     // the controls: by hand, off the brakes, told what to do; what the crew can do from here and no more; keys on the buttons
     await p.keyboard.press(' ');
-    await p.waitForFunction(() => Math.round(window.orbitSketch.core.s.auto) === 0 && !document.querySelector('#first'), null, WAIT);
+    await p.waitForFunction(() => Math.round(window.orbitSketch.core.s.auto) === 0 && !document.body.classList.contains('first'), null, WAIT);
     await heard(p, /^Your controls: hold the = key for power$/);
     assert.equal(await p.evaluate(() => window.orbitSketch.ctx.input.hands.brake), 0);
     await p.waitForFunction(() => document.querySelector('#hint').textContent === 'hold the = key for power', null, WAIT);
+    // Moving the cursor over either the switch or the old panel area must leave the view uncluttered.
+    const expanded = () => p.getAttribute('#btn-controls', 'aria-expanded');
+    assert.ok(await p.isVisible('#btn-controls'));
+    assert.equal(await expanded(), 'false');
+    await p.mouse.move(1250, 26);
+    await p.mouse.move(1200, 340);
+    await frames(p, 3);
+    assert.ok(!await p.isVisible('#buttons'));
+    await p.click('#btn-controls');
+    assert.ok(await p.isVisible('#buttons'));
+    assert.equal(await expanded(), 'true');
+    await p.mouse.move(520, 260);
     assert.ok(await p.isVisible('#buttons'));
     await p.waitForFunction(() => { const c = window.orbitSketch.ctx, l = c.input.look; return c.opening.share === 0 && l.az === 0 && l.el === 0.2 && l.dist === 70; }, null, WAIT);   // behind it, to fly from
     assert.deepEqual(await crewPanel(p), ['CREW', 'TO ORBIT']);
@@ -96,6 +112,7 @@ test('the title first, then the controls and what to do with them; the help hold
       await p.keyboard.press(']');
       await p.waitForFunction(() => document.body.classList.contains('clear'), null, WAIT);
       assert.equal(await panels(), 0);
+      assert.ok(!await p.isVisible('#btn-controls'));
       await p.mouse.move(400, 300);
       await p.mouse.down();
       await p.mouse.move(460, 300);
@@ -105,9 +122,15 @@ test('the title first, then the controls and what to do with them; the help hold
       await back();
       await p.waitForFunction(() => !document.body.classList.contains('clear'), null, WAIT);
       assert.ok(await panels() > 5);
+      assert.equal(await expanded(), 'true');
       assert.deepEqual(await gates(), [true, true]);
     }
 
+    await p.click('#btn-controls');
+    await p.mouse.move(1270, 160);
+    await frames(p, 3);
+    assert.equal(await expanded(), 'false');
+    assert.ok(!await p.isVisible('#buttons'));
     // the crew again, and a hand on the stick's keys: nothing comes of it, and the page says why
     await p.keyboard.press(' ');
     await p.waitForFunction(() => Math.round(window.orbitSketch.core.s.auto) === 1, null, WAIT);
@@ -121,14 +144,14 @@ test('the title first, then the controls and what to do with them; the help hold
   }
 });
 
-test('a way chosen while the page loads is taken once it has; left alone, the title goes when the brakes do', { skip, timeout: 300000 }, async () => {
+test('a way chosen while the page loads is taken once it has; the title waits for a choice', { skip, timeout: 300000 }, async () => {
   const browser = await chromium.launch({ args: ARGS });
   try {
     const small = { viewport: { width: 640, height: 400 } };
     const early = () => document.addEventListener('DOMContentLoaded', () => document.querySelector('[data-first="tour"]').click());
-    const titled = () => document.addEventListener('DOMContentLoaded', () => { window.titled = !!document.querySelector('#first'); });   // before the flight has loaded
+    const titled = () => document.addEventListener('DOMContentLoaded', () => { window.titled = document.body.classList.contains('first'); });   // before the flight has loaded
     const [one, two, three] = await Promise.all([open(browser, '?q=low', small, early), open(browser, '?q=low', small, titled), open(browser, '?q=low&at=60', small, titled)]);
-    await one.p.waitForFunction(() => /^KDFW, runway 17C/.test(document.querySelector('#tour-caption').textContent) && !document.querySelector('#first'), null, WAIT);
+    await one.p.waitForFunction(() => /^KDFW, runway 17C/.test(document.querySelector('#tour-caption').textContent) && !document.body.classList.contains('first'), null, WAIT);
 
     assert.ok(await two.p.isVisible('#first'));
     assert.equal(await two.p.evaluate(() => window.titled), true, 'there from the first moment');
@@ -136,22 +159,33 @@ test('a way chosen while the page loads is taken once it has; left alone, the ti
     await two.p.evaluate(() => { window.orbitSketch.ctx.input.look.az = 0.7; });
     await frames(two.p, 5);
     assert.equal(await two.p.evaluate(() => window.orbitSketch.ctx.input.look.az), 0.7);
-    await two.p.evaluate(() => { window.orbitSketch.core.step(1000); });
-    await two.p.waitForFunction(() => !document.querySelector('#first') && !document.body.classList.contains('first'), null, WAIT);
-    assert.ok(await two.p.isVisible('#readouts'));
-    assert.equal(await two.p.evaluate(() => Math.round(window.orbitSketch.core.s.auto)), 1, 'the crew flies on');
+    await two.p.evaluate(() => { const o = window.orbitSketch; o.core.step(Math.floor((o.core.s.window - 1) / o.ctx.DT)); });
+    await frames(two.p, 2);
+    const held = await two.p.evaluate(() => window.orbitSketch.core.s.t);
+    await frames(two.p, 4);
+    assert.equal(await two.p.evaluate(() => window.orbitSketch.core.s.t), held);
+    assert.ok(await two.p.isVisible('#first'));
+    await two.p.click('[data-first="scene-approach"]');
+    await two.p.waitForFunction(() => window.orbitSketch.core.autoland?.phase === 4, null, WAIT);
+    assert.ok(!await two.p.isVisible('#buttons'));
+    await two.p.click('#btn-controls');
+    assert.ok(await two.p.isVisible('#btn-menu'));
+    await two.p.keyboard.press('Home');
+    await two.p.waitForSelector('#first .landing');
+    assert.equal(await two.p.evaluate(() => window.orbitSketch.core.s.onGround), 1);
 
     // an address that says where to begin has no title, nor while it loads
-    assert.equal(await three.p.$('#first'), null);
+    assert.ok(!(await three.p.isVisible('#first')));
     assert.equal(await three.p.evaluate(() => window.titled), false);
-    assert.ok(await three.p.isVisible('#buttons'));
+    assert.ok(await three.p.isVisible('#btn-controls'));
+    assert.ok(!await three.p.isVisible('#buttons'));
     for (const x of [one, two, three]) assert.deepEqual(x.errors, []);
   } finally {
     await browser.close();
   }
 });
 
-test('on a phone: three ways a thumb can hit, six buttons that go with the flight, and MORE in named panels clear of the stick', { skip, timeout: 300000 }, async () => {
+test('on a phone: the arrival and alternatives fit, six buttons that go with the flight, and MORE in named panels clear of the stick', { skip, timeout: 300000 }, async () => {
   const browser = await chromium.launch({ args: ARGS });
   try {
     const phone = { ...devices['iPhone 13'], deviceScaleFactor: 1 };
@@ -165,13 +199,17 @@ test('on a phone: three ways a thumb can hit, six buttons that go with the fligh
       }
     };
     const ways = await boxes('#first .ways button');
-    assert.equal(ways.length, 3);
+    assert.equal(ways.length, 5);
+    clear(await boxes('#first button'), 42);
     clear(ways, 44);
     // where the craft stands on the screen: the ways leave it in sight
     assert.ok(Math.min(...ways.map((w) => w.t)) > 664 * 0.55, `the first way at ${ways[0].t.toFixed(0)} px`);
     await p.tap('[data-first="places"]', TAP);
     await p.waitForFunction((n) => document.querySelector('#scenes').classList.contains('shown') && document.querySelectorAll('#scenes .cards:not([hidden]) .card').length === n, CARDS.length, WAIT);
     await p.tap('#scenes .close', TAP);
+    await p.waitForSelector('#first .landing');
+    await p.touchscreen.tap(195, 330);
+    await p.waitForFunction(() => !document.body.classList.contains('first'), null, WAIT);
 
     const six = async () => (await boxes('#buttons button')).sort((a, b) => a.t - b.t || a.l - b.l).map((b) => b.name);
     await p.waitForFunction(() => document.querySelectorAll('#buttons button.quick').length === 6, null, WAIT);

@@ -1,8 +1,7 @@
 // The tour on the page: a TOUR button (and the 0 key) that flies the whole loop by tour-plan.js's stages,
 // with a caption for each, setting the time warp and the view as it goes; and THE LANDING (Shift-0), the short
 // one of the approach into the open Ring and the landing. ?tour and ?tour=landing in the address start them. It
-// gives commands the way the buttons do, through the page's own dispatcher; any command from anyone else ends it,
-// so whoever is watching can take over at any moment. MIT.
+// gives commands through the page's dispatcher. Ending the tour and taking the controls are separate. MIT.
 
 import { AL_PH } from './autoland-hud.js';
 import { ret } from './return-view.js';
@@ -31,7 +30,7 @@ const CSS = `
 `;
 
 // commands that only change what is shown: they leave the tour running
-const LOOKING = new Set(['help', 'map', 'moon', 'sound', 'music', 'view', 'fd', 'goal', 'quality']);
+const LOOKING = new Set(['help', 'map', 'moon', 'sound', 'music', 'view', 'fd', 'goal', 'quality', 'clear', 'numbers', 'more']);
 // The keys that fly the craft or walk the walker, held rather than pressed (input.js, walk-view.js): they are no
 // command, but a hand on them takes over as a command does, the throttle's (= + −) as the stick's. Looking about
 // (a drag, the wheel) does not, nor do Shift and Ctrl alone, which also change other keys (shift-N, the map's
@@ -49,6 +48,7 @@ export const tour = {
 
   init(ctx) {
     this.ctx = ctx;
+    this.help = document.getElementById('help');
     this.touch = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
     const style = document.createElement('style');
     style.textContent = CSS;
@@ -76,10 +76,9 @@ export const tour = {
     const asked = new URLSearchParams(location.search).get('tour');   // started once the page's first frame is drawn (update)
     this.asked = asked === null ? null : asked === 'landing' ? 'tour-landing' : 'tour';
     window.addEventListener('keydown', (e) => {
-      if (e.repeat || (e.target && e.target.tagName === 'INPUT')) return;
+      if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target?.tagName)) return;
       const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
       if (this.on && HAND_KEYS.has(k)) this.takeOver(ctx, null);
-      else if (e.ctrlKey || e.metaKey || e.altKey) return;
       else if (e.shiftKey && e.code === 'Digit0') ctx.input.commands.push('tour-landing');
       else if (e.key === '0') ctx.input.commands.push('tour');
     });
@@ -94,8 +93,9 @@ export const tour = {
   takeOver(ctx, c) {
     const walking = !!(ctx.walk && ctx.walk.v.on);
     const crew = Math.round(ctx.core.s.auto) !== ctx.AUTO.off;
-    this.stop(ctx, walking ? 'The tour is over: the walk is yours'
-      : crew ? `The tour is over: the crew flies on; ${this.touch ? 'CREW' : 'Space'} takes the controls` : 'The tour is over: your controls');
+    // CREW reports the actual handover itself after this hook.
+    this.stop(ctx, c === 'crew' ? null : walking ? 'Tour ended. You can walk around.'
+      : crew ? `Tour ended. The crew is still flying. ${this.touch ? 'Tap CREW' : 'Press Space'} to take control.` : 'Tour ended. You have control.');
     if (c !== 'faster' && c !== 'slower') { ctx.state.warp = 1; ctx.state.debt = 0; }
   },
 
@@ -115,7 +115,7 @@ export const tour = {
     this.lit(landing ? this.landingButton : this.button);
     document.body.classList.add('touring');
     document.body.classList.toggle('landing', landing);
-    document.getElementById('help')?.classList.remove('shown');   // the view is the tour's; H shows the help again
+    this.help?.classList.remove('shown');   // the view is the tour's; H shows the help again
     // what the tour is, said once its first commands (the start on the runway) have said theirs (tick)
   },
 
@@ -166,8 +166,10 @@ export const tour = {
     if (this.asked) { const c = this.asked; this.asked = null; this.command(c, ctx); }
   },
 
+  // Help stops the flight in front-view.js. Hold this separate clock too, including its
+  // scheduled warp changes and commands. The frame callback still advances this.last.
   tick(ctx, dt) {
-    if (!this.on) return;
+    if (!this.on || this.help?.classList.contains('shown')) return;
     this.wall += dt;
     const walking = !!(ctx.walk && ctx.walk.v.on);
     const out = tourStep(this.stage, this.memory, snapshot(ctx.core, walking, this.wall, { skipping: ret.skipping, touch: this.touch }));
@@ -176,8 +178,8 @@ export const tour = {
     for (const c of out.commands) this.give(ctx, c);
     if (this.intro) {
       this.intro = false;
-      ctx.say(this.landing ? `The way down into the Ring, flown by the crew. Any key or button takes over${this.touch ? '' : '; Shift-0 ends it'}`
-        : `The tour: the whole loop, flown by the crew. Any key or button takes over${this.touch ? '' : '; 0 ends it'}`);
+      ctx.say(this.touch ? 'The crew is flying. Tap CREW to take control. END TOUR stops the tour only.'
+        : `The crew is flying. Press Space to take control. ${this.landing ? 'Shift-0' : '0'} ends the tour only.`);
     }
     if (out.walk === 'hatch') this.give(ctx, 'walk');
     else if (out.walk === 'floor' && ctx.walk) ctx.walk.start(PLACE.floor);
@@ -200,7 +202,7 @@ export const tour = {
     this.memory = out.memory;
     if (out.ended) {
       const landed = this.landing && Math.round(ctx.core.autoland?.phase || 0) === AL_PH.landed;
-      this.stop(ctx, landed ? `The deck is yours: ${this.touch ? 'THR up lifts off, TAKE OFF is the crew\'s' : '= lifts off, 7 and the crew takes off; Shift-0 shows it again'}`
+      this.stop(ctx, landed ? `You’re on the deck. ${this.touch ? 'Slide THR up to lift off or tap TAKE OFF for the crew.' : 'Hold = to lift off or press 7 for the crew. Shift-0 repeats the landing.'}`
         : out.caption && out.stage !== 'done' ? out.caption.text : 'The tour is over');
     }
   },

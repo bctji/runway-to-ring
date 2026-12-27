@@ -291,6 +291,9 @@ export function wallsMesh(uniforms, tier, open, around = 24) {
   g.setIndex(idx);
   const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ vertexShader: VERTEX, fragmentShader: FRAGMENT, defines: { TIER: tier, OPEN: open ? 1 : 0 }, side: THREE.DoubleSide, uniforms }));
   m.frustumCulled = false;
+  // The sky pass already treats this surface as opaque. Never skip
+  // it on a cold or accelerated arrival while detail shaders warm up.
+  m.material.userData.must = true;
   m.name = 'deck.walls';
   return m;
 }

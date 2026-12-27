@@ -239,6 +239,7 @@ test('on the page: after a landing it is offered, plays from outside with the pa
     assert.equal(await p.$eval('#btn-replay', (b) => b.hidden), false, 'offered still, after the film');
     await same('and after the film');
     // and a key ends one, doing nothing else: O would skip to orbit
+    await p.click('#btn-controls');
     await p.click('#btn-replay');
     await until(() => document.body.classList.contains('replaying'));
     await frames(2);

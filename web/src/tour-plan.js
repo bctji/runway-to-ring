@@ -6,7 +6,7 @@
 // would. Pure (no page, no drawing), so a test can run it on made-up states. MIT.
 
 import { AL_PH, wavedText, wheelsUp } from './autoland-hud.js';
-import { deckNoon } from './autoland-math.js';
+import { bridgeOut, deckNoon } from './autoland-math.js';
 import { held } from './autoland-way.js';
 import { AUTO } from './core.js';
 import { DECK_PH } from './deck-hud.js';
@@ -41,12 +41,12 @@ export function snapshot(core, walking, wall, extra = {}) {
 }
 
 // ---- the autoland, as the tours show it ------------------------------------------------------------------------------
-// Three places to watch from, as a film is cut: behind the craft from the hub to the path and on to the bridge over it; the
-// wing for a third of the way, as it takes the craft from the drive; the pad, by a long lens, as the craft comes down its road;
-// and behind it again for the last of it, which the eye rides down to the deck.
-export const CUTS = { wing: 2700, pad: 1560, behind: 900 };   // m of floor to the pad where the view changes
+// Stay behind until both craft and camera have gone under the beam and the chase lens has
+// settled (approachEye). The bridge is 400 m nearer or further from the two outer pads.
+const wingCut = (pad) => bridgeOut(pad >= 0 ? pad : 1) - 240;
+export const CUTS = { wing: wingCut(1), pad: 1560, behind: 900 };
 export function landingView(s) {
-  if (s.alPhase === AL_PH.final) return s.alToGo > CUTS.wing ? 'chase' : s.alToGo > CUTS.pad ? 'from the wing' : s.alToGo > CUTS.behind ? 'from the Ring' : 'chase';
+  if (s.alPhase === AL_PH.final) return s.alToGo > wingCut(s.alPad) ? 'chase' : s.alToGo > CUTS.pad ? 'from the wing' : s.alToGo > CUTS.behind ? 'from the Ring' : 'chase';
   return s.alPhase >= AL_PH.depart ? 'chase' : null;
 }
 export function landingWarp(s) {
@@ -80,9 +80,9 @@ export function landingCaption(s) {
       if (s.g < 0.15) return ['Weightless', `The craft drifts out as the wheel turns past it, the floor going by at ${Math.abs(s.deckAlong).toFixed(0)} m/s. Out here everything falls together: only what the wheel carries round weighs anything.`];
       return ['Joining the turn', `One long push almost matches the floor: ${Math.abs(s.deckAlong).toFixed(0)} m/s between them now. What goes round with the wheel is pressed to its floor: the craft weighs ${pull}.`];
     case AL_PH.final:
-      if (s.alToGo > CUTS.wing) return ['The glide path', 'Three degrees down, as at an airport, and yet the pad is above you: the floor curves up ahead, and the way down curves up with it.'];
+      if (s.alToGo > wingCut(s.alPad)) return ['The glide path', 'Watch the bridge pass overhead. You’re descending at three degrees, yet the pad is above you. The floor curves up ahead of you.'];
       if (s.alToGo > CUTS.pad) return ['Into the air', `The Ring\'s air thickens all the way down: ${air} of the floor\'s here${s.alWings > 0.9 ? `, and that is enough. The wings carry the whole craft, ${pull}, and the drive is still: it glides.` : s.alWings > 0.08 ? `. The wings feel it, and carry ${pc(s.alWings)} of the craft, ${pull}.` : `. The wings begin to feel it. The craft weighs ${pull}.`}`];
-      if (s.alSolved > 0) return ['Solved as it is flown', 'The pale road is the rest of the way as the crew has just solved it, a rung for every second. It solves it again from where it really is, in the wind it really has.'];
+      if (s.alSolved > 0) return ['From the pad', 'The crew solves the approach again and again, allowing for the wind. Each new flight path starts from the craft’s actual position and speed.'];
       return ['From the pad', `${fmtDistance(s.alToGo)} away, and coming down through air that is ${air} of the floor\'s. It goes round slower than the floor does, against the spin, and so weighs less: ${pull}.`];
     case AL_PH.convert:
       if (s.alToGo > 260) return ['Slowing', s.alWings > 0.9 ? `${s.alSpeed.toFixed(0)} m/s, in ${air} of the floor\'s air. The nose comes up and the wings brake the craft, and carry the whole of it still, ${pull}.`

@@ -62,9 +62,16 @@ export class Core {
   auto(mode) { this.m._oc_auto(mode); this.read(); }
   sas(mode) { this.m._oc_sas(mode); this.read(); }
 
-  step(n) {
-    if (n > 0) this.m._oc_step(n);
+  step(n,bankController=false) {
+    if (bankController && n===1 && this.m._oc_bank_step) this.m._oc_bank_step();
+    else if (n > 0) this.m._oc_step(n);
     return this.read();
+  }
+
+  // The sightseer and the city escape controller issue bank targets. Give
+  // them the original law for one tick without changing pilot preferences.
+  bankStep() {
+    return this.step(1,true);
   }
 
   hash() { return this.m._oc_hash() >>> 0; }
@@ -72,6 +79,8 @@ export class Core {
   read() {
     const h = this.m.HEAPF64, p = this.m._oc_out() / 8;
     for (let i = 0; i < OUT.length; i++) this.s[OUT[i]] = h[p + i];
+    this.s.ringRoll = this.m._oc_ring_roll?.() || 0;
+    this.s.ringPitch = this.m._oc_ring_pitch?.() || 0;
     for (const b of this.blocks) {
       const q = this.m[b.out]() / 8, o = this[b.key];
       for (let i = 0; i < b.names.length; i++) o[b.names[i]] = h[q + i];

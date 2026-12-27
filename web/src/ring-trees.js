@@ -6,6 +6,7 @@
 
 import * as THREE from 'three';
 import { RF, ROUND } from './ring-land.js';
+import { CRAFT_FLOOD, floodUniforms } from './ring-ground.js';
 import { RING_LIGHT, RING_OUT } from './ring-light.js';
 import { hands } from './hands.js';
 import { rng } from './paint.js';
@@ -24,6 +25,7 @@ const f = (x) => { const t = Number(x).toFixed(6).replace(/0+$/, ''); return t.e
 
 const VERTEX = /* glsl */ `
   ${RING_LIGHT}
+  ${CRAFT_FLOOD}
   attribute vec3 aFoot;        // its foot, the Ring's frame
   attribute vec3 aTree;        // its height, its kind, a number 0..1 of its own
   uniform float uFar;          // m: how far off trees are drawn
@@ -58,7 +60,9 @@ const VERTEX = /* glsl */ `
     vPos = p;
     float vis = sunReach(mid, EDGE), sunUp = dot(up, uSun);
     vShade = vec3(vis, dusk(sunUp), 0.8 + 0.4 * fract(aTree.z * 7.3));
-    vFill = fillLight(mid, up);
+    // Sample the crown in the same moving pool as the field. Work at the vertices,
+    // with a point fixed to the tree so turning the camera cannot move the light.
+    vFill = fillLight(mid, up) + floodFill(aFoot + up * tall * 0.68, up);
     vAir = airLight(mid, vis);
     gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
     if (uNearM.z > 0.0 && distance(aFoot, uNear) < uNearM.z) gl_Position = vec4(0.0, 0.0, 2.0, 1.0);
@@ -162,6 +166,8 @@ const FRAGMENT = /* glsl */ `
     // leaves let some light through: the side away from the Sun is not black, and glows when the Sun is behind it; the more where they are thin
     float lit = max(l, 0.0) * 0.85 + 0.22 * smoothstep(-0.7, 0.4, l) + (0.3 + 0.9 * thin) * pow(max(dot(-v, uSun), 0.0), 6.0) + 0.12 * thin * smoothstep(-0.2, 0.6, dot(up, uSun));
     vec3 light = uSunLight * lit * vShade.x * (0.35 + 0.65 * open_) + vFill * (0.42 + 0.7 * open_) * (0.75 + 0.35 * dot(n, up)) + uGlow * vShade.y * 0.035 * (1.2 - open_);
+    // At dusk the outer leaves catch both the wall lamps and the ship's light.
+    light += vFill * (0.12 + 0.20 * (1.0 - abs(dot(n, v)))) * open_ * vShade.y;
     vec3 colour = leaf.rgb * tone * vShade.z * light;
     if (wood >= 0.5) {
       vec3 nb = normalize(vRight * grainN.x + v * grainN.z);
@@ -246,7 +252,7 @@ export class Trees {
     this.q = q;
     this.material = new THREE.ShaderMaterial({
       vertexShader: VERTEX, fragmentShader: FRAGMENT, defines: { TIER: Math.min(tier, 1) }, side: THREE.DoubleSide,
-      uniforms: { ...light, uFar: { value: q.treeFar }, uTrees: { value: land.trees[0] }, uLeaves: { value: land.trees[1] } },
+      uniforms: { ...light, ...floodUniforms(light), uFar: { value: q.treeFar }, uTrees: { value: land.trees[0] }, uLeaves: { value: land.trees[1] } },
     });
     const g = new THREE.InstancedBufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3));

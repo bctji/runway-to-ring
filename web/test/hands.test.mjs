@@ -4,6 +4,7 @@
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import { resolve } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { AUTO, Core } from '../src/core.js';
@@ -14,7 +15,7 @@ import { SCENE } from '../src/scenes-cards.js';
 import { Coach } from '../src/tv-coach.js';
 import { TV_OUT, tvLines, tvState, tvStatus, wayInBody } from '../src/tv-hud.js';
 
-const file = fileURLToPath(new URL('../../build-wasm/orbit_core.js', import.meta.url));
+const file = resolve(process.env.ORBIT_CORE || fileURLToPath(new URL('../../build-wasm/orbit_core.js', import.meta.url)));
 const noCore = existsSync(file) ? false : 'the WebAssembly core is not built: cmake --build flight/orbit/build-wasm';
 const header = readFileSync(new URL('../../core/orbit_tv.h', import.meta.url), 'utf8');
 const T = (o = {}) => ({ ...Object.fromEntries(TV_OUT.map((n) => [n, 0])), hands: 1, free: 1, flying: 1, wing: 1, grip: 1, ...o });

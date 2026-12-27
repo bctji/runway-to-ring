@@ -17,6 +17,7 @@
 // second squared at 5 km. The crew's plans are the same motion in Cartesian form (deck_plan.h).
 
 #include "deck_internal.h"
+#include "formation07.h"
 
 #include <cmath>
 #include <cstring>
@@ -1227,7 +1228,21 @@ bool deckPilot(State& s, const Local& L, double* throttle) {
     const double sdd = clampd(K_HV_H * (ws * R / std::fmax(o.rho, 1.0) - o.sd), -A_HOVER_H, A_HOVER_H);
     const double hdd = clampd(K_HV * (wh - o.hd), -5, 5), cdd = clampd(K_HV_H * (wc - o.cd), -A_HOVER_H, A_HOVER_H);
     const V3 nose = noseOver(o, f, k.heading), up = fromRing(f, o.out * -1.0);
-    vectored(s, L, heightFirst(s, o, forceFor(o, f, sdd, hdd, cdd, pull(s.r) - pull(f.c)), nose, up), nose, up, f.y * o.psid, 30 * D2R, throttle);
+    const V3 tide = pull(s.r) - pull(f.c);
+    const V3 want = heightFirst(s, o, forceFor(o, f, sdd, hdd, cdd, tide), nose, up);
+    if(s.deckJoinAt && !s.guard.flying && !s.deck.onDeck && s.autoMode==OC_AUTO_OFF){
+        // The same deflection means different things in the two velocity
+        // frames. Crossfade force requests and slew the commanded pointing.
+        // Only requests are filtered. The integrator, guard and contacts run.
+        const double age = (s.n - s.deckJoinAt)*OC_DT;
+        const double blend = formation::fade(age/2.4);
+        const double rate = formation::fade((age-6.)/6.);
+        const V3 spin=f.y*o.psid;
+        const Asked a=lessAir(s,(s.formAcceleration-tide)*(1.-blend)+want*blend,spin);
+        const Jet jet=allocate(s,a.drive,nose,up,30*D2R);
+        push(s,a,jet.nozzle,throttle);
+        rateLoop(s,L,ratesToward(s,jet.attitude,1.22+rate*1.28,.062+rate*.338)+irot(s.q,spin));
+    }else vectored(s, L, want, nose, up, f.y * o.psid, 30 * D2R, throttle);
     return true;
 }
 

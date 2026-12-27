@@ -7,6 +7,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { AXES, DEFAULTS, Finder, HOLDS, PRESSES, Pads, STORE, fromText, guess, hatOf, kindOf, labelOf, load, nameOf, place, save, shape, toText } from '../src/pads.js';
 import { Rumble } from '../src/rumble.js';
+import { checkTravel } from '../src/pads-view.js';
 
 const DT = 1 / 60;
 const button = (pressed = false, value = pressed ? 1 : 0) => ({ pressed, value });
@@ -355,6 +356,121 @@ test('everything that can be bound has a name, and asks to be moved in words', (
   for (const [k, a] of Object.entries(AXES)) assert.ok(a.label && a.ask, k);
   for (const does of [...Object.keys(PRESSES), ...Object.keys(HOLDS)]) assert.ok(labelOf(does), does);
   assert.equal(new Set([...Object.keys(PRESSES), ...Object.keys(HOLDS), ...Object.keys(AXES)]).size, Object.keys(PRESSES).length + Object.keys(HOLDS).length + Object.keys(AXES).length, 'one word for two things');
+});
+
+test('a HOTAS and rudder pair keep both axes until the pilot chooses them, with two-step undo', () => {
+  const P = new Pads(), s = WIDE(), t = THROTTLE(), p = PEDALS(), list = [s, t, p];
+  P.read(list, DT);
+  P.change(s.id, (profile) => { profile.axes[5].dead = 0.24; profile.buttons[6] = 'goal'; });
+  const before = toText(P.saved);
+  const conflicts = P.conflicts();
+  assert.deepEqual(conflicts.map(({ does, choices }) => [does, choices.map((c) => [c.kind, c.axis])]), [
+    ['yaw', [['pedals', 2], ['stick', 5]]], ['throttle', [['throttle', 2], ['stick', 6]]],
+  ]);
+  assert.equal(P.useOnly('yaw', 'missing', 2), false);
+  assert.equal(P.useOnly('toe', p.id, 0), false);
+  assert.equal(toText(P.saved), before);
+  assert.equal(P.useOnly('yaw', p.id, 2), true);
+  assert.equal(P.useOnly('throttle', t.id, 2), true);
+  assert.deepEqual(P.conflicts(), []);
+  assert.equal(P.saved[s.id].buttons[6], 'goal');
+  assert.equal(P.saved[p.id].axes[0].does, 'toe');
+  assert.equal(P.saved[p.id].axes[1].does, 'toe');
+  s.axes[5] = 1; s.axes[6] = -1;
+  const o = P.read(list, DT, 0.5);
+  assert.equal(o.yaw, 0);
+  assert.equal(o.lever, null);
+  p.axes[2] = -1; t.axes[2] = -1;
+  const active = P.read(list, DT, 0.5);
+  near(active.yaw, -1); near(active.lever.at, 1);
+  const again = new Pads(fromText(toText(P.saved)).devices);
+  again.read(list, DT);
+  assert.deepEqual(again.conflicts(), []);
+  P.undoChoice();
+  assert.deepEqual(P.conflicts().map((r) => r.does), ['throttle']);
+  P.undoChoice();
+  assert.equal(toText(P.saved), before);
+  assert.equal(P.devices[0].profile.axes[5].dead, 0.24);
+  assert.equal(P.undoChoice(), false);
+});
+
+test('the player can prefer the stick, and an unplug or another edit cannot resurrect an earlier profile', () => {
+  const P = new Pads(), s = WIDE(), t = THROTTLE(), p = PEDALS();
+  P.read([s, t, p], DT);
+  assert.ok(P.useOnly('throttle', s.id, 6));
+  assert.equal(P.saved[t.id].axes[2], undefined);
+  P.change(s.id, (profile) => { profile.axes[6].idle = 0.12; });
+  assert.equal(P.undoChoice(), false);
+  assert.ok(P.useOnly('yaw', s.id, 5));
+  P.read([s, t], DT);
+  assert.equal(P.undoChoice(), false);
+  P.read([s, t, p], DT);
+  assert.deepEqual(P.conflicts(), []);
+  assert.equal(P.saved[s.id].axes[6].idle, 0.12);
+});
+
+test('same-model axes keep the surviving assignment when the first device leaves and returns', () => {
+  const P = new Pads(), a = WIDE(), b = WIDE();
+  b.index = 2;
+  P.read([a, null, b], DT);
+  assert.ok(P.useOnly('yaw', b.id + ' #2', 5));
+  b.axes[5] = 1;
+  near(P.read([null, null, b], DT).yaw, 1);
+  assert.equal(P.devices[0].key, b.id + ' #2');
+  near(P.read([a, null, b], DT).yaw, 1);
+  assert.equal(P.devices[1].key, b.id + ' #2');
+  assert.ok(P.conflicts().every((c) => c.does !== 'yaw'));
+});
+
+test('pickup survives v1 text, storage and calibration. Old profiles stay immediate', () => {
+  const P = new Pads(), s = COMPACT();
+  P.read([s], DT);
+  P.change(s.id, (p) => { p.axes[3].pickup = true; });
+  P.bind('throttle', { key: s.id, axis: 3, range: { lo: -0.9, hi: 0.9, flip: true } });
+  const encoded = toText(P.saved);
+  assert.equal(JSON.parse(encoded).version, 1);
+  const restored = load(() => ({ getItem: () => encoded }));
+  assert.equal(restored[s.id].axes[3].pickup, true);
+  const old = new Pads(fromText(toText({ [s.id]: guess(s) })).devices);
+  old.read([s], DT, 0.9);
+  s.axes[3] = 0.8;
+  assert.ok(old.read([s], DT, 0.9).took);
+  const bad = JSON.parse(encoded);
+  bad.devices[s.id].axes[3].pickup = 'false';
+  assert.match(fromText(JSON.stringify(bad)).error, /pickup/);
+});
+
+test('a physical sweep must actually reach the displayed stops, and can pass right over centre', () => {
+  const lever = { does: 'throttle', flip: true, lo: -0.8, hi: 0.9 }, ends = {};
+  checkTravel(lever, 0.89, ends); checkTravel(lever, -0.5, ends);
+  assert.deepEqual(ends, { low: true });
+  checkTravel(lever, -0.8, ends);
+  assert.deepEqual(ends, { low: true, high: true });
+  const bank = { does: 'roll', mid: 0.08, dead: 0.04 }, seen = {};
+  for (const value of [-1, 0, 1, NaN]) checkTravel(bank, value, seen);
+  assert.deepEqual(seen, { low: true, high: true });
+  checkTravel(bank, 0.08, seen);
+  assert.ok(seen.middle);
+});
+
+test('a moving target never collects a stationary handle, including during setup or after a lost sample', () => {
+  const P = new Pads(), t = THROTTLE();
+  P.read([t], DT, 0.8);
+  P.change(t.id, (p) => { p.axes[2].pickup = true; });
+  t.axes[2] = 0.1;
+  assert.equal(P.read([t], DT, 0.8).lever, null);
+  for (const target of [0.6, 0.4, 0.2, 0]) assert.equal(P.read([t], DT, target).lever, null);
+  P.quiet = true;
+  t.axes[2] = -1;
+  P.read([t], DT, 0.5);
+  P.quiet = false;
+  assert.equal(P.read([t], DT, 0.5).lever, null);
+  t.axes[2] = 0.6;
+  assert.ok(P.read([t], DT, 0.5).took);
+  t.axes[2] = NaN;
+  assert.equal(P.read([t], DT, 0.5).lever, null);
+  t.axes[2] = -1;
+  assert.equal(P.read([t], DT, 0.5).lever, null);
 });
 
 // ---- rumble.js ------------------------------------------------------------------------------------------------------

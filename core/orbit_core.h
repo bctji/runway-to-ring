@@ -205,6 +205,22 @@ void oc_sas(int mode);
 
 /* Advance n whole steps. */
 void oc_step(int n);
+/* Realized pilot law of the last simulated tick. Free hands is a preference;
+   this becomes one only in manual, wing-borne Ring rate control. */
+int oc_ring_roll(void);
+int oc_path_axes(void);
+int oc_loop_active(void);
+int oc_form_mode(int mode,double bearing);
+int oc_form_active(void);
+const double* oc_relative(void);
+const double* oc_preview(double pitch,double roll,double yaw,double power,double tx,double ty,double tz,int gear,double brake);
+int oc_ring_pitch(void); // actually commanding body pitch in Ring air, independent of the selected mode
+void oc_bank_step(void); // one fixed step for bank-based sightseeing and corrective controllers
+// A scratch 6 s held-input flight path, 61 wheel-local xyz knots (m), 0.1 s apart.
+// Element 183 is the available segment count. Null if the wing law cannot be sampled.
+// Recovery 0 holds the requested input. A nonzero recovery flies one more pilot
+// tick, then tests the city recovery (1 low obstacle, 2 tall). No live step.
+const double* oc_roll_path(double pitch,double roll,double yaw,double power,double tx,double ty,double tz,int gear,double brake,int recovery);
 
 /* The readouts, OC_COUNT doubles, valid until the next call. */
 const double* oc_out(void);

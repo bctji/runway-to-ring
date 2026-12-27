@@ -222,7 +222,7 @@ function listen(ctx, owned) {
   i.rho = st.air.rho; i.jetAir = NaN; i.earAir = NaN;
   i.sound = st.air.sound;
   i.tas = s.tas; i.mach = s.mach; i.qbar = s.qbar; i.alpha = s.alpha;
-  i.onGround = s.onGround; i.gear = s.gear; i.crashed = s.crashed;
+  i.onGround = s.onGround; i.gear = s.gear; i.crashed = ctx.cityGuard?.hit ? 1 : s.crashed;
   const dock = ctx.core.dock;
   i.docked = dock && dock.docked > 0.5 ? 1 : 0;
   // how far the wheels have rolled: the runway's joints are laid along it
@@ -564,10 +564,13 @@ function playWalk(ctx, walk) {
   const now = st.ac.currentTime;
   e.apply(mix(i, st.mix), now);
   others(ctx, true);
-  const ev = detectWalk(st.walkMemory, o, st.walkEvents, v.place || null);
+  const ev = detectWalk(st.walkMemory, o, st.walkEvents, v.place || null, walk.gait?.consume());
   if (!(v.warp > 0 && v.warp <= 2)) return;   // moments are for a clock near real time
   const t = now + 0.005, span = Math.min(0.1, Math.max(0.005, ctx.dt || 1 / 60));
-  for (let k = 0; k < ev.steps; k++) e.step(t + ev.stepAt[k] * span, ev.surface, ev.stepSide[k], ev.stepWeight);
+  for (let k = 0; k < ev.steps; k++) {
+    const surface = ev.stepSurface[k];
+    e.step(t + ev.stepAt[k] * span, surface || ev.surface, ev.stepSide[k], surface ? ev.stepImpulse[k] : ev.stepWeight);
+  }
   if (ev.land) e.land(t, ev.surface, ev.land);
   const axes = viewAxes(o.upTheta, v.look.heading, v.look.pitch);
   if (ev.bounce) {
@@ -637,7 +640,10 @@ function beside(nowMs) {
     if (!walking) { st.simT = -1; st.updatedAt = nowMs; if (st.engine) st.engine.forget(); }
   }
   st.ticked = true;
-  if (!audible()) return;
+  if (!audible()) {
+    if (walking) walk.gait?.consume();   // do not replay old contacts when audio wakes
+    return;
+  }
   if (walking) { playWalk(ctx, walk); return; }
   if (nowMs - st.updatedAt < 150) return;
   play(ctx, true);

@@ -65,7 +65,8 @@ export const hands = {
     keep(this.want);
     this.ask(ctx);
     this.told = true;
-    ctx.say(SWITCHED[this.want]);
+    const local=ctx.core.ringAir?.inside>.5;
+    ctx.say(local&&this.want===HANDS.free?'Free hands · A / D roll · W / S pitch':SWITCHED[this.want]);
     return true;
   },
 
@@ -75,7 +76,14 @@ export const hands = {
     if (word) { ctx.say(word); this.told = true; }
     this.was = now;
     const lamp = String(Math.round(t.hands) === HANDS.free);
-    if (this.button && this.button.getAttribute('aria-pressed') !== lamp) this.button.setAttribute('aria-pressed', lamp);
+    if(this.button){
+      if(this.button.getAttribute('aria-pressed')!==lamp)this.button.setAttribute('aria-pressed',lamp);
+      const active=ctx.s.ringRoll && !ctx.cityGuard?.active && !ctx.cruise?.active;
+      const title=active?'Free roll active · A / D roll · W / S pitch · Shift+F for calm':
+        ctx.core.ringAir?.inside>.5?'Free hands preference · Free pitch and roll in manual wing flight · Deck hold uses translation':
+        'Free hands · Fighter controls in flight (Shift+F)';
+      if(this.button.title!==title)this.button.title=title;
+    }
   },
 
   // The chase camera's eye carried along with the craft while free hands have it, and while the guard has it from them; along the hover's

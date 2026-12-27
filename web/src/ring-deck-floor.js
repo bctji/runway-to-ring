@@ -9,7 +9,7 @@
 import * as THREE from 'three';
 import { BARS, DECK_ANGLE, FENCE, HALF_C, HALF_S, MAST, MOUTHS, PADS, PAD_R, RF, RIM_N, RIM_R, RING_N, RING_R, ROAD, CROSS, THREAD_STEP, EDGE_STEP, WAY, BAY, barHalf, inRing, mouthShines, mouthTop } from './ring-deck-plan.js';
 import { MOST, PAD_MAP } from './ring-deck-light.js';
-import { LAMP_LEVELS } from './ring-deck-lamps.js';
+import { LAMP_LEVELS, LEAD, LEAD_LENGTH } from './ring-deck-lamps.js';
 import { MIRROR } from './ring-deck-mirror.js';
 import { RING_LIGHT } from './ring-light.js';
 import { DECK_AIR, DECK_SUN } from './ring-deck-sun.js';
@@ -126,6 +126,19 @@ const SURFACE = /* glsl */ `
     rough = mix(rough, 0.36, lip * 0.7);
     albedo = mix(albedo, vec3(0.012), joint);
 
+    // The flight strip has its own charcoal anti-skid coat. Terminate it at the rim
+    // and the two service shoulders so the approaching pilot sees the clear width.
+    if (a < ${f(WAY + 4)} && r > ${f(RIM_R)}) {
+      float coat = edge(a - ${f(WAY)}, py) * smoothstep(${f(RIM_R)}, ${f(RIM_R + 1.4)}, r);
+      albedo *= mix(vec3(1.0), vec3(0.57, 0.65, 0.72) * (0.94 + 0.12 * worn), coat);
+      rough += 0.085 * coat;
+      // Recessed cable covers behind the edge lights, with a join at each fixture.
+      float cover = edge(abs(a - ${f(WAY + 1.35)}) - 0.47, py) * smoothstep(12.0, 14.0, abs(q.x));
+      float notch = lineAt(s, ${f(EDGE_STEP)}, 0.055, px);
+      albedo *= 1.0 - cover * (0.36 + 0.38 * notch);
+      metal = mix(metal, 0.35, cover);
+    }
+
     // where wheels have gone and jets have been: long rubs along the way and to the hangars; soot
     float rub = abs(c) < 34.0 ? smoothstep(0.55, 0.8, vnoise(vec2(s * 0.016, c * 0.85 + 11.0))) * (1.0 - smoothstep(14.0, 34.0, abs(c))) : 0.0;
     albedo *= 1.0 - 0.34 * rub;
@@ -154,12 +167,16 @@ const SURFACE = /* glsl */ `
       // the pad: three rings of ceramic plate, pale and scorched, about a hub of steel; a steel rim with the lamps in it; a drain round that
       float ring = r < 5.6 ? 0.0 : r < 11.6 ? 1.0 : r < 18.2 ? 2.0 : 3.0, n = ring < 0.5 ? 6.0 : ring < 1.5 ? 12.0 : ring < 2.5 ? 18.0 : 24.0;
       float turn = (ang / 6.2831853 + 0.5) * n + 0.5 * mod(ring, 2.0), who = hash12(vec2(floor(turn) + 40.0 * k, ring + 3.0)), who2 = hash12(vec2(floor(turn) + 77.0, ring + 9.0 * k));
-      float gap = min(min(abs(r - 5.6), abs(r - 11.6)), abs(r - 18.2)), cut = min(gap, abs(fract(turn) - 0.5 + (fract(turn) < 0.5 ? 0.5 : -0.5)) * 6.2831853 * r / n);
+      float gap = min(min(abs(r - 5.6), abs(r - 11.6)), abs(r - 18.2));
+      float arcGap = min(fract(turn), 1.0 - fract(turn)) * 6.2831853 * r / n, cut = min(gap, arcGap);
       vec3 plate = mix(vec3(0.24, 0.23, 0.212), vec3(0.165, 0.163, 0.158), who) * (0.86 + 0.28 * blot);
       plate *= 1.0 - 0.55 * edge(cut - 0.035, p1) - 0.12 * edge(cut - 0.2, p1);
       // each plate is held down by four bolts, and close to is crazed with fine cracks
       if (near1 > 0.0) {
-        vec2 u = vec2((fract(turn) - 0.5) * 6.2831853 * r / n, cell(r + 0.4, 1.2));
+        // A recessed seat and a smaller steel head at each plate corner. Their
+        // centres follow the plate boundaries, including the stagger on odd rings.
+        float fastener = length(vec2(arcGap, min(gap, ${f(PAD_R)} - r)) - vec2(0.33));
+        plate *= 1.0 + near1 * (-0.69 * edge(fastener - 0.105, p1) + 1.05 * edge(fastener - 0.06, p1));
         plate *= 1.0 - 0.18 * near1 * smoothstep(0.72, 0.9, vnoise(q * 2.3) * 0.6 + vnoise(q * 7.1) * 0.4 + 0.1);
         plate *= 1.0 + 0.25 * fine * (vnoise(q * 34.0) - 0.5);
         relief += near1 * edge(cut - 0.035, p1) * -0.02;
@@ -192,18 +209,37 @@ const SURFACE = /* glsl */ `
       white = max(white, edge(abs(s - 711.0) - 16.0, px) * edge(a - 27.6, py) * mix(edge(abs(cell(c, 5.0)) - 1.25, py), 0.5, smoothstep(1.2, 4.0, py)));
       white = max(white, edge(max(abs(s - 687.0) - 0.9, a - 29.0), p1));
     }
+    // Paired distance marks meet the existing 20 m edge lights on alternate
+    // stations. They step inwards in the direction of travel. No extra geometry.
+    if (a > ${f(WAY - 8)} && a < ${f(WAY + 1)} && q.x > 0.0 && q.x < ${f(LEAD_LENGTH + 12)}) {
+      float station = floor(q.x / ${f(LEAD.spacing)} + 0.5);
+      float endIn = ${f(WAY - 7)} + station;
+      float lengthwise = edge(abs(q.x - station * ${f(LEAD.spacing)}) - 1.45, px);
+      float across = edge(max(endIn - a, a - ${f(WAY)}), py);
+      white = max(white, 0.9 * lengthwise * across * step(1.0, station) * step(station, ${f(LEAD.count)}));
+    }
     // before each pad, on the side a landing comes from: its number, 34 m long to be read from low down, and chevrons that point to it
     if (q.x > 34.0 && q.x < 128.0 && a < 22.0) {
       vec2 u = vec2(-q.y / 8.4, -(q.x - 109.0) / 15.0);
       float d = numeral(u, k);
-      vec2 g = vec2(length(vec2(dFdx(u.x), dFdy(u.x))), length(vec2(dFdx(u.y), dFdy(u.y))));
-      white = max(white, edge(d - 0.135, max(g.x, g.y)));
+      // Use the pixel footprint already measured before the branch. The dark
+      // keyline lets the white stencil survive the shallow, wet-deck reflection.
+      float inkPx = max(py / 8.4, px / 15.0);
+      black = max(black, 0.76 * edge(d - 0.19, inkPx));
+      white = max(white, edge(d - 0.135, inkPx));
       float x = q.x - 36.0 - a * 0.9;                                                                             // three chevrons
       yellow = max(yellow, edge(max(abs(cell(x, 14.0)) - 1.5, max(a - 13.0, max(-x, x - 42.0))), p1));
     }
     // the taxi ways: from each pad to the hangars on both sides; the road and its crossings; the ways across
     yellow = max(yellow, edge(abs(q.x) - 0.17, px) * step(33.0, a) * step(a, 446.0));
     yellow = max(yellow, edge(abs(abs(q.x) - 11.5) - 0.12, px) * step(${f(WAY + 4)}, a) * step(a, 446.0) * step(fract(a / 6.0), 0.5) * 0.9);
+    // Painted hold lines across each taxi lane, on the safe side of the blast fence.
+    if (abs(q.x) < 12.0 && abs(a - 44.0) < 2.5) {
+      float crossing = edge(abs(q.x) - 11.5, px);
+      float stopBar = edge(abs(a - 44.5) - 0.16, py);
+      float brokenBar = edge(abs(a - 43.7) - 0.14, py) * lineAt(q.x, 1.7, 0.55, px);
+      yellow = max(yellow, crossing * max(stopBar, brokenBar));
+    }
     float road = a - ${f(ROAD.c)}, onRoad = edge(abs(road) - ${f(ROAD.half)}, py);
     white = max(white, edge(abs(abs(road) - ${f(ROAD.half - 0.25)}) - 0.12, py) * (1.0 - step(abs(q.x), 13.0)));
     white = max(white, edge(max(abs(road) - 0.1, abs(cell(s, 12.0)) - 2.0), p1) * (1.0 - step(abs(q.x), 14.0)));
@@ -224,9 +260,14 @@ const SURFACE = /* glsl */ `
       yellow = max(yellow, edge(abs(r - 5.0) - 0.28, p1) * step(0.12, abs(fract(ang / 1.5708) - 0.5)));                // where the crew means to put its middle: 5 m, the good landing's
       white = max(white, edge(max(abs(q.y) - 0.32, abs(abs(q.x) - 9.2) - 2.6), p1));
       white = max(white, edge(max(abs(q.x) - 0.32, abs(a - 8.0) - 1.9), p1));
-      vec2 u = vec2(-q.y * side, -q.x * 1.0) ;                                                                    // the number again to each side, upright to a craft that comes along the deck
-      u = vec2(-(q.y - side * 15.6), -q.x) / 3.1;
-      white = max(white, edge(numeral(u, k) - 0.15, p1 / 3.1));
+      // A pair of side numbers with a dark, rounded backing, plus alignment
+      // marks on the diagonal seams and at the two exits. Leave both jet pits clear.
+      vec2 tag = vec2(-(q.y - side * 15.6), -q.x);
+      float backing = edge(boxAt(tag, vec2(2.25, 3.52)) - 0.46, p1);
+      black = max(black, 0.68 * backing);
+      white = max(white, edge(numeral(tag / 3.1, k) - 0.16, p1 / 3.1));
+      float tick = min(abs(q.x), abs(abs(q.x) - a) * 0.707107);
+      white = max(white, edge(max(tick - 0.36, abs(r - 22.62) - 1.02), p1));
       float slot = boxAt(vec2(abs(q.x) - 17.6, q.y), vec2(4.7, 4.3) - 0.8) - 0.8;                                  // a line about each grating
       yellow = max(yellow, edge(abs(slot - 0.75) - 0.12, p1));
     }
@@ -434,8 +475,9 @@ const FRAGMENT = /* glsl */ `
       if (abs(a - ${f(WAY)}) < 5.0) {
         t = (floor((s + ${f(HALF_S - 10)}) / ${f(EDGE_STEP)} + 0.5)) * ${f(EDGE_STEP)} - ${f(HALF_S - 10)};
         d = length(vec2(s - t, a - ${f(WAY)}));
-        round_ += LAMP_BLUE * (0.75 / (0.14 + d * d) * exp(-d * 0.45));
-        emit += LAMP_BLUE * 9.0 * edge(d - 0.13, p1);
+        vec3 L = lampLevel(4.0, k, t);  // same cool edge or warm paired light as the distant point
+        round_ += L * (0.98 / (0.14 + d * d) * exp(-d * 0.45));
+        emit += L * 12.0 * edge(d - 0.13, p1);
       }
       ${BARS.map((d) => `if (abs(q.x - ${f(d)}) < 4.0 && a < 26.0) { float h = ${f(barHalf(d))}; d = min(length(vec2(q.x - ${f(d)}, a - h)), length(vec2(q.x - ${f(d)}, a - 0.75 * h))); vec3 L = lampLevel(3.0, k, ${f(d)}); round_ += L * (0.6 / (0.14 + d * d) * exp(-d * 0.45)); emit += L * 8.0 * edge(d - 0.13, p1); }`).join('\n      ')}
       if (abs(q.x) < 4.0 && a > 46.0 && a < 434.0 && abs(a - ${f(ROAD.c)}) > ${f(ROAD.half + 1)}) {
@@ -594,6 +636,9 @@ export function floorMesh(uniforms, tier, open) {
   g.setIndex(idx);
   const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ vertexShader: VERTEX, fragmentShader: FRAGMENT, defines: { TIER: tier, OPEN: open ? 1 : 0 }, side: THREE.DoubleSide, uniforms }));
   m.frustumCulled = false;
+  // The sky pass already treats this surface as opaque. Never skip
+  // it on a cold or accelerated arrival while detail shaders warm up.
+  m.material.userData.must = true;
   m.name = 'deck.floor';
   return m;
 }

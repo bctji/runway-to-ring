@@ -6,7 +6,7 @@
 import { AUTO } from './core.js';
 
 // orbit_scene.h's, held equal to it by a test
-export const SCENE = { runway: 0, aerobatics: 1, final: 2, edge: 3, orbit: 4, port: 5, approach: 6, hover: 7, deck: 8, entry: 9, glide: 10, range: 11, gulf: 12, streets: 13, floor: 14 };
+export const SCENE = { runway: 0, aerobatics: 1, final: 2, edge: 3, orbit: 4, port: 5, approach: 6, hover: 7, deck: 8, entry: 9, glide: 10, range: 11, gulf: 12, streets: 13, floor: 14, loop: 15, loops: 16 };
 
 // What to press first. key: as a keyboard has it; touch: the same on a screen, null where a screen has no such thing; does:
 // what it does (doesTouch where a screen's words differ). For a test to press it: cmd, the page's command where it is one, and auto, who then flies; or hands, what
@@ -104,13 +104,23 @@ export const CARDS = [
   // The thirteenth, with a key of its own (the one left of 1), so that the twelve before it keep theirs (cardKeys, below).
   {
     scene: SCENE.floor, name: 'Over the floor', where: '45 m up, 120 m/s', part: 'ring', key: '`',
-    text: 'A river, woods and a town on the inside of the wheel, curving up ahead and down behind. Against the spin the craft weighs a fifth, and at 220 m/s nothing.',
+    text: 'Bank above the river in Free hands. Hold A or D to roll with the guard armed and TV off.',
     press: [
       { key: 'W S', touch: 'the stick', does: 'W keeps it low; S lets it up', doesTouch: 'forward keeps it low', hands: { pitch: -0.5 } },
       { key: '= −', touch: 'THR', does: 'the power', hands: { throttle: 1 } },
     ],
     view: 'chase', look: { az: 0, el: 0.14, dist: 58 },   // behind the nose, by the Ring's up (ring-fly.js)
-    say: 'On the wings in the Ring, against the spin. Your controls',
+    say: 'Over the floor · Shift+F selects Free or Calm · A / D to roll',
+  },
+  {
+    scene: SCENE.loop, name: 'Ring loop', where: '59 m up · full power', part: 'ring', key: 'L',
+    text: 'Fly a vertical loop with the guard on and TV off. Pull all the way back and release on cue.',
+    press: [
+      { key: 'S', touch: 'the stick', does: 'hold to fly the loop', doesTouch: 'pull fully back', hands: { pitch: 1 } },
+      { key: 'Backspace', does: 'try again' },
+    ],
+    view: 'chase', look: { az: 1.17, el: 0.095, dist: 73 },
+    say: 'Ring loop · Pull fully back when ready',
   },
   {
     scene: SCENE.entry, name: 'The entry', where: '115 km up, coming home', part: 'home',
@@ -163,6 +173,11 @@ export const cardKeys = (cards = CARDS) => { let i = 0; return cards.map((c) => 
 
 // The start points with no card of their own, reached by ?scene=: over a pad, where the deck's own card is as good; and a challenge's (challenges.js).
 export const OFF_MENU = [
+  {
+    scene: SCENE.loops, name: 'Loop training', where: '74 m · Assisted power',
+    view: 'chase', look: { az: 1.32, el: 0.085, dist: 85 },
+    say: 'Continuous loops · Hold S or pull the stick fully back',
+  },
   {
     scene: SCENE.hover, name: 'Over the deck', where: 'hovering, 20 m up',
     view: 'chase', look: { az: 0, el: 0.2, dist: 62 },   // behind the nose, by the Ring's up (ring-fly.js)

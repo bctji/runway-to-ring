@@ -1,7 +1,8 @@
 // game-log-page.js — the log as one reads it: a page of the menu (scenes.js), a line for each job with its marks, and beside them the one the
 // eye is on, told whole: its picture, what the dispatcher says, what is asked and what one may, and the best there has been of it. MIT.
 
-import { JOBS, MARKS, clock, nerveOf, nextJob, numberOf } from './game-jobs.js';
+import { JOBS, MARKS, clock, nerveOf, numberOf } from './game-jobs.js';
+import { nextPlayable } from './welcome.js';
 import { points } from './game-nerve.js';
 import { drawArt } from './scenes-art.js';
 
@@ -62,6 +63,7 @@ export class LogPage {
       const button = el('button', { type: 'button', className: 'line' }, el('i', { textContent: String(numberOf(job)) }), el('span', {}, el('b', { textContent: job.name }), el('small', { textContent: job.where })), marks);
       button.dataset.job = job.id;
       const barred = this.touch && !job.touch;
+      if (barred) button.querySelector('small').textContent = 'Requires a keyboard or gamepad';
       button.addEventListener('focus', () => this.tell(job));
       button.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') this.tell(job); });
       // a tap on a phone first tells of it, and the button there begins it; a click with a mouse, which has read it, begins
@@ -77,7 +79,7 @@ export class LogPage {
     this.done = done;
     for (const l of this.lines) l.marks.replaceChildren(discs(done[l.job.id] ? done[l.job.id].mark : 0));
     this.told = null;
-    this.tell(at || nextJob(done));
+    this.tell(at || nextPlayable(JOBS, done, this.touch));
     return this.lines.find((l) => l.job === this.told);
   }
 

@@ -283,6 +283,7 @@ test('on the page: chosen from the menu, flown, scored on a card, the best kept 
     // Esc flies on; the menu has the best
     await p.keyboard.press('Escape');
     await until(() => !document.querySelector('#score').classList.contains('shown') && !document.querySelector('#task').classList.contains('shown') && window.orbitSketch.state.warp === 1);
+    await p.click('#btn-controls');
     await p.click('#btn-challenges');
     await until((n) => document.querySelector('[data-task="pad"] .best').textContent === `your best ${n} of 1000`, points);
     // the slalom: its rings in the sky, and the crew given the craft ends it

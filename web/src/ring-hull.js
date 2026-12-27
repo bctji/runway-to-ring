@@ -240,6 +240,9 @@ export function hullMesh(light, maps, around, tier) {
   g.setIndex(idx);
   const mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({ vertexShader: VERTEX, fragmentShader: FRAGMENT, defines: { TIER: tier }, uniforms: { ...light, uColour: { value: maps.colour }, uDistance: { value: maps.distance } } }));
   mesh.frustumCulled = false;
+  // The sky pass already treats this surface as opaque. Never skip
+  // it on a cold or accelerated arrival while detail shaders warm up.
+  mesh.material.userData.must = true;
   mesh.name = 'open.hull';
   return mesh;
 }

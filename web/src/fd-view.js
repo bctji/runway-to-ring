@@ -22,6 +22,7 @@ import { AUTO } from './core.js';
 import {
   FD_MODES, FD_MODE_WORDS, FD_PH, SOFT, directionAt, fdCues, fdLabel, fdLines, fdShown, fdWanted, fmtBank, fmtHdg, glidePathGates, ilsDeviation, ilsGeometry, ilsShown, stunt, CALM_S } from './fd-hud.js';
 import { FDO, GOAL, GOAL_SAID, goalLine, nextGoal, phaseLabel, thrusterCue } from './fd-goal.js';
+import { BAND, PilotGuide } from './fd-guide.js';
 import { add, cross, scale, three } from './frames.js';
 import { fixed } from './hud.js';
 import { scenes } from './scenes.js';
@@ -35,6 +36,37 @@ const PX_PER_DEG = 1 / 22;   // of R: the ball shows 22 degrees of pitch from it
 
 function loadMode() { try { const m = window.localStorage.getItem(SAVED); return FD_MODES.includes(m) ? m : 'hand'; } catch { return 'hand'; } }
 function saveMode(m) { try { window.localStorage.setItem(SAVED, m); } catch { /* nowhere to keep it */ } }
+
+// The attitude ball remains the core's command. The small scales below the goal show the pilot's
+// current input (cyan) against a suggested hand position (magenta). Positive is pull, right or open.
+function handScales(parent) {
+  const box = document.createElement('div');
+  box.id = 'fd-hands';
+  box.hidden = true;
+  const scales = Object.keys(BAND).map((key) => {
+    const row = document.createElement('div');
+    const scale = document.createElement('span'), hand = document.createElement('i'), aim = document.createElement('b');
+    scale.append(hand, aim);
+    row.append({ pitch: 'PITCH', roll: 'ROLL', yaw: 'YAW', throttle: 'THR' }[key], scale);
+    box.append(row);
+    return { key, scale, hand, aim };
+  });
+  const legend = document.createElement('small');
+  legend.innerHTML = '<i>● YOU</i>  <b>│ AIM</b>';
+  box.append(legend);
+  parent.append(box);
+  return (cue) => {
+    if (!cue) { if (!box.hidden) box.hidden = true; return; }
+    if (box.hidden) box.hidden = false;
+    for (const { key, scale, hand, aim } of scales) {
+      const percent = (v) => `${Math.round(key === 'throttle' ? v * 100 : 50 + v * 50)}%`;
+      const a = percent(cue.aim[key]), h = percent(cue.hand[key]);
+      if (hand.style.left !== h) hand.style.left = h;
+      if (aim.style.left !== a) aim.style.left = a;
+      scale.classList.toggle('aligned', Math.abs(cue.aim[key] - cue.hand[key]) <= BAND[key]);
+    }
+  };
+}
 
 // ---- the primary flight display --------------------------------------------------------------------------
 
@@ -272,6 +304,8 @@ export const fd = {
 
   init(ctx) {
     this.mode = loadMode();
+    this.guide = new PilotGuide();
+    ctx.fdAssist = null;
     this.geometry = ilsGeometry(validateAirport(KDFW), '17C', ctx.START);
     const hud = document.getElementById('hud');
     if (!hud) throw new Error('the page has no #hud for the flight director');
@@ -292,11 +326,26 @@ export const fd = {
       const style = document.createElement('style');
       style.textContent = '#goal { font: 600 12px/1.35 ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace; letter-spacing: 0.03em; text-shadow: var(--shadow); color: #e8eef4; }'
         + '#goal:empty { display: none; } #goal b { color: #ff6ad5; font-weight: 700; } #goal.act i { color: #ffb35c; font-style: normal; } #goal.no i { color: #ffb35c; font-style: normal; }'
-        + '#goal.there i { color: #6fe08a; font-style: normal; } #goal i { font-style: normal; } #buttons button[data-cmd="goal"][aria-pressed="true"] { border-color: #ff6ad5; color: #ff6ad5; }';
+        + '#goal.there i { color: #6fe08a; font-style: normal; } #goal i { font-style: normal; } #buttons button[data-cmd="goal"][aria-pressed="true"] { border-color: #ff6ad5; color: #ff6ad5; }'
+        + `
+          #fd-hands:not([hidden]) { display: flex; align-items: center; gap: 14px; margin: 4px 0 2px; font: 600 11px/1.2 var(--mono); color: #d9e4ed; }
+          #fd-hands div { display: flex; align-items: center; gap: 6px; }
+          #fd-hands span { position: relative; width: clamp(36px, 5vw, 78px); height: 4px; border-radius: 2px; background: #445062; }
+          #fd-hands div:not(:nth-child(4)) span::before { position: absolute; content: ''; height: 8px; width: 1px; top: -2px; left: 50%; background: #98a9b9; }
+          #fd-hands span i, #fd-hands span b { position: absolute; top: 50%; transform: translate(-50%,-50%); }
+          #fd-hands span b { width: 2px; height: 14px; background: ${MAGENTA}; }
+          #fd-hands span i { width: 8px; height: 8px; border-radius: 50%; background: ${CYAN}; box-shadow: 0 0 0 1px #0a111a; }
+          #fd-hands .aligned i { box-shadow: 0 0 0 2px #6fe08a; }
+          #fd-hands small { font: inherit; white-space: pre; }
+          #fd-hands small i { color: ${CYAN}; font-style: normal; }
+          #fd-hands small b { color: ${MAGENTA}; }
+          @media (max-width: 719px), (pointer: coarse) { #fd-hands:not([hidden]) { display: none; } }
+        `;
       document.head.append(style);
       this.line = document.createElement('div');
       this.line.id = 'goal';
       box.append(this.line);
+      this.scales = handScales(box);
     }
     this.sync(ctx);
   },
@@ -341,9 +390,7 @@ export const fd = {
     const o = this.o, goal = Math.round(o.goal), away = goal === GOAL.none && this.mode !== 'always';   // only flying: all of it is put away
     const said = goal !== GOAL.crew && goal !== GOAL.none;
     // the goal's line and its button
-    const words = this.mode === 'off' ? null : goalLine(s, o, this.touch);
-    const html = words ? `<b>GOAL · ${words.name}</b> <i>▸ ${words.next}</i>` : '';
-    if (this.line && html !== this.lineHtml) { this.line.innerHTML = html; this.line.className = words ? words.tone : ''; this.lineHtml = html; }
+    const words = this.mode === 'off' ? null : goalLine(s, o, this.touch, ctx.input.hands);
     if (this.button === undefined) this.button = document.querySelector('#buttons button[data-cmd="goal"]');
     if (this.button && this.pressed !== said) { this.button.setAttribute('aria-pressed', said ? 'true' : 'false'); this.pressed = said; }
     const ilsSeen = away ? null : ils;
@@ -351,6 +398,22 @@ export const fd = {
     // on the way into the Ring the autoland's instrument has the cues (autoland-view.js); and among mountains or low over the Gulf nobody wants the way to orbit, unless they have said so
     const shown = wanted && !away && fdShown(s, this.mode) && (!playing || said) && !vectoring && !hovering && !ctx.onApproach && (said || (!(ctx.range && ctx.range.among) && !ctx.atSea));
     const push = shown ? thrusterCue(s, o, 1) : null;   // near the Ring the cue is the small thrusters'
+    // Advisory only. Free flight uses a different stick response and the deck has its own velocity
+    // instrument. Never display a stale hand target through a pause, a jump or a guard intervention.
+    const guide = ctx.fdAssist = shown && !push && !ctx.cityGuard?.active && !ctx.cityGuard?.hit && !ctx.state.skipping && !ctx.input.pads.quiet && !(ctx.core.deck?.onDeck > 0.5) ?
+      this.guide.sample(s, o, ctx.input.hands, { guard: ctx.core.guard, warp: ctx.state.warp, free: !!s.ringRoll || v?.free > 0.5 }) : this.guide.reset();
+    const key = guide && !this.touch && !ctx.input.pads.devices.length ?
+      (guide.cutNow ? ' · X' : guide.beginRotation ? ' · tap S' : '') : '';
+    const free = shown && (s.ringRoll || v?.free > 0.5) && !push && words?.tone === 'cue' && !o.hold && s.fdPhase !== FD_PH.orbit;
+    const html = guide ? `<b>${said ? words.name : 'FD'}</b> <i>▸ ${guide.text}${key}</i>` :
+      free ? `<b>${words.name}</b> <i>▸ Follow the bars · ${this.touch ? 'FREE off' : 'Shift-F'} for calm controls and hand cues</i>` :
+      words ? `<b>GOAL · ${words.name}</b> <i>▸ ${words.next}</i>` : '';
+    if (this.line && html !== this.lineHtml) {
+      this.line.innerHTML = html;
+      this.line.className = guide ? (guide.beginRotation || guide.cutNow ? 'act' : 'cue') : words?.tone || '';
+      this.lineHtml = html;
+    }
+    this.scales?.(said ? guide : null);
     this.state = { shown, ils: ilsSeen };
     // the path in the world, placed from the eye like the field (main.js)
     const lit = 1 - (ctx.quiet || 0);   // for who flies by them, or might: not over the picture of somebody who only watches

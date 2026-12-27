@@ -27,6 +27,8 @@ endif()
 # and state beside it, its exports in core/exports/ and its tests in test/test_<part>.cpp. Nothing here names it.
 file(GLOB ORBIT_CORE_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)
 
+# The independent city collision module targets freestanding wasm32.
+list(REMOVE_ITEM ORBIT_CORE_SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/core/city_airspace.cpp")
 add_library(orbit_core STATIC ${ORBIT_CORE_SOURCES})
 target_include_directories(orbit_core PUBLIC core)
 if(MSVC)

@@ -20,6 +20,17 @@ import { airTables } from './earth-air.js';
 import {
   RE, add, bodyAxes, cross, dot, ecefToThree, heightOf, inSight, inertialToEcef, length, scale, siteAxes, sub, three, threeToEcef, unit,
 } from './frames.js';
+import { DFWDetail } from './dfw-detail.js';
+import { makeAirspace } from './airspace.js';
+import { DfwGuard } from './dfw-guard.js';
+import { DISTRICTS } from './districts.js';
+import { RingGuide } from './ring-guide.js';
+import { guard as nativeGuard } from './guard-view.js';
+import { hands as pilotLaw } from './hands-view.js';
+import { CityGuard } from './city-guard.js';
+import { CruiseView } from './cruise-view.js';
+import { LoopPractice } from './loop-practice.js';
+import { XRFlight } from './xr-flight.js';
 import { Hud } from './hud.js';
 import { Input } from './input.js';
 import { Governor, TARGET } from './adapt.js';
@@ -88,7 +99,14 @@ async function main() {
   const report = deviceReport();
   // the tier: quality.settings is what everything below is built from
   const quality = { ...resolveTier({ query: params.get('q'), saved: savedChoice(), report }) };
-  quality.settings = SETTINGS[quality.tier];
+  // A device's reported GL limit must be honoured both at startup and on a tier change.
+  const tiers = Object.fromEntries(Object.entries(SETTINGS).map(([key, q]) => [key, {
+    ...q, maxTextureSize: report.maxTextureSize,
+    earth: { ...q.earth, mask: Math.min(q.earth.mask, report.maxTextureSize > 0 ? report.maxTextureSize : Infinity) },
+  }]));
+  // Keep the physical stick, throttle and panel even on a low-cost headset view.
+  const seated = { ...tiers.low, craft: { ...tiers.low.craft, detail: 1 } };
+  quality.settings = tiers[quality.tier];
   // the frame rate held (adapt.js): the picture's size from the frame times, and the tiers stepped while
   // the page chooses them; ?res=fixed keeps the tier's own size, for measuring
   const governor = new Governor({ target: isPhone(report) ? TARGET.phone : TARGET.desktop, tier: quality.tier, auto: quality.choice === 'auto', fixed: params.get('res') === 'fixed' });
@@ -223,7 +241,56 @@ async function main() {
     // whether a material's shader is there, so that drawing with it keeps nobody waiting; and what a feature will want made ahead
     ready: (material) => !ahead || !warmer.parallel || warmer.ready(material), warmer, ahead,   // (before the first picture too: what it waits for is asked for then)
   };
+  const city = ctx.cityGuard = new CityGuard();
+  city.world = makeAirspace({plain:!!core.note});
+  city.dfw = new DfwGuard(earth.standing,{plain:!!core.note});
+  const alert = document.createElement('aside');
+  alert.id='city-alert';alert.className='city-alert';alert.hidden=true;
+  document.body.append(alert);
+  const crash = document.createElement('section');
+  crash.id='city-crash';crash.hidden=true;
+  crash.innerHTML='<span>FLIGHT ENDED</span><h2>Collision</h2><p></p><div><button type="button">Try again</button><button type="button">Flight menu</button></div>';
+  document.body.append(crash);
+  const restart=crash.querySelectorAll('button');
+  restart[0].onclick=()=>ctx.command('reset');
+  restart[1].onclick=()=>ctx.command('menu');
+  let impactShown=null;
+  function cityStatus() {
+    const hit=city.hit;
+    if (hit) {
+      state.skipping=false;state.warp=0;state.debt=0;
+      if(impactShown!==hit){
+        impactShown=hit;
+        document.body.classList.add('impact');
+        const name=hit.object || 'building';
+        crash.querySelector('p').textContent=(name[0].toUpperCase()+name.slice(1))+'  ·  '+hit.zone.toUpperCase()+
+          (core.guard?.on>.5?'  ·  Recovery unsuccessful':'  ·  Guard off');
+      }
+    }
+    if(!hit&&impactShown){impactShown=null;document.body.classList.remove('impact');}
+    crash.hidden=!hit||!!ctx.xr?.active;
+    alert.hidden=!!hit||!city.active||!!ctx.xr?.active;
+    if(!alert.hidden)alert.textContent=city.message;
+  }
+  // Practice defaults are local to the exercise. Leave saved preferences alone.
+  let prior=null;
+  ctx.loopStart=(on,fresh,repeat)=>{
+    if(prior){
+      if(pilotLaw.want===1)pilotLaw.want=prior.hands;
+      if(nativeGuard.want)nativeGuard.want=prior.guard;
+      prior=null;
+    }
+    ctx.loopPractice=null;
+    if(!on)return;
+    const args=new URLSearchParams(location.search);
+    prior={hands:pilotLaw.want,guard:nativeGuard.want};
+    if(!fresh||!args.has('hands'))pilotLaw.want=1;
+    if(!fresh||!args.has('guard'))nativeGuard.want=true;
+    pilotLaw.ask(ctx);nativeGuard.ask(ctx);
+    ctx.loopPractice=new LoopPractice(core,repeat);
+  };
   for (const f of FEATURES) if (f.init) f.init(ctx);
+  const dfwDetail = new DFWDetail(ctx);
   // the Milky Way and the Moon's face come when they are painted, but where the first picture is one of the night sky
   if (!ahead || s.alt > 15000 || dot([s.sunE, s.sunN, s.sunU], unit(add([s.siteE, s.siteN, s.siteU], [0, 0, RE]))) < 0.15) await sky.painted;
 
@@ -231,7 +298,7 @@ async function main() {
     const w = window.innerWidth, h = window.innerHeight;
     const ratio = pixelRatioFor(quality.settings, w, h, window.devicePixelRatio || 1, governor.scale);
     renderer.setPixelRatio(ratio);
-    earth.setResolution(earthResolution(quality.settings, governor.rung));
+    earth.setResolution(quality.settings === seated ? 1 : earthResolution(quality.settings, governor.rung));
     renderer.setSize(w, h, false);
     pipeline.setSize(renderer.domElement.width, renderer.domElement.height);
     airport.material.uniforms.uPixelRatio.value = ratio;
@@ -245,9 +312,9 @@ async function main() {
   // the governor below. Everything that depends on it is rebuilt in place, the flight untouched.
   const gfx = document.getElementById('btn-quality');
   const showQuality = () => { if (gfx) gfx.innerHTML = `GFX ${quality.settings.label}${quality.choice === 'auto' ? '<small> · AUTO</small>' : ''}`; };
-  function setQuality(tier, choice, why) {
+  function setQuality(tier, choice, why, settings = tiers[tier]) {
     const was = quality.settings;
-    Object.assign(quality, { tier, choice, why, settings: SETTINGS[tier] });
+    Object.assign(quality, { tier, choice, why, settings });
     const q = quality.settings;
     governor.setTier(tier, choice === 'auto');
     pipeline.setQuality(q);
@@ -340,7 +407,22 @@ async function main() {
   };
 
   function command(c, now) {
-    for (const f of FEATURES) if (f.command && f.command(c, ctx)) { s = core.read(); return; }
+    if(ctx.cinema?.command(c,ctx))return;
+    if (city.hit && c==='menu') {city.reset();cityStatus();}
+    if (c==='reset'||c.startsWith('scene-')||c.startsWith('job-')||c.startsWith('tour')){city.reset();ctx.cinema?.reset();}
+    if (city.hit && c!=='menu' && c!=='quality' && c!=='sound' && c!=='guard')return;
+    if(c==='cruise' && ctx.direct07.active)ctx.direct07.leave(ctx);
+    if (ctx.cruise?.command(c)) return;
+    for (const f of FEATURES) if (f!==ctx.cinema && f.command && f.command(c, ctx)) {
+      s = core.read();
+      // Start points reset the v6 switch. Apply the user's preference before a
+      // caller can advance even a single intermediate step (including cruise).
+      if(c==='reset'||c.startsWith('scene-')||c.startsWith('job-')){
+        if(nativeGuard.g)nativeGuard.ask(ctx);
+        if(core.tv)pilotLaw.ask(ctx);
+      }
+      return;
+    }
     const auto = Math.round(s.auto);
     switch (c) {
       case 'crew':
@@ -395,6 +477,7 @@ async function main() {
       case 'sas-next': core.sas((Math.round(s.sas) + 1) % 4); say(`Hold: ${['attitude', 'prograde', 'retrograde', 'the Ring'][Math.round(core.s.sas)]}`, now); break;
       case 'reset':   // the start again: the flight, the time, and the camera as it starts (chase, undragged)
         s = core.reset(START);
+        if(nativeGuard.g)nativeGuard.ask(ctx);
         Object.assign(input.hands, { throttle: 0, gear: true, brake: 1 });
         Object.assign(state, { warp: 1, skipping: false, debt: 0, view: 0, heading: null, cut: true });
         Object.assign(input.look, { az: 0, el: 0.2, dist: 70 });
@@ -466,29 +549,83 @@ async function main() {
     return [((v.x + 1) / 2) * window.innerWidth, ((1 - v.y) / 2) * window.innerHeight];
   }
 
-  function frame(now) {
+  let raf = 0, previousQuality;
+  const schedule = () => {
+    if (!xr.active && !raf) raf = requestAnimationFrame(frame);
+  };
+  const xr = ctx.xr = new XRFlight(ctx, {
+    frame,
+    enter() {
+      cancelAnimationFrame(raf);
+      raf = 0;
+      previousQuality = { ...quality };
+      setQuality('low', 'low', 'Seated VR', seated);
+      state.held = null;
+    },
+    exit(error) {
+      camera.fov = 60;
+      const saved = previousQuality;
+      setQuality(saved.tier, saved.choice, saved.why);
+      state.held = null;
+      Object.assign(state, { view: 1, debt: 0, skipping: false, last: performance.now(), warp: 0 });
+      input.look.az = 0;
+      // Keep the same flight, paused. Do not discard a landing when the headset is removed.
+      const dialog = document.createElement('dialog');
+      dialog.style.cssText = 'background:#0c1728;color:#f6f8ff;padding:28px;border:1px solid #47596f;border-radius:14px;font:16px system-ui';
+      const title = document.createElement('strong');
+      title.textContent = (error || 'VR ended') + ' · Flight paused';
+      dialog.append(title, document.createElement('br'));
+      for (const [label, home] of [['Continue on screen', false], ['Main menu', true]]) {
+        const button = document.createElement('button');
+        button.textContent = label;
+        button.style.cssText = 'padding:10px;margin:18px 12px 0 0;color:white;background:#294660;border:1px solid #97b8d1;border-radius:6px;cursor:pointer';
+        button.onclick = () => dialog.close(home ? 'home' : 'resume');
+        dialog.append(button);
+      }
+      dialog.addEventListener('close', () => {
+        dialog.remove();
+        input.commands.length = 0;
+        input.held.clear();
+        state.warp = 1;
+        state.last = performance.now();
+        if (dialog.returnValue === 'home') ctx.command('menu');
+        schedule();
+      }, { once: true });
+      document.body.append(dialog);
+      dialog.showModal();
+    },
+  });
+  function frame(now, immersive = false) {
+    if (xr.active !== immersive) return;
+    if (!immersive) raf = 0;
     if (state.held) {
-      if (!state.held.until()) { statusEl.textContent = state.held.words; state.last = now; state.stood++; requestAnimationFrame(frame); return; }
+      if (!state.held.until()) { statusEl.textContent = state.held.words; state.last = now; state.stood++; schedule(); return; }
       state.held = null;
       statusEl.textContent = core.note || '';
     }
     // The first picture, and the first at another tier, waits for its shaders: not standing still, and with the flight's time
     // standing. What comes after is made ready as it flies, and never waited for.
     if (state.whole === false && warmer.wanted) {
-      if (!warmer.first()) { state.last = now; state.stood++; waited(); requestAnimationFrame(frame); return; }
+      if (!warmer.first()) { state.last = now; state.stood++; waited(); schedule(); return; }
       begin();
       waited(true);
     }
     // never back: a frame's time is when it was begun, and the first can have been begun while the page was still being made.
     // (It came out 1.4 s before the start; the approach's eye, gliding by the frame's time, began its way 900 km off.)
     const dt = Math.min(0.25, Math.max(0, (now - state.last) / 1000));
-    govern(now - state.last);
+    if (!immersive) govern(now - state.last);
     state.last = now;
-    gpuTime.begin();
-    for (const c of input.poll(dt)) command(c, now);
+    if (immersive) xr.poll(dt);
+    else {
+      gpuTime.begin();
+      if(ctx.cinema?.playing)input.commands.length=0;
+      else if (ctx.atlas?.box.open) { input.commands.length=0;input.held.clear(); }
+      else for (const c of input.poll(dt)) command(c, now);
+    }
     ctx.now = now;
     ctx.dt = dt;
-    const owner = FEATURES.find((f) => f.owns && f.owns(ctx));
+    if(!immersive && ctx.cinema?.playing)return drawFrame(ctx.cinema.frame(ctx),now,false,true);
+    const owner = !immersive && FEATURES.find((f) => f.owns && f.owns(ctx));
     if (owner) {   // a feature that draws the whole frame itself
       renderer.info.reset();   // the pipeline counts a frame's draws when it draws; here the feature does
       if (ahead && state.whole) warmer.step(now);
@@ -497,43 +634,77 @@ async function main() {
       if (!state.whole && warmer.first(asides())) begin();
       s = core.s;
       gpuTime.end();
-      requestAnimationFrame(frame);
+      schedule();
       return;
     }
     for (const f of FEATURES) if (f.steer) f.steer(ctx);   // a feature may have a hand on the controls for a while (game-log.js: the nose turned to a deck)
-    core.controls(input.hands);
+    if (!ctx.cruise.active) core.controls(input.hands);
 
     if (state.skipping) {
-      s = core.step(1500);
+      s = city.step(core,input.hands,1500);
       if (s.phase >= PH.orbit || s.crashed > 0 || s.auto !== AUTO.crew) {
         state.skipping = false;
         state.warp = 1;
         state.debt = 0;
       }
     } else {
-      const warp = state.running = Math.min(state.warp, ...FEATURES.map((f) => (f.slow ? f.slow(ctx) : Infinity)));   // a feature may hold the time back for a while (Mach 1)
+      const warp = state.running = Math.min(ctx.direct07.warp(state.warp), ...FEATURES.map((f) => (f.slow ? f.slow(ctx) : Infinity)));   // a feature may hold the time back for a while (Mach 1)
       state.debt += dt * warp;
       let n = Math.floor(state.debt / DT);
       const cap = Math.max(5, Math.ceil((warp * 0.1) / DT));   // past this the debt is dropped, not run
       if (n > cap) { n = cap; state.debt = 0; } else state.debt -= n * DT;
-      s = core.step(n);
+      const practice=ctx.loopPractice;
+      if(ctx.direct07.active)s=ctx.direct07.step(ctx,n);
+      else if(ctx.cruise.active)s=ctx.cruise.step(n);
+      else if(practice && !practice.aborted && (!practice.end || practice.repeat)){
+        if(practice.waiting(ctx))state.debt=0;
+        else for(let i=0;i<n&&!city.hit&&!s.crashed;i++){
+          s=city.step(core,input.hands,1);
+          practice.sample(ctx);
+        }
+      }else s=city.step(core,input.hands,n);
     }
     // The controls come to the pilot at one to one, however they come: taken with Space, or handed over by a crew
     // done (down on the deck, docked), which left time as it ran, up to a hundredfold (2026-11-21's play-test:
     // "Yours, held on the deck" at 100×). TIME + speeds it again.
+    if (city.centred) {
+      input.pads.letGo();
+      input.throttleBy=null;
+      input.throttleWas=input.hands.throttle=.5;
+      city.centred=false;
+      say('City guard · Deck hold · Power centered',now);
+    }
+    cityStatus();
     const flier = Math.round(s.auto);
     if (flier === AUTO.off && state.flier !== undefined && state.flier !== AUTO.off && state.warp > 1) {
       state.warp = 1;
       state.debt = 0;
     }
     state.flier = flier;
+    return drawFrame(ctx,now,immersive,false);
+  }
 
+  function drawFrame(ctx,now,immersive,film){
+    const {core,s,state,input,dt}=ctx;
+    const visual=film?ctx.cinema.views(FEATURES):FEATURES;
     const P = [s.siteE, s.siteN, s.siteU];
     const up = unit(add(P, [0, 0, RE]));
     const axes = bodyAxes([s.qw, s.qx, s.qy, s.qz]);
-    let pose = cameraPose(s, axes, P, up);
-    for (const f of FEATURES) if (f.pose) pose = f.pose(ctx, pose, { axes, P, up }) || pose;   // a feature may place the eye itself
-    state.cut = false;   // set by a start at another place (scenes.js): its first picture is its own, with no going over from the last
+    let pose = film?ctx.cinema.pose(ctx):cameraPose(s, axes, P, up);
+    // Seated VR keeps the pilot's real eye position in the craft. No automatic
+    // camera cuts, panning, lens zoom, bob or roll offsets in the headset.
+    // Several pose hooks also update guidance coordinates and lens state.
+    if(!film)for (const f of visual) if (f!==ctx.cinema && f.pose) pose = f.pose(ctx, pose, { axes, P, up }) || pose;
+    if (immersive) {
+      pose = cameraPose(s, axes, P, up);
+      pose.target = add(pose.eye, axes.fwd);
+      camera.fov = xr.viewFov;
+      camera.updateProjectionMatrix();
+    }
+    if (!film && !immersive && VIEWS[state.view] !== 'cockpit') {
+      pose = city.hit ? city.impactPose(core,pose,P,axes) : city.camera(core, pose, P);
+    }
+    if(!film)state.cut = false;   // set by a start at another place (scenes.js): its first picture is its own, with no going over from the last
     const cam = pose.eye;
     const rel = (p) => three(sub(p, cam));
 
@@ -559,7 +730,7 @@ async function main() {
       ringAhead();
       if (ringSeen) {   // as much of it in a frame as leaves the page time to breathe
         hold(() => { for (const until = performance.now() + 14; ring.painted && performance.now() < until;) if (ring.step()) return true; return false; }, 'Making the Ring');
-        requestAnimationFrame(frame);
+        schedule();
         return;
       }
     }
@@ -576,16 +747,16 @@ async function main() {
     airport.update({ x: cam[0], y: cam[2], z: -cam[1] }, s.t);
 
     // the near slices: the Ring in one of its own where nothing near shares its depths
-    const baseNear = VIEWS[state.view] === 'cockpit' ? 0.2 : 0.5;
+    const baseNear = immersive ? 0.055 : VIEWS[state.view] === 'cockpit' ? 0.2 : 0.5;
     let slices = [{ scene: near, near: baseNear, far: NEAR * 1.2 }];
     if (ringNear && ring.group.visible) {
       const c = scale(ringRel, -1), ay = dot(c, ringAxis);
       const depth = ringDepth(ay, length(sub(c, scale(ringAxis, ay))), length(ringRel));
       let stuff = null;
       const span = (lo, hi) => { stuff = stuff ? { min: Math.min(stuff.min, lo), max: Math.max(stuff.max, hi) } : { min: lo, max: hi }; };
-      if (craft.group.visible && craftNear) span(Math.max(0, length(craftRel) - craft.reach), length(craftRel) + craft.reach);
+      if ((immersive || craft.group.visible) && craftNear) span(Math.max(0, length(craftRel) - craft.reach), length(craftRel) + craft.reach);
       if (airport.group.visible) span(0, NEAR);
-      const plan = depthSlices(depth, stuff, { base: baseNear, far: NEAR * 1.2, cosEdge: cornerCos(camera.fov, camera.aspect) });
+      const plan = depthSlices(depth, stuff, { base: baseNear, far: NEAR * 1.2, cosEdge: immersive ? 0.28 : cornerCos(camera.fov, camera.aspect) });
       if (plan.some((p) => p.scene === 'ring')) mid.add(ring.group);
       slices = plan.map((p) => ({ ...p, scene: p.scene === 'ring' ? mid : near }));
     }
@@ -630,18 +801,23 @@ async function main() {
     }, Math.max(thin, Math.min(1, Math.max(0, -sunUp * 6 - 0.3))));
 
     Object.assign(ctx, { cam, rel, axes, P, up, alt, sunSite });
-    for (const f of FEATURES) if (f.update) f.update(ctx);
+    if(airport.group.visible)dfwDetail.update(ctx);
+    for (const f of visual) if (f.update) f.update(ctx);
 
     camera.near = 1e4;
     camera.far = 1e8;
     camera.updateProjectionMatrix();
     earth.update(camera, renderer.domElement.height, rel([0, 0, -RE]), alt, sun, toEcef);
     if (state.whole === false) {
-      if (!warmer.first(asides())) { requestAnimationFrame(frame); return; }
+      if (!warmer.first(asides())) { schedule(); return; }
       begin();
     } else if (ahead) {
       partsAhead();
       warmer.step(now);
+    }
+    if (immersive) {
+      xr.draw(far, slices, camera, now);
+      return;
     }
     updateEnv();
     const sky = skySeen();
@@ -651,7 +827,7 @@ async function main() {
       camera.updateProjectionMatrix();
       if (sky === ALL) renderer.render(far, camera);
       else if (sky) within(renderer, sky, () => renderer.render(far, camera));
-      if (sky) for (const f of FEATURES) if (f.under) f.under(ctx);   // what lies on the Earth and in the air under the near things
+      if (sky) for (const f of visual) if (f.under) f.under(ctx);   // what lies on the Earth and in the air under the near things
       let cast = false;
       for (const slice of slices) {
         // the shadow map is drawn with the near scene, which has what throws one; once, however many slices it is drawn in
@@ -662,9 +838,10 @@ async function main() {
         camera.updateProjectionMatrix();
         renderer.render(slice.scene, camera);
       }
-      for (const f of FEATURES) if (f.over) f.over(ctx);   // drawn over the finished scenes, the frame's own target still bound
+      for (const f of visual) if (f.over) f.over(ctx);   // drawn over the finished scenes, the frame's own target still bound
     });
 
+    if(film){gpuTime.end();schedule();return;}
     // where the craft is going (as a feature has it, over the Ring's floor; relative to the Ring when it is near; or through the
     // air) and the Ring
     let vel = FEATURES.map((f) => (f.going ? f.going(ctx) : null)).find(Boolean);
@@ -677,21 +854,29 @@ async function main() {
     }
     ctx.going = vel;   // for a feature that draws about that mark, a frame on
     const moving = length(vel) > 0.5 && (s.tas > 5 || s.ringRange < 2e5);
-    hud.draw(s, { warp: state.skipping ? 'MAX' : Math.round(state.running ?? state.warp), view: VIEWS[state.view], hands: input.hands, from: ctx.game && ctx.game.from, ground: ctx.groundUnder ? ctx.groundUnder(P) : 0, over: ctx.heightOver }, {
+    hud.draw(s, { warp: ctx.direct07.ready ? 1 : state.skipping ? 'MAX' : Math.round(state.running ?? state.warp), view: VIEWS[state.view], hands: input.hands, from: ctx.game && ctx.game.from, ground: ctx.groundUnder ? ctx.groundUnder(P) : 0, over: ctx.heightOver }, {
       velocity: moving ? screenOf(scale(three(unit(vel)), 1e4)) : null,
       ring: screenOf(ringRel),
     }, now, {
       extra: FEATURES.flatMap((f) => (f.hud ? f.hud(ctx) : [])),
-      status: FEATURES.map((f) => (f.status ? f.status(ctx) : null)).find(Boolean) || null,
+      status: ctx.loopPractice?.status(ctx) || FEATURES.map((f) => (f.status ? f.status(ctx) : null)).find(Boolean) || null,
     });
     if (now > sayUntil) sayEl.textContent = '';
     gpuTime.end();
-    requestAnimationFrame(frame);
+    schedule();
   }
 
+  ctx.cruise = new CruiseView(ctx);
+  ctx.atlas = new RingGuide(ctx);
+  if(params.get('lesson')==='pad'&&!params.has('scene'))ctx.command('pad-start');
+  if(params.has('guided')&&!['scene','lesson','tour','job','walk','challenge','at'].some(k=>params.has(k))){
+    ctx.command(({orbit:'guide-orbit',demo:'guide-demo'})[params.get('guided')] || 'guide-start');
+  }
+  const chosen=DISTRICTS.find(d=>d.id===params.get('district'));
+  if ((chosen || params.has('cruise') || params.has('screensaver')) && !['scene', 'lesson', 'guided', 'job', 'tour', 'walk', 'sticks', 'challenge', 'at'].some(k => params.has(k))) ctx.cruise.enter(chosen);
   window.orbitSketch = { core, renderer, earth, ring, craft, state, ctx, quality, pipeline, governor, gpuTime, warmer, hands, command: (c) => command(c, performance.now()) };   // for tests
   statusEl.textContent = core.note || '';
-  requestAnimationFrame(frame);
+  schedule();
 }
 
 // The page's own script is also what its workers are made of (hands.js): there it paints what it is told to, and is no page.

@@ -103,6 +103,8 @@ test('in a browser: SHOW begins it, seen from beside the runway; a hand on the s
     const WAIT = { timeout: 90000, polling: 50 }, wait = (f) => p.waitForFunction(f, null, WAIT);
     await p.goto(`${page.href}?q=low`, { timeout: 240000 });
     await p.waitForFunction(() => window.orbitSketch && window.orbitSketch.core.s.t > 0, null, { timeout: 240000 });
+    await p.keyboard.press('Escape');   // leave the title on the runway
+    await p.click('#btn-controls');
     await p.click('#btn-show');
     await wait(() => Math.round(window.orbitSketch.core.s.auto) === 8 && /The take-off/.test(document.getElementById('show-caption').textContent) && document.getElementById('show-caption').classList.contains('shown'));
     await wait(() => window.orbitSketch.ctx.camera.fov < 20);   // the long lens

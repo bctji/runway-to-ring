@@ -47,7 +47,7 @@ test('from the title by one key into the first job; its name goes, the hands are
   try {
     const { p, errors, run, hold, text, core } = await open(browser, '?q=low');
     await run(0.5);
-    assert.match(await text('#first [data-first="log"]'), /^Fly the first job/);
+    assert.equal(await text('#first [data-first="log"] b'), 'First Light');
     await p.keyboard.press('Enter');
     await run(0.4);
     assert.equal(await text('#job h2'), JOBS[0].name);
@@ -67,10 +67,12 @@ test('from the title by one key into the first job; its name goes, the hands are
     for (let i = 0; i < 20 && (await core(() => window.orbitSketch.core.s.alt)) < 30; i++) await run(0.5);
     assert.ok((await text('#statusline')).startsWith(JOBS[0].asks[1].line), await text('#statusline'));
     assert.equal(await p.$eval('#job-mark', (e) => e.style.display), 'block');
-    // nobody has touched the mouse: the buttons are out of the picture, and a move of it brings them back
+    // The collapsed controls remain collapsed when the mouse moves.
     assert.equal(await core(() => document.body.classList.contains('alone')), true);
     await p.mouse.move(400, 300);
     await run(0.1);
+    assert.equal(await core(() => document.body.classList.contains('alone')), true);
+    await p.$eval('#btn-controls', (b) => b.click());
     assert.equal(await core(() => document.body.classList.contains('alone')), false);
     assert.deepEqual(errors, []);
   } finally { await browser.close(); }
@@ -98,6 +100,7 @@ test('between the towers: nerve beside the craft and never over it, the guard\'s
       assert.ok(over.r[0] > width / 2 && over.r[2] <= width && over.r[1] >= 0 && over.r[3] <= height, `${width}: ${over.r}`);
       // and with the buttons back in the picture, which stand where it stood in a small window
       await p.mouse.move(300, 200);
+      await p.$eval('#btn-controls', (b) => b.click());
       await run(0.6);
       const seen = await core(() => { const box = (e) => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; }; return { nerve: box(document.querySelector('#nerve')), buttons: box(document.querySelector('#buttons')), alone: document.body.classList.contains('alone') }; });
       assert.equal(seen.alone, false);
@@ -138,6 +141,7 @@ test('a job done: its sentence, its marks, what is seen again behind it; Enter i
     assert.match(await text('#ending h2'), /^Done( well| beautifully)?, in \d:\d\d$/);
     assert.ok((await p.$$eval('#ending .marks i.on', (all) => all.length)) >= 1);
     assert.match(await text('#ending ul'), /Docked, by hand\s+0\.\d\d m\/s/);
+    assert.equal(await text('#ending .keys .next'), 'Next · ' + JOBS[0].name);
     // the core stands still while it is read, and what the page shows is the tape
     const at = await core(() => window.orbitSketch.core.hash());
     const t = await core(() => window.orbitSketch.core.s.t);
@@ -155,7 +159,8 @@ test('a job done: its sentence, its marks, what is seen again behind it; Enter i
     // the next visit: the title knows it, and the log shows the marks
     const next = await open(browser, '?q=low', undefined, c);
     await next.run(0.3);
-    assert.match(await next.text('#first [data-first="log"]'), new RegExp(`^The log\\s+1 of ${JOBS.length} done\\. Next: ${JOBS[0].name}`));
+    assert.equal(await next.text('#first [data-first="log"] b'), 'Flight log');
+    assert.equal(await next.text('#first [data-first="log"] span'), '1 flown · Next ' + JOBS[0].name);
     await next.p.keyboard.press('Enter');
     await next.run(0.3);
     assert.equal(await next.core(() => document.querySelector('#scenes').classList.contains('shown') && !document.querySelector('#scenes .log').hidden), true);

@@ -24,7 +24,7 @@ const find = (name, extra = []) => {
 };
 // Playwright where node finds it, or installed globally beside node; esbuild from flight/web's own
 const playwright = process.env.PLAYWRIGHT_MODULE || find('playwright', [join(dirname(process.execPath), '..', 'lib', 'node_modules')]);
-const esbuild = find('esbuild', [join(here, '..', '..', '..', 'web'), join(here, '..', '..')]);
+const esbuild = find('esbuild', [join(here, '..', '..'), join(here, '..', '..')]);
 const built = resolve(process.env.ORBIT_CORE || join(here, '..', '..', 'build-wasm', 'orbit_core.js'));
 let why = !playwright ? 'no Playwright: npm install it, or set PLAYWRIGHT_MODULE' : !esbuild ? 'no esbuild: npm ci in flight/web'
   : !existsSync(built) ? `no module at ${built}: build it first` : '';

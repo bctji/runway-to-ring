@@ -73,7 +73,7 @@ export function coach(s, hands, touch = false) {
   // on the way down to 17C by hand: who does only this lands (found by flying it so, keys alone)
   if (s.gear > 0.5 && s.tas < 160) {
     if (s.alt < FLARE_M && power < 0.4 && s.tas > 40) return touch ? 'the stick back, a little: let it settle' : 'S, a little: the nose up, and let it settle';
-    if (Math.round(s.fdPhase) === DIRECTED) return touch ? 'the stick: keep the white mark on the pink one · THR: the power' : 'W S A D: keep the white mark on the pink one · = −: the power';
+    if (Math.round(s.fdPhase) === DIRECTED) return touch ? 'the stick: match your controls to the cue · THR: the power' : 'W S A D: match your controls to the cue · = −: the power';
   }
   if (s.gear < 0.5 && s.vs > 1) return touch ? 'fly it, or CREW: the crew goes on from here' : 'fly it, or Space: the crew goes on from here';
   return '';

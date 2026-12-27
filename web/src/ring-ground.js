@@ -4,6 +4,7 @@
 // everything that stands are all the one shader's, so the whole land is three draws however far one looks. MIT.
 
 import { RING_WIDE } from './boom-wheel.js';
+import { BLOCKS } from './city-ground.js';
 import { FLOOD } from './craft-flood.js';
 import * as THREE from 'three';
 import { CODE } from './ring-land-paint.js';
@@ -93,11 +94,47 @@ export const SEEN = /* glsl */ `
   }
 `;
 
+// One set per open Ring. The ground gets these from ring-open.js as the craft moves.
+// The trees borrow the same uniforms for their crowns, even if the tier changes.
+const floods = new WeakMap();
+export function floodUniforms(light) {
+  if (!floods.has(light)) floods.set(light, {
+    uCraft: { value: new THREE.Vector3(0, 1e6, 0) }, uNose: { value: new THREE.Vector3(0, 1, 0) }, uFlood: { value: new THREE.Vector3() },
+  });
+  return floods.get(light);
+}
+
+export const CRAFT_FLOOD = /* glsl */ `
+  uniform vec3 uCraft;
+  uniform vec3 uNose;
+  uniform vec3 uFlood;         // the craft's floods turned to the floor (craft-flood.js): their colour times their power, nothing while they are out
+  // What they lay on a level place p whose up is up: from a lamp before the craft's middle, ahead of straight down along the nose's way over the floor, a
+  // hot middle and no edge. The same pool as on the deck's plating (fx-light.js).
+  vec3 craftFlood(vec3 p, vec3 up) {
+    if (uFlood.r <= 0.0) return vec3(0.0);
+    vec3 to = uCraft + uNose * ${FLOOD.at[0].toFixed(1)} - p;
+    float d2 = max(dot(to, to), 0.25);
+    if (d2 > 4.0e6) return vec3(0.0);
+    float d = sqrt(d2);
+    vec3 level = uNose - up * dot(uNose, up), dir = normalize(-up * ${Math.cos(FLOOD.ahead).toFixed(4)} + level / max(length(level), 1e-3) * ${Math.sin(FLOOD.ahead).toFixed(4)});
+    float c = max(0.0, (dot(-to / d, dir) - ${FLOOD.edge.toFixed(2)}) / ${(1 - FLOOD.edge).toFixed(2)});
+    return uFlood * (${FLOOD.land.toFixed(1)} * c * c * c * max(dot(to, up), 0.0) / d / d2);
+  }
+  // Keep local colour in the bright centre of the beam on a direct-to-screen display.
+  // Attenuate all three channels together so grass and leaves keep their different greens.
+  vec3 floodFill(vec3 p, vec3 up) {
+    vec3 light = craftFlood(p, up) * 0.3183;
+  #if TIER == 0
+    light /= 1.0 + 0.18 * max(light.r - 1.0, 0.0);
+  #endif
+    return light;
+  }
+`;
+
 const BOOM_RINGS = 4;   // drawn at once (boom-ring.js, RINGS)
 // The craft's own shadow on the land and the deck. After RING_LIGHT.
 export const CRAFT_REACH = /* glsl */ `
-  uniform vec3 uCraft;         // where the craft is, and its nose and right wing, in the Ring's frame
-  uniform vec3 uNose;
+  ${CRAFT_FLOOD}
   uniform vec3 uWing;
   // The craft's shadow: the Sun's ray from p, how near it passes, in the craft's own plan, a delta 34 m by 18.
   float craftReach(vec3 p) {
@@ -113,19 +150,6 @@ export const CRAFT_REACH = /* glsl */ `
     float half_ = mix(9.0, 1.2, clamp((x + 14.0) / 30.0, 0.0, 1.0));              // the wing's half-width there
     float in_ = min(min(half_ - y, x + 17.0), 17.0 - x);
     return 1.0 - 0.92 * smoothstep(-soft, soft, in_);
-  }
-  uniform vec3 uFlood;         // the craft's floods turned to the floor (craft-flood.js): their colour times their power, nothing while they are out
-  // What they lay on a level place p whose up is up: from a lamp before the craft's middle, ahead of straight down along the nose's way over the floor, a
-  // hot middle and no edge. The same pool as on the deck's plating (fx-light.js).
-  vec3 craftFlood(vec3 p, vec3 up) {
-    if (uFlood.r <= 0.0) return vec3(0.0);
-    vec3 to = uCraft + uNose * ${FLOOD.at[0].toFixed(1)} - p;
-    float d2 = dot(to, to);
-    if (d2 > 4.0e6) return vec3(0.0);
-    float d = sqrt(d2);
-    vec3 level = uNose - up * dot(uNose, up), dir = normalize(-up * ${Math.cos(FLOOD.ahead).toFixed(4)} + level / max(length(level), 1e-3) * ${Math.sin(FLOOD.ahead).toFixed(4)});
-    float c = max(0.0, (dot(-to / d, dir) - ${FLOOD.edge.toFixed(2)}) / ${(1 - FLOOD.edge).toFixed(2)});
-    return uFlood * (${FLOOD.land.toFixed(1)} * c * c * c * max(dot(to, up), 0.0) / d / d2);
   }
   uniform vec4 uBoom[${BOOM_RINGS}];    // a boom's shells in the Ring's air (boom-wheel.js): the middle of each sphere, and its radius by now
   uniform float uBoomK[${BOOM_RINGS}];  // and how strong each is, nothing while there is none
@@ -176,6 +200,7 @@ const FRAGMENT = /* glsl */ `
   ${LAND_REACH}
   ${SEEN}
   uniform sampler2D uDetail;
+  ${BLOCKS}
   uniform float uTreeFar;      // m: how far off trees are drawn at all (ring-open.js); within a third of it, every one
   ${CRAFT_REACH}
   varying vec2 vPlan;
@@ -211,7 +236,7 @@ const FRAGMENT = /* glsl */ `
   // Water at p, d metres from its shore: its own colour lit through it, and what it mirrors: the walls, the other side
   // of the wheel ten kilometres up, the Earth going by, the Sun. The ripples that are wider than a pixel turn the mirror;
   // those that are not make it rough, and what it shows runs together by as much.
-  vec3 waterLight(vec3 p, vec3 up, vec3 spin, float d, float quay, float vis, vec3 glow, float foot) {
+  vec3 waterLight(vec3 p, vec3 up, vec3 spin, float d, float quay, float vis, vec3 glow, float foot, vec3 beam) {
     vec3 v = normalize(uEye - p);
     vec2 q = vPlan;
     float t = uTime, fine = 1.0 - smoothstep(0.35, 1.6, foot), slow = 1.0 - smoothstep(1.4, 5.0, foot), broad = 1.0 - smoothstep(6.0, 20.0, foot);
@@ -235,7 +260,11 @@ const FRAGMENT = /* glsl */ `
   #if TIER > 0
     deep += 13.0 * (vnoise(q * 0.023 + 7.0) - 0.5) * smoothstep(3.0, 20.0, d) + 4.0 * (vnoise(q * 0.05) - 0.5);
   #endif
-    vec3 body = mix(vec3(0.1, 0.235, 0.185), mix(vec3(0.02, 0.108, 0.122), vec3(0.0055, 0.045, 0.068), smoothstep(6.0, 34.0, deep)), smoothstep(0.3, 9.0, deep + 2.0));
+    // Pale shallows round the islands give way to clear, deeper blue in the channel.
+    // Use the existing wind and bed samples to soften the contour, keeping quays steep.
+    float bank = (1.0 - quay) * (1.0 - smoothstep(3.0, 22.0, deep + 7.0 * (paws - 0.5)));
+    vec3 body = mix(vec3(0.12, 0.29, 0.19), mix(vec3(0.014, 0.145, 0.154), vec3(0.004, 0.048, 0.093), smoothstep(6.0, 34.0, deep)), smoothstep(0.3, 9.0, deep + 2.0));
+    body += vec3(0.01, 0.055, 0.042) * bank;
     // a ripple's face toward the Sun lets more of it in than its back, and where the air ruffles the water it is paler
     body *= 1.0 + clamp(9.0 * dot(w, vec2(dot(uSun, spin), uSun.y)), -0.4, 0.55);
     body *= 0.9 + 0.22 * smoothstep(0.4, 0.8, paws);
@@ -248,21 +277,33 @@ const FRAGMENT = /* glsl */ `
     vec3 r = reflect(-v, n);
     r = normalize(r + up * max(0.0, 0.02 - dot(r, up)));
     vec3 seen = spaceSeen(r, rough);
-  #if TIER > 0
     if (fres > 0.03) {
       // where the look meets the wall's plane, and how high over the floor it is there: over the wall, on it, or past the far side of the band first
       float side = r.y < 0.0 ? -1.0 : 1.0, tw = min((EDGE * side - p.y) / (abs(r.y) > 1e-4 ? r.y : 1e-4 * side), 2.0 * RF);
       vec3 h = p + tw * r;
       float hr = RF - length(h.xz), s = clamp(tw * 2.0 * rough, 3.0, 200.0);
       float land_ = 1.0 - smoothstep(-s, s, hr), wall_ = (1.0 - land_) * (1.0 - smoothstep(380.0 - s, 380.0 + s, hr));
+  #if TIER == 0
+      // On a phone a single filtered sample of the skyline puts the real, turning
+      // city lights in the lake without drawing the reflected valley.
+      if (wall_ > 0.0) {
+        float windows = wallGlow(atan(h.x, h.z) * RF, hr, side, min(4.0, 0.035 * s));
+        vec3 rim = 0.24 * fill + uGlow * (1.7 * windows * dusk(dot(up, uSun)));
+        seen = mix(seen, rim, wall_);
+      }
+  #else
       if (land_ > 0.0) {
         float rr = max(dot(r.xz, r.xz), 1e-4), far = -2.0 * dot(p.xz, r.xz) / rr;
         seen = mix(seen, landSeen(p + far * r, max(far * rough * 2.0, 8.0)), land_);
       }
       if (wall_ > 0.0) seen = mix(seen, wallSeen(atan(h.x, h.z) * RF, clamp(hr, 0.0, 380.0), side, h, s), wall_);
-    }
   #endif
+    }
     light = mix(light, seen, fres);
+    // Break up the reflection of the landing light with the moving ripples already
+    // sampled above. Past their visible range only the mean colour remains.
+    float flecks = 1.0 + slow * (0.55 * (s2.x - 0.5) + clamp(5.0 * w.x, -0.25, 0.25));
+    light += beam * mix(vec3(0.038, 0.080, 0.108), vec3(0.086, 0.16, 0.124), bank) * flecks;
     float hot = max(dot(r, uSun), 0.0), wide = 1.0 + foot * 0.4;
     light += uSunLight * vis * (0.03 + fres) * (60.0 * pow(hot, 900.0 / wide) / wide + 1.4 * pow(hot, 60.0));
     return light;
@@ -284,6 +325,7 @@ const FRAGMENT = /* glsl */ `
     float sunUp = dot(up, uSun), vis = sunReach(vPos, EDGE);
     vec3 glow = uGlow * C.a * 1.15 * dusk(sunUp);
     vec3 colour;
+    vec4 lot = texture2D(uLots, uv);
 
     float shore = max(across * 0.75, 0.15);
     float water = smoothstep(-shore, shore, wet), quay = wet > -6.0 ? smoothstep(0.55, 0.9, rows) : 0.0;
@@ -294,7 +336,9 @@ const FRAGMENT = /* glsl */ `
       vis *= landReach(sc, stands, sunUp / l, way2 / l, clamp(log2(max(foot, 0.1) / 3.8), 0.0, 5.0)) * craftReach(vPos);
     }
 
-    if (water > 0.0) colour = waterLight(vPos, up, spin, max(wet, 0.0), quay, vis, glow, foot);
+    if (vis>0.0 && sunUp>.015 && foot<18.0) vis *= towerLight(uv, vec2(dot(uSun,spin),uSun.y),sunUp,h);
+    vec3 beam = floodFill(vPos, up);
+    if (water > 0.0) colour = waterLight(vPos, up, spin, max(wet, 0.0), quay, vis, glow, foot, beam);
     if (water < 1.0) {
       vec3 albedo = C.rgb;
       float near1 = 1.0 - smoothstep(0.25, 1.6, foot), near2 = 1.0 - smoothstep(1.2, 8.0, foot), near3 = 1.0 - smoothstep(4.0, 14.0, foot);
@@ -306,6 +350,15 @@ const FRAGMENT = /* glsl */ `
       if (near1 > 0.0) g2 = vnoise(sc * 4.3 + 3.0);
   #endif
       albedo *= 1.0 + (0.34 * (g0 - 0.5) + 0.5 * near2 * (g1 - 0.5) + 0.7 * near1 * (g2 - 0.5)) * (0.4 + 0.6 * open_);
+      // Patches of longer, drier grass follow the curvature of the land. Keep them
+      // off paved areas and roofs, and let them merge as the view opens out.
+      float green = smoothstep(0.005, 0.045, C.g - max(C.r, C.b)) * near3;
+      if (green > 0.0) {
+        vec2 along = vec2(sc.x * 0.018 + sc.y * 0.012, sc.y * 0.043 - sc.x * 0.009);
+        float dry = smoothstep(0.22, 0.82, vnoise(along + slope * 1.8) + (g0 - 0.5) * 0.19);
+        vec3 tint = mix(vec3(0.73, 0.89, 1.14), vec3(1.43, 1.14, 0.83), dry);
+        albedo *= mix(vec3(1.0), tint * (1.0 + 0.24 * dusk(sunUp)), green * (0.55 + 0.45 * open_));
+      }
       // crops in their rows, vines and beds: along the band or across it
       if (abs(rows) > 0.15 && wet < -6.0) {
         float x = rows > 0.0 ? sc.y : sc.x, furrow = bars(x, 2.6, 0.55, foot), wheel = bars(x, 18.0, 0.7, foot);
@@ -344,15 +397,15 @@ const FRAGMENT = /* glsl */ `
       // the water's edge: stone in a town, mud and reed in the country
       float strand = smoothstep(-3.4, -0.4, wet) * (1.0 - on);
       albedo = mix(albedo, mix(mix(vec3(0.2, 0.17, 0.11), vec3(0.11, 0.13, 0.05), g1), vec3(0.4, 0.37, 0.32), quay), strand * 0.85);
+      albedo = paving(albedo,lot,sc,foot);
   #if TIER == 0
       vec3 land = albedo * (uSunLight * max(dot(n, uSun), 0.0) * vis + vFill + glow);
   #else
       vec3 land = shine(albedo, vPos, n, vis, glow);
   #endif
-      land += albedo * craftFlood(vPos, up) * 0.3183;   // by the craft's own lamps, which no shade of a wall or a wood is in the way of
+      land += albedo * beam + plazaLamp(lot,dusk(sunUp));
       colour = water > 0.0 ? mix(land, colour, water) : land;
     }
-    if (water > 0.0) colour += water * vec3(0.09, 0.12, 0.13) * craftFlood(vPos, up) * 0.3183;   // and what a lake's water gives back of it to an eye not in its glint: a tenth, more of it blue (chosen)
     // a boom's ring going over it: on water a line of it ruffled white and a smooth one behind, on the land the grass laid over and risen again (chosen)
     float ring = boomRings(vPos);
     if (ring != 0.0) colour = max(colour * (1.0 + 0.9 * ring) + mix(vec3(0.05), vec3(0.16, 0.18, 0.2), water) * max(ring, 0.0), vec3(0.0));
@@ -408,11 +461,14 @@ export class Ground {
   constructor(light, maps, q, tier) {
     this.group = new THREE.Group();
     this.q = q;
-    this.craft = { uCraft: { value: new THREE.Vector3(0, 1e6, 0) }, uNose: { value: new THREE.Vector3(0, 1, 0) }, uWing: { value: new THREE.Vector3(1, 0, 0) }, uFlood: { value: new THREE.Vector3() }, uBoom: { value: Array.from({ length: BOOM_RINGS }, () => new THREE.Vector4()) }, uBoomK: { value: Array(BOOM_RINGS).fill(0) } };
+    this.craft = { ...floodUniforms(light), uWing: { value: new THREE.Vector3(1, 0, 0) }, uBoom: { value: Array.from({ length: BOOM_RINGS }, () => new THREE.Vector4()) }, uBoomK: { value: Array(BOOM_RINGS).fill(0) } };
     this.material = new THREE.ShaderMaterial({
       vertexShader: VERTEX, fragmentShader: FRAGMENT, defines: { TIER: tier },
       uniforms: { ...light, ...this.craft, uColour: { value: maps.colour }, uDistance: { value: maps.distance }, uDetail: { value: maps.detail }, uTreeFar: { value: q.treeFar }, uPatch: { value: new THREE.Vector2(...PATCH) } },
     });
+    // The sky pass already treats this surface as opaque. Never skip
+    // it on a cold or accelerated arrival while detail shaders warm up.
+    this.material.userData.must = true;
     this.levels = q.ground.map(([nx, ny], level) => {   // the last level needs no skirt: the one before it hides the crack between them
       const g = patch(nx, ny, level < 2 ? 1 : 0), at = new THREE.InstancedBufferAttribute(new Float32Array(LONG * WIDE * 4), 4);
       at.setUsage(THREE.DynamicDrawUsage);

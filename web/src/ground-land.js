@@ -1,3 +1,4 @@
+import { BLOCKS } from './city-ground.js';
 // The ground near the walker: the lie of the land from the plan, sampled every two metres into a texture; the ways drawn
 // by the GPU into a map that holds, for each place, how far along and across which way it is, so that a paving's joints
 // and a path's edge are worked out from exact numbers and stay sharp at the feet; what stands over the ground, houses
@@ -344,6 +345,7 @@ const FRAGMENT = /* glsl */ `
   varying vec4 vAir;
   #endif
 
+  ${BLOCKS}
   vec2 farUv(vec2 m) { return vec2((uGridAt.x + m.x) * ${f(1 / ROUND)}, (uGridAt.y + m.y) * ${f(1 / (2 * EDGE))} + 0.5); }
   void main() {
     float d = distance(vPos, uEye);
@@ -423,7 +425,10 @@ const FRAGMENT = /* glsl */ `
     vec3 fill = nearFill(vPos, n, open_ * mix(1.0, hollow, calm));
   #endif
     vec3 light = uSunLight * max(dot(n, uSun), 0.0) * sun + fill + uGlow * night * mix(2.3 * (1.0 - O.a) + 0.15 * C.a, 1.15 * C.a, smoothstep(0.55 * uReach, 0.95 * uReach, d));
-    vec3 colour = albedo * light;
+    vec4 lot=texture2D(uLots,farUv(m));
+    float sunPart=towerLight(farUv(m),vec2(dot(uSun,spin),uSun.y),dot(uSun,up),F.x);
+    light-=uSunLight * max(dot(n,uSun),0.0) * sun * (1.0-sunPart);
+    vec3 colour = paving(albedo,lot,wide,foot) * light + plazaLamp(lot,night);
   #if TIER < 2
     vec4 air = vAir;
   #else

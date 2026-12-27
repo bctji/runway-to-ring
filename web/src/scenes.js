@@ -123,8 +123,10 @@ export const scenes = {
     core.read();
     ctx.cut?.();
     this.current = there ? scene : SCENE.runway;
+    ctx.loopStart?.(this.current===SCENE.loop || this.current===SCENE.loops,fresh,this.current===SCENE.loops);
     if (!there) { ctx.say(`${card ? card.name : 'That start point'}: not built yet`); return false; }
     Object.assign(ctx.input.hands, handsFor(core.s, core.deck, ctx.SAS));
+    if(this.current===SCENE.loops)ctx.input.hands.throttle=1;
     Object.assign(ctx.state, { warp: 1, debt: 0, skipping: false, heading: null, flier: undefined, cut: true, view: Math.max(0, ctx.VIEWS.indexOf(card.view)) });
     Object.assign(ctx.input.look, card.look);
     if (ctx.opening) ctx.opening.rest = { ...card.look };   // as it starts is nobody's doing: a crew called from here has its own shots
@@ -255,7 +257,7 @@ export const scenes = {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     const cards = this.shown(), at = cards.findIndex((c) => c.button === document.activeElement), across = this.across();
     const move = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -across, ArrowDown: across }[e.key];
-    const k = e.code === 'Backquote' ? '`' : e.key;   // the key left of 1, whatever a keyboard prints on it
+    const k = e.code === 'Backquote' ? '`' : e.code === 'KeyL' ? 'L' : e.key;   // the key left of 1, whatever a keyboard prints on it
     const pick = k.length === 1 ? (this.page === 'places' ? PLACE_KEYS : [...KEYS]).indexOf(k) : -1;
     e.stopImmediatePropagation();
     if (e.key === 'Escape' || e.key === '\\') { e.preventDefault(); if (!e.repeat) ctx.input.commands.push('scenes'); }

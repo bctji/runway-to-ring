@@ -22,7 +22,7 @@ const WAIT = { timeout: 90000, polling: 50 };
 
 // The made-up flight, bundled for the page by flight/web's esbuild, as build.mjs bundles the page.
 function rehearsal() {
-  const esbuild = createRequire(join(here, '..', '..', '..', 'web', 'package.json'))('esbuild');
+  const esbuild = createRequire(join(here, '..', '..', 'package.json'))('esbuild');
   return esbuild.buildSync({ stdin: { contents: "export * from './rehearsal.mjs'; export { airAt } from '../src/ring-air.js'; export { landingCaption, snapshot } from '../src/tour-plan.js';", resolveDir: here, loader: 'js' }, bundle: true, format: 'iife', globalName: 'Rehearsal', write: false }).outputFiles[0].text;
 }
 

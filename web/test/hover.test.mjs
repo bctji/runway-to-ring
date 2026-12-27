@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import { resolve } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { AUTO, Core } from '../src/core.js';
@@ -17,7 +18,7 @@ import { why as noThree } from './three-here.mjs';
 
 const require = createRequire(import.meta.url);
 const header = readFileSync(new URL('../../core/orbit_hover.h', import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
-const file = fileURLToPath(new URL('../../build-wasm/orbit_core.js', import.meta.url));
+const file = resolve(process.env.ORBIT_CORE || fileURLToPath(new URL('../../build-wasm/orbit_core.js', import.meta.url)));
 const noCore = existsSync(file) ? false : 'the WebAssembly core is not built: cmake --build flight/orbit/build-wasm';
 const camel = (n) => n.toLowerCase().replace(/_([a-z])/g, (_, c) => c.toUpperCase());
 

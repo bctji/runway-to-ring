@@ -1,1 +1,10 @@
 play/*.html linguist-generated=true
+web/generated/*.js -text linguist-generated=true
+play/*.html -text
+web/src/airspace-module.js -text linguist-generated=true
+web/src/airspace-plain.js -text linguist-generated=true
+web/src/city-lots.js linguist-generated=true
+web/index.html text eol=lf
+web/src/*.js text eol=lf
+LICENSE text eol=lf
+NOTICE.md text eol=lf

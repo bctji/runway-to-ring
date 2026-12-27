@@ -1,4 +1,4 @@
-// The page's front: the title says what this is and gives three things to press; every button stands in one named panel with
+// The page's front: the title offers a landing, flight choices and device setup; every button stands in one named panel with
 // the key that does the same; a job of the crew's is offered where the core takes it and nowhere else; what is under a
 // phone's thumbs; and a person who has never seen it takes off by doing only what the hint line says. return-view.js draws
 // with three.js, which this test takes from flight/web's packages, and the flights need the core as WebAssembly. MIT.
@@ -11,7 +11,8 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { AUTO, Core, PH, SAS } from '../src/core.js';
 import { DECK_OUT } from '../src/deck-hud.js';
 import { DOCK_OUT } from '../src/dock-hud.js';
-import { GROUPS, KEYS, SHOWS, lit, offers, pointsAt, thumbs, waitLine } from '../src/front.js';
+import { KEYS, SHOWS, lit, offers, pointsAt, thumbs, waitLine } from '../src/front.js';
+import { PANELS as GROUPS, MENU_KEY, menuSpeed } from '../src/welcome.js';
 import { LIFT_MS, coach, status } from '../src/hud.js';
 import { HELP, HELP_PAGES, HELP_TOUCH, Input, helpHtml } from '../src/input.js';
 import { SCENE } from '../src/scenes-cards.js';
@@ -38,18 +39,26 @@ async function core() {
   return c;
 }
 
-test('the title says what this is in a breath, and gives three things to press, each a command with its key', () => {
-  const words = (t) => t.replace(/<[^>]+>/g, ' ').trim().split(/\s+/).length;
-  const what = html.match(/<p class="what">([^]*?)<\/p>/)[1], ways = [...html.matchAll(/<button type="button" data-first="(\w+)"><b>([^<]+)<\/b><span class="k">([^<]+)<\/span><span class="t">([^<]+)<\/span><kbd>([^<]+)<\/kbd>/g)];
-  assert.match(html, /<h1>Runway to Ring<\/h1>/);
-  for (const thing of [/spaceplane/, /orbit/, /wheel/i, /will not let you crash/, /fly at things/]) assert.match(what, thing);
-  assert.deepEqual(ways.map((w) => w[1]), ['log', 'places', 'tour']);
-  // ten seconds at four words a second (chosen: an unhurried reader's pace), the headings and the first way's line with it
-  assert.ok(words(what) + ways.reduce((n, w) => n + words(w[2]), 0) <= 45, `${words(what)} words and the ways' names`);
-  for (const [, way, , long, short, key] of ways) {
-    assert.equal(key, { log: 'Enter', places: KEYS.scenes, tour: KEYS.tour }[way], `${way}'s key`);
-    assert.ok(words(long) <= 14 && words(short) <= 9, `${way}: "${long}", "${short}"`);
+test('the title offers a quick arrival and the existing routes before the flight starts', () => {
+  const what = html.match(/<p class="what">([^]*?)<\/p>/)[1];
+  const ways = new Map([...html.matchAll(/data-first="([\w-]+)"[^>]*>([^]*?)<\/button>/g)].map(([, cmd, content]) => [cmd, content]));
+  assert.match(html, /<h1>Runway <i>to<\/i> Ring<\/h1>/);
+  assert.match(what, /spaceplane.*Dallas.*orbit/i);
+  assert.ok(what.split(/\s+/).length < 20);
+  assert.doesNotMatch(html, /will not let you crash/);
+  assert.match(ways.get('scene-approach'), /Land inside the Ring/);
+  assert.match(html, /Pad 2.*1 min.*Space to take over.*CREW to take over/);
+  assert.match(ways.get('pads'), /Joystick setup/);
+  assert.match(html, /id="xr-entry-slot"/);
+  assert.match(html, /id="btn-menu" data-cmd="menu"/);
+  assert.equal(MENU_KEY, 'Home');
+  for (const [way, key] of Object.entries({ log: 'Enter', places: KEYS.scenes, tour: KEYS.tour, 'tour-landing': KEYS['tour-landing'], help: KEYS.help, pads: KEYS.pads })) {
+    assert.equal(ways.get(way).match(/<kbd>([^<]+)<\/kbd>/)[1], key, way);
   }
+  assert.equal(menuSpeed(true, false, 20), 1);
+  assert.equal(menuSpeed(true, false, 0.7), 0);
+  assert.equal(menuSpeed(false, true, 12), 0);
+  assert.equal(menuSpeed(false, false, 0.7), Infinity);
 });
 
 test('every button stands in one panel, under a name; none is lost and none is there twice', () => {
@@ -100,7 +109,9 @@ test('the help is whole: every key that gives a command is on a page, and every 
   assert.ok(gives >= 28, `${gives} keys`);
   for (const p of HELP_PAGES) assert.ok(p.name && p.rows.length >= 4 && p.rows.length <= 9, `${p.name}: ${p.rows.length} rows`);
   const labels = [...html.matchAll(/data-cmd="[\w-]+"[^>]*>([^<]+)<\/button>/g)].map((m) => m[1]).concat('TOUR', 'THE LOG', 'START AT', 'AUTOLAND', 'LAND DECK', 'TAKE OFF', 'MAP', 'SOUND', 'STICKS', 'TV', 'FREE');
-  for (const l of labels.filter((x) => x !== 'HELP')) assert.ok(HELP_TOUCH.some(([k]) => k === l || (/^TIME/.test(l) && /^TIME/.test(k))), `${l} is not in the phone's help`);
+  assert.ok(labels.includes('MENU'));
+  assert.match(readFileSync(join(here, '..', 'src', 'front-view.js'), 'utf8'), /MORE has the flight menu/);
+  for (const l of labels.filter((x) => !['HELP', 'MENU'].includes(x))) assert.ok(HELP_TOUCH.some(([k]) => k === l || (/^TIME/.test(l) && /^TIME/.test(k))), `${l} is not in the phone's help`);
 });
 
 test('the help\'s keys stand each in its cap, and its words are only words', () => {
@@ -272,7 +283,7 @@ test('the hint goes with the craft on the way down too, and says nothing when no
   assert.doesNotMatch(coach(s, { ...h, gear: true }), /gear down/);
   // the director's marks up, on the way down to the runway: what to do with them; then the nose, near the ground
   const down = { ...s, gear: 1, fdPhase: 14 };
-  assert.equal(coach(down, h), 'W S A D: keep the white mark on the pink one · = −: the power');
+  assert.equal(coach(down, h), 'W S A D: match your controls to the cue · = −: the power');
   assert.equal(coach({ ...down, alt: 18 }, h), 'S, a little: the nose up, and let it settle');
   // floating in the flare, or a foot too high on the path, with the power down: not a climb, and the wheels stay where they are
   for (const x of [{ alt: 5, vs: 2.5, fdPhase: 15 }, { alt: 300, vs: 1.8 }, { alt: 4, vs: -0.8 }]) for (const touch of [false, true]) assert.doesNotMatch(coach({ ...down, ...x }, h, touch), /up$|wheels up/, JSON.stringify(x));

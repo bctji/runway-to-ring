@@ -34,7 +34,7 @@ test('a card for every scene, two sentences each, and what to press first', () =
   assert.deepEqual([...CARDS, ...OFF_MENU].map((c) => c.scene).sort((a, b) => a - b), Object.values(SCENE).sort((a, b) => a - b));
   // a key for each: the keyboard's top row from 1, and for the thirteenth the key left of 1, so that the twelve that were there keep theirs
   assert.deepEqual(Object.fromEntries(CARDS.map((c, i) => [nameOf(c.scene), cardKeys()[i]])),
-    { runway: '1', aerobatics: '2', streets: '3', edge: '4', orbit: '5', port: '6', approach: '7', deck: '8', floor: '`', entry: '9', final: '0', range: '-', gulf: '=' });
+    { runway: '1', aerobatics: '2', streets: '3', edge: '4', orbit: '5', port: '6', approach: '7', deck: '8', floor: '`', loop: 'L', entry: '9', final: '0', range: '-', gulf: '=' });
   for (const c of CARDS) {
     assert.equal(c.text.split(/(?<=[.!?])\s+/).length, 2, `${c.name}: "${c.text}"`);
     assert.ok(c.text.length <= 155, `${c.name}: ${c.text.length} characters, too long for its card`);
@@ -241,6 +241,7 @@ test('the menu, by keys and the mouse: it holds the flight, goes at once, and st
     await p.keyboard.press('Escape');
     await until(p, () => !document.querySelector('#scenes').classList.contains('shown') && window.orbitSketch.state.warp === 2);
     // a click on a card; and a card not built yet cannot be pressed
+    await p.click('#btn-controls');
     await p.click('#btn-scenes');
     await until(p, () => document.querySelector('#scenes').classList.contains('shown'));
     for (const b of await p.$$eval('#scenes .card:disabled', (all) => all.map((e) => e.dataset.scene))) assert.equal(CARDS.find((c) => nameOf(c.scene) === b).built, false);
@@ -254,7 +255,7 @@ test('the menu, by keys and the mouse: it holds the flight, goes at once, and st
 
 // Thirteen places where there were twelve: on a laptop's screen all of them at once, none under a scroll and none with its words cut, each with its key; and
 // the thirteenth's key goes where its card says.
-test('thirteen places on a laptop: all seen at once, each with its key, and the key left of 1 is the floor of the Ring', { skip: why, timeout: 300000 }, async () => {
+test('fourteen places on a laptop: all seen at once, each with its key, and the key left of 1 is the floor of the Ring', { skip: why, timeout: 300000 }, async () => {
   const browser = await chromium.launch({ args: ARGS });
   try {
     for (const [width, height] of [[1280, 720], [1366, 641]]) {

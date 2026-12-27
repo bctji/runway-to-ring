@@ -5,6 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { AL_PH, AL_WO } from '../src/autoland-hud.js';
+import { bridgeOut, EYE } from '../src/autoland-math.js';
 import { AUTO } from '../src/core.js';
 import { CUTS, DAY, LANDING, LASTS, MORNING, ORDER, RET_PH, STAGES, TURN, landingCaption, landingView, landingWarp, lightAt, morningCome, snapshot, tourStep } from '../src/tour-plan.js';
 import { DECK_PH } from '../src/deck-hud.js';
@@ -166,6 +167,19 @@ test('the approach is watched from behind, from the wing and from the pad, and f
   assert.ok(CUTS.behind > 763, 'behind it again before the decision point');
   assert.equal(landingView({ ...base, alPhase: AL_PH.transfer }), null, 'and no view asked for on the way to the hold point');
   for (const p of [AL_PH.final, AL_PH.convert, AL_PH.hover, AL_PH.descend, AL_PH.landed]) assert.equal(landingWarp({ ...base, alPhase: p }), 1);
+});
+
+test('the camera and caption stay with the craft under the bridge on all three approaches', () => {
+  for (const alPad of [0, 1, 2]) {
+    const bridge = bridgeOut(alPad);
+    const at = (past) => ({ ...base, alPad, alPhase: AL_PH.final, alToGo: bridge - past });
+    for (const past of [-EYE.bridge.before, 0, 100, 1.9 * EYE.bridge.after]) {
+      assert.equal(landingView(at(past)), 'chase');
+      assert.equal(landingCaption(at(past))[0], 'The glide path');
+    }
+    assert.equal(landingView(at(250)), 'from the wing');
+    assert.equal(landingCaption(at(250))[0], 'Into the air');
+  }
 });
 
 test('the tours ask for the autoland when it will come down in daylight, and never wait long for it', () => {

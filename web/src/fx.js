@@ -207,7 +207,7 @@ export const fx = {
     this.group.updateMatrixWorld(true);
     // from the cockpit the craft is drawn too, all but the pilot whose eye it is; main.js has put it out of sight, so that
     // the depth is shared out as if it were not there, and nothing after this asks. Not through the telescope.
-    const inside = ctx.VIEWS[ctx.state.view] === 'cockpit', drawn = !inside || ((s.crashed < 0.5 || this.crash) && ctx.camera.fov > 30);
+    const inside = ctx.VIEWS[ctx.state.view] === 'cockpit', drawn = !inside || ((s.crashed < 0.5 || this.crash) && (ctx.xr?.active || (!ctx.windshield?.mode && ctx.camera.fov > 30)));
     if (inside && drawn) craft.group.visible = true;
     const pilot = Math.round(s.auto) === ctx.AUTO.off, h = ctx.input.hands;
     craft.move({ aboard: inside ? 1 : 0, lever: s.throttle, stick: pilot ? [h.pitch, h.roll] : [core.craft.turnY, core.craft.turnX] });

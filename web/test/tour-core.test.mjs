@@ -86,9 +86,9 @@ test('the whole tour flies: runway, orbit, the hub, the floor, down into the ope
   assert.equal(Math.round(r.core.ret.phase), RET_PH.stopped);
   assert.ok(Math.abs(r.core.ret.stopOff) < 23, 'on the runway');
   assert.equal(Math.round(r.touch.tdVerdict), DECK_V.landed, 'and landed on a pad on the way');
-  // the page's title gives its length in words: put right there when it changes
-  const minutes = ['nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen'][Math.round(r.wall / 60) - 9];
-  assert.ok(readFileSync(join(here, '..', 'index.html'), 'utf8').includes(`home again in ${minutes} minutes`), `it takes ${(r.wall / 60).toFixed(1)} minutes, and the title says otherwise`);
+  // Check the measured trip against the duration on the full tour's own welcome button.
+  const button = readFileSync(join(here, '..', 'index.html'), 'utf8').match(/<button\b[^>]*data-first="tour"[^>]*>[\s\S]*?<\/button>/)?.[0];
+  assert.equal(Number(button?.match(/\b(\d+)\s+min\b/)?.[1]), Math.round(r.wall / 60), `the full tour takes ${(r.wall / 60).toFixed(1)} minutes`);
   const autoland = Math.round(r.core.autoland.refused) !== AL_NO.built;
   if (autoland) {
     assert.ok(Math.abs(r.touch.noon) < 32 && r.touch.sunlit, `it touches down by day, before the Ring goes into the Earth's shadow: at ${r.touch.tdT.toFixed(0)} s, the deck's noon ${(-r.touch.noon).toFixed(0)} s before`); assert.ok(!r.commands.includes('deck'), 'by the autoland'); for (const v of ['chase', 'from the wing', 'from the Ring']) assert.ok(r.views.has(v), v); assert.ok(r.titles.includes('Into the air')); }

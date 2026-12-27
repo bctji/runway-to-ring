@@ -1,6 +1,6 @@
 // Builds the orbit sketch into one HTML file that opens from file:// and fetches nothing: the core's
 // WebAssembly module (Emscripten's SINGLE_FILE build) and the page, three.js bundled in, both inline.
-// Uses flight/web's esbuild and three.js (npm ci there first); the page reuses flight/web's airport
+// Uses esbuild and three.js from the repository root. The page reuses the vendored airport
 // drawing. The page carries the sketch's licence and its notices (notice.mjs). MIT.
 //
 //   node tools/build.mjs --core <orbit_core.js from the WebAssembly build> [--core-js <orbit_core_plain.js>] [--out <folder>]
@@ -25,7 +25,7 @@ let esbuild;
 try {
   esbuild = require('esbuild');
 } catch {
-  console.error(`build.mjs needs flight/web's packages: run npm ci in ${flightWeb}`);
+  console.error(`build.mjs needs the project packages: run npm ci in ${flightWeb}`);
   process.exit(2);
 }
 
@@ -68,7 +68,7 @@ export function thinShaders(js) {
 }
 const shaders = {
   name: 'thin-shaders',
-  setup(build) { build.onLoad({ filter: /[\\/]orbit[\\/]web[\\/]src[\\/].*\.js$/ }, (args) => ({ contents: thinShaders(readFileSync(args.path, 'utf8')), loader: 'js' })); },
+  setup(build) { build.onLoad({ filter: /[\\/]web[\\/]src[\\/].*\.js$/ }, (args) => ({ contents: thinShaders(readFileSync(args.path, 'utf8')), loader: 'js' })); },
 };
 
 const page = await esbuild.build({

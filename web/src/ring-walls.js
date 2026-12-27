@@ -515,6 +515,39 @@ const FRAGMENT = /* glsl */ `
       albedo = mix(albedo, mix(vec3(0.035, 0.045, 0.05), vec3(0.5, 0.5, 0.48), web), deep);
       emit += mix(uGlow, vec3(1.0, 0.86, 0.66), 0.6) * win * mix(0.06, 1.2, night) * mix(0.7, 0.35 + 0.75 * who, 1.0 - smoothstep(1.5, 4.7, px)) * (1.0 - 0.6 * lineAt(x, 4.7, 0.3, px));
       glass = win;
+      // The local tram, behind the truss. All movement is on the flight clock.
+      // Each bay keeps its shadow over the carriage, even while the ship crosses it.
+      if (deep > 0.0) {
+        float along = x - (mod(uTime * 14.0 - 62.0, 1280.0) - 640.0);
+        float flank = edge(abs(along) - 62.0, px);
+        float train = flank * edge(abs(h - 18.3) - 3.4, py) * win;
+        float lights = share(along + 0.15, 3.1, 0.08, 0.91, px) * edge(abs(h - 18.7) - 1.45, py);
+        float joins = 1.0 - 0.83 * lineAt(along, 24.8, 0.46, px);
+        float rail = edge(abs(h - 14.4) - 0.25, py) * win;
+        float cab = edge(abs(abs(along) - 60.0) - 1.5, px) * edge(abs(h - 17.5) - 1.1, py);
+        albedo = mix(albedo, vec3(0.05,0.18,0.2) + vec3(0.69,0.46,0.21) * lights, train);
+        emit = mix(emit, joins * (vec3(0.04,0.12,0.18) + vec3(2.85,1.57,0.56) * lights) + vec3(3.0,4.6,6.0) * cab, train);
+        emit += rail * vec3(0.12,0.32,0.43);
+      }
+      // Twin bands of satin metal frame a blue-grey equipment recess. Repeated
+      // brackets and amber shoulders become legible just before passing beneath.
+      float z = abs(h - 20.0);
+      float fairing = edge(abs(z - 10.7) - 0.95, py) * side;
+      float collars = lineAt(x,94.0,2.3,px);
+      float ann = lineAt(x,94.0,0.65,px);
+      float underRail = edge(abs(abs(h) - 16.8) - 4.2, py);
+      float panel_ = min(1.0, under * (0.86 * underRail + 0.5 * edge(abs(h)-3.2,py))
+                          + bev * 0.30 + fairing * 0.90);
+      albedo = mix(albedo, vec3(0.034,0.063,0.082),panel_);
+      albedo = mix(albedo, vec3(0.16,0.23,0.255),collars * (under + bev) * 0.78);
+      albedo *= 1.0 - 0.5 * ann * under;
+      float shoulders = edge(abs(abs(x) - 110.0) - 6.4, px);
+      float piping = side * edge(abs(z - 10.1) - 0.24, py);
+      float line = under * edge(abs(abs(h) - 21.8) - 0.31, py);
+      float soften = min(1.0,1.1 / py);
+      emit += (piping + line) * vec3(0.40,0.8,1.0) * soften * (0.65 + 0.6 * night);
+      emit += shoulders * (0.13 + 1.9 * max(underRail * under, side * fairing) + bev * 0.8) * vec3(1.0,0.47,0.12);
+      emit += under * edge(abs(h) - 1.45, py) * share(x,47.0,0.17,0.83,px) * vec3(0.30,0.42,0.55);
       float lamp = share(x, 11.75, 0.406, 0.594, px) * share(abs(h) - 17.0 + 5.0, 10.0, 0.39, 0.61, py) * step(abs(abs(h) - 17.0), 5.0);
       emit += under * vec3(1.0, 0.9, 0.74) * lamp * mix(0.3, 7.0, night);
       emit += bev * vec3(1.0, 0.86, 0.66) * edge(abs(fract(h / 8.0) - 0.5) * 8.0 - 0.3, py) * mix(0.0, 1.2, night) * step(nu, 0.0);
@@ -528,6 +561,22 @@ const FRAGMENT = /* glsl */ `
     float lit_ = vis * shade;
     vec3 colour = albedo * (uSunLight * max(dot(nn, uSun), 0.0) * lit_ + FILL(vPos, nn) * (0.6 + 0.4 * shade)) + emit;
     if (part < 0.5 || (part > 1.5 && part < 2.5)) colour += albedo * uGlow * night * 0.12 * exp(-max(h - (part < 0.5 ? 24.0 : 0.0), 0.0) * 0.06);
+    // A low-cost reflection of the luminous opposite side of the valley.
+    // Its roof line bends in grazing glass. The broad colour bands hold up
+    // when there aren't enough pixels for the individual window frames.
+    if (glass > 0.0 && part < 4.5) {
+      float facing = clamp(dot(v, n), 0.0, 1.0);
+      vec3 mirror = reflect(-v, n);
+      float elevation = dot(mirror,up);
+      float horizon = 0.075 + 0.045 * sin(dot(mirror,spin)*6.0 + 0.7);
+      float band = 1.0 - smoothstep(0.01,0.32,abs(elevation - horizon));
+      float sky = smoothstep(-0.10,0.40,elevation);
+      vec3 ice = mix(vec3(0.026,0.072,0.074),vec3(0.095,0.23,0.40),sky);
+      vec3 glow = mix(vec3(0.25,0.14,0.065),vec3(0.10,0.23,0.31),sky);
+      float graze_ = 0.17 + 0.72 * (1.0-facing)*(1.0-facing);
+      float sector = 0.78 + 0.22 * sin(x * 0.011 + 4.0*sign(vPos.y));
+      colour += glass * graze_ * sector * (ice * (0.86 - night*0.65) + band * glow * (0.69 + 0.31*night));
+    }
   #if TIER > 0
     if (glass > 0.0) {   // what the glass mirrors: the Sun in one pane after another, the Earth, the lit land below
       vec2 tilt = (hash22(floor(vec2(x / 3.8, h / 4.0)) + 0.5) - 0.5) * 0.012;
@@ -651,6 +700,9 @@ export function wallMesh(light, maps, around, tier) {
   }
   const m = new THREE.Mesh(G.geometry(), new THREE.ShaderMaterial({ vertexShader: VERTEX, fragmentShader: FRAGMENT, defines: { TIER: tier }, uniforms: { ...light, uColour: { value: maps.colour }, uDistance: { value: maps.distance } } }));
   m.frustumCulled = false;
+  // The sky pass already treats this surface as opaque. Never skip
+  // it on a cold or accelerated arrival while detail shaders warm up.
+  m.material.userData.must = true;
   m.name = 'open.walls';
   return m;
 }

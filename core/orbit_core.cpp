@@ -16,6 +16,11 @@
 #include <cmath>
 #include <cstdint>
 #include <cstring>
+#include "deck_internal.h"
+inline double cityExp(double a){return std::exp(a);}
+#include "city_steer.h"
+#include "loop_assist.h"
+#include "formation07.h"
 
 namespace oc {
 
@@ -726,7 +731,67 @@ V3 holdRates(State& s, const Local& L, Q hold, double gain, double limit) {
     return s.sas == OC_SAS_PORT && ring.valid ? dockHoldRates(s) : wc;   // lined up on the port, turning with it (dock.cpp)
 }
 
+// Ring Free hands. The measured bank is always relative to the rotating valley.
+// Command an angular rate, never a clamped bank. Only rateLoop may apply torque.
+// Keep the original pitch and rudder inputs and the floor's angular transport.
+static V3 ringRate(State& s, const Local& a, V3 transport) {
+    const double x = clampd(hands.roll,-1.,1.);
+    const double spin = eased((std::fabs(x)-.20)/.55);
+    const double rate = x*(45.+125.*spin)*D2R;
+    const double sp=std::sin(a.roll),cp=std::cos(a.roll);
+    const double st=std::sin(a.pitch),ct=std::cos(a.pitch);
+    const double yaw=hands.yaw*6.*D2R+(1.-spin)*clampd(a.pull*sp*cp/
+        (std::fmax(40.,a.tas*ct)*std::fmax(.16,cp*cp)),-.30,.30);
+    // The wing and the fuselage share the upward force differently in a roll.
+    // Approximate the extra incidence needed at speed, then request it through
+    // pitch and yaw rates. No fixed altitude, impulse or artificial force.
+    const double loading = a.pull*(M_DRY+s.prop)/(S_REF*std::fmax(400.,a.qbar));
+    const double trim = spin*clampd(loading*(2./(KP_LIFT-CY_BETA)-1./KP_LIFT),0.,5.*D2R);
+    const double pitch=1.5*(clampd(s.thetaT+trim,-80.*D2R,80.*D2R)-a.pitch);
+    s.phiT=a.roll;
+    s.ringRoll=1;
+    aim = {0,0,s.q,0,0};
+    const double y=pitch*cp+yaw*ct*sp;
+    const double z=-pitch*sp+yaw*ct*cp+(1.-spin)*a.beta;
+    // The target rotates through the body axes too, during roll. Feed the
+    // derivative of that change through the 4/s rate servo, including floor turn.
+    const double lead=spin*(s.w.x-transport.x)/4.;
+    return {rate-yaw*st, y+lead*(z+transport.z), z-lead*(y+transport.y)};
+}
+
+// Free hands over the Ring. A deliberate pull asks for rotation about the
+// wing spar, including through both verticals. Authority is still rateLoop's.
+// Use components relative to the local floor, never the sign of Euler bank.
+// No assumed start, countdown, position target, throttle or swivel command.
+static V3 ringStick(const State& s, const Local& a, V3 transport) {
+    // Make the last five percent full travel so a physical stick can reach the stop.
+    const double x=hands.roll, y=clampd(hands.pitch/.95,-1.,1.);
+    const double spin=eased((std::fabs(x)-.20)/.55);
+    const double up=std::sin(a.pitch), upright=std::cos(a.pitch)*std::cos(a.roll);
+    // Reduce rate inverted and increase it nose down. At large incidence
+    // on the descending side, trade some of a hard pull for arresting the
+    // sink before building angle of attack again. Blend out as the path rises.
+    const double strength=eased((std::fabs(y)-.52)/.40);
+    const double fast=.67+.14*upright+.41*std::fmax(0.,-up);
+    double pitch=y*(.24+(fast-.24)*strength);
+    if (y>0 && upright>.30 && a.alpha>0) {
+        const V3 at=s.r-ringPos(timeOf(s));
+        const V3 normal=unit(at-ring.axis*dot(at,ring.axis));
+        const double sink=dot(s.v-ringVel(timeOf(s)),normal);
+        const double relief=clampd((upright-.30)/.30,0.,1.)*clampd((sink+1.)/4.,0.,1.)*
+            eased((a.alpha*R2D-3.)/8.)*strength;
+        pitch+=relief*(std::fmin(pitch,1.9*(13.*D2R-a.pitch))-pitch);
+    }
+    // Do not chase the changing sideslip of a crosswind through a deep
+    // stall. The pilot still has rudder, and the wind still moves the ship.
+    return V3{x*(45.+125.*spin)*D2R, pitch, hands.yaw*6.*D2R}+transport;
+}
+
 void pilot(State& s, const Local& L, double* throttle) {
+    if(s.circuit && (hands.pitch<.86 || s.tv.on || s.tv.free!=OC_HANDS_FREE || s.hover.on ||
+        s.sas==OC_SAS_DECK || s.bankController || !L.inRing)) lap::release(s);
+    const bool wasPitch=s.ringPitch!=0;
+    s.ringPitch=0;
     *throttle = clampd(hands.throttle, 0, 1);
     // The gear comes up only with no weight on it: on the runway or the deck its squat switches lock it down,
     // as an airliner's do. (Found by the tour: the deck's crew handed the craft over on the pad to a page whose
@@ -734,6 +799,7 @@ void pilot(State& s, const Local& L, double* throttle) {
     s.gear = hands.gearDown || (s.gear && (s.onGround || s.deck.onDeck)) ? 1 : 0;
     s.brake = clampd(hands.brake, 0, 1);
     s.steer = clampd(hands.yaw, -1, 1) * 30 * D2R / (1 + L.tas / 15);
+    if(s.formation && formation::fly(s,L,throttle))return;
     if (s.sas == OC_SAS_DECK && deckPilot(s, L, throttle)) {   // jet-borne, on the deck's terms (deck.cpp)
         if (s.tv.on || s.tv.flying) tvYield(s, OC_TV_NO_DECK);
         return;
@@ -743,8 +809,33 @@ void pilot(State& s, const Local& L, double* throttle) {
     if ((s.tv.on || s.tv.flying || s.tv.free) && tvPilot(s, L, throttle)) return;   // thrust vectoring, the way back from it, or free hands (tv.cpp)
     const bool wheels = s.onGround || L.wheels;   // on the runway, or on the open Ring's floor
     const bool air = wheels || L.qbar > (s.atmoLaw ? 200 : 400);
+    const bool freeRing=L.inRing && !wheels && !s.tv.on && !s.tv.flying && s.tv.free==OC_HANDS_FREE &&
+        s.autoMode==OC_AUTO_OFF && !s.hover.on && s.sas!=OC_SAS_DECK && !s.bankController;
     V3 wc;
-    if (air) {
+    // During an established fast axial roll the previous coordinated pull
+    // keeps acting in the floor frame. Leave it before the old pitch stop.
+    // A pitch started first retains body authority during a subsequent roll.
+    const bool rolling=air && s.atmoLaw && std::fabs(hands.roll)>.20 && std::fabs(s.w.x)>.30 &&
+                       std::fabs(s.thetaT)<70.*D2R;
+    // Around centre keep the precise trim response used for hand-flying
+    // a low circuit. Sustained small requests also transfer before the stop.
+    const bool fine=air && std::fabs(hands.pitch)<=.50 && (!s.atmoLaw || std::fabs(s.thetaT)<70.*D2R);
+    if (freeRing && ((!rolling && !fine && std::fabs(hands.pitch)>.02) || wasPitch)) {
+        V3 turn{};
+        const Local A=ringFloor(s,L,&turn);
+        const V3 transport=irot(s.q,turn);
+        s.holdValid=0;
+        s.atmoLaw=0;
+        s.thetaT=A.pitch;
+        s.phiT=A.roll;
+        s.ringRoll=1;
+        // On release, arrest rotation first. Reacquire the local horizon
+        // only after settling, never snap to a +/-80 degree attitude target.
+        s.ringPitch=int(std::fabs(hands.pitch)>.02 || std::fabs(s.w.y-transport.y)>.025 ||
+                        std::fabs(A.pitch)>76.*D2R || !air);
+        if(!lap::demand(s,L,throttle,&wc))wc=ringStick(s,A,transport);
+        aim={0,0,s.q,0,0};
+    } else if (air) {
         V3 turn{0, 0, 0};
         const Local A = L.inRing ? ringFloor(s, L, &turn) : L;   // in the open Ring's air the horizon is its floor's (ring_air.cpp)
         if (!s.atmoLaw) {
@@ -760,8 +851,16 @@ void pilot(State& s, const Local& L, double* throttle) {
         s.atmoLaw = 1;
         s.holdValid = 0;
         s.thetaT = clampd(s.thetaT + hands.pitch * 12 * D2R * OC_DT, -80 * D2R, 80 * D2R);
-        s.phiT = wheels ? 0 : clampd(s.phiT + hands.roll * 45 * D2R * OC_DT, -75 * D2R, 75 * D2R);
-        wc = airLaw(s, A, hands.yaw * 6 * D2R);
+        // Preserve fine trim and coordinated turns near level. Before a bank can
+        // reach the old stops, or at a deliberate roll request, fly by rate.
+        s.ringRoll=int(freeRing);
+        if (freeRing && (std::fabs(hands.roll)>.20 || std::fabs(A.roll)>78*D2R || std::fabs(s.w.x)>.30)) {
+            wc=ringRate(s,A,irot(s.q,turn));
+        } else {
+            const double nextBank=s.phiT + hands.roll * 45 * D2R * OC_DT;
+            s.phiT = wheels ? 0 : freeRing ? wrap(nextBank) : clampd(nextBank, -75 * D2R, 75 * D2R);
+            wc = airLaw(s, A, hands.yaw * 6 * D2R);
+        }
         if (s.tv.leaves) {   // the tail over the runway: what the stick asks beyond that is not saved up
             const double lets = tvTailLets(s, L, wc.y);
             if (lets < wc.y) { s.thetaT = std::fmin(s.thetaT, L.pitch + 4 * D2R); wc.y = lets; }
@@ -822,6 +921,8 @@ void lieStill(State& s) {
 }
 
 void stepOnce(State& s) {
+    s.ringRoll=0;
+    if (s.autoMode!=OC_AUTO_OFF || s.guard.flying || s.crashed || s.bankController) s.ringPitch=0;
     if (dockRide(s)) { ++s.n; stonesAfterStep(s); nerveAfterStep(s); jobAfterStep(s); return; }   // docked, or wrecked on the ring: the ring carries the craft (dock.cpp)
     if (s.crashed) { lieStill(s); ++s.n; return; }
     const Local L = localOf(s);
@@ -842,6 +943,9 @@ void stepOnce(State& s) {
     if (waits) {}
     else if (s.guard.on) guardPilot(s, L, &throttle);   // kept out of the ground, whoever flies: a person or a crew (guard.cpp)
     else whoFlies(s, L, &throttle);
+    if(s.deckJoinAt && (s.guard.flying || s.autoMode!=OC_AUTO_OFF || s.sas!=OC_SAS_DECK || s.crashed || s.deck.onDeck || s.n-s.deckJoinAt>600))s.deckJoinAt=0;
+    if(s.formation && (s.guard.flying || s.autoMode!=OC_AUTO_OFF))formation::clear(s);
+    if(s.circuit && (s.guard.flying || s.autoMode!=OC_AUTO_OFF || !s.ringPitch))lap::release(s);
     fdAfter(s, L, throttle);
     driveFollows(s, throttle);
     const double vsBefore = L.vs;
@@ -1025,6 +1129,15 @@ unsigned flightHash() {
                         hands.pitch, hands.roll, hands.yaw, hands.throttle, hands.tx, hands.ty, hands.tz, (double)hands.gearDown, hands.brake};
     unsigned h = 2166136261u;
     hashDoubles(h, v, sizeof v / sizeof v[0]);
+    if(g.circuit){const double aid[]={double(g.circuit),double(g.circuitActive),g.loopTrim};hashDoubles(h,aid,3);}
+    if(g.formation){
+      const double v07[]={double(g.formation),double(g.formAt),g.formBearing,g.yawOffset,g.formStart.w,g.formStart.x,g.formStart.y,g.formStart.z,g.formAcceleration.x,g.formAcceleration.y,g.formAcceleration.z};
+      hashDoubles(h,v07,sizeof(v07)/sizeof(v07[0]));
+    }
+    if(g.deckJoinAt){
+        const double bridge[]={double(g.deckJoinAt),g.formAcceleration.x,g.formAcceleration.y,g.formAcceleration.z};
+        hashDoubles(h,bridge,4);
+    }
     returnHash(g, h);
     dockHash(g, h);
     deckHash(g, h);
@@ -1111,6 +1224,7 @@ void oc_auto(int mode) {
     // the director took up the guidance afresh before the refusal, and the pilot's pitch cue jumped 0.9 degrees.)
     if (g.autoMode == was) { g.atmoLaw = atmoLaw; g.holdValid = holdValid; writeOut(); return; }
     if (was != OC_AUTO_OFF && g.autoMode != OC_AUTO_OFF && g.guard.on && ringGuardHas(g)) g.guard.minds = 1;   // called out of another crew's flight, near the Ring: looked at before it has the craft, as one called from the hands is (ring_guard.cpp)
+    if(g.formation&&g.autoMode!=OC_AUTO_OFF)formation::clear(g);
     g.guard.next = 0;   // whoever has the craft now, the guard looks at their next step: what it had seen through was another's flight
     fdHanded(g, was);   // the flight director takes up the guidance afresh (fd.cpp)
     if (g.autoMode != OC_AUTO_CREW) { writeOut(); return; }
@@ -1119,6 +1233,12 @@ void oc_auto(int mode) {
 }
 
 void oc_sas(int mode) {
+    // A live transfer changes the pilot's reference, never the vehicle state.
+    const bool joining = g.formation==2 && mode==OC_SAS_DECK && !g.guard.flying;
+    const V3 a=g.formAcceleration;
+    g.deckJoinAt=0;
+    if(g.formation && mode!=OC_SAS_HOLD)formation::clear(g);
+    if(joining){g.formAcceleration=a;g.deckJoinAt=g.n;}
     g.sas = mode >= OC_SAS_HOLD && mode <= OC_SAS_DECK ? mode : OC_SAS_HOLD;
     g.deck.armed = 0;   // the deck hold takes its settings afresh from the craft as it finds it
     g.holdValid = 0;
@@ -1130,6 +1250,130 @@ void oc_step(int n) {
     writeOut();
 }
 
+void oc_bank_step(void) {
+    g.bankController=1;
+    stepOnce(g);
+    g.bankController=0;
+    writeOut();
+}
+
+const double* oc_roll_path(double pitch,double roll,double yaw,double power,double tx,double ty,double tz,int gear,double brake,int recovery){
+    if (!ring.valid || !ringOpen(g) || g.tv.free!=OC_HANDS_FREE || g.tv.on || g.tv.flying || g.hover.on ||
+        g.autoMode!=OC_AUTO_OFF || g.guard.flying || g.deck.onDeck || g.crashed || g.sas==OC_SAS_DECK) return nullptr;
+    // Use normal flight controls and the RK4 aircraft integrator on a value
+    // copy. Contact and recovery decisions are made outside this prediction.
+    struct Scope {
+        Controls input=hands; Aim target=aim; Drift motion=drift; long long wind=windCalls;
+        ~Scope(){hands=input;aim=target;drift=motion;windCalls=wind;}
+    } restore;
+    oc_controls(pitch,roll,yaw,power,tx,ty,tz,gear,brake);
+    static double knots[61*3+1+61*3]; // followed by the number of trustworthy segments
+    State f=g;
+    for (int j=0;j<=300;++j){
+        if (j%5==0) {
+            const double t=timeOf(f);
+            const V3 p=f.r-ringPos(t),u=ringRef(t),v=ring.axis;
+            const int o=3*(j/5);
+            knots[o]=dot(p,u);knots[o+1]=dot(p,v);knots[o+2]=dot(p,cross(u,v));
+            knots[183]=j/5;
+            const V3 nose=rot(f.q,{1,0,0});
+            knots[184+o]=dot(nose,u);knots[185+o]=dot(nose,v);knots[186+o]=dot(nose,cross(u,v));
+        }
+        if(j==300)break;
+        const Local l=localOf(f);
+        // Going through the thinning layer can be part of a pull, including
+        // the one projected after the pilot lets go. Continue the real pilot
+        // dynamics on the copy as long as it is over the open valley.
+        // A floor or edge crossing still leaves an incomplete forecast.
+        if(l.wheels)return j>=5 ? knots : nullptr;
+        if(!l.inRing || l.qbar<=200){
+            const auto o=deck::overOf(f.r,f.v,deck::frameAt(timeOf(f)));
+            if((recovery && recovery<3) || o.h<=0. || o.h>900. || std::fabs(o.c)>OC_RING_WIDTH_M*.5)
+                return j>=5 ? knots : nullptr;
+        }
+        double throttle=0;
+        f.rcs={0,0,0};f.nozzleCmd=0;f.ringRoll=0;
+        if(recovery && j>0){
+            const auto frame=deck::frameAt(timeOf(f));
+            const auto o=deck::overOf(f.r,f.v,frame);
+            const V3 nose=deck::toRing(frame,rot(f.q,{1,0,0}));
+            const double heading=std::atan2(nose.y,dot(nose,o.spin))*R2D;
+            V3 axis;const Local local=ringFloor(f,l,&axis);
+            // For a slow pitch through the top, preview the actual deck
+            // capture requested by the city controller rather than banking.
+            const bool capture=recovery>=3;
+            if(o.h<10. || o.h>290. || std::fabs(o.c)>445. || (!capture && o.us>=-55.))return nullptr;
+            if(capture && j==1){ f.sas=OC_SAS_DECK; f.deck.armed=0; f.holdValid=0; }
+            double input[]={pitch,roll,yaw,power,tx,ty,tz};
+            citySteer(input,o.c,o.h,o.us,o.u.y,o.hd,l.tas,local.pitch*R2D,local.roll*R2D,heading,
+                      capture,recovery==1 || recovery==3,std::fabs(o.c)>50.);
+            oc_controls(input[0],input[1],input[2],input[3],input[4],input[5],input[6],gear,brake);
+            f.bankController=1;
+        }
+        pilot(f,l,&throttle);
+        if(recovery>=3 && j>0 && (f.sas!=OC_SAS_DECK || !f.deck.armed))return nullptr;
+        if(!f.ringRoll&&!f.bankController && (recovery || (l.inRing && l.qbar>400)))return nullptr;
+        driveFollows(f,throttle);integrate(f);++f.n;
+    }
+    return knots;
+}
+int oc_ring_roll(void) { return g.ringRoll && !g.guard.flying && !g.crashed && !g.deck.onDeck &&
+    g.autoMode==OC_AUTO_OFF && g.tv.free==OC_HANDS_FREE && !g.tv.on && g.sas!=OC_SAS_DECK; }
+// Optional manual prediction. Sample at 10 Hz in the floor's rotating frame
+// when near the station, otherwise in the Earth-fixed site frame. Keep the
+// input held on a copy and stop on exit from the current frame or surface.
+// No recovery is commanded from here. Controllers share a few scratch values.
+const double* oc_preview(double pitch,double roll,double yaw,double power,double tx,double ty,double tz,int gear,double brake){
+    if(g.crashed || g.autoMode!=OC_AUTO_OFF || g.dock.held || g.guard.flying || g.onGround || g.deck.onDeck)return nullptr;
+    struct Scope {
+        Controls input=hands; Aim target=aim; Drift motion=drift; long long wind=windCalls;
+        ~Scope(){hands=input;aim=target;drift=motion;windCalls=wind;}
+    } restore;
+    static double outPath[2+41*3];
+    State f=g;
+    oc_controls(pitch,roll,yaw,power,tx,ty,tz,gear,brake);
+    const double t0=timeOf(f);
+    const bool local=ring.valid && ringOpen(f) && norm(f.r-ringPos(t0))<12500.;
+    outPath[0]=0;outPath[1]=local?1:0;
+    for(int i=0;i<=200;i++){
+        if(i%5==0){
+            const double t=timeOf(f);
+            V3 p;
+            if(local){
+                const auto frame=deck::frameAt(t);
+                const auto o=deck::overOf(f.r,f.v,frame);
+                if(o.h<1.5 || std::fabs(o.c)>OC_RING_WIDTH_M*.5 && o.h<300.)break;
+                p=deck::toRing(frame,f.r-frame.c);
+            }else{
+                if(norm(f.r)<RE+1.)break;
+                p=sitePos(f.r,t);
+            }
+            const int j=2+i/5*3;outPath[j]=p.x;outPath[j+1]=p.y;outPath[j+2]=p.z;
+            outPath[0]=i/5+1;
+        }
+        if(i==200)break;
+        const Local a=localOf(f);
+        f.rcs={};f.nozzleCmd=0;f.ringRoll=0;
+        double throttle=0;
+        pilot(f,a,&throttle);
+        driveFollows(f,throttle);integrate(f);++f.n;
+    }
+    return outPath;
+}
+int oc_form_mode(int mode,double a){return formation::engage(g,mode,a);}
+int oc_form_active(){return g.formation;}
+const double* oc_relative(){
+    static double vals[12];
+    const auto f=deck::frameAt(timeOf(g));const auto o=deck::overOf(g.r,g.v,f);
+    const auto a=g.r-f.c,b=g.v-f.vc,X=ring.ref0,Y=ring.axis,Z=cross(X,Y);
+    vals[0]=dot(a,X);vals[1]=dot(a,Y);vals[2]=dot(a,Z);
+    vals[3]=dot(b,X);vals[4]=dot(b,Y);vals[5]=dot(b,Z);
+    vals[6]=o.rho;vals[7]=o.psid;vals[8]=o.hd;vals[9]=g.yawOffset;vals[10]=g.formation;vals[11]=g.nozzle;
+    return vals;
+}
+int oc_loop_active(void) { return g.circuit && !g.crashed ? 1+g.circuitActive : 0; }
+int oc_path_axes(void) { return 1; }
+int oc_ring_pitch(void) { return g.ringPitch && oc_ring_roll(); }
 const double* oc_out(void) { return out; }
 int oc_out_len(void) { return OC_COUNT; }
 

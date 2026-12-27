@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { dirname, join, relative } from 'node:path';
+import { dirname, join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { RING } from '../src/core.js';
 import { LAND, STEPS, STEP_M, STEP_W } from '../src/ring-land.js';
@@ -62,7 +62,7 @@ test('no source but ring_air.cpp works out the Ring\'s air (RA14)', () => {
   const all = [
     ...files(join(orbit, 'core'), /\.(?:c|cc|cpp|h)$/), ...files(join(orbit, 'tools'), /\.(?:cpp|mjs|js)$/),
     ...files(join(orbit, 'web', 'src'), /\.js$/), ...files(join(orbit, 'unreal'), /\.(?:cpp|h|usf|ush|cs|py)$/),
-  ].map((f) => relative(orbit, f));
+  ].map((f) => relative(orbit, f).split(sep).join('/'));
   assert.ok(all.length > 80 && all.includes('core/ring_air.cpp') && all.includes('web/src/ring-air.js'), `${all.length} files`);
   assert.deepEqual(all.filter((f) => !own.has(f) && holdsTheAir(readFileSync(join(orbit, f), 'utf8'))), [], 'files that work the Ring\'s air out for themselves');
 });

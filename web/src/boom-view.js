@@ -413,9 +413,7 @@ export const boom = {
     this.crossings(ctx, view);
     this.ears(ctx, view);
     this.thrown(ctx, view, cam, t);
-    // the shocks that stand on the craft, over an eye that is not the moment's own
-    if (fast && this.near && view !== 'cockpit' && view !== GROUND_VIEW && length(sub(cam, ctx.P)) < 5000 && !(this.event && this.event.up && t - this.event.t < 5 && !this.beside)) this.passing(ctx, fast, cam, t);
-    else if (view !== GROUND_VIEW) this.over_ = {};
+    this.passBy(ctx, view, fast, cam, t);
     this.shaken(ctx, view, t);   // before anything is laid out by the eye: the cloud is thin where the craft is behind it, and has to know where it is seen
 
     // the cloud: on the craft below Mach 1, and let go of at Mach 1, left where it was in the air
@@ -607,6 +605,25 @@ export const boom = {
   onScreen(ctx, way) {
     const q = new THREE.Vector3(...three(unit(way))).applyQuaternion(ctx.camera.quaternion.clone().invert()), f = 1 / Math.tan((ctx.camera.fov * Math.PI) / 360), z = Math.max(0.2, -q.z);
     return { x: clamp((q.x / z) * f, -3, 3), y: clamp((q.y / z) * f, -3, 3), ahead: q.z < 0 };
+  },
+
+  // A1 / SND-001. A camera riding with the aircraft is not a second microphone.
+  // Keep the transonic shell pair in thrown() and real ground arrivals in ears().
+  // Only a flyby or the detached low-pass camera listens to standing fronts.
+  passBy(ctx, view, fast, cam, t) {
+    // The low-pass pose may keep its last eye cached after time is skipped,
+    // a view change or a fresh crossing. A cached pose is not a live ear.
+    const detached = view === 'chase' && this.beside && this.event?.first && !this.calm && !this.eye;
+    const ear = view === 'flyby' ? (ctx.fx?.flyby?.pass ?? 'flyby')
+      : detached ? this.beside : null;
+    const live = ear != null && fast && this.near && !ctx.state.skipping &&
+      ctx.state.running !== 0 && !(ctx.state.running > 2) &&
+      !(this.event && this.event.up && t - this.event.t < 5 && !this.beside) &&
+      Math.hypot(cam[0]-ctx.P[0], cam[1]-ctx.P[1], cam[2]-ctx.P[2]) < 5000;
+    // A cut from behind to ahead is a new listener, never a shock crossing.
+    const listener = live ? ear : null;
+    if (this.passEar !== listener) { this.passEar = listener; this.over_ = {}; }
+    if (live && this.step > 0) this.passing(ctx, fast, cam, t);
   },
 
   // A shock over the eye: it was ahead of it and is behind, or the other way. An eye the front's rim only grazes, now in it and

@@ -49,7 +49,11 @@ export const deckView = {
 
   update(ctx) {
     const deck = ctx.ring.deck;
-    if (!deck) return;
+    if (!deck) {
+      const u = ctx.craft.uniforms;
+      if (u?.uCity) { u.uCity.value.w = 0; u.uCityLine.value = null; }
+      return;
+    }
     const s = ctx.s, d = ctx.core.deck, A = ringAxes(s), R = [s.ringE, s.ringN, s.ringU], dt = this.t === null ? 0 : s.t - this.t, jumped = this.t === null || dt < 0 || dt > 4;
     this.t = s.t;
     const into = (v, out) => out.set(v[0] * A.x[0] + v[1] * A.x[1] + v[2] * A.x[2], v[0] * A.y[0] + v[1] * A.y[1] + v[2] * A.y[2], v[0] * A.z[0] + v[1] * A.z[1] + v[2] * A.z[2]);
@@ -102,12 +106,12 @@ export const deckView = {
     deck.setFlight({ strike: [along, cc, strike], steam, crew: { people, trucks }, t: s.t, craft: near && h < 3000 && ctx.craft.group.visible !== false ? c : near ? c : null, yours: [this.pad, this.looked, this.down, mine.down ? s.t - d.tdT : 0], floods: this.floods, fire, hot: this.hot, sway });
     if (deck.mirror && ctx.craft.mesh?.layers.isEnabled(MIRROR_LAYER) === false) deck.mirror.mark(ctx.craft.group, [ctx.craft.contact]);   // the craft as it now is: a tier changed makes it anew
     deck.before(ctx.renderer, ctx.ready);
-    this.lightCraft(ctx, { near, h, sc, cc, c, open: deck.open, thrust, floods: this.floods, daylight: ctx.ring.daylight });
+    this.lightCraft(ctx, { near, h, sc, cc, c, A, open: deck.open, thrust, floods: this.floods, daylight: ctx.ring.daylight });
   },
 
   // What the deck does to the craft's own light (craft-skin.js): how much of the Sun gets in to it, the four floods it stands under, and what the lit
   // plating gives back from below. A flood's strength is what lays its pool on the plating (ring-deck-light.js), in the scene's own units.
-  lightCraft(ctx, { near, h, sc, cc, c, open, thrust, floods, daylight }) {
+  lightCraft(ctx, { near, h, sc, cc, c, A, open, thrust, floods, daylight }) {
     const craft = ctx.craft, u = craft.uniforms, over = near && h < 420 && h > -5 && Math.abs(cc) < HALF_C && (open || Math.abs(sc) < 752);
     if (!u || !u.uSunIn) return;
     const sun = ctx.ring.sunLocal, inside = over ? deckOver(c.at.toArray(), sun.toArray(), open) : 1, up = new THREE.Vector3(-c.at.x, 0, -c.at.z).normalize(), sunUp = up.dot(sun);
@@ -116,6 +120,13 @@ export const deckView = {
     const sky = over ? smooth(300, 420, h) : 1;
     for (const m of craft.materials) if (m.isMeshStandardMaterial) m.envMapIntensity = sky;
     const night = over ? 1 - 0.975 * smooth(0.02, 0.5, inside * daylight * smooth(-0.02, 0.12, sunUp)) : 0;
+    if (u.uCity) {
+      const line = over && open && !ctx.game?.job?.dark ? ctx.ring.open?.skyline : null;
+      u.uCityLine.value = line || null;   // borrowed from the open Ring, owned and disposed there
+      u.uCity.value.set(c.at.x, c.at.y, c.at.z, line ? night * (1 - sky) : 0);
+      // Each row is a Ring axis in the renderer's east, up, south coordinates.
+      if (line) u.uToRing.value.set(A.x[0], A.x[2], -A.x[1], A.y[0], A.y[2], -A.y[1], A.z[0], A.z[2], -A.z[1]);
+    }
     if (over && h < 60) ctx.ring.deck.night = night;
     let pad = 0;
     for (let k = 1; k < PADS.length; k++) if (Math.abs(sc - PADS[k]) < Math.abs(sc - PADS[pad])) pad = k;

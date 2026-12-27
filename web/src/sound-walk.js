@@ -3,6 +3,7 @@
 // what the caller hands back in. MIT.
 
 import { RING } from './core.js';
+import { HALL, VIEW, CAR, local } from './visit-plan.js';
 import { WALK } from './walk-core.js';
 import { surfaceAt, surfaceOn } from './walk-math.js';
 
@@ -68,7 +69,15 @@ export function underfoot(where, s, c, o = null, place = null) {
   const w = Math.round(num(where));
   if (w === 0) return 'grip';
   if (w === 1) return 'car';
-  if (o && num(o.open) > 0.5) return num(o.wading) > 0.04 ? 'water' : surfaceOn(o, place);
+  if (o && num(o.open) > 0.5) {
+    const { x, z } = local({s,c});
+    const room = o.h >= VIEW.floor - .1 ? VIEW : HALL;
+    if (Math.abs(x) < room.x && z > room.front && z < room.back) {
+      if (Math.abs(x - CAR.x) < CAR.half && z > CAR.front && z < CAR.back) return 'car';
+      return 'paving';
+    }
+    return num(o.wading) > 0.04 ? 'water' : surfaceOn(o, place);
+  }
   return UNDER[surfaceAt(num(s), num(c))] || 'grass';
 }
 
@@ -109,7 +118,7 @@ export const WALK_EVENT_KEYS = ['steps', 'land', 'bounce', 'doors', 'brake', 'ha
 export const MAX_STEPS = 4, RUNG_M = 0.3;
 
 export function newWalkEvents() {
-  const e = { stepAt: new Float64Array(MAX_STEPS), stepSide: new Float64Array(MAX_STEPS), stepWeight: 0, surface: 'grass' };
+  const e = { stepAt: new Float64Array(MAX_STEPS), stepSide: new Float64Array(MAX_STEPS), stepWeight: 0, stepImpulse: new Float64Array(MAX_STEPS), stepSurface: [], surface: 'grass' };
   for (const k of WALK_EVENT_KEYS) e[k] = 0;
   return e;
 }
@@ -120,7 +129,8 @@ export function newWalkMemory() {
 
 const ballFloor = (r) => (r > 0.5 * (RING.floor + RING.hub) ? RING.floor : r < WALK.lobby + 5 ? WALK.lobby : NaN);
 
-export function detectWalk(mem, o, out, place = null) {
+export function detectWalk(mem, o, out, place = null, contacts = null) {
+  out.stepSurface.length = 0;
   for (const k of WALK_EVENT_KEYS) out[k] = 0;
   const t = num(o.t), dt = t - mem.t, live = mem.valid && dt > 0 && dt <= 1.0;
   const g = num(o.g), speed = num(o.speed), ground = num(o.ground) > 0.5, where = Math.round(num(o.where)), lift = Math.round(num(o.lift));
@@ -136,7 +146,18 @@ export function detectWalk(mem, o, out, place = null) {
     }
     out.stepWeight = 0.75;
     out.surface = 'rung';
-  } else if (live && ground && speed > 0.25) {   // footsteps: one each stride walked on the ground
+  } else if (live && contacts) {
+    // Real walks share their fixed-step contacts with the camera. Discard any
+    // queued before pause, mute or a change of scene. Rungs keep their own rhythm.
+    for (const contact of contacts) {
+      if (contact.t <= mem.t || contact.t > t + 1e-6 || contact.where !== where || out.steps === MAX_STEPS) continue;
+      const k = out.steps++;
+      out.stepAt[k] = sat((contact.t - mem.t) / dt);
+      out.stepSide[k] = contact.foot;
+      out.stepImpulse[k] = out.stepWeight = Math.min(1.6, contact.impact / .56 + .6 * Math.max(0, num(contact.wading)));
+      out.stepSurface[k] = out.surface = underfoot(where, contact.s, contact.c, contact, place);
+    }
+  } else if (live && ground && speed > 0.25) {   // recorded readouts without fixed-step contacts
     const len = stride(speed, g);
     let walked = mem.walked + speed * dt, k = 0;
     while (walked >= len && k < MAX_STEPS) {

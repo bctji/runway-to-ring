@@ -1,11 +1,14 @@
 {
   "name": "runway-to-ring",
   "private": true,
-  "description": "A spaceplane from KDFW 17C to a ring station in orbit and back, the orbit sketch split from a32x-cbt's flight/orbit.",
+  "description": "Fly a spaceplane from Dallas Fort Worth to a rotating city in orbit.",
   "license": "MIT",
   "scripts": {
-    "build": "node web/tools/build.mjs --core build-wasm/orbit_core.js --core-js build-wasm/orbit_core_plain.js",
-    "test": "cd web && node --test test/*.test.mjs"
+    "build": "node tools/web-edition.mjs",
+    "test": "node tools/web-check.mjs",
+    "test:flight": "node tools/journey07.mjs",
+    "build:core": "node tools/build-flight.mjs",
+    "build:city": "node tools/build-airspace.mjs"
   },
   "dependencies": {
     "three": "0.186.1"

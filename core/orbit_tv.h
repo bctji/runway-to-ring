@@ -35,7 +35,8 @@ void oc_tv(int on);   /* the mode, for a pilot: kept until it is switched off or
    turn in balance. It loops, rolls and flies on its back or its side; the pedals are a rudder. Nothing keeps it from the stall:
    where the wing's lift ends the stick is heavy for a second, and held through that the nose goes on, on the drive's bells if the
    throttle is open and not for long if it is shut. Low and slow with the wheels down, coming in to land or just off the runway,
-   and at the Ring and in space, free hands are the calm ones. Kept until it is set again or the flight starts again.
+   Free preserves the calm landing handling. Inside open Ring air the separate wing rate law in orbit_core.cpp
+   permits continuous roll without TV. Deck hold keeps its translation semantics. Kept until changed or reset.
    Easy is calm with one thing more, which free hands have too: taking off, the nose is let up no faster than the tail has room to
    come down for, so that the bells stay over the runway however hard the stick is hauled back. */
 enum { OC_HANDS_CALM = 0, OC_HANDS_FREE = 1, OC_HANDS_EASY = 2 };

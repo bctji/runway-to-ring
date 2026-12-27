@@ -3,3 +3,9 @@ build-wasm/
 build-web/
 node_modules/
 guide/out/
+build-web-core/
+proof/*.log
+proof/*.json
+proof/*.html
+proof/*/
+proof/*.png

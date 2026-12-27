@@ -197,6 +197,7 @@ export function reconsider(profile, seen) {
 
 const IDLE = { pitch: 0, roll: 0, yaw: 0, tx: 0, ty: 0, tz: 0, lookX: 0, lookY: 0, rate: 0, lever: null, took: false, brake: null, released: false, moving: 0 };
 const TAKES = 0.03;         // of a lever's travel: moved this far from where it stood, it takes the throttle
+const MATCH_MOVE = 0.015;   // a deliberate move in pickup mode, even if it starts exactly on the held setting
 const RATE = 0.8;           // a second: the throttle by a trigger or a held button, its whole range
 const DOWN = 0.5;           // a button's value past which it is down, where it has no better word
 
@@ -207,34 +208,46 @@ export class Pads {
     this.devices = [];      // those here now, in the browser's order
     this.notes = [];        // what to say: { text, key }
     this.leverHas = null;   // the lever that has the throttle: `${key}:${axis}`
+    this.motion = 0;        // newest deliberate lever movement, for the preview and pickup cue
+    this.choices = [];      // reversible decisions about overlapping axes, valid until the next edit or device change
     this.quiet = false;     // while something is being bound: everything is read and nothing asked of the craft
   }
 
   // The devices as the browser lists them now. Those gone are let go of, with a word; those new are given what was bound to
   // them, or a guess.
   list(pads) {
-    const here = [], count = {};
+    const here = [], used = new Set();
     for (const pad of pads || []) {
       if (!pad || pad.connected === false || (!(pad.axes || []).length && !(pad.buttons || []).length)) continue;
-      const id = String(pad.id || ''), n = (count[id] = (count[id] || 0) + 1);
-      here.push({ pad, key: n > 1 ? `${id} #${n}` : id, id });   // two alike are told apart by their order
+      const id = String(pad.id || '');
+      // Do not turn device #2 into #1 while #1 is unplugged. On a fresh visit order is all the browser gives us.
+      const same = this.devices.find((d) => d.id === id && d.pad.index === pad.index && !used.has(d.key));
+      if (same) used.add(same.key);
+      here.push({ pad, key: same?.key, id });
+    }
+    for (const h of here) if (h.key === undefined) {
+      h.key = h.id;
+      for (let n = 2; used.has(h.key); n++) h.key = `${h.id} #${n}`;
+      used.add(h.key);
     }
     for (const d of this.devices) {
-      if (here.some((h) => h.key === d.key)) continue;
+      if (here.some((h) => h.key === d.key && h.pad.index === d.pad.index)) continue;
+      this.choices = [];
       this.notes.push({ key: d.key, gone: true, text: `${d.name} is gone: ${this.devices.length > 1 ? 'the rest' : 'the keys'} fly on, the throttle where it was` });
-      if (this.leverHas && this.leverHas.startsWith(`${d.key}:`)) this.leverHas = null;
+      if (this.leverHas && this.leverHas.startsWith(`${d.key}:`)) this.letGo();
     }
     const was = this.devices;
-    this.devices = here.map(({ pad, key, id }) => was.find((d) => d.key === key) || this.meet(pad, key, id));
+    this.devices = here.map(({ pad, key, id }) => was.find((d) => d.key === key && d.pad.index === pad.index) || this.meet(pad, key, id));
     this.devices.forEach((d, i) => { d.pad = here[i].pad; });
     return this.devices;
   }
 
   meet(pad, key, id) {
+    this.choices = [];
     const saved = this.saved[key] || this.saved[id], axes = pad.axes || [];
     const profile = saved ? copy(saved) : { ...guess(pad), guessed: true };
     const d = {
-      key, id, name: nameOf(id), kind: profile.kind || kindOf(pad), profile, pad, met: true,
+      key, id, name: nameOf(key), kind: profile.kind || kindOf(pad), profile, pad, met: true,
       seen: axes.map((v) => watch(Number.isFinite(v) ? v : 0)), was: (pad.buttons || []).map(down), levers: {},
     };
     this.notes.push({ key, text: saved ? `${d.name}, as you bound it` : `${d.name}: ${guessWords(d)}` });
@@ -245,17 +258,22 @@ export class Pads {
   // (took); rate: how the held buttons move it, 1/s; commands: the buttons gone down; brake: the pedals', 0 to 1, null
   // with none pressed or just let go (released); moving: how far over the stick is; stick: what a flight stick asks apart
   // from any game pad, for the walk, which reads those itself.
-  read(pads, dt) {
+  read(pads, dt, held = null) {
     const out = { ...IDLE, commands: [], stick: { pitch: 0, roll: 0, yaw: 0, lookX: 0, lookY: 0 } };
     let brake = 0, hasBrake = false;
     for (const d of this.list(pads)) {
       const { pad, profile } = d, axes = pad.axes || [], buttons = pad.buttons || [];
       axes.forEach((v, i) => look(d.seen[i] || (d.seen[i] = watch(v)), Number.isFinite(v) ? v : 0, dt));
       if (reconsider(profile, d.seen)) this.notes.push({ key: d.key, text: `${d.name}: ${guessWords(d)}` });
+      // A guessed axis may have changed, or a browser may have temporarily lost a reading.
+      for (const k in d.levers) if (profile.axes[k]?.does !== 'throttle' || !Number.isFinite(axes[k])) {
+        if (this.leverHas === `${d.key}:${k}`) this.letGo();
+        delete d.levers[k];
+      }
       for (const [k, a] of Object.entries(profile.axes)) {
         const v = axes[k];
-        if (v === undefined) continue;
-        if (a.does === 'throttle') { this.lever(d, k, a, v, out); continue; }
+        if (!Number.isFinite(v)) continue;
+        if (a.does === 'throttle') { this.lever(d, k, a, v, out, held); continue; }
         if (a.does === 'toe') {
           // a pedal not yet moved says nothing: some rest at one end, and read their middle until first pressed
           if (!moved(d.seen[k])) continue;
@@ -283,26 +301,46 @@ export class Pads {
       });
     }
     if (out.held) { hasBrake = true; brake = Math.max(brake, out.held); }
-    if (hasBrake) {
-      if (brake > 0.02) { out.brake = brake; this.braking = true; } else if (this.braking) { out.released = true; this.braking = false; }
-    }
+    if (!this.quiet && hasBrake && brake > 0.02) { out.brake = brake; this.braking = true; }
+    else if (!this.quiet && this.braking) { out.released = true; this.braking = false; }
     for (const k of ['pitch', 'roll', 'yaw', 'tx', 'ty', 'tz', 'lookX', 'lookY']) out[k] = clamp(out[k], -1, 1);
     for (const k of Object.keys(out.stick)) out.stick[k] = clamp(out.stick[k], -1, 1);
     return this.quiet ? { ...IDLE, commands: [], stick: { pitch: 0, roll: 0, yaw: 0, lookX: 0, lookY: 0 } } : out;
   }
 
-  // The throttle's lever is a place: once it is moved it has the throttle, which is then where it is; let go of (letGo), it
-  // waits until it is moved again. Which of two has it: the one moved last.
-  lever(d, k, a, raw, out) {
-    const id = `${d.key}:${k}`, at = place(raw, a), l = d.levers[k] || (d.levers[k] = { raw });
-    const span = Math.abs(({ ...DEFAULTS, ...a }).hi - ({ ...DEFAULTS, ...a }).lo) || 2;
-    if (this.leverHas !== id && Math.abs(raw - l.raw) > TAKES * span) { this.leverHas = id; if (!this.quiet) out.took = true; }
-    if (this.leverHas === id) { l.raw = raw; l.had = true; out.lever = { at, name: d.name }; }
+  // Immediate is the original behaviour. Pickup needs deliberate travel AND a crossing of the held command
+  // (after inversion, detent and calibration). Keep the starting point, even on a slow sweep over many frames.
+  // No target while a crew flies. Releasing a key or closing setup establishes a fresh starting point.
+  lever(d, k, a, raw, out, held) {
+    const id = `${d.key}:${k}`, at = place(raw, a);
+    const l = d.levers[k] ||= { raw, from: at, seen: raw, order: 0 };
+    const span = Math.abs((a.hi ?? DEFAULTS.hi) - (a.lo ?? DEFAULTS.lo)) || 2;
+    const pickup = a.pickup === true;
+    // The deck's spring and a second lever can move the target. Moving the target past a stationary
+    // handle must not count as the player crossing it.
+    if (pickup && held !== l.target && this.leverHas !== id) { l.raw = l.last ?? raw; l.from = l.at ?? at; }
+    l.target = held;
+    if (Math.abs(raw - l.seen) >= MATCH_MOVE * span) { l.order = ++this.motion; l.seen = raw; }
     l.at = at;
+    l.last = raw;
+    if (this.quiet || (pickup && !Number.isFinite(held))) { l.raw = raw; l.from = at; return; }
+    const moved = Math.abs(raw - l.raw) / span;
+    const crossed = held >= Math.min(l.from, at) - 1e-9 && held <= Math.max(l.from, at) + 1e-9;
+    const take = pickup ? moved >= MATCH_MOVE && crossed : moved > TAKES;
+    if (this.leverHas !== id && take) { this.leverHas = id; out.took = true; }
+    if (this.leverHas === id) {
+      l.raw = raw;
+      l.from = at;
+      l.had = true;
+      out.lever = { at, name: d.name };
+    }
   }
 
-  // Something else has set the throttle: a key, the screen, the crew handing over.
-  letGo() { this.leverHas = null; }
+  // Something else has set the throttle. Re-arm every lever, including any that moved without picking up.
+  letGo() {
+    this.leverHas = null;
+    for (const d of this.devices) for (const l of Object.values(d.levers)) { l.raw = l.last; l.from = l.at; }
+  }
 
   // A knock or a hum (rumble.js) for every device that has motors and has not been told to keep still. A browser or a frame that
   // refuses it is no fault: the pad keeps still.
@@ -324,18 +362,81 @@ export class Pads {
     else out[what] += way * value;
   }
 
-  // Where a lever stands that has had the throttle and given it up, for the display: { at, name }, or null.
+  // For the display, favour the active lever, then a pickup lever, then the last one moved.
+  // In setup preview the last one moved so an unused slider never masks the separate throttle.
+  leverState(preview = false) {
+    let best = null, priority = -1;
+    for (const d of this.devices) for (const k in d.levers) {
+      const l = d.levers[k], a = d.profile.axes[k];
+      if (a?.does !== 'throttle') continue;
+      const active = this.leverHas === `${d.key}:${k}`, pickup = a.pickup === true;
+      const rank = preview ? 0 : active ? 3 : pickup ? 2 : l.had ? 1 : 0;
+      if (rank > priority || (rank === priority && l.order > best.order)) {
+        best = { at: l.at, name: d.name, active, pickup, had: !!l.had, order: l.order };
+        priority = rank;
+      }
+    }
+    return best;
+  }
+
   waiting() {
-    for (const d of this.devices) for (const [k, l] of Object.entries(d.levers)) if (this.leverHas !== `${d.key}:${k}` && d.profile.axes[k] && l.had) return { at: l.at, name: d.name };
-    return null;
+    const l = this.leverState();
+    return l && !l.active && (l.had || l.pickup) ? { at: l.at, name: l.name } : null;
   }
 
   // ---- binding -----------------------------------------------------------------------------------------------------
+
+  // Only actual axes. The two toe brakes are a pair, and triggers, hats and duplicate buttons can
+  // intentionally offer the same action. A dedicated throttle/pedal row comes first, never auto-selected.
+  conflicts() {
+    const by = new Map();
+    for (const d of this.devices) for (const [k, { does }] of Object.entries(d.profile.axes)) {
+      if (does === 'toe' || !Number.isFinite(d.pad.axes?.[k])) continue;
+      if (!by.has(does)) by.set(does, []);
+      by.get(does).push({ key: d.key, name: d.name, axis: Number(k), kind: d.kind });
+    }
+    const result = [];
+    for (const [does, choices] of by) if (choices.length > 1) {
+      const preferred = does === 'yaw' ? 'pedals' : does === 'throttle' ? 'throttle' : 'stick';
+      choices.sort((a, b) => Number(b.kind === preferred) - Number(a.kind === preferred));
+      result.push({ does, choices });
+    }
+    return result;
+  }
+
+  // A player explicitly chose one source. Freeze these guesses, so they cannot come back on their own.
+  useOnly(does, key, index) {
+    const row = this.conflicts().find((r) => r.does === does);
+    if (!row?.choices.some((c) => c.key === key && c.axis === index)) return false;
+    const keys = new Set(row.choices.map((c) => c.key)), restore = [], history = this.choices;
+    for (const d of this.devices) if (keys.has(d.key)) {
+      restore.push({ d, profile: copy(d.profile), saved: this.saved[d.key] });
+      this.change(d.key, (p) => {
+        for (const c of row.choices) if (c.key === d.key && (c.key !== key || c.axis !== index)) delete p.axes[c.axis];
+      });
+    }
+    this.choices = [...history, { does, restore }];
+    return true;
+  }
+
+  undoChoice() {
+    const choice = this.choices.pop();
+    if (!choice) return false;
+    for (const { d, profile, saved } of choice.restore) {
+      d.profile = profile;
+      d.levers = {};
+      if (saved) this.saved[d.key] = saved;
+      else delete this.saved[d.key];
+    }
+    this.letGo();
+    return true;
+  }
 
   // Changes a device's profile and makes it the person's own; returns it.
   change(key, fn) {
     const d = this.devices.find((x) => x.key === key);
     if (!d) return null;
+    this.choices = [];
     fn(d.profile, d);
     delete d.profile.guessed;
     d.profile.name = d.name;
@@ -345,9 +446,10 @@ export class Pads {
 
   // Back to the guess, as if it had never been seen.
   forget(key) {
+    this.choices = [];
     delete this.saved[key];
     const d = this.devices.find((x) => x.key === key);
-    if (d) { d.profile = { ...guess(d.pad), guessed: true }; d.seen = (d.pad.axes || []).map((v) => watch(v)); d.levers = {}; }
+    if (d) { d.profile = { ...guess(d.pad), guessed: true }; d.kind = d.profile.kind; d.seen = (d.pad.axes || []).map((v) => watch(v)); d.levers = {}; this.letGo(); }
     return d;
   }
 
@@ -359,9 +461,10 @@ export class Pads {
         p.buttons[find.button] = does;
       } else if (find.hat !== undefined) p.hats[find.hat] = does;
       else {
+        const pickup = does === 'throttle' && p.axes[find.axis]?.pickup === true;
         if (does !== 'toe') for (const [k, a] of Object.entries(p.axes)) if (a.does === does) delete p.axes[k];
         for (const k of Object.keys(p.hats)) if (k.split(',').includes(String(find.axis))) delete p.hats[k];
-        p.axes[find.axis] = axis(does, find.range);
+        p.axes[find.axis] = axis(does, { ...find.range, ...(pickup ? { pickup } : {}), ...(does === 'toe' ? { rest: true } : {}) });
       }
     });
   }
@@ -481,6 +584,7 @@ function wrongWith(p) {
   for (const [k, a] of Object.entries(p.axes || {})) {
     if (!whole(k, 64)) return `there is no axis ${k}`;
     if (!a || !Object.hasOwn(AXES, a.does)) return `axis ${Number(k) + 1} is bound to something this page has not got`;
+    if (a.pickup !== undefined && typeof a.pickup !== 'boolean') return `axis ${Number(k) + 1} needs pickup on or off`;
     for (const f of ['lo', 'mid', 'hi', 'dead', 'curve', 'idle']) if (a[f] !== undefined && !(Number.isFinite(a[f]) && Math.abs(a[f]) <= 4)) return `axis ${Number(k) + 1}: ${f} is no number`;
     if (a.dead > 0.9 || a.dead < 0 || a.curve > 1 || a.curve < 0 || a.idle > 0.5 || a.idle < 0) return `axis ${Number(k) + 1} is out of range`;
     if (a.lo !== undefined && a.hi !== undefined && !(a.hi > a.lo)) return `axis ${Number(k) + 1} has no travel`;

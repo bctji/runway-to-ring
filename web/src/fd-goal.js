@@ -28,10 +28,10 @@ export const GOAL_NAMES = { [GOAL.crew]: 'THE CREW\'S WAY', [GOAL.none]: 'NO GOA
 export const GOAL_SAID = {
   [GOAL.crew]: 'Goal: none said. The flight director shows what the crew would do',
   [GOAL.none]: 'No goal: only flying. The flight director is put away',
-  [GOAL.orbit]: 'Goal: orbit. Chase the flight director from wherever you are',
-  [GOAL.dock]: 'Goal: the dock at the hub. Chase the flight director from wherever you are',
-  [GOAL.pad]: 'Goal: a pad inside the Ring. Chase the flight director from wherever you are',
-  [GOAL.home]: 'Goal: home, runway 17C. Chase the flight director from wherever you are',
+  [GOAL.orbit]: 'Orbit · match your controls to the director.',
+  [GOAL.dock]: 'Hub dock · approach cues begin within reach of the Ring. Long-range transfer has no director yet.',
+  [GOAL.pad]: 'Ring pad · crew transfer to the landing path. Long-range transfer has no director yet.',
+  [GOAL.home]: 'Home · follow the director to runway 17C.',
 };
 export const nextGoal = (goal) => GOAL_ORDER[(GOAL_ORDER.indexOf(Math.round(goal)) + 1) % GOAL_ORDER.length];
 
@@ -56,23 +56,26 @@ const metres = (m) => (m >= 10000 ? `${(m / 1000).toFixed(0)} km` : m >= 1000 ? 
 // The goal's line: its name, and what comes next. s the flight's readouts, f the goal's (FDO), touch for a phone's
 // words (buttons, not keys). null where nothing is to be said: no goal said, or only flying.
 //   tone: 'cue' (there is something to chase), 'act' (one thing to do), 'wait' (a crew flies), 'no' (no way), 'there'
-export function goalLine(s, f, touch = false) {
+export function goalLine(s, f, touch = false, hand = null) {
   const goal = Math.round(f.goal);
   if (goal === GOAL.crew || goal === GOAL.none) return null;
   const name = GOAL_NAMES[goal], leg = Math.round(f.leg), no = Math.round(f.no), act = Math.round(f.act), auto = Math.round(s.auto);
   const key = (k, button) => (touch ? button : k);
   if (s.crashed > 0.5 || no === NO.crashed) return { name, next: 'the craft is wrecked', tone: 'no' };
-  if (f.arrived > 0.5 || leg === LEG.arrived) return { name, next: goal === GOAL.orbit ? 'there: in orbit, the engine off' : 'there', tone: 'there' };
+  if (f.arrived > 0.5 || leg === LEG.arrived) {
+    if (goal === GOAL.orbit && auto === AUTO.off && hand?.throttle > 0.001) return { name, next: `Speed reached · cut throttle now${touch ? '' : ' (X)'}`, tone: 'act' };
+    return { name, next: goal === GOAL.orbit ? 'Orbit reached' : 'there', tone: 'there' };
+  }
   // out of reach with the propellant aboard: said before anything else, with what can be had instead
   if (f.reach === 0) {
     const short = Math.max(10, Math.round(-f.marginKg / 10) * 10), instead = Math.round(f.instead);
     return { name, next: `out of reach: about ${short} kg of propellant short${instead ? ` · ${GOAL_NAMES[instead].toLowerCase().replace(' · 17c', '')} can be had: ${key('8', 'GOAL')}` : ''}`, tone: 'no' };
   }
+  if (no === NO.wayYet || leg === LEG.rendezvous) return { name, next: `no way from here yet: the Ring is ${metres(s.ringRange)} off · no long-range transfer cues`, tone: 'no' };
   if (auto !== AUTO.off) {
     if (f.hand > 0.5) return { name, next: `the crew is flying: ${key('Space', 'CREW')} to take it, the cues are yours from here`, tone: 'wait' };
     return { name, next: 'the crew is flying this stretch: no hand can', tone: 'wait' };
   }
-  if (no === NO.wayYet) return { name, next: `no way from here yet: the Ring is ${metres(s.ringRange)} off, out of the approach's reach`, tone: 'no' };
   if (no === NO.propellant) return { name, next: 'not enough propellant for the way in: home instead', tone: 'no' };
   if (no === NO.act) {
     const acts = {

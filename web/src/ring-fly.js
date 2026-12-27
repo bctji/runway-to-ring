@@ -110,7 +110,14 @@ export function floorStatus(s, d, ra, { touch = false } = {}) {
           : touch ? 'pull the stick back: lift the nose' : 'hold S: lift the nose';
     return { line: `HAND · ON ITS WHEELS · ${speed.toFixed(0)} m/s along the Ring's floor`, hint };
   }
+  if (s.ringPitch && ra.inside > 0.5) return {
+    line: `FREE PITCH · ${Math.round(d.height)} m over the floor · ${Math.round(Math.hypot(speed,d.vertical))} m/s`,
+    hint: touch?'Center the stick to stop pitching':'W / S to pitch · A / D to roll · Release to stop',
+  };
   if (ra.inside > 0.5 && s.airLaw > 0.5) {
+    if (s.ringRoll && !(d.height<10&&d.vertical<-1) && against>=WING_MS && d.height<=THIN_M)
+      return { line: `FREE ROLL · ${d.height.toFixed(0)} m above the floor · ${speed.toFixed(0)} m/s`,
+        hint: touch ? 'Hold the stick to either side to roll' : 'Hold A or D to roll · Release to stop · Shift+F for calm' };
     const hint = against < WING_MS ? (touch ? 'THR up: the wing needs 75 m/s against the spin' : `= : the wing needs ${WING_MS} m/s against the spin`)
       : d.height < 10 && d.vertical < -1 ? (touch ? 'pull the stick back' : 'S: nose up')
         : d.height > THIN_M ? (touch ? 'stick up: lower, the air is thin up here' : 'W: lower, the air is thin up here')
@@ -133,20 +140,51 @@ export class RingFly {
   // The eye, where a person flies inside the Ring and looks from behind: gone over to from wherever it stood, and back to base after.
   pose(ctx, base, axes, P) {
     const { s, core } = ctx, d = core.deck, ra = core.ringAir, f = this.f = floorOf(s, P);
-    const on = Boolean(d) && flownInside(s, d, ra, f, core.dock && core.dock.docked > 0.5);
-    this.heading = headingOver(f, axes.fwd, this.heading);
+    // The guided approach is already aligned to the rotating floor while
+    // outside the rim. Leave Earth-up before the walls come rushing past.
+    const route=ctx.direct07;
+    const arriving=!!(route?.active && !route.j?.fail && route.j?.phase==='sweep' &&
+      s.auto===AUTO.off && !s.crashed && ra?.open && f.h<RING.floor-800);
+    const on = arriving || (Boolean(d) && flownInside(s, d, ra, f, core.dock && core.dock.docked > 0.5));
+    // A projection of the nose reverses by 180 degrees at vertical. Hold the
+    // local bearing through a pull while retaining mouse orbit and zoom, then
+    // ease back by the short arc. Cockpit and XR keep their true body axes.
+    const target=headingOver(f, axes.fwd, this.heading);
+    if(ctx.state.cut||!on||!this.on){this.heading=target;this.rejoin=false;}
+    else if(s.ringPitch)this.rejoin=true;
+    else if(this.rejoin){
+      const delta=Math.atan2(Math.sin(target-this.heading),Math.cos(target-this.heading));
+      this.heading+=clamp(delta,-1.7*ctx.dt,1.7*ctx.dt);
+      if(Math.abs(delta)<.015)this.rejoin=false;
+    }else this.heading=target;
     const chase = ctx.VIEWS[ctx.state.view] === 'chase';
     if (on !== this.on) {   // from the picture as it was, held in the floor's ways so that it goes on with the craft
       this.on = on;
+      this.orbitJoin = arriving;
       this.from = chase && !ctx.state.cut && this.last && ctx.now - this.last.at < 500 && length(sub(this.last.place, [f.h, f.c, 0])) < 200 ? this.last : null;
       this.share = this.from ? 0 : 1;
     }
-    this.share = Math.min(1, this.share + ctx.dt / GLIDE_S);
+    this.share = Math.min(1, this.share + ctx.dt / (this.orbitJoin ? 5 : GLIDE_S));
+    // The demo shows the destination across the gap, then settles behind
+    // the ship. A manual pilot always gets a forward chase with free look.
+    const side=arriving&&route.demo ? Math.sign(f.c)*1.43*smooth((Math.abs(f.c)-510)/4400) : 0;
+    if(!arriving||ctx.state.cut)this.side07=side;
+    else this.side07=(this.side07||0)+clamp(side-(this.side07||0),-ctx.dt*.42,ctx.dt*.42);
     if (!chase || (!on && this.share >= 1)) return null;
-    const to = on ? floorEye(s, P, this.heading, ctx.input.look) : base;
+    const look=arriving&&this.side07?{...ctx.input.look,az:ctx.input.look.az+this.side07}:ctx.input.look;
+    const to = on ? floorEye(s, P, this.heading, look) : base;
     if (this.share >= 1 || !this.from) return to;
     const eye = add(P, whole(f, this.from.eye));
-    return between({ eye, target: add(eye, whole(f, this.from.way)), up: whole(f, this.from.up) }, to, smooth(this.share));
+    const u=smooth(this.share),a={eye,target:add(eye,whole(f,this.from.way)),up:whole(f,this.from.up)};
+    const mixed=between(a,to,u);
+    if(!this.orbitJoin)return mixed;
+    // A straight chord between opposed eyes can pass through the aircraft.
+    // Rotate the view around the ship, retaining the initial aim and range.
+    const direction=unit(sub(mixed.target,mixed.eye));
+    const near=length(sub(eye,P)),far=length(sub(to.eye,to.target));
+    const start=add(eye,scale(unit(sub(a.target,eye)),near));
+    const focus=add(start,scale(sub(to.target,start),u));
+    return {eye:sub(focus,scale(direction,near+(far-near)*u)),target:focus,up:mixed.up};
   }
 
   // Each frame, the picture made: where the eye stood and looked, for the next going over; and the lever let go.
@@ -166,7 +204,10 @@ export class RingFly {
     this.was = { flown, sas };
     if (this.on && d && Math.round(s.sas) === SAS.deck) {
       const al = core.autoland, approach = Boolean(al) && byHand(s, al) && !aboutTheDeck(s, al);
-      leverBack(input, ctx.dt, { onDeck: d.onDeck > 0.5, approach });
+      // On a guided final, retain the speed lever the pilot set, including
+      // tap adjustments. Never spring it to 50% between two display frames.
+      if (!ctx.direct07?.active || ctx.direct07.j?.fail || ctx.direct07.j?.finished)
+        leverBack(input, ctx.dt, { onDeck: d.onDeck > 0.5, approach });
     }
   }
 

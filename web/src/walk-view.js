@@ -13,6 +13,11 @@ import * as THREE from 'three';
 import { DT } from './core.js';
 import { FEATURES } from './features.js';
 import { NO, PLACE, USE, WALK, WALK_OUT, WHERE, WalkCore } from './walk-core.js';
+import { districtAt } from './districts.js';
+import { onStreet } from './city-lanes.js';
+import { ringLine } from './transit-view.js';
+import { visit, withVisit } from './visit-walk.js';
+import { gait } from './visit-gait.js';
 import { LandTeller, withDeck } from './walk-land.js';
 import {
   DOWN_S, RF, W, airWords, between, clamp, feltUp, inHall, ladderView, moving, outside, outward, ringDirToSite, ringFrame, ringToSite, siteDirToRing, skyWindow, spinward,
@@ -39,6 +44,9 @@ export const HELP_WALK = [
   ['← →', 'turn'],
   ['drag, or click', 'look; a click holds the mouse, Esc lets go'],
   ['Shift', 'run'],
+  ['T', 'Ring Line · select a district, Enter to arrive early, Esc to return'],
+  ['J', 'walking motion · Natural, Reduced or Steady'],
+  ['E', 'use the glass lift at the amber Gateway entrance'],
   ['Space', 'jump'],
   ['E, Enter', 'use: a lift, its call, the hatch or the ladder to the craft'],
   ['F  G', 'drop a ball; throw one, harder the longer G is held'],
@@ -186,6 +194,7 @@ function start(ctx, place) {
     say(ctx, wayOut({ refusal: why, docked: false, touch: ctx.hud && ctx.hud.touch }).say || 'A walk cannot start there');
     return false;
   }
+  visit.reset();
   const o = v.core.reset(place), open = o.open > 0.5;
   if (v.world && v.worldOpen !== open) leaveWorld(ctx);   // the last walk was in the other world
   if (!v.world) makeWorld(ctx, open, v.core.boxes());
@@ -194,7 +203,7 @@ function start(ctx, place) {
     if (!v.play) v.play = new BallPlay();
     if (!v.terminal) v.terminal = new Terminal();
     v.play.clear();
-    v.land = new LandTeller(v.core, withDeck(v.world.plan) || null);
+    v.land = new LandTeller(v.core, withVisit(withDeck(v.world.plan)) || null);
     v.land.round(o.s, o.c, Infinity);
     v.core.step(0);
   }
@@ -226,6 +235,8 @@ function start(ctx, place) {
 const stillness = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 function stop(ctx, text) {
+  ringLine.reset(v);
+  visit.reset();
   v.on = false;
   if (ctx.sound && ctx.sound.set) {   // the sound is the flight's again
     ctx.sound.set('lift', 0);
@@ -292,6 +303,13 @@ function bindKeys(ctx) {
       if (k === 'Escape') lean(ctx);
       else if (k === 'e' || k === 'Enter') v.pressed.add('e');
       else v.terminal.key(k);
+      return;
+    }
+    if (k==='j' && !e.ctrlKey && !e.altKey && !e.metaKey) {
+      const gain=['natural','reduced','steady'];
+      gait.mode=gain[(gain.indexOf(gait.mode)+1)%gain.length];
+      try {localStorage.setItem('ring-02.gait',gait.mode);} catch {}
+      say(ctx,'Walking motion · '+gait.mode.toUpperCase()+'   /   J to cycle');
       return;
     }
     if ([' ', 'e', 'f'].includes(k)) v.pressed.add(k);
@@ -437,10 +455,11 @@ function viewNow(ctx, o, f) {
   F.z = ctx.frames.cross(F.x, F.y);
   const ax = viewAxes(o.upTheta, v.look.heading, v.look.pitch);
   const up0 = outward(o.upTheta).map((x) => -x), felt = feltUp(o);
-  const want = [0, 1, 2].map((i) => up0[i] + LEAN * (felt[i] - up0[i]));
+  const want = [0, 1, 2].map((i) => up0[i] + LEAN * gait.scale * (felt[i] - up0[i]));
   v.lean = v.lean ? v.lean.map((x, i) => x + (want[i] - x) * Math.min(1, ctx.dt * 4)) : want;
   let look = { fwd: ax.fwd, up: [0, 1, 2].map((i) => ax.up[i] + (v.lean[i] - up0[i])) };
   let eye = [o.eyeX, o.eyeY, o.eyeZ];
+  if (!v.down && !ringLine.active && !v.reading && !ctx.xr?.active) ({eye,look}=gait.pose(eye,look,o.upTheta,v.look.heading,f));
   if (v.down) {   // coming down the craft's ladder, from its sill: in is toward the craft, its right
     const l = ladderView(v.down.t), sp = spinward(o.upTheta), t = o.craftTurn;
     eye = eye.map((x, i) => x + up0[i] * l.up + (-Math.sin(t) * sp[i] + (i === 1 ? Math.cos(t) : 0)) * l.in);
@@ -597,11 +616,22 @@ function hud(ctx, o, now) {
   }
   if (now < v.hudNext) return;
   v.hudNext = now + 100;
-  const h = ctx.hud, touch = h.touch, place = placeNow();
+  const h = ctx.hud, touch = h.touch;
+  let place = placeNow();
+  if(place && outside(o) && place.kind!=='deck' && place.kind!=='water'){
+    const street = onStreet(o.s,o.c);
+    place={...place, name:districtAt(o.s).name};
+    if(street){place.kind='path';place.path='street';}
+  }
   v.place = place;
-  const st = v.reading > 0.5 && v.terminal ? v.terminal.status(touch) : walkStatus(o, v.warp, touch, place);
+  const st = ringLine.status(v,touch) || (v.reading > 0.5 && v.terminal ? v.terminal.status(touch) : visit.status(o,touch) || walkStatus(o, v.warp, touch, place));
+  const lineButton=document.getElementById('ring-line');
+  if(lineButton){
+    lineButton.hidden=!v.land||v.readingOn||(!ringLine.active&&!ringLine.canBoard(v));
+    lineButton.textContent=ringLine.active?'Arrive now':touch?'Ring Line':'Ring Line · T';
+  }
   h.top.textContent = st.line;
-  h.hint.textContent = o.t < FIRST_S && !(v.reading > 0.5) ? firstSteps(st.hint, touch) : st.hint;
+  h.hint.textContent = !ringLine.active && o.t < FIRST_S && !(v.reading > 0.5) ? firstSteps(st.hint, touch) : st.hint;
   const lines = walkLines(o, v.warp, v.sun && Math.round(o.where) !== WHERE.hub ? sunFor(o, v.sun) : null, place);
   h.lines.textContent = (!h.everything() ? walkFew(lines) : window.innerWidth < 560 ? walkLinesNarrow(lines) : lines).join('\n');
   h.mark();
@@ -609,7 +639,7 @@ function hud(ctx, o, now) {
   h.place(h.tgt, null);
   if (outside(o)) {   // what the air says, once as it changes
     const words = airWords(o);
-    if (words && words !== v.airSaid) say(ctx, words);
+    if (words && words !== v.airSaid && !(o.pressure >= WALK.breathPa && visit.status(o,touch))) say(ctx, words);
     v.airSaid = words;
   }
 }
@@ -618,6 +648,8 @@ function hud(ctx, o, now) {
 function again(ctx) {
   const began = v.began ?? PLACE.hatch;
   if (v.core.refusal(began) !== NO.none) return;
+  ringLine.reset(v);
+  visit.reset();
   v.core.reset(began);
   if (v.land) { v.land.round(v.core.o.s, v.core.o.c, Infinity); v.core.step(0); }
   v.prev = { ...v.core.o };
@@ -639,7 +671,11 @@ export const walk = {
     bindKeys(ctx);
     bindPointer(ctx.renderer.domElement);
     // for the page's tests and its timing: the state, start and stop, and one frame of the walk on demand
-    ctx.walk = { v, start: (place) => start(ctx, place), stop: (text) => stop(ctx, text), frame: (dt) => walk.frame(ctx, dt) };
+    let pref=null;
+    try { pref=localStorage.getItem('ring-02.gait'); } catch {}
+    gait.mode=['natural','reduced','steady'].includes(pref)?pref:stillness()?'steady':'natural';
+    window.addEventListener('blur',()=>gait.reset());
+    ctx.walk = { v, gait, visit, ringLine, start: (place) => start(ctx, place), stop: (text) => stop(ctx, text), frame: (dt) => walk.frame(ctx, dt) };
     const place = urlPlace();
     if (place === PLACE.craft && ctx.core.m._oc_scene) { ctx.core.m._oc_scene(SCENE_DECK); ctx.core.read(); }   // the craft is set down on the deck first
     if (place !== null) start(ctx, place);
@@ -698,12 +734,16 @@ export const walk = {
     }
     if (v.down && (v.down.t += dt) >= DOWN_S) v.down = null;
     const c = hands(ctx, dt);
+    if(ctx.atlas?.box.open) Object.assign(c,{fwd:0,right:0,jump:false,use:false,drop:false,toss:0});
     // the hangar's screen: E leans in to it, E again leans out
+    const boarding=ringLine.controls(v,c);
+    if(boarding?.message)say(ctx,boarding.message);
     const using = c.use;   // held: one press leans in or out once
     if (using && !v.useHeld && (v.readingOn || Math.round(wc.o.use) === USE.screen)) { lean(ctx); c.use = false; }
     v.useHeld = using;
     if (v.readingOn) Object.assign(c, { fwd: 0, right: 0, jump: false, use: false, drop: false, toss: 0 });
     v.reading = clamp((v.reading || 0) + (v.readingOn ? dt : -dt) / 0.7, 0, 1);
+    visit.controls(wc,v.land,c);
     wc.controls(c);
     if (c.drop || c.toss) letBallGo(c.toss);
     // the steps: both cores, the same number, so the ring turns as the walker walks; the land told first, ahead of the feet
@@ -718,7 +758,7 @@ export const walk = {
       const most = v.land ? 100 : n;
       let o = before;
       for (let left = n; left > 0; left -= most) {
-        o = wc.step(Math.min(left, most));
+        o = visit.step(wc,v.land,Math.min(left, most));
         if (left > most && outside(o)) v.land.round(o.s, o.c);
       }
       ctx.core.step(n);
@@ -733,13 +773,15 @@ export const walk = {
     }
     if (ctx.sound && ctx.sound.set) {   // the walk's sound: its lift, its footsteps and what they fall on
       const o = wc.o, onFloor = Math.round(o.where) === WHERE.floor;
-      ctx.sound.set('lift', moving(o) ? 1 : 0);
+      ctx.sound.set('lift', ringLine.active || visit.moving() || moving(o) ? 1 : 0);
       ctx.sound.set('walk', o.ground > 0.5 ? o.speed : 0);
       ctx.sound.set('surface', outside(o) ? surfaceOn(o, v.place) : onFloor && surfaceAt(o.s, o.c) === 'grass' ? 'grass' : 'paving');
     }
-    const drawn = between(v.prev, v.cur, Math.min(1, v.debt / DT));
+    const arrival=ringLine.update(v,n);
+    if(arrival?.message)say(ctx,arrival.message);
+    const drawn=ringLine.view(v,between(v.prev,v.cur,Math.min(1,v.debt/DT)),Math.min(1,v.debt/DT));
     draw(ctx, drawn, Math.min(1, v.debt / DT));
-    hud(ctx, wc.o, now);
+    hud(ctx,ringLine.active?drawn:wc.o,now);
     if (v.sayUntil && now > v.sayUntil) {
       const el = document.getElementById('say');
       if (el) el.textContent = '';

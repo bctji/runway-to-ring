@@ -655,7 +655,7 @@ bool findWay(const State& s, bool fresh, double bare, bool chosen, int tries, in
         Way list[WAYS];
         const Frame f = frameAt(timeOf(s));
         const int n = waysFrom(s, f, overOf(s.r, s.v, f), list);
-        for (int i = 0; i < tries && i < n && !good && (spent < BUDGET || i < 1); ++i) good = better(list[(*turn)++ % n]);
+        for (int i = 0; i < tries && i < n && !good && (spent < BUDGET || i < 1 || (s.ringPitch && i < 5)); ++i) good = better(list[(*turn)++ % n]);
     }
     *look = best;
     return good;
@@ -878,7 +878,10 @@ void ringGuardPilot(State& s, const Local& L, double* throttle) {
     Look l{false, false, 1e9, WIDE, OC_DOCK_HIT_NONE, 0};
     const Frame f = frameAt(timeOf(then));
     const Over o = overOf(then.r, then.v, f);
-    if (!waits && findWay(then, true, bareOf(was), false, TRIES, &r.looked, &w, &l) && !dry(then, o)) {
+    // A wind gust during a post-stall pull can make the first few recoveries
+    // fail. Finish checking the close-in alternatives before taking the stick.
+    // The same safety margins, emergency drives and actual contact tests apply.
+    if (!waits && findWay(then, true, bareOf(was), false, then.ringPitch ? 5 : TRIES, &r.looked, &w, &l) && !dry(then, o)) {
         k.next = s.n + 1 + leftAlone(then, o, w, l);
         // Near something every step of the hands is looked at. A crew's own flight is known: once a second it is flown ahead on a copy to where a way
         // out still serves, ten seconds at the most, and if it comes there unwrecked the steps between need no look. (Looked at step by step, the

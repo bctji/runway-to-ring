@@ -131,7 +131,7 @@ test('the glide path: nothing until it has been held; then lost, low or high by 
 });
 
 test('the path followed is the one shown: the ILS to 17C, on it and off it, and none on the ground, near it, or with the director\'s display off', () => {
-  const field = ilsGeometry(validateAirport(JSON.parse(readFileSync(join(here, '..', '..', '..', 'web', 'data', 'kdfw.json'), 'utf8'))), '17C', START);
+  const field = ilsGeometry(validateAirport(JSON.parse(readFileSync(join(here, '..', '..', 'vendor', 'flight-web', 'data', 'kdfw.json'), 'utf8'))), '17C', START);
   // d metres short of the threshold on the course, the wheels so many dots off the three degrees
   const at = (d, dots, over = {}) => {
     const deg = field.glideDeg * (1 + 0.12 * dots), alt = 3 + (d + field.gpip) * Math.tan((deg * Math.PI) / 180);
@@ -153,7 +153,7 @@ test('the long final flown by hand and let go of: level flight goes through the 
   core.reset(START);
   assert.equal(core.m._oc_scene(SCENE.final), 1);
   core.read();
-  const field = ilsGeometry(validateAirport(JSON.parse(readFileSync(join(here, '..', '..', '..', 'web', 'data', 'kdfw.json'), 'utf8'))), '17C', START), watch = newWatch(), out = [];
+  const field = ilsGeometry(validateAirport(JSON.parse(readFileSync(join(here, '..', '..', 'vendor', 'flight-web', 'data', 'kdfw.json'), 'utf8'))), '17C', START), watch = newWatch(), out = [];
   const hands = { pitch: 0, roll: 0, yaw: 0, throttle: core.s.throttle, tx: 0, ty: 0, tz: 0, gear: true, brake: 0 };
   let held = NaN;
   for (let i = 0; i < 75 * 50; i++) {

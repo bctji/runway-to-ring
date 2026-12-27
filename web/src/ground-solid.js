@@ -1,3 +1,4 @@
+import { BUILDINGS } from './city-plan.js';
 // What a walker meets on the open Ring's floor, for the walk's own core (walk-land.js tells it, tile by tile): how the
 // ground lies, how deep the water is, and everything with an edge: houses with their arcades to walk under, bridges to
 // walk over, lamps, benches, tables, posts. All of it is worked out from the place alone, by the same functions the
@@ -27,6 +28,12 @@ export class OpenSolids {
       const x = (x0 + x1) / 2, z = (z0 + z1) / 2, a = Math.cos(turn), b = Math.sin(turn);
       add({ s: wrapS(s + x * a - z * b), c: c + x * b + z * a, turn, l: x1 - x0, w: z1 - z0, h0: g + y0, h1: g + y1, kind });
     };
+    // A single foundation per building conserves the tile's solid-object budget.
+    // The terminal's doorway and moving lift are separate (visit-walk.js).
+    for (const b of BUILDINGS) if (here(b.s, b.l / 2)) {
+      if (b.kind === 'sphere' || b.kind === 'dome') add({s:b.s,c:b.c,r:Math.min(b.l,b.w)*.45,h0:-3,h1:b.h,kind:'city'});
+      else add({s:b.s,c:b.c,l:b.l,w:b.w,turn:0,h0:-3,h1:b.h,kind:'city'});
+    }
     for (const h of place.housesNear(mid, 0, m + 30, EDGE)) {
       const w = place.standing(h);
       for (const b of houseSolids(w.house, w.town)) boxAt(h.s, h.c, w.turn, w.ground, b, 'house');

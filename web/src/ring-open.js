@@ -4,6 +4,9 @@
 // ring.js makes one when the core says the Ring is open, and lets go of it when it is not. MIT.
 
 import * as THREE from 'three';
+import { blockTexture } from './city-ground.js';
+import { RingCity } from './city-render.js';
+import { Gateway } from './visit-render.js';
 import { Houses, OneOffs } from './ring-built.js';
 import { gamesMesh } from './ring-games.js';
 import { adoptGardens } from './ring-garden-plan.js';
@@ -48,9 +51,17 @@ function mapTexture(bytes, w, h, srgb, anisotropy) {
 // tier need not make again. It is kept from one open Ring to the next, and does for any tier that asks no finer map than
 // it has round the band, nor twice as fine a one across it; forgetLand lets it go, when the roofed Ring is back.
 let kept = null;
-const fits = (q) => kept && kept.w >= q.map[0] && 2 * kept.h >= q.map[1] && 1.4 * kept.treeSize >= q.treeSize;
+// A medium tier can have a 4096-wide limit. The worker request and the upload must agree,
+// and an older map kept through a tier change still has to fit the current device.
+function openTier(quality) {
+  const q = OPEN_TIERS[quality.name] || OPEN_TIERS.high;
+  const limit = Math.floor(quality.maxTextureSize);
+  if (!(limit > 0 && limit < 8192)) return q;
+  return { ...q, map: q.map.map((side) => Math.min(side, limit)), limit };
+}
+const fits = (q) => kept && (!q.limit || kept.w <= q.limit) && kept.w >= q.map[0] && 2 * kept.h >= q.map[1] && 1.4 * kept.treeSize >= q.treeSize;
 // The painting it takes, for hands.js: none where what is kept will do.
-export function openWork(quality) { const q = OPEN_TIERS[quality.name] || OPEN_TIERS.high; return [['skyline'], ...(fits(q) ? [] : [['ringLand', ...q.map], ['trees', q.treeSize]])]; }
+export function openWork(quality) { const q = openTier(quality); return [['skyline'], ...(fits(q) ? [] : [['ringLand', ...q.map], ['trees', q.treeSize]])]; }
 function landFor(q, tier, anisotropy) {
   if (fits(q)) return kept;
   forgetLand();
@@ -72,7 +83,7 @@ export function forgetLand() {
 export class OpenRing {
   // quality: a tier's settings (quality.js); air: airTable's (ring-air.js); pixelRatio: a uniform, shared
   constructor(quality, air, pixelRatio) {
-    const q = OPEN_TIERS[quality.name] || OPEN_TIERS.high, tier = q.level, around = (quality.ring || quality).around;
+    const q = openTier(quality), tier = q.level, around = (quality.ring || quality).around;
     this.q = q;
     this.group = new THREE.Group();
     this.group.name = 'ring.open';
@@ -90,6 +101,7 @@ export class OpenRing {
     const land = landFor(q, tier, quality.anisotropy || 4);
     this.maps = land.maps;
     yield;
+    this.light.uLots = { value: blockTexture(q.map[0]) };
     this.ground = new Ground(this.light, this.maps, q, tier);
     yield;
     this.trees = new Trees(this.light, land, q, tier);
@@ -101,6 +113,12 @@ export class OpenRing {
     this.ones = new OneOffs(this.light, q, tier);
     yield;
     this.life = new Life(this.light, q, tier);
+    yield;
+    this.city = new RingCity(this.light, tier);
+    this.group.add(this.city.group);
+    yield;
+    this.gateway = new Gateway(this.light, tier);
+    this.group.add(this.gateway.group);
     for (const make of [() => hullMesh(this.light, this.maps, around, tier), () => wallMesh(this.light, this.maps, around, tier), () => gamesMesh(this.light, this.maps, tier), () => lampPoints(this.light, pixelRatio, { every: q.lamps, along: q.along })]) { yield; this.still.push(make()); }
     this.group.add(this.ground.group, this.trees.mesh, this.trees.shade, this.houses.mesh, this.houses.shade, this.gardens.mesh, this.ones.group, this.life.group, ...this.still);
     // Where the eye is in the Ring's frame is asked as the picture is about to be drawn: others move the camera, by
@@ -133,6 +151,8 @@ export class OpenRing {
     this.gardens.refresh(this.eye);
     this.ones.refresh(this.eye);
     this.life.refresh(this.eye, this.light.uTime.value);
+    this.city.refresh(this.eye, this.light.uTime.value);
+    this.gateway.refresh(this.eye, this.light.uTime.value);
   }
 
   // sun, earth: the unit ways to them in the Ring's frame; daylight: 1 in the Sun, 0 in the Earth's shadow; t: s of the
@@ -160,6 +180,9 @@ export class OpenRing {
   dispose() {
     for (const part of [this.ground, this.trees, this.houses, this.gardens, this.ones, this.life]) part?.dispose();
     for (const m of this.still) { m.geometry.dispose(); m.material.dispose(); }
+    this.city?.dispose();
+    this.gateway?.dispose();
+    this.light.uLots?.value.dispose();
     this.air.dispose();
     this.skyline.dispose();
     this.group.parent?.remove(this.group);

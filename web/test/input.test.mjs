@@ -4,6 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { HELP, HELP_TOUCH, Input } from '../src/input.js';
+import { throttleCue } from '../src/pads-view.js';
 import { readFileSync } from 'node:fs';
 
 // Input listens on the window and the canvas; neither is needed to press its keys here.
@@ -208,4 +209,118 @@ test('typing in a box of text flies nothing', () => {
   for (const tagName of ['INPUT', 'TEXTAREA', 'SELECT']) input.key(event('g', { target: { tagName } }), true);
   assert.deepEqual(input.poll(DT), []);
   assert.equal(input.held.size, 0);
+});
+
+function pickup(held = 0.65) {
+  const input = new Input(quiet), s = stick();
+  plug(s);
+  input.hands.throttle = held;
+  input.poll(DT);
+  input.pads.change(s.id, (p) => { p.axes[3].pickup = true; });
+  const move = (raw) => { s.axes[3] = raw; return input.poll(DT); };
+  return { input, s, move };
+}
+
+test('pickup rejects jitter and waits for the calibrated crossing from below or above', () => {
+  const { input, move } = pickup();
+  for (const value of [0.99, 0.8, 0.4, 0, -0.3]) {
+    assert.deepEqual(move(value), []);
+    close(input.hands.throttle, 0.65);
+  }
+  assert.match(throttleCue(input, false).text, /Push lever .*65%/);
+  assert.deepEqual(move(-0.34), ['hand-throttle']);
+  assert.equal(input.throttleBy, 'lever');
+  assert.match(throttleCue(input, false).text, /THR  Lever/);
+  assert.deepEqual(move(-1), []);
+  close(input.hands.throttle, 1);
+  input.hands.throttle = 0.45;
+  for (const value of [-1, -0.7, -0.1]) {
+    assert.deepEqual(move(value), []);
+    close(input.hands.throttle, 0.45);
+  }
+  assert.match(throttleCue(input, false).text, /Pull lever .*45%/);
+  assert.deepEqual(move(0.2), ['hand-throttle']);
+  assert.ok(input.hands.throttle < 0.45);
+  input.setCrew(true);
+  input.setCrew(false);
+  for (let i = 0; i < 90; i++) assert.deepEqual(move(0.2 + 0.009 * Math.sin(i)), []);
+  assert.deepEqual(move(0.35), ['hand-throttle']);
+});
+
+test('crew handoff holds the pilot setting, even if a lever moved during the flight or the crew returned the same number', () => {
+  const { input, move } = pickup(0.5);
+  input.setCrew(true);
+  assert.deepEqual(move(-1), []);
+  assert.equal(input.hands.throttle, 0.5);
+  assert.match(throttleCue(input, true).text, /Crew .*Space/);
+  input.setCrew(false);
+  assert.deepEqual(move(-0.2), []);
+  assert.equal(input.hands.throttle, 0.5);
+  assert.deepEqual(move(0.05), ['hand-throttle']);
+  input.setCrew(true);
+  assert.deepEqual(move(1), []);
+  input.hands.throttle = 0.7;
+  input.setCrew(false);
+  assert.deepEqual(move(0), []);
+  assert.equal(input.hands.throttle, 0.7);
+  assert.deepEqual(move(-0.6), ['hand-throttle']);
+});
+
+test('keys, pad triggers and screen beat a crossing, and a lever cannot take over from its stationary position', () => {
+  const { input, s, move } = pickup(0.5);
+  const g = { id: 'Xbox', mapping: 'standard', axes: [0, 0, 0, 0], buttons: Array(17).fill({ pressed: false, value: 0 }) };
+  plug(s, g);
+  input.key(event('='), true);
+  assert.deepEqual(move(-1), []);
+  input.key(event('='), false);
+  close(input.hands.throttle, 0.51);
+  assert.deepEqual(move(-0.5), []);
+  g.buttons[7] = { pressed: true, value: 1 };
+  assert.deepEqual(move(0.5), []);
+  close(input.hands.throttle, 0.51 + DT * 0.8);
+  g.buttons[7] = { pressed: false, value: 0 };
+  assert.deepEqual(move(0.2), []);
+  input.hands.throttle = 0.68;
+  input.throttleOnScreen = true;
+  assert.deepEqual(move(-1), []);
+  assert.equal(input.throttleBy, 'screen');
+  close(input.hands.throttle, 0.68);
+  assert.deepEqual(move(-0.6), []);
+  assert.deepEqual(move(0.1), ['hand-throttle']);
+  input.key(event('x'), true);
+  assert.deepEqual(move(-1), ['cut']);
+  input.key(event('x'), false);
+  input.hands.throttle = 0;
+  assert.deepEqual(move(0.5), []);
+  assert.equal(input.hands.throttle, 0);
+  assert.deepEqual(move(1), ['hand-throttle']);
+  assert.equal(input.hands.throttle, 0);
+});
+
+test('unplug releases spring controls and pressed toe brakes, holds throttle, and reconnect re-arms pickup', () => {
+  const { input, s, move } = pickup(0.4);
+  const pedals = { id: 'Rudder Pedals', mapping: '', connected: true, axes: [-1, -1, 0], buttons: [] };
+  plug(s, pedals);
+  input.poll(DT);
+  s.axes[0] = 0.5;
+  pedals.axes[2] = 0.4; pedals.axes[0] = 1;
+  move(-0.4);
+  assert.equal(input.throttleBy, 'lever');
+  assert.ok(input.hands.brake > 0.9 && input.hands.yaw > 0 && input.hands.roll > 0);
+  const held = input.hands.throttle;
+  plug();
+  input.poll(DT);
+  assert.deepEqual([input.hands.roll, input.hands.yaw, input.hands.brake, input.hands.throttle, input.throttleBy], [0, 0, 0, held, null]);
+  assert.equal(throttleCue(input, false), null);
+  s.axes[0] = 0;
+  s.buttons[1] = { pressed: true, value: 1 };
+  plug(s);
+  assert.deepEqual(move(1), []);
+  assert.deepEqual(move(0.2), []);
+  close(input.hands.throttle, held);
+  assert.deepEqual(move(-0.6), ['hand-throttle']);
+  s.buttons[1] = { pressed: false, value: 0 };
+  input.poll(DT);
+  s.buttons[1] = { pressed: true, value: 1 };
+  assert.deepEqual(input.poll(DT), ['crew']);
 });

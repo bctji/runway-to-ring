@@ -1,3 +1,5 @@
+import { lotAt } from './city-plan.js';
+import { onStreet } from './city-lanes.js';
 // The open Ring's trees, every one of them, from its plan alone (ring-land.js): no map and no tier has a say in where a tree
 // stands, so a walk, whose trunks are solid, is the same walk on every machine; a tier draws fewer of them, never others.
 // They are planted a stretch of CELL metres at a time, when somebody first asks for it, and kept. No three.js here. MIT.
@@ -80,7 +82,7 @@ function grow(i) {
   const L = land(), at = L.at, r = rng(90210 + 7919 * i), s0 = i * CELL, s1 = Math.min(ROUND, s0 + CELL), lots = [[], []], stands = inTheWay(at, i, s0);
   r(); r();
   // (nothing is planted in anybody's garden; its number is drawn all the same, so that every other tree stands where it stood)
-  const put = (lot, s, c, g, h, kind) => { const own = r(); if (!gardenAt(s, c, 0.5)) lots[lot].push([s, c, g, h, kind, own]); };
+  const put = (lot, s, c, g, h, kind) => { const own = r(); if (!lotAt(s, c, 6) && !onStreet(s, c, 2.6) && !gardenAt(s, c, 0.5)) lots[lot].push([s, c, g, h, kind, own]); };
   // at the column set: its ground is as high as it is, and no tree stands higher than anything may
   const add = (lot, c, water, tall, kind) => { const g = Math.max(0, col.height(c, water)); put(lot, col.s, c, g, Math.min(tall, TOP_M - 0.5 - g), kind); };
   const place = (s) => { col.set(Math.fround(wrapS(s))); return col; };

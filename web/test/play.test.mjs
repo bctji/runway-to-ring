@@ -49,6 +49,7 @@ test('on a desktop, by keys and clicks: one key does one thing, the tour, the wa
     const { p, context, errors } = await open(browser, '?q=low&at=775', { viewport: { width: 640, height: 400 } });
     // a clicked button keeps no focus: Enter, the walk's key, does not press it again (VIEW changed the view twice)
     const view = await p.evaluate(() => window.orbitSketch.state.view);
+    await p.click('#btn-controls');
     await p.click('#btn-view');
     await p.waitForFunction((v) => window.orbitSketch.state.view !== v, view, WAIT);
     assert.equal(await p.evaluate(() => document.activeElement && document.activeElement.tagName), 'BODY');
@@ -131,7 +132,7 @@ test('on a phone, by taps: MORE closes, the help is the buttons\' and on top, th
     const phone = { ...devices['iPhone 13'], deviceScaleFactor: 1 };   // its layout and its touch, a third of its pixels to draw in software
     const { p, context, errors } = await open(browser, '?q=low', phone);
     await p.touchscreen.tap(195, 330);   // on the view, beside the title's buttons: it goes, and the instruments come
-    await p.waitForFunction(() => !document.body.classList.contains('first') && !document.querySelector('#first'), null, WAIT);
+    await p.waitForFunction(() => !document.body.classList.contains('first'), null, WAIT);
     // MAP, a feature's button, closes MORE as the page's own buttons do; MORE was left open over the map
     await p.tap('#btn-more', TAP);
     await p.waitForFunction(() => document.querySelector('#buttons').classList.contains('open'), null, WAIT);

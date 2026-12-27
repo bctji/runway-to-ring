@@ -241,6 +241,7 @@ test('in a browser: the key and the button switch it, the instrument draws, the 
     await p.waitForFunction(() => /TV WAITS: on the ground/.test(document.getElementById('statusline').textContent), null, WAIT);
     assert.equal(await pressed(), 'true');
     assert.equal(await inked(), 0, 'nothing is drawn while it waits');
+    await p.click('#btn-controls');
     await p.click('#btn-tv');
     await p.waitForFunction(() => window.orbitSketch.core.tv.on === 0, null, WAIT);
     await p.waitForFunction(() => document.getElementById('btn-tv').getAttribute('aria-pressed') === 'false', null, WAIT);

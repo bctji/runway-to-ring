@@ -19,7 +19,7 @@ import { mkdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
-import { Browser } from '../../../app/tools/chrome.mjs';
+import { Browser } from './chrome.mjs';
 import { FLIGHTS, HELPER } from './moments.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));

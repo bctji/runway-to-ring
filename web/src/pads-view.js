@@ -6,7 +6,7 @@
 // the rules. MIT.
 
 import { AUTO } from './core.js';
-import { AXES, DEFAULTS, Finder, HATS, HOLDS, KINDS, PRESSES, copy, fromText, guessWords, hatOf, labelOf, motorsOf, nameOf, place, save, shape, toText } from './pads.js';
+import { AXES, DEFAULTS, Finder, HATS, HOLDS, PRESSES, copy, fromText, guessWords, hatOf, labelOf, motorsOf, nameOf, place, save, shape, toText } from './pads.js';
 import { Rumble } from './rumble.js';
 import { drawHands } from './scenes-art.js';
 
@@ -22,6 +22,26 @@ const CSS = `
   #sticks .cols { display: grid; grid-template-columns: minmax(0, 1fr) 352px; gap: 12px; align-items: start; }
   #sticks [hidden] { display: none !important; }
   #sticks .box { background: rgba(9, 13, 20, 0.94); border: 1px solid var(--line); border-radius: 7px; padding: 11px 12px; margin-bottom: 12px; }
+  #sticks .devices, #sticks .connections, #sticks .side, #sticks .box { min-width: 0; overflow-wrap: anywhere; }
+  #sticks .box.overlap { border-color: rgba(255,179,92,.55); background: linear-gradient(120deg,#241e18,#0b1119 75%); }
+  #sticks .overlap h3 { color: var(--target); }
+  #sticks .overlap .row { margin-top: 6px; }
+  #sticks .overlap b { min-width: 66px; font: 600 12px var(--mono); }
+  #sticks .overlap button, #sticks .pickup button { text-align: left; line-height: 1.3; letter-spacing: 0; max-width: 100%; }
+  #sticks .pickup .row { justify-content: space-between; margin: 6px 0; flex-wrap: nowrap; }
+  #sticks .pickup .name { font: 12px/1.3 var(--sans); }
+  #sticks .pickup output { display: block; font: 11px/1.5 var(--mono); color: var(--vector); }
+  #sticks .pickup button { flex-shrink: 0; }
+  #sticks .ends { display: flex; flex-wrap: wrap; gap: 5px; margin: 8px 0; font: 600 10.5px var(--mono); color: var(--dim); }
+  #sticks .ends span { background: #131e2b; border-radius: 4px; padding: 5px 8px; }
+  #sticks .ends .reached { color: #6fe08a; background: #10291f; }
+  #lever-cue:not([hidden]) { display: flex; align-items: center; gap: 10px; padding: 3px 0 1px; font: 600 11px/1.2 var(--mono); color: var(--vector); }
+  #lever-cue.match { color: var(--target); }
+  #lever-cue .track { position: relative; height: 4px; border-radius: 3px; background: #475463; flex: 1; min-width: 48px; max-width: 104px; }
+  #lever-cue .track b, #lever-cue .track i { position: absolute; top: 50%; transform: translate(-50%,-50%); width: 3px; height: 12px; background: var(--target); }
+  #lever-cue .track i { width: 8px; height: 8px; border-radius: 50%; background: var(--vector); box-shadow: 0 0 0 1px #071019; }
+  body.quiet #lever-cue:not(.match) { display: none; }
+  @media (pointer: coarse) { #top:has(#lever-cue:not([hidden])) ~ #readouts { margin-top: 19px; } }
   #sticks .box > h3 { margin: 0 0 2px; font: 600 14px/1.3 var(--sans); display: flex; align-items: center; gap: 9px; flex-wrap: wrap; }
   #sticks .tag { font: 600 10px/1 var(--mono); letter-spacing: 0.06em; padding: 3px 5px; border-radius: 3px; border: 1px solid currentColor; }
   #sticks .tag.guess { color: var(--target); } #sticks .tag.mine { color: #6fe08a; }
@@ -67,10 +87,11 @@ const CSS = `
   #sticks .tune output { font: 11px/1 var(--mono); color: var(--dim); text-align: right; }
   #sticks textarea { width: 100%; box-sizing: border-box; height: 130px; margin: 8px 0; font: 11px/1.4 var(--mono); color: var(--ink); background: #0b1119; border: 1px solid var(--line); border-radius: 5px; padding: 7px;
     -webkit-user-select: text; user-select: text; }
-  #sticks .word { color: var(--target); font-size: 12px; min-height: 1.3em; margin: 6px 0 0; }
+  #sticks .box .word { color: var(--target); font-size: 12px; margin: 6px 0 0; }
+  #sticks .word:empty { display: none; }
   @media (max-width: 900px) {   /* one column: the craft, what to do, the devices, and the rest */
     #sticks .cols { grid-template-columns: minmax(0, 1fr); gap: 0; } #sticks .side { display: contents; } #sticks .side .box { order: 3; }
-    #sticks .side .see { order: 0; } #sticks .side .task { order: 1; } #sticks .devices, #sticks .side .tune { order: 2; } #sticks .see canvas { max-width: 420px; margin: 0 auto; } }
+    #sticks .side .see { order: 0; } #sticks .side .task, #sticks .side .pickup { order: 1; } #sticks .connections, #sticks .side .tune { order: 2; } #sticks .see canvas { max-width: 420px; margin: 0 auto; } }
   @media (max-width: 640px) { #sticks header { flex-wrap: wrap; } #sticks h2 { flex: 1; } #sticks header p { order: 3; flex-basis: 100%; }
     #sticks .axes { grid-template-columns: 42px minmax(50px, 1fr) minmax(96px, 132px); } #sticks .axes .tools { grid-column: 2 / -1; margin-bottom: 5px; } #sticks button { padding: 10px 11px; } }
 `;
@@ -83,6 +104,34 @@ const askOf = (does) => (AXES[does] ? AXES[does].ask : does === 'look' ? 'Push t
 const wordOf = (does) => (does === 'look' ? HATS.look : labelOf(does));
 const pct = (v) => `${Math.round(100 * v)}%`;
 
+// Confirm only the stops actually reached on this response curve. Jumping past centre does not prove
+// the axis can settle there. Levers have two stops and no spring centre.
+export function checkTravel(axis, raw, seen) {
+  if (!Number.isFinite(raw)) return;
+  const lever = AXES[axis.does].place;
+  const value = lever ? place(raw, axis) : shape(raw, axis);
+  if (value === (lever ? 0 : -1)) seen.low = true;
+  if (!lever && value === 0) seen.middle = true;
+  if (value === 1) seen.high = true;
+  return value;
+}
+
+// The flight can hide the numeric readout on final approach. Keep the handoff with the flight status.
+// The target is the pilot's command. In deck hold that sets sink rate and can differ from engine power.
+export function throttleCue(input, crew, touch = false) {
+  const l = input.pads.leverState();
+  if (!l) return null;
+  if (crew) return { text: `THR  Crew · ${touch ? 'CREW' : 'Space'} to take control` };
+  const held = input.hands.throttle;
+  if (input.throttleBy === 'xr') return { text: `THR  VR lever · ${pct(held)}` };
+  if (l.active) return { text: `THR  Lever · ${pct(l.at)}` };
+  if (input.throttleHeld) return { text: `THR  ${input.throttleDrag ? 'Screen' : 'Keys / buttons'} · ${pct(held)}` };
+  if (!l.pickup) return l.had ? { text: `THR  Holding ${pct(held)} · move lever to take over` } : null;
+  const direction = Math.abs(l.at - held) < 1e-9 ? 'Move' : l.at < held ? 'Push' : 'Pull';
+  const where = pct(l.at) === pct(held) ? `${(l.at * 100).toFixed(1)}%` : pct(l.at);
+  return { text: `${direction} lever · ${where} → ${pct(held)}`, at: l.at, held };
+}
+
 export const pads = {
   name: 'pads',
   open: false,
@@ -92,6 +141,7 @@ export const pads = {
 
   init(ctx) {
     this.ctx = ctx;
+    ctx.input.setCrew(Math.round(ctx.s.auto) !== AUTO.off);
     this.touch = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
     const style = document.createElement('style');
     style.textContent = CSS;
@@ -108,6 +158,16 @@ export const pads = {
     window.addEventListener('keydown', (e) => {   // while it is open, Esc and / are its own, and the rest its boxes'
       if (!this.open) return;
       e.stopImmediatePropagation();
+      if (e.repeat && (e.key === 'Escape' || e.key === '/')) return;
+      if (e.key === 'Tab') {
+        const choices = [...this.box.querySelectorAll('button, select, input, textarea')].filter((b) => !b.disabled && b.getClientRects().length);
+        const first = choices[0], last = choices.at(-1);
+        if (!this.box.contains(document.activeElement) || document.activeElement === (e.shiftKey ? first : last)) {
+          e.preventDefault();
+          (e.shiftKey ? last : first)?.focus();
+        }
+        return;
+      }
       if (e.key === 'Escape' && this.finding) this.stopFinding();
       else if (e.key === 'Escape' || (e.key === '/' && !['TEXTAREA', 'INPUT'].includes(e.target.tagName))) { e.preventDefault(); ctx.input.commands.push('pads'); }
       else if (e.key === 'Backspace' && e.target.tagName !== 'TEXTAREA') e.preventDefault();
@@ -123,13 +183,19 @@ export const pads = {
   // Each frame of the flight: what the devices have to say, said; and a stick moved while a crew flies, answered.
   update(ctx) {
     const p = ctx.input.pads;
+    const crew = Math.round(ctx.s.auto) !== AUTO.off;
+    ctx.input.setCrew(crew);
+    this.showLever(this.open || ctx.s.crashed || ctx.walk?.v?.on ? null : throttleCue(ctx.input, crew, this.touch));
     const felt = this.rumble.feel(ctx.core, ctx.dt);
     if (felt && !p.quiet) p.shake(felt);
     ctx.input.glance.way = ctx.VIEWS[ctx.state.view] === 'cockpit' ? -1 : 1;
     if (p.notes.length && !this.open) {
       const n = p.notes[p.notes.length - 1];
       const d = p.devices.find((x) => x.key === n.key);
-      ctx.say(n.text + (d && d.profile.guessed && !n.gone ? `. ${this.touch ? 'STICKS' : '/'} shows it, and changes it` : ''));
+      const shared = p.conflicts().map(({ does }) => labelOf(does).toLowerCase());
+      const key = this.touch ? 'STICKS' : '/';
+      ctx.say(n.text + (d && d.profile.guessed && !n.gone ? `. ${key} shows it, and changes it` : '') +
+        (shared.length ? `. Shared ${shared.join(', ')} · choose in STICKS` : ''));
       p.notes = [];
     }
     if (ctx.input.flown && Math.round(ctx.s.auto) !== AUTO.off && !(ctx.now < this.told)) {
@@ -140,23 +206,43 @@ export const pads = {
   },
 
   hud(ctx) {
-    const w = ctx.input.pads.waiting();
-    return w && Math.round(ctx.s.auto) === AUTO.off ? [`THR  the lever stands at ${pct(w.at)}, the throttle at ${pct(ctx.input.hands.throttle)}: moved, it takes it`] : [];
+    const w = ctx.input.pads.leverState();
+    return w && !w.active && !w.pickup && w.had && Math.round(ctx.s.auto) === AUTO.off ?
+      [`THR  the lever stands at ${pct(w.at)}, the throttle at ${pct(ctx.input.hands.throttle)}`] : [];
+  },
+
+  showLever(cue) {
+    const box = this.cue;
+    if (!cue) { if (!box.hidden) box.hidden = true; return; }
+    const match = cue.at !== undefined;
+    if (box.hidden) box.hidden = false;
+    if (this.cueText.textContent !== cue.text) this.cueText.textContent = cue.text;
+    box.classList.toggle('match', match);
+    if (this.track.hidden === match) this.track.hidden = !match;
+    if (match) {
+      this.marker.style.left = pct(cue.at);
+      this.target.style.left = pct(cue.held);
+    }
   },
 
   // ---- the page ----------------------------------------------------------------------------------------------------
 
   build(ctx) {
-    const close = el('button', { type: 'button', textContent: this.touch ? 'CLOSE' : 'CLOSE · Esc' });
+    this.track = el('span', { className: 'track', hidden: true }, this.target = el('b'), this.marker = el('i'));
+    this.cue = el('div', { id: 'lever-cue', hidden: true }, this.cueText = el('span'), this.track);
+    document.getElementById('top').append(this.cue);
+    const close = this.close = el('button', { type: 'button', textContent: this.touch ? 'CLOSE' : 'CLOSE · Esc' });
     close.addEventListener('click', () => ctx.input.commands.push('pads'));
     this.left = el('div', { className: 'devices' });
+    this.overlap = el('div', { className: 'box overlap', hidden: true });
+    this.pickup = el('div', { className: 'box pickup', hidden: true });
     this.craft = el('canvas', { width: 640, height: 330 });
     this.craft.setAttribute('aria-label', 'The craft, as the hands have it');
     this.task = el('div', { className: 'box task' });
-    this.side = el('div', { className: 'side' }, el('div', { className: 'box see' }, this.craft), this.task, (this.tune = el('div', { className: 'box tune', hidden: true })), (this.jobs = el('div', { className: 'box' })), (this.text = el('div', { className: 'box' })));
+    this.side = el('div', { className: 'side' }, el('div', { className: 'box see' }, this.craft), this.task, this.pickup, (this.tune = el('div', { className: 'box tune', hidden: true })), (this.jobs = el('div', { className: 'box' })), (this.text = el('div', { className: 'box' })));
     this.box = el('div', { id: 'sticks' }, el('div', { className: 'panel' },
-      el('header', {}, el('h2', { textContent: 'STICKS AND THROTTLES' }), el('p', { textContent: 'What is connected, moving as you move it. The flight waits, and none of it reaches the craft but this one.' }), close),
-      el('div', { className: 'cols' }, this.left, this.side)));
+      el('header', {}, el('h2', { textContent: 'STICKS AND THROTTLES' }), el('p', { textContent: 'Flight paused. Press a button on each controller, then move one control at a time to check the preview.' }), close),
+      el('div', { className: 'cols' }, el('div', { className: 'connections' }, this.overlap, this.left), this.side)));
     this.box.setAttribute('role', 'dialog');
     this.box.setAttribute('aria-modal', 'true');
     this.box.setAttribute('aria-label', 'Sticks and throttles');
@@ -169,10 +255,13 @@ export const pads = {
     this.open = on;
     this.box.classList.toggle('shown', on);
     ctx.input.pads.quiet = on;
+    ctx.input.pads.letGo();
     if (on) {
       this.warp = ctx.state.warp;
       ctx.state.warp = 0;
       ctx.input.held.clear();
+      this.box.querySelector('.panel').scrollTop = 0;
+      this.close.focus({ preventScroll: true });
       this.drawn = '';
       this.last = performance.now();
       const loop = (now) => { if (!this.open) return; this.live(Math.min(0.1, (now - this.last) / 1000)); this.last = now; requestAnimationFrame(loop); };
@@ -180,9 +269,9 @@ export const pads = {
       requestAnimationFrame(loop);
     } else {
       this.stopFinding();
-      ctx.state.warp = this.warp || 1;
+      ctx.state.warp = this.warp ?? 1;
       ctx.state.debt = 0;
-      ctx.input.pads.letGo();
+      this.learning = null;
       if (this.box.contains(document.activeElement)) document.activeElement.blur();
     }
   },
@@ -210,13 +299,12 @@ export const pads = {
     for (const f of this.lively) f();
     this.find(dt);
     // the craft: what the devices would ask now, and the throttle where a lever stands
-    const h = { pitch: 0, roll: 0, yaw: 0, throttle: 0, gear: true, brake: 0 };
+    const h = { pitch: 0, roll: 0, yaw: 0, throttle: P.leverState(true)?.at ?? 0, gear: true, brake: 0 };
     for (const d of P.devices) {
       for (const [k, a] of Object.entries(d.profile.axes)) {
         const v = (d.pad.axes || [])[k];
         if (v === undefined) continue;
         if (a.does in h && a.does !== 'throttle') h[a.does] += shape(v, a);
-        if (a.does === 'throttle') h.throttle = Math.max(h.throttle, place(v, a));
         if (a.does === 'toe' && d.seen[k] && d.seen[k].hi - d.seen[k].lo > 0.25) h.brake = Math.max(h.brake, place(v, a.rest === undefined ? { ...a, flip: d.seen[k].from > 0.5 } : a));
       }
     }
@@ -231,6 +319,8 @@ export const pads = {
     const P = this.ctx.input.pads;
     this.lively = [];
     this.left.replaceChildren(...(P.devices.length ? P.devices.map((d) => this.device(d)) : [this.nothing()]));
+    this.renderOverlap(P);
+    this.renderPickup(P);
     this.renderTask(P);
     this.renderTune(P);
     this.renderJobs(P);
@@ -240,8 +330,64 @@ export const pads = {
   nothing() {
     const refused = this.ctx.input.padsRefused;
     return el('div', { className: 'box' }, el('h3', { textContent: refused ? 'This page may not read game controllers here' : 'Nothing is connected that this page can see' }),
-      el('p', { textContent: refused ? 'The page that holds this one forbids it. Opened in a tab of its own, or from a file, it may.' : 'Plug it in and press one of its buttons: a browser tells a page of a stick only once it is used. A stick, a throttle and pedals can all be connected at once.' }),
-      el('p', { textContent: 'Nobody who wrote this page has a stick to try it with. What it takes yours for is a guess, from its name and how it behaves, until you bind it.' }));
+      el('p', { textContent: refused ? 'Open the game in its own Chrome tab or open the downloaded game file. An embedded page may block controllers.' : 'Connect your stick, throttle and pedals. Click the game, then press a button or move an axis on each device. Keep this tab active.' }),
+      el('p', { textContent: 'Still missing a controller? Check it in Windows with Win + R, joy.cpl, then Enter. Only controls visible to your browser can be assigned.' }));
+  },
+
+  renderOverlap(P) {
+    const conflicts = P.conflicts(), last = P.choices.at(-1), box = this.overlap;
+    box.hidden = !!this.finding || (!conflicts.length && !last);
+    if (box.hidden) return;
+    const title = el('h3', { textContent: conflicts.length ? 'Shared axes' : 'Each axis has one source' });
+    if (last) {
+      const undo = el('button', { type: 'button', className: 'small', textContent: `UNDO ${labelOf(last.does).toUpperCase()}` });
+      undo.addEventListener('click', () => { if (P.undoChoice()) this.kept(`${labelOf(last.does)} assignments restored`); });
+      title.append(undo);
+    }
+    box.replaceChildren(title);
+    if (!conflicts.length) return;
+    box.append(el('p', { textContent: 'Keep both by leaving them as they are. To use one, choose it below. This removes the other assignments in that row only.' }));
+    for (const { does, choices } of conflicts) {
+      const row = el('div', { className: 'row' }, el('b', { textContent: labelOf(does) }));
+      for (const { key, name, axis } of choices) {
+        const b = el('button', { type: 'button', textContent: `Use ${name} · axis ${axis + 1}` });
+        Object.assign(b.dataset, { use: does, device: key, axis: String(axis) });
+        b.setAttribute('aria-label', `Use only ${name} axis ${axis + 1} for ${labelOf(does)}`);
+        b.addEventListener('click', () => {
+          if (!P.useOnly(does, key, axis)) return;
+          this.tuned = this.learning = null;
+          this.kept(`${labelOf(does)} now uses ${name} · axis ${axis + 1}`);
+        });
+        row.append(b);
+      }
+      box.append(row);
+    }
+  },
+
+  renderPickup(P) {
+    const box = this.pickup, rows = [];
+    for (const d of P.devices) for (const [k, a] of Object.entries(d.profile.axes)) {
+      if (a.does !== 'throttle' || !Number.isFinite(d.pad.axes?.[k])) continue;
+      const name = `${d.name} · axis ${Number(k) + 1}`, value = el('output');
+      const on = a.pickup === true;
+      const b = el('button', { type: 'button', textContent: on ? 'PICKUP ON' : 'PICKUP OFF' });
+      Object.assign(b.dataset, { pickup: k, device: d.key });
+      b.setAttribute('aria-pressed', String(on));
+      b.setAttribute('aria-label', `Throttle pickup for ${name}`);
+      b.addEventListener('click', () => {
+        P.change(d.key, (p) => { if (on) delete p.axes[k].pickup; else p.axes[k].pickup = true; });
+        this.kept(on ? 'Lever takes over when moved' : 'Move through the held setting to take over');
+      });
+      rows.push(el('div', { className: 'row' }, el('div', { className: 'name' }, name, value), b));
+      this.lively.push(() => {
+        const at = place(d.pad.axes[k], a), held = this.ctx.input.hands.throttle;
+        const text = `Lever ${pct(at)} · ${this.ctx.input.crewFlying ? 'crew flying' : `held ${pct(held)}`}`;
+        if (value.textContent !== text) value.textContent = text;
+      });
+    }
+    box.hidden = !rows.length || !!this.finding;
+    box.replaceChildren(el('h3', { textContent: 'Throttle handoff' }), ...rows,
+      el('p', { textContent: 'Off by default. Move the lever 3% to take over. With pickup on, match the held setting after the crew, keys or screen let go.' }));
   },
 
   options(select, value, groups) {
@@ -258,7 +404,7 @@ export const pads = {
     still.setAttribute('aria-pressed', String(!p.still));
     still.addEventListener('click', () => { P.change(d.key, (x) => { if (x.still) delete x.still; else x.still = true; }); this.kept(); if (!d.profile.still) P.shake({ strong: 0.6, weak: 0.6, s: 0.25 }); });
     const head = el('h3', {}, d.name, el('span', { className: `tag ${p.guessed ? 'guess' : 'mine'}`, textContent: p.guessed ? 'A GUESS' : 'YOURS' }), ...(p.guessed ? [] : [forget]), ...(motorsOf(d.pad) ? [still] : []));
-    const words = el('p', { textContent: p.guessed ? `${guessWords(d).replace(/^t/, 'T')}. Wrong? Set it up by moving it, or change it here.` : `${KINDS[d.kind].replace(/^a/, 'A').replace(/^[pb]/, (c) => c.toUpperCase())}, as you bound it.` });
+    const words = el('p', { textContent: p.guessed ? `${guessWords(d).replace(/^t/, 'T')}. Move each axis to check the assignment.` : 'Custom assignments. Select TUNE to check the range or change the response.' });
     const axes = el('div', { className: 'axes' }), hatted = new Set(Object.keys(p.hats).flatMap((k) => k.split(',')));
     // Those that do nothing and have not moved are only counted: some browsers give every device ten.
     const all = (d.pad.axes || []).map((_, i) => i).filter((i) => !hatted.has(String(i))), idle = all.filter((i) => !p.axes[i] && !this.stirred(d, i));
@@ -278,7 +424,14 @@ export const pads = {
     const pick = this.options(el('select'), a && a.does, [['Flying', { roll: AXES.roll, pitch: AXES.pitch, yaw: AXES.yaw, throttle: AXES.throttle, toe: AXES.toe }], ['Looking', { lookX: AXES.lookX, lookY: AXES.lookY }], ['The small thrusters', { tx: AXES.tx, ty: AXES.ty, tz: AXES.tz }]]);
     pick.setAttribute('aria-label', `What axis ${i + 1} does`);
     pick.addEventListener('change', () => {
-      P.change(d.key, (p) => { if (pick.value) p.axes[i] = { ...(p.axes[i] || {}), does: pick.value, ...(pick.value === 'throttle' && !p.axes[i] ? { flip: true } : {}) }; else delete p.axes[i]; });
+      this.learning = null;
+      P.change(d.key, (p) => {
+        if (!pick.value) delete p.axes[i];
+        else {
+          p.axes[i] = { ...(p.axes[i] || {}), does: pick.value, ...(pick.value === 'throttle' && !p.axes[i] ? { flip: true } : {}) };
+          if (pick.value !== 'throttle') delete p.axes[i].pickup;
+        }
+      });
       this.kept(pick.value ? `Axis ${i + 1}: ${labelOf(pick.value).toLowerCase()}` : `Axis ${i + 1}: nothing`);
     });
     const tools = el('div', { className: 'tools' });
@@ -288,7 +441,11 @@ export const pads = {
       flip.setAttribute('aria-pressed', String(!!a.flip));
       flip.addEventListener('click', () => { P.change(d.key, (p) => { p.axes[i].flip = !p.axes[i].flip; }); this.kept(`Axis ${i + 1}: the other way round`); });
       tune.setAttribute('aria-pressed', String(!!this.tuned && this.tuned.key === d.key && this.tuned.axis === i));
-      tune.addEventListener('click', () => { this.tuned = this.tuned && this.tuned.key === d.key && this.tuned.axis === i ? null : { key: d.key, axis: i }; });
+      tune.addEventListener('click', () => {
+        this.learning = this.check = null;
+        this.tuned = this.tuned && this.tuned.key === d.key && this.tuned.axis === i ? null : { key: d.key, axis: i };
+        this.showTune = !!this.tuned;
+      });
       tools.append(flip, tune);
       if (!isPlace) { const w = { ...DEFAULTS, ...a }, at = (x) => 50 + 50 * x; dead.style.left = `${at(w.mid - w.dead * (w.mid - w.lo))}%`; dead.style.right = `${100 - at(w.mid + w.dead * (w.hi - w.mid))}%`; }
     }
@@ -333,15 +490,15 @@ export const pads = {
     if (!f) {
       const go = el('button', { type: 'button', className: 'main', textContent: 'SET IT UP BY MOVING IT' });
       go.addEventListener('click', () => this.startFinding(SETUP));
-      box.replaceChildren(el('h3', { textContent: 'Fly it now, or set it up' }),
-        el('p', { textContent: 'It flies as it is listed here. To make it yours, press this and do what it asks: a push to the right is a push to the right, whichever way round the thing was made.' }),
+      box.replaceChildren(el('h3', { textContent: 'Check your controls' }),
+        el('p', { textContent: 'Pull back to raise the nose. Twist or use the pedals for yaw. If the preview moves the wrong way, use ⇄ to reverse the axis.' }),
         go, el('p', { className: 'word', textContent: this.word || '' }));
       return;
     }
     const strong = el('strong', { textContent: askOf(f.does) }), live = el('em');
     const button = (text, fn) => { const b = el('button', { type: 'button', textContent: text }); b.addEventListener('click', fn); return b; };
     const dots = el('div', { className: 'dots' }, ...f.steps.map((s, i) => el('i', { className: i === f.at ? 'now' : f.results[i] || '' })));
-    box.replaceChildren(el('div', { className: 'ask' }, dots, strong, live, el('div', { className: 'row' },
+    box.replaceChildren(el('div', { className: 'ask' }, dots, el('span', { textContent: `${f.at + 1} of ${f.steps.length} · ${wordOf(f.does)}` }), strong, live, el('div', { className: 'row' },
       button(f.steps.length > 1 ? 'SKIP' : 'CANCEL', () => this.nextStep('skip')), ...(f.at > 0 ? [button('BACK', () => { f.at -= 1; this.beginStep(); })] : []), ...(f.steps.length > 1 ? [button('STOP HERE', () => this.stopFinding('Stopped: what was bound is kept'))] : []))));
     this.lively.push(() => { const l = f.finder.leading; live.textContent = this.gotWord || (l && AXES[f.does] ? `axis ${l.axis + 1} is moving${P.devices.length > 1 ? `, on ${l.name}` : ''}` : ''); });
   },
@@ -397,7 +554,7 @@ export const pads = {
   renderTune(P) {
     const t = this.tuned, d = t && P.devices.find((x) => x.key === t.key), a = d && d.profile.axes[t.axis];
     this.tune.hidden = !a;
-    if (!a) return;
+    if (!a) { this.learning = this.check = null; return; }
     const isPlace = AXES[a.does].place, canvas = el('canvas', { width: 640, height: 400 }), w = { ...DEFAULTS, ...a };
     const slide = (name, key, max, fmt = pct) => {
       const input = el('input', { type: 'range', min: 0, max: 100, step: 1, value: Math.round((w[key] / max) * 100) }), out = el('output', { textContent: fmt(w[key]) });
@@ -411,22 +568,40 @@ export const pads = {
       input.addEventListener('change', () => { this.kept(); });
       return el('label', {}, name, input, out);
     };
-    const learn = el('button', { type: 'button', className: 'small', textContent: this.learning ? 'THAT IS BOTH ENDS' : 'LEARN ITS ENDS' });
+    const learn = el('button', { type: 'button', className: 'small', textContent: this.learning ? 'SAVE RANGE' : 'LEARN ITS ENDS' });
     learn.setAttribute('aria-pressed', String(!!this.learning));
     learn.addEventListener('click', () => {
-      if (!this.learning) { const v = d.pad.axes[t.axis]; this.learning = { lo: v, hi: v, mid: v }; this.word = 'Move it right over both ways, let it come to rest, and press again'; }
+      if (!this.learning) { const v = d.pad.axes[t.axis]; this.learning = { lo: v, hi: v, mid: v }; this.word = 'Move to both stops, let go and save the range'; }
       else {
         const l = this.learning;
-        if (l.hi - l.lo > 0.3) { P.change(d.key, (p) => { Object.assign(p.axes[t.axis], { lo: l.lo, hi: l.hi, mid: isPlace ? 0 : Math.min(l.hi - 0.05, Math.max(l.lo + 0.05, l.mid)) }); }); this.kept(`Axis ${t.axis + 1}: its ends learnt`); }
-        else this.word = 'It was hardly moved: its ends are as they were';
+        if (l.hi - l.lo > 0.3 && (isPlace || (l.mid > l.lo + 0.05 && l.mid < l.hi - 0.05))) {
+          P.change(d.key, (p) => { Object.assign(p.axes[t.axis], { lo: l.lo, hi: l.hi, mid: isPlace ? 0 : l.mid }); });
+          this.kept(`Axis ${t.axis + 1} calibrated. Sweep again to verify travel.`);
+        } else this.word = 'Range unchanged. Move to both stops and release the control before saving.';
         this.learning = null;
       }
       this.drawn = '';
     });
-    this.tune.replaceChildren(el('h3', { textContent: `${labelOf(a.does)}: axis ${t.axis + 1}` }), el('p', { textContent: `${d.name}. Across: how far it is moved. Up: what the craft is asked.` }), canvas,
+    const stops = isPlace ? { low: a.does === 'toe' ? 'RELEASED' : 'IDLE', high: 'FULL' } : { low: '−100%', middle: 'CENTRE', high: '+100%' };
+    const endMarks = Object.entries(stops).map(([key, word]) => [key, word, el('span', { textContent: word })]);
+    const value = el('output'), ends = el('div', { className: 'ends' }, ...endMarks.map(([, , node]) => node), value);
+    const message = this.learning ? 'Move to both stops and let go before saving.' : 'Sweep the control to check its travel. A tick confirms each position you reach.';
+    this.tune.replaceChildren(el('h3', { textContent: `${labelOf(a.does)} · axis ${t.axis + 1}` }), el('p', { textContent: `${d.name}. ${message}` }), canvas, ends,
       ...(isPlace ? [slide('Shut below', 'idle', 0.3)] : [slide('Dead zone', 'dead', 0.4), slide('Curve', 'curve', 1)]), el('div', { className: 'row', style: 'margin-top:9px' }, learn));
+    if (this.showTune) { this.tune.scrollIntoView({ block: 'nearest' }); this.showTune = false; }
     this.lively.push(() => {
-      const v = (d.pad.axes || [])[t.axis] ?? 0;
+      const v = d.pad.axes?.[t.axis];
+      if (!Number.isFinite(v)) return;
+      const signature = JSON.stringify(a);
+      if (this.check?.signature !== signature || this.check.device !== d || this.check.index !== t.axis) this.check = { signature, device: d, index: t.axis };
+      const x = checkTravel(a, v, this.check);
+      if (value.textContent !== pct(x)) value.textContent = pct(x);
+      for (const [key, word, node] of endMarks) {
+        const reached = !!this.check[key];
+        if (node.classList.contains('reached') === reached) continue;
+        node.textContent = reached ? `✓ ${word}` : word;
+        node.classList.toggle('reached', reached);
+      }
       if (this.learning) { this.learning.lo = Math.min(this.learning.lo, v); this.learning.hi = Math.max(this.learning.hi, v); this.learning.mid = v; }
       this.graph(canvas, d.profile.axes[t.axis] || a, v, isPlace);
     });
@@ -478,7 +653,7 @@ export const pads = {
     if (!this.asText) {
       const b = el('button', { type: 'button', textContent: 'AS TEXT' });
       b.addEventListener('click', () => { this.asText = true; });
-      box.replaceChildren(el('h3', { textContent: 'Kept in this browser, by device' }), el('p', { textContent: 'To carry it to another, or to keep a copy, take it as text; and text taken so can be read in here.' }), b);
+      box.replaceChildren(el('h3', { textContent: 'Controller profiles' }), el('p', { textContent: 'Save a copy of your assignments and pickup settings as text. Paste it here to restore them in another browser.' }), b);
       return;
     }
     const area = el('textarea', { value: Object.keys(P.saved).length ? toText(P.saved) : '', spellcheck: false, placeholder: 'Nothing of yours is bound yet. Paste here what you took from another browser, and press READ IT IN.' }), word = el('p', { className: 'word' });
@@ -495,7 +670,10 @@ export const pads = {
       if (got.error) { word.textContent = got.error; return; }
       const names = Object.keys(got.devices);
       Object.assign(P.saved, copy(got.devices));
-      for (const d of P.devices) if (got.devices[d.key]) d.profile = copy(got.devices[d.key]);
+      P.choices = [];
+      P.letGo();
+      this.tuned = this.learning = this.check = null;
+      for (const d of P.devices) if (got.devices[d.key]) { d.profile = copy(got.devices[d.key]); d.kind = d.profile.kind; d.levers = {}; }
       this.kept(names.length ? `Read in: ${names.map(nameOf).join(', ')}` : 'There was nothing bound in it');
       this.asText = false;
     });

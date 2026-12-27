@@ -180,6 +180,18 @@ struct State {
     int autoMode, sas, phase;
     // the hand-flying law's memory
     int atmoLaw;
+    int circuit;     // opt-in Ring aerobatics. Pilot must maintain the pull.
+    int circuitActive;
+    double loopTrim;
+    // Web 07. Independent manual relative-velocity stability mode.
+    int formation; // 0 normal, 1 nonspinning hub frame, 2 local rotating valley
+    double formBearing,yawOffset;
+    V3 formAcceleration;
+    long long formAt, deckJoinAt;
+    Q formStart;
+    int ringPitch; // Web 05. Ring body pitch authority through the low-pressure part of a pull.
+    int ringRoll; // Web 04. Last effective step, separate from the hands switch.
+    int bankController; // one-step external cruise or avoidance request, copied into predictions
     double thetaT, phiT;
     // the crew's insertion guidance: the sine of the thrust's elevation is f0 + f1 (t - pegAt)
     double pegF0, pegF1, pegT, pegAt;

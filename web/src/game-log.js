@@ -22,6 +22,8 @@ import { EARTH, STAND_EYE, STONE_EYE, WAVE_EYE, aside, joined, ownShots, reelCam
 import { handsStatus } from './hands-hud.js';
 import { jobHour } from './hours.js';
 import { HOVER, hoverStatus } from './hover-hud.js';
+import { nextPlayable } from './welcome.js';
+import { firstLightGuide, outsidePass } from './welcome-flight.js';
 import { coach } from './hud.js';
 import { lastTouch } from './replay.js';
 import { ret } from './return-view.js';
@@ -63,7 +65,8 @@ const CSS = `
   #ending { position: fixed; inset: 0; z-index: 6; display: none; pointer-events: auto; color: #fff; }
   #ending.shown { display: block; }
   #ending::before { content: ""; position: absolute; inset: 0; background: linear-gradient(to right, rgba(4, 6, 10, 0.86), rgba(4, 6, 10, 0.62) 30%, rgba(4, 6, 10, 0) 62%), linear-gradient(to top, rgba(4, 6, 10, 0.5), rgba(4, 6, 10, 0) 22%); }
-  #ending .in { position: absolute; left: clamp(20px, 6vw, 110px); top: 0; bottom: 0; width: min(470px, calc(100vw - 40px)); display: flex; flex-direction: column; justify-content: center; }
+  #ending .in { position: absolute; left: clamp(20px, 6vw, 110px); top: 0; bottom: 0; width: min(470px, calc(100vw - 40px)); display: flex; flex-direction: column; justify-content: safe center; overflow-y: auto; touch-action: pan-y; padding: 12px 0; }
+  #ending .in > * { flex-shrink: 0; }
   #ending small.name { font: 600 13px/1.4 var(--sans); letter-spacing: 0.14em; text-transform: uppercase; color: var(--target); }
   #ending h2 { margin: 6px 0 14px; font: 200 clamp(30px, 3.6vw, 50px)/1.12 var(--sans); text-wrap: balance; }
   #ending p.last { margin: -4px 0 16px; font: 400 16.5px/1.5 var(--sans); color: #e6ecf3; text-wrap: pretty; } #ending p.last b { font: 600 11.5px/1.4 var(--mono); letter-spacing: 0.1em; color: var(--target); margin-right: 10px; }
@@ -75,9 +78,10 @@ const CSS = `
   #ending li b { font: 600 14px/1.4 var(--sans); color: var(--target); } #ending li.not { color: #93a0ae; } #ending li.not b { color: #6d7a88; }
   #ending li em { font: 500 13px/1.5 var(--mono); font-style: normal; color: #b9c6d4; font-variant-numeric: tabular-nums; }
   #ending .nerve { margin: 0 0 24px; display: flex; gap: 26px; font: 400 13px/1.4 var(--sans); color: #a9b6c4; } #ending .nerve b { display: block; font: 300 27px/1.15 var(--sans); color: #fff; font-variant-numeric: tabular-nums; } #ending .nerve u { text-decoration: none; color: var(--target); }
-  #ending .keys { display: flex; gap: 10px; flex-wrap: wrap; }
-  #ending .keys button { font: 500 15px/1.2 var(--sans); color: #fff; background: none; border: 0; border-top: 1px solid rgba(255, 240, 224, 0.42); padding: 10px 18px 6px 0; min-width: 104px; text-align: left; cursor: pointer; }
-  #ending .keys button:first-child { border-top: 2px solid var(--target); min-width: 150px; }
+  #ending .keys { display: grid; grid-template-columns: 1fr 1.45fr; gap: 8px 16px; }
+  #ending .keys button.next { color: var(--target); }
+  #ending .keys button { font: 500 15px/1.2 var(--sans); color: #fff; background: none; border: 0; border-top: 1px solid rgba(255, 240, 224, 0.42); padding: 9px 0; min-height: 44px; text-align: left; cursor: pointer; }
+  #ending .keys button:first-child { border-top: 2px solid var(--target); }
   #ending .keys button:hover, #ending .keys button:focus-visible { border-color: #fff; outline: none; }
   #ending .keys kbd { display: block; margin-top: 3px; font: 500 11.5px/1.4 var(--mono); color: #a9b6c4; }
   body.ended #hud > :not(#ending) { visibility: hidden !important; }
@@ -175,7 +179,7 @@ export const log = {
     this.acts = [];
     this.news = new NerveNews();
     this.news.look(core.nerve, core.nerveCalls);
-    this.named = ctx.now;
+    this.named = null;
     this.where.textContent = `No. ${numberOf(job)} · ${job.where}`;
     this.title.textContent = job.name;
     this.text.textContent = again ? '' : job.text.join(' ');
@@ -250,6 +254,10 @@ export const log = {
     }
     const stone = this.stones && !(this.j.settled > 0) ? stoneHint(this.rocks, ctx.s, SAS, { touch: this.touch, lever: ctx.input.hands.throttle }) : '';
     const goes = stone || (held || (own && /WING/.test(own.line)) ? own.hint : ''), wheels = ctx.s.onGround > 0.5 || ctx.s.gear > 0.5;
+    if (this.job.id === 'first-light' && !goes && Math.round(ctx.s.auto) === AUTO.off && !(this.j.settled > 0)) {
+      const guide = firstLightGuide(ask, ctx.s, hands, this.rows[`got${next - 1}`], this.touch || ctx.input.flown);
+      if (guide) return { line: guide.line || line, hint: guide.hint };
+    }
     return { line, hint: goes || (wheels && coach(ctx.s, hands, this.touch)) || (this.j.t < EXTRAS_S || this.j.settled > 0 ? extras : '') || (own && own.hint) || extras };
   },
 
@@ -282,6 +290,7 @@ export const log = {
     }
     if (!this.job) return;
     if (fd.mode && fd.mode !== 'off') { this.director = fd.mode; fd.mode = 'off'; }   // kept, and given back at the end
+    this.named ??= ctx.now;   // the first drawn frame, including a cold start from a job link
     const naming = ctx.now < this.named + this.naming * 1000;
     if (!naming && this.card.classList.contains('shown')) { this.card.classList.remove('shown'); document.body.classList.remove('naming'); }
     if (this.boards) this.crowd(ctx);
@@ -299,7 +308,7 @@ export const log = {
     this.gates.update(ctx, this.result ? 0 : next, this.job.asks.map((_, i) => Math.round(this.rows[`stands${i}`])));
     const rock = q && q.ask === 'stones' ? Math.round(this.rocks.next) - 1 : -1;
     if (rock >= 0) this.mark.show(ctx, [this.rocks[`e${rock}`], this.rocks[`n${rock}`], this.rocks[`u${rock}`]], q.mark || '', this.rocks[`radius${rock}`]);   // the one to see to next: the ring round it, and not over it
-    else if (q && (q.at || q.e !== undefined) && !(this.coming > 0)) this.mark.show(ctx, q.at || [q.e, q.n, q.u], q.mark || '');
+    else if (q && (q.at || q.e !== undefined) && !(this.coming > 0)) this.mark.show(ctx, q.at || [q.e, q.n, q.u], q.mark || '', this.job.id === 'first-light' && q.ask === 'pass' ? q.within : 0);
     else if (q && q.ask === 'pad' && q.mark && ctx.P) this.mark.show(ctx, poseOf([((q.pad >= 0 ? q.pad : 1) - 1) * RING.deck.padSpacing, 0, 0, 0, 0, 0], floorOf(ctx.s, ctx.P), ctx.core.deck.sectorS, ctx.P).at, q.mark);   // a pad goes round with the floor: where it is now (any pad asked: the middle one)
     else this.mark.hide();
     if (!this.result && (now === JOB.done || now === JOB.lost)) {
@@ -407,9 +416,10 @@ export const log = {
   show(ctx) {
     const { j, better, stands } = this.result, job = this.job, lost = Math.round(j.now) === JOB.lost, mark = Math.round(j.mark), best = this.done[job.id];
     const rows = job.asks.map((q, i) => ({ q, ...stands[i] })).filter(({ q, stands: st }) => !q.keep || st < 0);
-    const li = ({ q, stands: st, got }) => el('li', { className: st > 0 ? '' : 'not' }, el('b', { textContent: st > 0 ? '✓' : '–' }), el('span', { textContent: q.words[0].toUpperCase() + q.words.slice(1) }), el('em', { textContent: gotWords(q, got, this.result.ret) }));
+    const detail = (q, st, got) => job.id === 'first-light' && q.ask === 'pass' && st <= 0 ? outsidePass(q, got) : gotWords(q, got, this.result.ret);
+    const li = ({ q, stands: st, got }) => el('li', { className: st > 0 ? '' : 'not' }, el('b', { textContent: st > 0 ? '✓' : '–' }), el('span', { textContent: q.words[0].toUpperCase() + q.words.slice(1) }), el('em', { textContent: detail(q, st, got) }));
     const way = (cmd, words, key) => {
-      const b = el('button', { type: 'button' }, words, el('kbd', { textContent: key }));
+      const b = el('button', { type: 'button' }, words, ...(key ? [el('kbd', { textContent: key })] : []));
       b.addEventListener('click', (e) => { e.stopPropagation(); ctx.input.commands.push(cmd); });
       return b;
     };
@@ -421,8 +431,11 @@ export const log = {
     marks.setAttribute('role', 'img');
     const last = Radio.last(job, RADIO, { done: !lost, mark, why: Math.round(j.why), aboard: this.result.aboard });
     marks.setAttribute('aria-label', lost ? 'not done' : MARKS[mark]);
+    const next = !lost && nextPlayable(JOBS, this.done, this.touch, job);
+    const onward = next ? way(`job-${next.id}`, `Next · ${next.name}`) : way('scene-approach', 'Land inside the Ring');
+    onward.className = 'next';
     this.ending.replaceChildren(el('div', { className: 'in' }, el('small', { className: 'name', textContent: `No. ${numberOf(job)} · ${job.name}` }), el('h2', { textContent: saidOf(job, j) }), ...(last ? [el('p', { className: 'last' }, el('b', { textContent: 'RING' }), last)] : []), marks, el('ul', {}, ...rows.map(li)), ...nerve,
-      el('div', { className: 'keys' }, way('reset', 'Again', 'Enter'), way('scenes', 'The log', '\\'), way('job-on', 'Fly on', 'Esc'))));
+      el('div', { className: 'keys' }, way('reset', 'Again', 'Enter'), onward, way('scenes', 'Flight log', '\\'), way('job-on', 'Fly on', 'Esc'))));
     this.shown = true;
     this.ending.classList.add('shown');
     document.body.classList.add('ended');

@@ -168,7 +168,7 @@ export class Warmer {
   look() {
     for (const { scene, camera, drawn } of this.scenes) {
       if (drawn && !drawn()) continue;
-      const seen = [], unseen = [];       // in sight now, and not
+      const required = [], seen = [], unseen = [];       // in sight now, and not
       const go = (o, shown) => {
         shown = shown && o.visible;
         if (DRAWN(o)) for (const material of [o.material].flat()) {
@@ -180,11 +180,13 @@ export class Warmer {
           if (by.get(scene).has(material) && (by.get(scene).get(material) === material.version || (e && this.fresh(e, material)))) continue;
           by.get(scene).set(material, material.version);
           if (o.castShadow && this.parallel && this.renderer.shadowMap.enabled && scene.children.some((l) => l.isDirectionalLight && l.castShadow)) this.cast(o, o.customDepthMaterial || new THREE.MeshDepthMaterial({ side: material.shadowSide ?? CAST[material.side], map: material.map, alphaMap: material.alphaMap, alphaTest: material.alphaTest, displacementMap: material.displacementMap }));
-          (shown ? seen : unseen).push({ thing: o, scene, camera, material, shown });
+          (material.userData.must ? required : shown ? seen : unseen).push({ thing: o, scene, camera, material, shown });
         }
         for (const c of o.children) go(c, shown);
       };
       go(scene, true);
+      // Give the opaque shell a head start even before it comes into view.
+      if(required.length)this.queue.unshift(...required);
       this.queue.push(...seen, ...unseen);
     }
   }
@@ -231,6 +233,10 @@ export class Warmer {
     const r = this.renderer, path = [], put = [];
     for (let o = thing; o; o = o.parent) path.push(o);
     if (path[path.length - 1] !== scene) return;               // it stands in another scene now, and is made ready there
+    // Walking shaders can be compiled in flight. Their shadow data belongs
+    // to the first walking view. Never force hidden ground into a dummy
+    // draw while walk-world is still assembling the near meshes and maps.
+    if (path.some(o=>o.userData.deferHiddenDraw && !o.visible)) return;
     const show = (o, visible) => { if (o.visible !== visible) { put.push([o, o.visible]); o.visible = visible; } };
     for (let i = path.length - 1; i > 0; i--) for (const c of path[i].children) if (c !== path[i - 1] && !c.isLight) show(c, false);
     for (const o of path) show(o, true);

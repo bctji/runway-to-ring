@@ -22,6 +22,7 @@
 #include <cmath>
 #include <initializer_list>
 
+#include "loop_assist.h"
 namespace oc {
 
 namespace {
@@ -282,20 +283,26 @@ bool atTheFix() {   // in the open Ring, whichever it was: the walls are set rou
     return autolandAtFix(g, APPROACH_PAD);
 }
 
-void overTheFloor() {   // in the open Ring, whichever it was, as at the fix
-    startAt(FLOOR_T, OC_AUTO_OFF, OC_SAS_HOLD, OC_PH_ORBIT, FLOOR_PROP);
+void overTheFloor(bool loop = false, bool repeat = false) {   // in the open Ring, whichever it was, as at the fix
+    // Only initial conditions. The same stick, guard, forces and contacts as anywhere in the valley.
+    const double* ref=lap::gains[0].ref;
+    const double speed=repeat?ref[1]:loop?32.:FLOOR_SPEED, height=repeat?ref[0]:loop?59.:FLOOR_UP;
+    const double incidence=repeat?ref[3]:loop?22.*D2R:FLOOR_NOSE, fuel=repeat?lap::tank:loop?2200.:FLOOR_PROP;
+    const double power=repeat?ref[5]:loop?1.:FLOOR_DRIVE;
+    startAt(FLOOR_T, OC_AUTO_OFF, OC_SAS_HOLD, OC_PH_ORBIT, fuel);
     g.ringAir.open = OC_WORLD_OPEN;
-    const double th = OC_DECK_ANGLE_DEG * D2R + FLOOR_FROM_DECK, rho = OC_RING_FLOOR_M - FLOOR_UP;
+    const double th = OC_DECK_ANGLE_DEG * D2R + FLOOR_FROM_DECK, rho = OC_RING_FLOOR_M - height;
     const V3 x = ringRef(FLOOR_T), y = ring.axis, z = cross(x, y);
     const V3 out = x * std::sin(th) + z * std::cos(th), spin = x * std::cos(th) - z * std::sin(th), at = out * rho;
-    const V3 nose = spin * -std::cos(FLOOR_NOSE) - out * std::sin(FLOOR_NOSE);   // against the spin, and a little up, which is toward the axis
+    const V3 nose = spin * -std::cos(incidence) - out * std::sin(incidence);   // against the spin, and a little up, which is toward the axis
     g.r = ringPos(FLOOR_T) + at;
-    g.v = ringVel(FLOOR_T) + cross(y * RING_SPIN, at) - spin * FLOOR_SPEED;
-    const V3 down = out * std::cos(FLOOR_NOSE) - spin * std::sin(FLOOR_NOSE);
+    g.v = ringVel(FLOOR_T) + cross(y * RING_SPIN, at) - spin * speed;
+    const V3 down = out * std::cos(incidence) - spin * std::sin(incidence);
     g.q = fromAxes(nose, cross(down, nose), down);
-    g.w = irot(g.q, y * (RING_SPIN - FLOOR_SPEED / rho));   // level with a floor that turns under it as it goes
-    g.thr = FLOOR_DRIVE;
-    handsAt(FLOOR_DRIVE, 0, 0);
+    g.w = irot(g.q, y * (RING_SPIN - speed / rho));   // level with a floor that turns under it as it goes
+    g.thr = power;
+    if(repeat){g.circuit=1;g.w.y+=ref[4];}
+    handsAt(repeat?1.:power, 0, 0);
     oc_fd(0);   // there is nowhere it should show the way to
 }
 
@@ -414,6 +421,8 @@ extern "C" int oc_scene(int scene) {
     case OC_SCENE_GULF: overTheGulf(); break;
     case OC_SCENE_STREETS: there = inTheStreet(); break;
     case OC_SCENE_FLOOR: overTheFloor(); break;
+    case OC_SCENE_LOOP: overTheFloor(true); break;
+    case OC_SCENE_LOOPS: overTheFloor(true,true); break;
     default: break;   // the runway: as every flight starts
     }
     if (!there) { g = was; hands = handsWere; }   // the crew did not make the climb from this start point: nothing changed

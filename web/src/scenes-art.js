@@ -489,6 +489,24 @@ export const ART = {
     near.paint();
   },
 
+  // A side profile and the turn back toward the river.
+  loops(g,w,h){ ART.loop(g,w,h); },
+  loop(g, w, h) {
+    sky(g, w, h, [[0, '#040812'], [1, '#29556b']]);
+    stars(g, w, h, 76, 90);
+    const shot = new Shot(g, w, h, { eye: [70, 124, 192], at: [0, 280, -1500], fov: 52, sun: [0.3, 0.8, 0.2], dark: [120, 134, 150] });
+    inside(shot, { tones: [[42, 96, 118], [56, 112, 76], [79, 112, 84]], wall: [142, 168, 187], haze: [142, 172, 210], from: -0.04, to: 1.7, seed: 29 });
+    shot.paint();
+    const r = Math.min(h*.32,w*.24);
+    g.save();
+    g.beginPath();g.moveTo(.08*w,.82*h);g.lineTo(.50*w,.82*h);
+    g.arc(.50*w,.82*h-r,r,Math.PI/2,-1.25*Math.PI,true);
+    g.strokeStyle='#ffe1a0';g.lineWidth=Math.max(1,h/46);g.stroke();g.restore();
+    const near=new Shot(g,w,h,{eye:[66,7,33],at:[0,0,0],fov:43,shift:[-.12,.02],sun:[.6,.6,.4],dark:[126,139,159]});
+    const put=craft(near,[0,0,0],pose(0,53,4));
+    plume(near,put,12,{strength:.78});near.paint();
+  },
+
   // over the pad, the drive straight down
   hover(g, w, h) {
     sky(g, w, h, [[0, '#010308'], [1, '#04070e']]);
@@ -785,7 +803,7 @@ export function drawHands(g, w, h, hands) {
 }
 
 // Where across each picture the thing it is of stands, 0 to 1: a card narrower than WIDE shows the part round it.
-const FOCUS = { runway: 0.34, streets: 0.5, aerobatics: 0.58, edge: 0.58, orbit: 0.45, port: 0.5, approach: 0.5, hover: 0.5, deck: 0.5, entry: 0.58, final: 0.55, touch: 0.55, band: 0.46, over: 0.52, glide: 0.52, rings: 0.55, gulf: 0.55, range: 0.5, floor: 0.5 };
+const FOCUS = { runway: 0.34, streets: 0.5, aerobatics: 0.58, edge: 0.58, orbit: 0.45, port: 0.5, approach: 0.5, hover: 0.5, deck: 0.5, entry: 0.58, final: 0.55, touch: 0.55, band: 0.46, over: 0.52, glide: 0.52, rings: 0.55, gulf: 0.55, range: 0.5, floor: 0.5, loop: 0.47, loops: 0.47 };
 const WIDE = 15 / 7, WIDER = 2.4;
 
 // Draws a card's picture to fill its canvas, w by h pixels. Tells whether there was one of that name.

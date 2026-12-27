@@ -4,12 +4,16 @@
 // (ring-deck-floor.js), so that a lamp and its light never disagree. One draw. MIT.
 
 import * as THREE from 'three';
-import { FLUSH, HALF_S, LIGHT, MASTS, PADS, THREAD_STEP, flush, inRing, lamps } from './ring-deck-plan.js';
+import { EDGE_STEP, FLUSH, HALF_S, LIGHT, MASTS, PADS, THREAD_STEP, flush, inRing, lamps } from './ring-deck-plan.js';
 import { RING_LIGHT } from './ring-light.js';
 
 const f = (x) => { const t = Number(x).toFixed(5).replace(/0+$/, ''); return t.endsWith('.') ? `${t}0` : t; };
 export const BEAT = 120;                     // s: every rhythm below goes a whole number of times into this
-export const RUN = { every: 2.4, speed: 330, tail: 62 };   // the thread: s from one run to the next, m/s, m of glow behind its head
+export const RUN = { every: 2.4, speed: 330, tail: 62, rise: 8, stop: 33 };   // seconds, m/s, and distances along the flight deck
+// Four pairs of the existing edge lamps flank the final run-in. The paint under each
+// pair narrows with distance from the pad. Steady amber, separate from its green rim.
+export const LEAD = { spacing: EDGE_STEP * 2, count: 4 };
+export const LEAD_LENGTH = LEAD.spacing * LEAD.count;
 
 export function deckUniforms() {
   return {
@@ -34,12 +38,19 @@ export const LAMP_LEVELS = /* glsl */ `
   const vec3 LAMP_FLOOD = vec3(${LIGHT.pad.map(f).join(', ')});           // the pads' floods
   const vec3 LAMP_YOURS = vec3(0.32, 1.0, 0.5), LAMP_OTHER = vec3(0.42, 0.62, 1.0), LAMP_WHITE = vec3(1.0, 0.93, 0.8), LAMP_BLUE = vec3(0.07, 0.2, 1.0), LAMP_TAXI = vec3(0.1, 0.85, 0.34);
   float padS(float k) { return (k - ${f((PADS.length - 1) / 2)}) * ${f(PADS.length > 1 ? PADS[1] - PADS[0] : 0)}; }
-  // The thread's light at s: a run of light from the deck's end up to the pad that is yours, over and over.
+  // Measure phase at the lamp. The distance from threshold to pad 1 exceeds a cycle,
+  // so the previous train must keep going after another starts at the threshold.
   float runAt(float s) {
-    float to = padS(uYours.x) + 33.0, head = ${f(HALF_S)} - fract(uBeat / ${f(RUN.every)}) * ${f(RUN.every * RUN.speed)}, behind = s - head;
-    if (s < to) return 0.0;
-    float go = behind > 0.0 ? exp(-behind / ${f(RUN.tail)}) : smoothstep(-8.0, 0.0, behind);
-    return go;
+    if (uYours.x < -0.5 || s < padS(uYours.x) + ${f(RUN.stop)}) return 0.0;
+    float cycle = ${f(RUN.every * RUN.speed)}, phase = fract(uBeat / ${f(RUN.every)}) * cycle;
+    float behind = mod(phase - (${f(HALF_S)} - s) + ${f(RUN.rise)}, cycle) - ${f(RUN.rise)};
+    return behind > 0.0 ? exp(-behind / ${f(RUN.tail)}) : smoothstep(-${f(RUN.rise)}, 0.0, behind);
+  }
+  vec3 edgeLamp(float s) {
+    float ahead = s - padS(uYours.x);
+    float pair = 1.0 - step(0.5, abs(mod(ahead + ${f(LEAD.spacing / 2)}, ${f(LEAD.spacing)}) - ${f(LEAD.spacing / 2)}));
+    float guide = pair * step(${f(LEAD.spacing)}, ahead) * step(ahead, ${f(LEAD_LENGTH)}) * uYours.y * (1.0 - uYours.z);
+    return mix(vec3(0.12, 0.30, 0.76) * 0.64, vec3(1.0, 0.57, 0.18) * 0.82, guide);
   }
   // A flush lamp's colour and strength: kind as FLUSH has them, k its pad, at its place in its kind.
   vec3 lampLevel(float kind, float k, float at) {
@@ -54,7 +65,7 @@ export const LAMP_LEVELS = /* glsl */ `
     }
     if (kind < 2.5) return LAMP_WHITE * mix(0.1, 0.1 + 1.6 * runAt(at) * (1.0 - uYours.z), uYours.y);
     if (kind < 3.5) return LAMP_WHITE * mix(0.06, 0.25 + 1.4 * runAt(padS(k) + at), mine * uYours.y * (1.0 - uYours.z));
-    if (kind < 4.5) return LAMP_BLUE * 0.62;
+    if (kind < 4.5) return edgeLamp(at);
     if (kind < 5.5) return LAMP_BLUE * 0.4;
     return LAMP_TAXI * mix(0.07, 0.6 + 0.5 * exp(-3.0 * fract(uBeat * 0.5 - at / 96.0)), mine * uYours.z);   // the taxi way of the pad you stand on, running to the hangars
   }

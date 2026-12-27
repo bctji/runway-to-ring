@@ -57,6 +57,7 @@ export class NearWorld {
     this.far = open;
     this.group = new THREE.Group();
     this.group.name = 'near';
+    this.group.userData.deferHiddenDraw = true;
     this.group.renderOrder = -2;             // drawn before the land seen from the air, much of which it hides
     this.group.visible = false;              // until it is whole and in use (walk-world.js, borrow)
     scene.add(this.group);
@@ -84,6 +85,11 @@ export class NearWorld {
     yield;
     this.shades = new Shades();
     this.shades.set(q.shades);
+    // Warm-up can draw these meshes even before the first sunlit walking
+    // frame. A shadow sampler needs a comparison depth texture at that draw,
+    // including when uShades is zero. Allocate the targets once at creation.
+    r.initRenderTarget(this.shades.empty);
+    for (const map of this.shades.maps) r.initRenderTarget(map.target);
     const painted = painting(r, q.stuff, aniso, { ask: (asides) => { if (!this.hurry) ctx.warmer?.also(asides); }, ready: ctx.ready, hurry: () => this.hurry });
     this.stuff = painted.next().value;
     yield;

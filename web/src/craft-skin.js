@@ -10,6 +10,8 @@
 
 import * as THREE from 'three';
 import { SHEET, SPREAD, marksSheet } from './craft-marks.js';
+import { RING } from './core.js';
+import { EDGE } from './ring-sun.js';
 
 const v4 = (a) => `vec4(${a.map((x) => x.toFixed(5)).join(', ')})`;
 
@@ -296,6 +298,33 @@ const CABIN = /* glsl */ `
     }
 `;
 
+// A glancing reflection of the lit valley in the canopy and upper skin. Cast from the
+// craft's centre to one wall of the wheel and reuse the same blurred skyline as the water.
+// No extra scene draw. The cheapest tier leaves this out of both materials.
+const CITY = /* glsl */ `
+  #if DETAIL > 0
+    uniform vec4 uCity;             // craft in the Ring, m, and strength of the reflected light
+    uniform mat3 uToRing;           // scene direction to the turning Ring
+    uniform sampler2D uCityLine;    // ring-light.js, skylineTexture
+    vec3 cityLight(vec3 eye, vec3 n, float rough) {
+      vec3 ray = uToRing * transformDirectionByInverseViewMatrix(reflect(-eye, n), viewMatrix);
+      float side = ray.y > 0.0 ? 1.0 : -1.0;
+      float dist = (${EDGE.toFixed(1)} - side * uCity.y) / max(abs(ray.y), 0.001);
+      if (dist <= 0.0 || dist > 2600.0) return vec3(0.0);
+      vec2 wall = uCity.xz + dist * ray.xz;
+      float h = ${RING.floor.toFixed(1)} - length(wall);
+      if (h <= 10.0 || h >= 400.0) return vec3(0.0);
+      float blur = min(4.0, 0.4 + 4.0 * rough + dist * 0.0006);
+      vec4 city = textureLod(uCityLine, vec2(atan(wall.x, wall.y) / 6.2831853, 0.5), blur);
+      vec2 block = side > 0.0 ? city.ba : city.rg;
+      float soft = 10.0 + blur * 14.0, top = block.x * 400.0;
+      float glow = block.y * smoothstep(10.0, 60.0, h) * (1.0 - smoothstep(top - soft, top + soft, h));
+      float glance = 1.0 - clamp(dot(n, eye), 0.0, 1.0);
+      return vec3(1.0, 0.62, 0.30) * uCity.w * glow * (0.04 + 0.44 * glance * glance * glance) * (1.0 - smoothstep(1500.0, 2600.0, dist));
+    }
+  #endif
+`;
+
 const LIGHT = /* glsl */ `
   {
     vec3 at = -vViewPosition, own = diffuseColor.rgb * RECIPROCAL_PI, eyeWay = normalize(vViewPosition), mirror = mix(vec3(0.04), diffuseColor.rgb, metalnessFactor);
@@ -316,6 +345,9 @@ const LIGHT = /* glsl */ `
     if (vZone == 9 || vZone == 8) reflectedLight.indirectDiffuse += own * uFlowColour * 0.16 * smoothstep(0.5, 1.5, vAt.y);   // under the canopy: what its windows let in
     else reflectedLight.directDiffuse += own * uFlowColour * max(windward, 0.0) * max(windward, 0.0);
     reflectedLight.indirectDiffuse += own * uFill * (0.6 - 0.4 * vUp.y);
+    #if DETAIL > 0
+      if (uCity.w > 0.0 && vZone == 1 && vUp.y > 0.0) reflectedLight.indirectSpecular += 0.32 * cityLight(eyeWay, normal, roughnessFactor);
+    #endif
     if (vZone == 4) reflectedLight.directDiffuse += own * vec3(1.0, 0.95, 0.86) * uNight * 0.9 * (1.0 - smoothstep(0.6, 5.2, vPaint.y));
   }
 `;
@@ -364,6 +396,9 @@ export function craftMaterial(detail) {
     uLampColour: { value: Array.from({ length: 6 }, () => new THREE.Vector3()) }, uSunIn: { value: 1 }, uFlow: { value: new THREE.Vector3(0, -1, 0) }, uFlowColour: { value: new THREE.Vector3() },
     uFill: { value: new THREE.Vector3() }, uNight: { value: 0 }, uPrint: { value: new THREE.Vector4(1, 0.17, 0.2, 0.4) }, uSky: { value: 1 }, uSky2: { value: 1 }, uPanel: { value: blank }, uSunAt: { value: new THREE.Vector3(0, 1, 0) }, uCabin: { value: new THREE.Vector3() }, uChar: { value: 0 },
   };
+  if (detail > 0) Object.assign(uniforms, {
+    uCity: { value: new THREE.Vector4(0, 0, 0, 0) }, uToRing: { value: new THREE.Matrix3() }, uCityLine: { value: null },
+  });
   const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 1 });
   m.defines = { ...m.defines, DETAIL: detail };
   m.onBeforeCompile = (shader) => {
@@ -378,7 +413,7 @@ export function craftMaterial(detail) {
       vSurf = surf;
       vZone = int(tone.a + 0.5);`);
     shader.vertexShader = v;
-    let f = replace(shader.fragmentShader, '#include <common>', `#include <common>\n${FRAG_HEAD}`);
+    let f = replace(shader.fragmentShader, '#include <common>', `#include <common>\n${FRAG_HEAD}\n${CITY}`);
     f = replace(f, '#include <map_fragment>', PAINT);
     f = replace(f, '#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(rough, 0.05, 1.0);');
     f = replace(f, '#include <metalnessmap_fragment>', 'float metalnessFactor = metal;');
@@ -397,11 +432,16 @@ export function craftMaterial(detail) {
 // the rest is, and laid over what is behind.
 export function glassMaterial(uniforms) {
   const m = new THREE.MeshStandardMaterial({ color: 0x0a1014, roughness: 0.04, metalness: 0, transparent: true, depthWrite: false, premultipliedAlpha: true });
+  m.defines = { ...m.defines, DETAIL: uniforms.uCity ? 1 : 0 };
   m.onBeforeCompile = (shader) => {
     shader.uniforms.uPrint = uniforms.uPrint;
-    let f = replace(shader.fragmentShader, '#include <common>', '#include <common>\nuniform vec4 uPrint;');
+    if (uniforms.uCity) for (const key of ['uCity', 'uToRing', 'uCityLine']) shader.uniforms[key] = uniforms[key];
+    let f = replace(shader.fragmentShader, '#include <common>', `#include <common>\nuniform vec4 uPrint;\n${CITY}`);
     f = replace(f, '#include <opaque_fragment>', `
       float glance = pow(1.0 - abs(dot(normal, normalize(vViewPosition))), 3.0);
+      #if DETAIL > 0
+        if (uCity.w > 0.0) outgoingLight += cityLight(normalize(vViewPosition), normal, roughnessFactor);
+      #endif
       diffuseColor.a = mix(0.55, 0.96, glance);
       gl_FragColor = vec4(outgoingLight, diffuseColor.a);`);
     f = replace(f, '#include <premultiplied_alpha_fragment>', '');

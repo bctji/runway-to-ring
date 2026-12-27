@@ -36,14 +36,6 @@ const CSS = `
 body.approach #fpm, body.approach #target { display: none !important; }
 body.approach #readouts { height: 34px; line-height: 34px; padding-top: 0; padding-bottom: 0; max-width: 38ch; }
 @media (pointer: coarse) { body.approach #readouts { display: none; } }
-/* with a mouse, the buttons go from the view on the approach, all but a word where they are, and come back as it reaches them */
-@media (hover: hover) and (pointer: fine) {
-  #buttons > .group { transition: opacity 0.4s; }
-  #buttons::before { content: "MENU"; position: absolute; right: 0; top: 0; padding: 9px 16px; border-radius: 6px; background: var(--glass); border: 1px solid var(--line); color: var(--ink); font: 600 11px/1 var(--sans);
-    letter-spacing: 0.08em; opacity: 0; pointer-events: none; transition: opacity 0.4s; }
-  body.approach #buttons:not(:hover):not(:focus-within) > .group { opacity: 0; }
-  body.approach #buttons:not(:hover):not(:focus-within)::before { opacity: 1; }
-}
 @media (pointer: coarse) and (orientation: landscape) { body.approach #tour-caption { left: calc(24px + min(336px, 45vw)); right: 72px; width: auto; max-width: none; transform: none; } }
 #al-pad i { position: absolute; left: -15px; top: -11px; width: 28px; height: 20px; border: solid #ff7ad9; border-width: 0 1.5px; border-radius: 3px; filter: drop-shadow(0 0 2px rgba(0, 0, 0, 0.9)); }
 #al-pad span { position: absolute; left: 22px; top: -6px; font: 600 12px/1 var(--mono); letter-spacing: 0.06em; color: #ffd0f1; white-space: nowrap; text-shadow: var(--shadow); }
@@ -166,7 +158,7 @@ export const autoland = {
   // now, so that nothing changes at the hand-over (deck.cpp, deckPilot: 8 m/s at the lever's stops, the middle's 12 % none).
   take(ctx) {
     const d = ctx.core.deck, up = Math.max(-8, Math.min(8, d.vertical)), lever = Math.abs(up) < 0.2 ? 0 : Math.sign(up) * (0.12 + (0.88 * Math.abs(up)) / 8);
-    deck.toHold(ctx, this.touch ? 'Your controls: through the gates. The stick up is faster, let go it slows; THR sets the sink' : 'Your controls: through the gates. W is faster, let go it slows; = and − set the sink');
+    deck.toHold(ctx, this.touch ? 'Your controls. Fly through the gates. Push the stick forward to speed up. THR controls descent.' : 'Your controls. Fly through the gates. Hold W to speed up. Use = and − to control descent.');
     ctx.input.hands.throttle = 0.5 + lever / 2;
     this.o.hand = 1;
   },
@@ -180,8 +172,21 @@ export const autoland = {
   // While a replay plays the core stands still (main.js asks each frame).
   slow() { return this.film.on ? 0 : Infinity; },
 
+  // CLEAR VIEW hides both the pilot's gates and the solved road, on a replay too. During
+  // a narrated final let the whole picture show when idle. The pilot gets the cues at once.
+  guidance(ctx, path, solution, watching = false) {
+    const body = document.body.classList;
+    const fade = watching && body.contains('touring') ? ctx.quiet || 0 : 0;
+    const shown = body.contains('clear') ? 0 : 1 - fade;
+    path.shown *= shown;
+    solution.shown *= shown;
+    this.path.update(ctx, path);
+    this.solved.update(ctx, solution);
+    this.panel.el.style.opacity = fade ? String(1 - fade) : '';
+  },
+
   update(ctx) {
-    if (this.film.on) { this.again(ctx); return; }
+    if (this.film.on) { document.body.classList.remove('arrival-view'); this.again(ctx); return; }
     const s = ctx.s, al = this.o, d = ctx.core.deck, dt = ctx.dt, phase = phaseOf(s, al), hand = byHand(s, al), flying = onApproach(s, al), watching = this.watching(ctx);
     if (phase !== this.seen.phase) {
       if (phase === AL_PH.waveoff) ctx.say(`Waved off: ${wavedText(al.waved) || 'off the approach'}. It stops high over the pad, and goes down from there`);
@@ -189,6 +194,8 @@ export const autoland = {
     }
     this.keep(ctx);
     document.body.classList.toggle('approach', watching);
+    document.body.classList.toggle('arrival-view', Boolean(flying && !hand && !this.touch && !ctx.game?.job &&
+      !document.body.classList.contains('touring') && Math.round(s.auto) === AUTO.autoland && phase === AL_PH.final));
     ctx.onApproach = watching || !!this.score;   // the deck's own display (deck-view.js) gives way while it is
     const { F, place, velocity, pad } = this.where;   // worked out as the eye was placed
     if (this.lens && Math.abs(ctx.camera.fov - this.lens) > 1e-3) { ctx.camera.fov = this.lens; ctx.camera.updateProjectionMatrix(); }   // sky.js puts the page's own back each frame before this
@@ -197,8 +204,10 @@ export const autoland = {
     this.path.aim(pad);
     const over = phase >= AL_PH.hover && phase <= AL_PH.landed;
     const dark = Boolean(ctx.game && ctx.game.job && ctx.game.job.dark);   // a job flown by the craft's own lights (jobs.json): the instrument is the craft's, and stays; the way drawn in the sky is not, nor its marks for how it was kept
-    this.path.update(ctx, { at: al.toGo, shown: dark ? 0 : this.shown, lines: hand && !dark ? 1 - (ctx.quiet || 0) : 0, crew: !hand, near: over ? Math.max(0.4, 1 - smooth(DECK.gate, DECK.hover, al.height)) : 0 });
-    this.solved.update(ctx, { ways: this.ways, al, pad, t: s.t, shown: hand ? 0 : this.shown });
+    this.guidance(ctx,
+      { at: al.toGo, shown: dark ? 0 : this.shown, lines: hand && !dark ? 1 : 0, crew: !hand, near: over ? Math.max(0.4, 1 - smooth(DECK.gate, DECK.hover, al.height)) : 0 },
+      { ways: this.ways, al, pad, t: s.t, shown: hand || dark ? 0 : this.shown },
+      flying && !hand && phase === AL_PH.final);
     this.mark(ctx, { F, place, velocity, pad, flying, hand: hand && !aboutTheDeck(s, al) });
     // the instrument, while there is a way down to fly and until its card has been read; but not on a phone whose pilot flies about the deck:
     // the eye is behind the craft then, and the box stood on it
@@ -222,8 +231,9 @@ export const autoland = {
     const s = ctx.s, al = this.o, phase = phaseOf(s, al), over = phase >= AL_PH.hover, near = over ? Math.max(0.4, 1 - smooth(DECK.gate, DECK.hover, al.height)) : 0, { ways, tape } = this.film;
     const crew = Math.round(s.auto) === AUTO.autoland, onDeck = ctx.core.deck.onDeck > 0.5;
     ways.see(al, s.t, () => tape.wayAt(s.t));
-    this.path.update(ctx, { at: al.toGo, shown: onDeck ? 0.35 : 1, lines: crew || onDeck && tape.ways.length ? 0 : 1, crew: tape.ways.length > 0, near });
-    this.solved.update(ctx, { ways, al, pad: Math.round(al.pad), t: s.t, shown: crew ? 1 : 0 });
+    this.guidance(ctx,
+      { at: al.toGo, shown: onDeck ? 0.35 : 1, lines: crew || onDeck && tape.ways.length ? 0 : 1, crew: tape.ways.length > 0, near },
+      { ways, al, pad: Math.round(al.pad), t: s.t, shown: crew ? 1 : 0 });
     this.film.tick(ctx, ctx.dt);
     if (!this.film.on) { this.path.fresh(); this.shown = 0; if (this.score) this.scoreAt = ctx.now; }   // over: the score is up again
   },
