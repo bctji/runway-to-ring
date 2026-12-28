@@ -1,3 +1,4 @@
+import { sourceText } from './i18n/dom20.js';
 // walk-view.js — a walk inside the ring, on the page. The walk's core (orbit_walk.h) runs on the same fixed steps
 // as the flight's, which goes on underneath (docked, or standing on the deck, the craft rides with the ring), so the
 // ring keeps turning and keeps its orbit. While walking this feature draws the whole frame, first person from the
@@ -238,7 +239,7 @@ function start(ctx, place, rescue=null) {
   if (v.world.jump) v.world.jump();   // the eye is somewhere else at once: nothing it had settled to carries over
   if (!v.saved) {
     const help = document.getElementById('help'), button = document.querySelector('#buttons button[data-cmd="walk"]');
-    v.saved = { look: { ...ctx.input.look }, hands: { ...ctx.input.hands }, fov: ctx.camera.fov, exposure: ctx.renderer.toneMappingExposure, help: help ? help.innerHTML : '', label: button ? button.textContent : '' };
+    v.saved = { look: { ...ctx.input.look }, hands: { ...ctx.input.hands }, fov: ctx.camera.fov, exposure: ctx.renderer.toneMappingExposure, help: help ? [...help.childNodes] : [], label: sourceText(button) || '' };
     if (help) help.innerHTML = helpHtml(ctx.hud && ctx.hud.touch ? HELP_WALK_TOUCH : HELP_WALK);
     if (button) button.textContent = 'USE';
   }
@@ -283,7 +284,7 @@ function stop(ctx, text) {
     ctx.camera.updateProjectionMatrix();
     ctx.renderer.toneMappingExposure = v.saved.exposure;
     const help = document.getElementById('help'), button = document.querySelector('#buttons button[data-cmd="walk"]');
-    if (help) help.innerHTML = v.saved.help;
+    if (help) help.replaceChildren(...v.saved.help);
     if (button) button.textContent = v.saved.label;
     v.saved = null;
   }
@@ -383,7 +384,7 @@ function bindTouch() {
   const button = (label, down, upFn) => {
     const b = document.createElement('button');
     b.type = 'button';
-    b.textContent = label;
+    b.dataset.walkAction=label; b.textContent = label;
     b.addEventListener('pointerdown', (e) => { e.stopPropagation(); down(b); });
     if (upFn) for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(ev, () => upFn(b));
     box.appendChild(b);
@@ -408,7 +409,7 @@ const KEYS_THERE = { JUMP: 'SPACE', RUN: 'R', USE: 'BACK' };
 function relabel(reading) {
   document.body.classList.toggle('walk-reading', reading);
   for (const b of document.querySelectorAll('#walk-touch button')) {
-    for (const [walk, there] of Object.entries(KEYS_THERE)) if (b.textContent === (reading ? walk : there)) { b.textContent = reading ? there : walk; break; }
+    for (const [walk, there] of Object.entries(KEYS_THERE)) if (b.dataset.walkAction === walk) { b.textContent = reading ? there : walk; break; }
   }
 }
 

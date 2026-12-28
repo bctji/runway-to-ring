@@ -17,7 +17,7 @@ export function liveIndicator10(xr, now) {
   const changed=finite(xr.viewChangedAt)&&xr.viewChangedAt>=0&&now>=xr.viewChangedAt&&now-xr.viewChangedAt<1250;
   return {chase,hold,changed,name:chase?'Chase':'Cockpit',next:chase?'Cockpit':'Chase'};
 }
-const maxText=(text,n=38)=>String(text||'').trim().replace(/\s+/g,' ').slice(0,n);
+const maxText=text=>String(text||'').trim().replace(/\s+/g,' ');
 const numbers=v=>((v+360)%360+360)%360;
 export const pct08=(v,trim=false)=>finite(v)?(100*v).toFixed(trim?1:0)+'%':'—';
 export function signed08(v,n=1) {
@@ -95,17 +95,15 @@ function action(ctx,xr,owner,command,h) {
   const change=j.transitions?.at(-1);
   if(change && ctx.s.t-change.t<3 && change.phase==='intercept')return 'Re-grip   ·   Release holds trim';
   if(change && ctx.s.t-change.t<3 && change.phase==='final')return 'Re-grip   ·   Release centers stick';
-  if(safeNote(xr.note))return maxText(xr.note,50);
+  if(xr.note&&xr.noteDevice==='xr')return maxText(xr.note);
   if(ctx.s.onGround && a.aim.brake)return 'Brakes on   ·   Hold '+Math.max(0,Math.ceil(ctx.s.window))+' s';
   if(a.stage==='final' && finite(a.arc) && finite(a.height))return a.down?'Hold center   ·   Settle onto Pad 2':
     Math.round(Math.abs(a.arc))+' m to pad   ·   '+Math.max(0,a.height).toFixed(1)+' m under wheels';
   if(command.trim)return (a.onTarget?'In corridor':'Trim velocity')+'   ·   '+Math.max(0,Math.ceil(a.left))+' s';
-  if(a.stage==='transfer')return maxText(a.status||a.label,46);
+  if(a.stage==='transfer')return maxText(a.status||a.label);
   if(ctx.s.onGround)return 'Set 60% power   ·   Rotate at 95 m/s';
   return a.onTarget?'On cue   ·   Hold steady':'Match white controls to blue';
 }
-// XR notes may include a legacy desktop hint. Do not teach keyboard actions here.
-function safeNote(note){return !!note && !/\b(space|backspace|shift|keyboard|ctrl)\b/i.test(note);}
 
 const jets=[['tx','L','BACK','FWD'],['ty','L','LEFT','RIGHT'],['tz','R','UP','DOWN']];
 export function jetRows08(hand,aim) {
@@ -123,8 +121,8 @@ export function read08(ctx,xr,lastRange,now=ctx.now) {
   const h=manual?appliedHand(ctx):{};
   const m=motion(ctx),phase=d.j?.phase;
   const label=command && d.cue.label?.toUpperCase(),ab=PHASE[phase]||'FLIGHT';
-  const title=owner==='PARKED'?'PAD 2':d.j?.fail?maxText(d.j.fail,24):
-    !label||label===ab||phase==='sweep'||phase==='transfer'?ab:ab+'  /  '+maxText(label,20);
+  const title=owner==='PARKED'?'PAD 2':d.j?.fail?maxText(d.j.fail):
+    !label||label===ab||phase==='sweep'||phase==='transfer'?ab:ab+'  /  '+maxText(label);
   // The sight rays remain world directions. Use the actual tracking mount
   // as the optical basis, leaving motion and the submitted hand in the
   // aircraft frame. Head rotation and lens asymmetry are applied per eye.

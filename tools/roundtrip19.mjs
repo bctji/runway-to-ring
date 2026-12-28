@@ -2,6 +2,8 @@
 // flying tanker, fly a lunar mission, land back at DFW. No scene cuts.
 // Optional slow integration run after node tools/web-edition.mjs. MIT.
 import assert from 'node:assert/strict';
+import {resolve} from 'node:path';
+import {fileURLToPath} from 'node:url';
 import {run} from './journey07.mjs';
 import {ready} from './launch07.mjs';
 import {SKY} from '../web/src/sky-model.js';
@@ -13,7 +15,9 @@ import {Freight18,freightRails18} from '../web/src/freight18.js';
 import {makeAirspace} from '../web/src/airspace.js';
 import {fixes19} from '../web/src/lunar-log19.js';
 
-const flags=new Set(process.argv.slice(2)),plain=flags.has('--plain'),keys=flags.has('--keys');
+// Edition 20 reuses this exact route. Optional CPU-test observers only.
+export async function roundtrip19(flags=new Set(), observer={}){
+const plain=flags.has('--plain'),keys=flags.has('--keys');
 const route=flags.has('--free')?'free':flags.has('--orbit')?'orbit':'land';
 const rig=await ready({plain,wind:1}),{core:c,city,hands:h}=rig;
 const d=mountSurface17(c),s=c.s;
@@ -26,11 +30,13 @@ port.freight=d.freight=new Freight18(x,port);
 city.world=makeAirspace({plain,traffic:city.traffic15.stationTracks,rails18:freightRails18()});
 const op=x.moon19=new MoonOps19(x),m=op.m;
 const events=[];
+observer.start?.({rig,x,d,op,m});
 function observe(label){
   const note={label,t:s.t,aboard:m.owns?m.result.prop:s.prop,owner:m.owns?'Lunar':'Native',stock:d.stock,received:d.received,pumped:d.pumped,
     auto:s.auto,deck:c.deck.onDeck,crash:s.crashed,hit:city.hit?.object,message:m.message};
   console.log('event',JSON.stringify(note));events.push(note);
   assert(!city.hit&&!s.crashed);near(d.stock,d.initial+d.received-d.pumped);
+  observer.checkpoint?.(note);
 }
 function step(n){
   c.controls(h);
@@ -43,6 +49,7 @@ observe('Dallas');
 const leg1=await run({surface:true,keys,plain,rig});
 assert(leg1.summary.finished&&leg1.summary.pad===2&&leg1.summary.verdict===1);
 assert(!leg1.summary.saves&&!leg1.summary.takes&&c.guard.on);
+observer.guideEnd?.(leg1.summary);
 observe('Ring');
 const landed=s.prop;
 Object.assign(h,{pitch:0,roll:0,yaw:0,throttle:0,gear:true,brake:1,tx:0,ty:0,tz:0});
@@ -64,6 +71,7 @@ const mode=flags.has('--play');
 let calls=0;
 while(!m.result.done&&calls++<200000){
   if(mode){m.running=true;m.update(.1);}else assert(m.next());
+  observer.lunar?.(calls);
 }
 assert(m.result.done&&m.result.success,m.result.reason);assert(!m.lost);
 if(route==='land')assert(m.result.events.some(e=>e.kind==='touchdown'&&e.sink<1));
@@ -74,7 +82,13 @@ const entry=s.t;
 while(m.returning&&s.t-entry<4000)step(s.alt>16000?50:20);
 observe('Runway');
 assert(c.ret.stopped&&c.ret.touched&&s.prop>0);near(d.stock,stable);
-console.log(JSON.stringify({route,plain,keys,mode:mode?'play':'events',calls,flight:events,fixes:fixes19(m),
+const result={route,plain,keys,mode:mode?'play':'events',calls,flight:events,fixes:fixes19(m),
   controls:{lead:leg1.summary.lead,delay:leg1.summary.delay,interventions:leg1.summary.interventions,padMiss:leg1.summary.offset,ringSink:leg1.summary.sink},peakHeat:c.ret.heatPeak,peakLoad:c.ret.loadPeak,
-  touchdown:c.ret.tdAlong,sink:c.ret.tdSink,miss:c.ret.tdOff,stop:c.ret.stopAlong,elapsed:s.t,hash:c.hash()}));
+  touchdown:c.ret.tdAlong,sink:c.ret.tdSink,miss:c.ret.tdOff,stop:c.ret.stopAlong,elapsed:s.t,hash:c.hash()};
+console.log(JSON.stringify(result));
 console.log('PASS 17C to Pad 2, funded lunar '+route+' and atmospheric return to 17C');
+return result;
+}
+if(resolve(process.argv[1]||'')===fileURLToPath(import.meta.url)){
+  await roundtrip19(new Set(process.argv.slice(2)));
+}

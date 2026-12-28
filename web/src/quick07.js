@@ -1,3 +1,4 @@
+import { sourceText } from './i18n/dom20.js';
 // Right-hand flight switches. Every indication comes from live readouts.
 // Buttons use the ordinary command route, including any refusal. MIT.
 import { AUTO } from './core.js';
@@ -253,13 +254,13 @@ export const quick07 = {
           // activation explains its lock without issuing the flight command.
           ctx.say(TITLES[id]+' · '+(current.value==='—' ? 'Readout unavailable' : current.action));
         } else {
-          const notice = document.getElementById('say'), message = notice?.textContent;
+          const notice = document.getElementById('say'), message = sourceText(notice);
           const gear = ctx.input.hands.gear;
           ctx.command(id);
           const actual = switchStates(ctx)[id];
           const accepted = actual.value!==current.value || actual.pressed!==current.pressed ||
             (id==='gear' && ctx.input.hands.gear!==gear);
-          if (!accepted && (notice?.textContent===message || (id==='crew' && notice?.textContent==='The crew has it'))) {
+          if (!accepted && (sourceText(notice)===message || (id==='crew' && sourceText(notice)==='The crew has it'))) {
             ctx.say(TITLES[id]+' unchanged · '+actual.value);
           }
         }

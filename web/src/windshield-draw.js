@@ -1,3 +1,4 @@
+import { words20 } from './i18n/canvas20.js';
 // Web 07. Drawn in logical CSS units on a transparent, non-interactive canvas. MIT.
 import { appliedHand, chaseSight, sight } from './windshield-math.js';
 
@@ -108,8 +109,8 @@ function label(g, value, x, y, color = SILVER, size = 14, align = 'center') {
   g.font = '600 ' + size + 'px ' + MONO;
   g.lineWidth = 2.8;
   g.strokeStyle = EDGE;
-  g.strokeText(value, x, y);
-  g.fillText(value, x, y);
+  words20(g,'strokeText',value, x, y);
+  words20(g,'fillText',value, x, y);
 }
 function glass(g, x, y, w, h, radius = 4) {
   g.fillStyle = GLASS;

@@ -1,3 +1,4 @@
+import {locale} from './i18n/index.js';
 // Controller-only black box. The browser owns the saved clips, the live
 // aircraft owns its state. No path from a recording to flight controls. MIT.
 import { recordedFilm08 } from './recorded-view08.js';
@@ -8,7 +9,7 @@ const pageSize=6;
 const clamp=(n,a,b)=>Math.max(a,Math.min(n,b));
 function when(created) {
   const d=new Date(created);
-  return Number.isFinite(+d)?d.toLocaleString(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit',second:'2-digit'}):'Saved here';
+  return Number.isFinite(+d)?d.toLocaleString(locale(),{month:'short',day:'numeric',hour:'numeric',minute:'2-digit',second:'2-digit'}):'Saved here';
 }
 
 // Reduce the 50 Hz data to the portion with motion samples. Do not retain
@@ -48,6 +49,11 @@ export class XRReview09 {
   }
   view(){
     const p=this.player, start=this.page*pageSize;
+    for(const item of this.rows){
+      if(item.created&&item.language!==locale()){
+        item.when=when(item.created);item.language=locale();
+      }
+    }
     return {mode:this.mode,items:this.rows.slice(start,start+pageSize),page:this.page,more:this.rows.length>pageSize,
       selected:this.selected,title:p?this.title:'',reading:p?this.meter(p.at):'',notice:this.notice,hover:this.hover,
       controls:this.controls,at:p?.at||0,duration:p?.film.duration||0,rate:p?.rate||1,
@@ -75,7 +81,7 @@ export class XRReview09 {
       if(hasLive&&!savedCell)rows.unshift({title:tape.label,cause:tape.sealed?'Impact':current?.cause||'Current',
         first:tape.last-tape.count+1,last:tape.last,hz:50,live:true});
       this.rows=rows.map(h=>({id:h.id,live:!!h.live,title:h.title||'Flight',cause:h.cause,
-        duration:clamp((h.last-h.first)/h.hz,0,30),when:h.live?'Just now':when(h.created),available:h.last>h.first}));
+        duration:clamp((h.last-h.first)/h.hz,0,30),when:h.live?'Just now':when(h.created),language:locale(),created:h.live?null:h.created,available:h.last>h.first}));
       this.notice=tape.enabled?(this.rows.length?'':'Fly first to record a clip. Impacts save automatically.'):'Recording is off. Enable it in the desktop Black box.';
     }catch{if(ticket===this.ticket)this.notice='Unable to read local recordings.';}
   }

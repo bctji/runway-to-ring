@@ -1,3 +1,4 @@
+import { words20 } from './i18n/canvas20.js';
 // A flight log is temporary, like the open planner. Only fixes that the
 // solver accepted appear here. No event is painted from a forecast. MIT.
 import {elapsed19,EVENTS19,ROUTES19} from './expedition19.js';
@@ -33,7 +34,7 @@ export function drawLog19(g,{m,width=1440,height=840}){
  const mint='#7ee3cc',gold='#ffd27f',frost='#acc9d8',white='#f4fbff';
  function text(x,y,s,size,col=white,space=500,right=false){
    g.font='600 '+size+'px Consolas,monospace';
-   g.textAlign=right?'right':'left';g.textBaseline='middle';g.fillStyle=col;g.fillText(s,x,y,space);
+   g.textAlign=right?'right':'left';g.textBaseline='middle';g.fillStyle=col;words20(g,'fillText',s,x,y,space);
  }
  const k=Math.min(width/1440,height/840);
  g.save();

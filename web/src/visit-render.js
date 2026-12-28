@@ -1,3 +1,5 @@
+import { words20 } from './i18n/canvas20.js';
+import { fontStack, revision, t } from './i18n/index.js';
 // Gateway Lookout. All the architecture lives in the flight scene itself. The
 // lobby, glass lift and panorama deck are the same meshes at every eye height.
 import * as THREE from 'three';
@@ -97,29 +99,43 @@ const fragmentShader = /* glsl */ `
 `;
 
 // One locally lettered atlas, shared by the boards, the marquee and the two stops.
-function wayfinding() {
+function paintWayfinding(g) {
   const rows = [
     ['02', 'GATEWAY'], ['↑', 'LOOKOUT'], ['18 m', 'PANORAMA'], ['↓', 'PAD  2'],
     ['01', 'ARRIVALS'], ['02', 'SHIP VIEW'], ['↗', 'PAD  2'], ['02', 'LIFT']
   ];
-  if (typeof document === 'undefined') return new THREE.Texture();
-  const cv = document.createElement('canvas');
-  cv.width = 1024; cv.height = 1024;
-  const g = cv.getContext('2d');
-  if (!g) return new THREE.Texture();
   g.fillStyle = '#102733'; g.fillRect(0, 0, 1024, 1024);
   g.textBaseline = 'middle';
   rows.forEach(([no, name], i) => {
     const y = 128 * i;
     g.fillStyle = '#ffb968'; g.fillRect(5, y + 5, 192, 118);
     g.fillStyle = '#102733'; g.textAlign = 'center'; g.font = '700 92px "Segoe UI", Arial, sans-serif';
-    g.fillText(no, 100, y + 59, 175);
+    words20(g,'fillText',no, 100, y + 59, 175);
     g.fillStyle = '#fff9ee'; g.font = '650 92px "Segoe UI", Arial, sans-serif';
-    const letters = [...name], widths = letters.map((ch) => g.measureText(ch).width);
+    // Resolve the complete place name before spacing any letters. Keep the
+    // original tracking for unchanged names and natural spacing for translations.
+    const label = t(name, 'walk');
+    if (label !== name) {
+      const family = fontStack('"Segoe UI", Arial, sans-serif');
+      g.font = '650 92px ' + family;
+      const width = words20(g,'measureText',label).width;
+      if (width > 722) g.font = '650 ' + Math.floor(92 * 722 / width) + 'px ' + family;
+      words20(g,'fillText',label,605,y + 60,722);
+      return;
+    }
+    const letters = [...name], widths = letters.map((ch) => words20(g,'measureText',ch).width);
     const space = (722 - widths.reduce((a, b) => a + b, 0)) / (letters.length - 1);
     let x = 244;
-    letters.forEach((ch,j) => { g.fillText(ch, x + widths[j] / 2, y + 60); x += widths[j] + space; });
+    letters.forEach((ch,j) => { words20(g,'fillText',ch, x + widths[j] / 2, y + 60); x += widths[j] + space; });
   });
+}
+function wayfinding() {
+  if (typeof document === 'undefined') return new THREE.Texture();
+  const cv = document.createElement('canvas');
+  cv.width = 1024; cv.height = 1024;
+  const g = cv.getContext('2d');
+  if (!g) return new THREE.Texture();
+  paintWayfinding(g);
   const tex = new THREE.CanvasTexture(cv);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 4;
@@ -383,6 +399,7 @@ export class Gateway {
     this.light = light;
     this.car = new THREE.Vector3();
     this.atlas = wayfinding();
+    this.signRevision = revision();
     const uniforms = { ...light, uFrame:{value:basis}, uAt:{value:anchor}, uCar:{value:this.car}, uSigns:{value:this.atlas} };
     const parts = { uniforms, vertexShader, fragmentShader, side: THREE.DoubleSide };
     this.opaque = new THREE.ShaderMaterial(parts);
@@ -406,6 +423,11 @@ export class Gateway {
     const range = this.eye.copy(eye).sub(anchor).length();
     this.group.visible = range < 5600;
     if (!this.group.visible) return;
+    if (this.signRevision !== revision() && this.atlas.image) {
+      paintWayfinding(this.atlas.image.getContext('2d'));
+      this.atlas.needsUpdate = true;
+      this.signRevision = revision();
+    }
     this.car.set(FOUND.height, FOUND.ground, FOUND.gallery);
     this.detail.visible = range < (this.tier ? 375 : 170);
     this.glazing.visible = range < 1250;

@@ -1,3 +1,5 @@
+import {t,style,locale} from './i18n/index.js';
+import {ink20} from './xr-text20.js';
 // One persistent sRGB atlas. The faces are printed onto the hardware, in
 // depth, with a gutter between inscriptions for stereo minification. MIT.
 export const atlas13={width:1024,height:640};
@@ -12,14 +14,29 @@ export const names13={
   crew:'AP',guard:'GUARD',hands:'LAW',tv:'VECTOR',fd:'DIRECTOR',tie:'TIE',
   gear:'GEAR',brake:'BRAKE',coverL:'L COVER',coverR:'R COVER',cutL:'L DRIVE',cutR:'R DRIVE'
 };
+const purposes={
+  crew:'Toggle autopilot',guard:'Toggle collision protection',hands:'Change control law',
+  tv:'Toggle thrust vectoring',fd:'Toggle flight director',tie:'Connect or isolate buses',
+  gear:'Raise or lower gear',brake:'Set or release brakes',coverL:'Open or shut left cover',
+  coverR:'Open or shut right cover',cutL:'Cut or restart left drive',cutR:'Cut or restart right drive'
+};
+// Never infer a lock from the lever. A dark lamp supplies no reading.
+const mark13=s=>locale()==='en'?s:s==='FLY'?'Guard flying':s==='GUARD'?'Flight guard':s;
+export function focus13(id,value,blocked){
+  const legend=names13[id],state=blocked?'BLOCKED':value||'DARK';
+  if(style()==='aviation')return legend+'   /   '+t(mark13(state),'xr-switch');
+  const help=t(purposes[id],'xr-focus');
+  return legend+' · '+help+' · '+t(mark13(state),'xr-switch');
+}
 const ink='#f0f6fa',dark='#0a1520',amber='#ffc27b';
 const tones={green:'#7affb9',aqua:'#78e7ed',blue:'#8ad5ff',amber,idle:'#b1c1ce'};
-function text(g,label,x,y,size,width,tone){
+function text(g,label,x,y,size,width,tone,header=false){
   g.font='bold '+size+'px Arial, sans-serif';
   g.fillStyle=tone;
   g.textAlign='center';
   g.textBaseline='middle';
-  g.fillText(label,x,y,width);
+  const native=!header&&style()==='native';
+  ink20(g,native?mark13(label):label,x,y,width,native?'xr-switch':false);
 }
 function paint(g,id,background){
   const [x,y,w,h]=rect13[id];
@@ -84,5 +101,5 @@ export function paintHeader13(g,left,word,kind){
   const tone=kind==='reject'?amber:kind==='hover'?'#8eecff':ink;
   g.fillStyle=kind==='reject'?amber:left?'#f3a858':'#6cded8';
   g.fillRect(x+4,y+6,10,h-12);g.fillRect(x+w-14,y+6,10,h-12);
-  text(g,word,x+w/2,y+h*.55,40,w-42,tone);
+  text(g,kind==='idle'?t(word,'xr'):word,x+w/2,y+h*.55,40,w-42,tone,true);
 }

@@ -1,3 +1,4 @@
+import { words20 } from './i18n/canvas20.js';
 // map.js — a map to fly by: the orbit seen from above the Ring's plane, the rendezvous seen from the Ring in
 // the frame that turns with its orbit (and near its deck the wheel itself, with the glide path: map-ring.js), and the ground track. A 2D canvas over the view, drawn ten times a
 // second and only while shown; N or MAP shows and hides it, shift-N or its tabs change what it shows. The
@@ -130,9 +131,9 @@ function text(g, str, x, y, colour, align = 'left', size = 11.5, weight = 500) {
   g.font = `${weight} ${size}px ${st.colours.mono}`;
   g.textAlign = align;
   g.fillStyle = 'rgba(0,0,0,0.75)';
-  g.fillText(str, x + 1, y + 1);
+  words20(g,'fillText',str, x + 1, y + 1);
   g.fillStyle = colour;
-  g.fillText(str, x, y);
+  words20(g,'fillText',str, x, y);
 }
 
 function marker(g, x, y, kind, colour, size = 6, angle = 0) {
@@ -409,14 +410,14 @@ function draw(ctx) {
   let tx = b.x + 8;
   for (const v of VIEWS) {
     g.font = `600 11px ${c.sans}`;
-    const tw = g.measureText(TITLES[v]).width + 18;
+    const tw = words20(g,'measureText',TITLES[v]).width + 18;
     const on = v === st.view;
     g.fillStyle = on ? 'rgba(124,199,255,0.18)' : 'rgba(255,255,255,0.04)';
     g.strokeStyle = on ? c.vector : c.line;
     g.beginPath(); g.roundRect ? g.roundRect(tx, b.y + 7, tw, 22, 4) : g.rect(tx, b.y + 7, tw, 22); g.fill(); g.stroke();
     g.fillStyle = on ? c.ink : c.dim;
     g.textAlign = 'center';
-    g.fillText(TITLES[v], tx + tw / 2, b.y + 22);
+    words20(g,'fillText',TITLES[v], tx + tw / 2, b.y + 22);
     st.tabs.push({ v, x: tx, y: b.y + 7, w: tw, h: 22 });
     tx += tw + 6;
   }

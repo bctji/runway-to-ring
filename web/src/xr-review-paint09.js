@@ -1,3 +1,5 @@
+import {ink20} from './xr-text20.js';
+import {drawEntry20,replayEntry20} from './xr-language20.js';
 // Presentation only. A single texture is shared by both headset eyes.
 // Only the recorded video's time is shown here. The live flight is paused. MIT.
 import {reviewTargets, reviewPanel} from './xr-review-ui09.js';
@@ -19,20 +21,10 @@ export function clipTime09(t,fine=true) {
 }
 function text(g,s,x,y,size,color,max,align='left',font=sans,weight=600){
   g.font=weight+' '+size+'px '+font;g.textAlign=align;g.textBaseline='middle';g.fillStyle=color;
-  g.fillText(String(s),x,y,max);
+  ink20(g,s,x,y,max);
 }
 function fit(g,s,x,y,size,col,max,weight=600){
-  g.font=weight+' '+size+'px '+sans;
-  let word=clean(s);
-  if(g.measureText && g.measureText(word).width>max){
-    let a=0,b=word.length;
-    while(b-a>1){
-      const k=(a+b)>>1;
-      if(g.measureText(word.slice(0,k)+'…').width<max)a=k;else b=k;
-    }
-    word=word.slice(0,a).trimEnd()+'…';
-  }
-  text(g,word,x,y,size,col,max,'left',sans,weight);
+  text(g,clean(s),x,y,size,col,max,'left',sans,weight);
 }
 function rect(g,x,y,w,h,color,border=null,rad=12){
   g.beginPath();g.roundRect(x,y,w,h,rad);
@@ -79,10 +71,9 @@ function clips(g,v,targets,hover){
   card(g,1440,1024);
   rect(g,38,39,71,65,'#103d48',mint,14);
   playGlyph(g,72,71,mint);
-  text(g,v.more?'Black box 3D':'Black box',133,72,50,ink,335,'left',sans,700);
+  text(g,v.more?'Black box 3D':'Black box',133,72,50,ink,296,'left',sans,700);
   if(v.more)key(g,targets.at(-1),v.page===1?'First six':'More clips',hover);
-  else text(g,'3D REPLAY',427,73,28,mint,198,'left',mono);
-  text(g,'FLIGHT PAUSED',v.more?707:978,71,26,muted,229,'right',mono);
+  else text(g,'FLIGHT PAUSED',978,71,26,muted,229,'right',mono);
   key(g,targets[0],'Return to seat',hover,false,'B');
   rule(g,39,140,1401,140,line);
   if(!items.length){
@@ -138,8 +129,8 @@ function film(g,v,targets,hover,fraction){
   const state=v.paused?'PAUSED':'PLAYING';
   rect(g,28,22,292,48,'#143c49',null,10);
   text(g,'REPLAY  /  '+state,174,47,25,mint,273,'center',mono,700);
-  fit(g,v.title||v.items?.[v.selected]?.title||'Recorded flight',345,47,33,ink,508,700);
-  fit(g,v.notice||v.reading||'Left stick to seek    ·    Y to pause and recenter',35,90,26,v.notice?amber:muted,818);
+  fit(g,v.title||v.items?.[v.selected]?.title||'Recorded flight',345,47,33,ink,v.paused?228:508,700);
+  fit(g,v.notice||v.reading||'Left stick to seek    ·    Y to pause and recenter',35,90,26,v.notice?amber:muted,v.paused?537:818);
   key(g,back,'Recordings',hover);
   key(g,seat,'To seat',hover,false,'B');
   const duration=durationOf(v),at=elapsedOf(v);
@@ -177,4 +168,5 @@ export function drawReview09(g,view,hover=view.hover,fraction=null) {
   const targets=reviewTargets(view);
   if(view.mode==='list')clips(g,view,targets,hover);
   else film(g,view,targets,hover,fraction);
+  drawEntry20(g,replayEntry20(view),hover==='language-open');
 }

@@ -1,3 +1,5 @@
+import { t as translate20, fontStack } from './i18n/index.js';
+import { words20 } from './i18n/canvas20.js';
 // autoland-panel.js — the autoland's instrument: one panel of the page's glass, that answers what is holding the craft up at any moment
 // of the way down. From left to right: the scale of the air, black space at its top and one bright atmosphere at the floor, the craft
 // sliding down it; the way, the Ring from its side and to scale, the floor curving up, the air over it, and the rest of the way as the
@@ -47,8 +49,8 @@ function text(g, str, x, y, { size = 12, colour = INK, align = 'left', weight = 
   g.textAlign = align;
   g.textBaseline = 'alphabetic';
   g.fillStyle = colour;
-  g.fillText(str, x, y);
-  const w = g.measureText(str).width;
+  words20(g,'fillText',str, x, y);
+  const w = words20(g,'measureText',str).width;
   if ('letterSpacing' in g) g.letterSpacing = '0px';
   return w;
 }
@@ -60,10 +62,16 @@ function poly(g, pts, close = false) {
 }
 // A sentence in lines no wider than w: from y down, `by` px apart.
 function lines(g, str, x, y, w, by, o) {
-  g.font = `${o.weight ?? 600} ${o.size}px ${o.font ?? MONO}`;
-  const out = [''];
-  for (const word of str.split(' ')) { const more = out[out.length - 1] ? `${out[out.length - 1]} ${word}` : word; if (g.measureText(more).width <= w || !out[out.length - 1]) out[out.length - 1] = more; else out.push(word); }
-  out.forEach((l, i) => text(g, l, x, y + i * by, o));
+  const message=translate20(str);
+  const out=[''];
+  g.font=(o.weight??600)+' '+o.size+'px '+fontStack(o.font??MONO);
+  g.textAlign=o.align??'left';g.textBaseline='alphabetic';g.fillStyle=o.colour??INK;
+  for(const token of message.match(/[\u3400-\u9fff][。？！，、]?|[^\s\u3400-\u9fff]+|\s+/gu)||[]){
+    const i=out.length-1;
+    if(g.measureText(out[i]+token).width<=w||!out[i])out[i]+=token;
+    else out.push(token.trimStart());
+  }
+  out.forEach((l,i)=>g.fillText(l.trim(),x,y+i*by,w));
 }
 function box(g, x, y, w, h, r = 4) { g.beginPath(); if (g.roundRect) g.roundRect(x, y, w, h, r); else g.rect(x, y, w, h); }
 
@@ -347,7 +355,7 @@ function drawHead(g, w, R, al, { hand, flash, warp, tight = false, names = true 
   if (R.toGo) rx -= text(g, R.toGo, rx, base, { size: big, align: 'right', colour: CYAN }) + 12;
   if (warp) rx -= label(g, warp, rx, base - 1, { align: 'right', colour: AMBER }) + 10;
   g.font = `600 11px ${SANS}`;
-  if (g.measureText(R.where).width < rx - x) text(g, R.where, x, base, { size: 11.5, font: SANS, weight: 500, colour: DIM });
+  if (words20(g,'measureText',R.where).width < rx - x) text(g, R.where, x, base, { size: 11.5, font: SANS, weight: 500, colour: DIM });
   const gap = 4, n = STEPS.length, sw = (w - 28 - gap * (n - 1)) / n, now = stepOf(R.phase), y = tight ? 27 : 31;
   STEPS.forEach((p, i) => {
     const sx = 14 + i * (sw + gap);

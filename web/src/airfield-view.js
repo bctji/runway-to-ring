@@ -1,3 +1,4 @@
+import { words20 } from './i18n/canvas20.js';
 // airfield-view.js — the field round the start as somebody standing on it sees it, over flight/web's drawing of KDFW: the
 // overrun the craft waits on, with its chevrons; grass that stands up near a low eye; concrete that is damp in the morning
 // and holds the sky; and the ground mist of a cold clear dawn, which goes as the Sun climbs. All of it takes the globe's own
@@ -236,7 +237,7 @@ function board(digit) {
   g.fillStyle = '#0b0b0b'; g.fillRect(0, 0, 128, 128);
   g.strokeStyle = '#8d8d86'; g.lineWidth = 5; g.strokeRect(4, 4, 120, 120);
   g.fillStyle = '#fff6df'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `700 ${digit > 9 ? 78 : 96}px "Arial Narrow", Arial, sans-serif`;
-  g.fillText(String(digit), 64, 70);
+  words20(g,'fillText',String(digit), 64, 70);
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   return t;

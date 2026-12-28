@@ -1,3 +1,4 @@
+import { install20 } from './i18n/dom20.js';
 import {LunarSound19} from './lunar-sound19.js';
 import {MoonOps19} from './lunar-ops19.js';
 import {LunarDesk19} from './lunar-desk19.js';
@@ -1097,5 +1098,6 @@ if (inWorker) serve(globalThis);
 else {
   window.addEventListener('error', (e) => fail(e.message || String(e)));
   window.addEventListener('unhandledrejection', (e) => fail(e.reason?.message || String(e.reason)));
+  install20();
   main().catch((e) => fail(e.message || String(e)));
 }

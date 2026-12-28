@@ -1,3 +1,4 @@
+import { words20 } from './i18n/canvas20.js';
 // deck-view.js — the Ring's flight deck, on the page. LAND DECK (C) starts the crew's deck landing where it
 // makes sense and says why where it does not; 6 gives a hand-flying pilot the deck hold (the hover's unified
 // control); taking the controls from the crew over the deck gives the pilot that hold, not the plain one. It
@@ -74,7 +75,7 @@ function drawApproach(g, x0, y0, R, d, glide, live) {
     g.fillStyle = 'rgba(6, 10, 16, 0.55)';
     g.fillRect(cx - w / 2, y0 - R - 18, w, 2 * R + 34);
     g.fillStyle = INK;
-    g.fillText(title, cx, y0 - R - 15);
+    words20(g,'fillText',title, cx, y0 - R - 15);
   };
   // the ILS: dots at half and full scale, the needles in magenta, green while on the path
   const ilsX = x0 - R * 2.4;
@@ -90,7 +91,7 @@ function drawApproach(g, x0, y0, R, d, glide, live) {
   line(ilsX + L.needles.loc, y0 - R, ilsX + L.needles.loc, y0 + R);
   line(ilsX - R, y0 + L.needles.gs, ilsX + R, y0 + L.needles.gs);
   g.fillStyle = INK;
-  g.fillText(`${d.loc >= 0 ? '+' : ''}${d.loc.toFixed(0)} m   ${d.gs >= 0 ? '+' : ''}${d.gs.toFixed(0)} m`, ilsX, y0 + R + 3);
+  words20(g,'fillText',`${d.loc >= 0 ? '+' : ''}${d.loc.toFixed(0)} m   ${d.gs >= 0 ? '+' : ''}${d.gs.toFixed(0)} m`, ilsX, y0 + R + 3);
   // the plan, nose up: the pad (a ring), the craft's velocity (a line from the centre) and the director's (a circle)
   panel(x0, 2 * R + 16, 'PLAN');
   g.strokeStyle = FAINT;
@@ -112,7 +113,7 @@ function drawApproach(g, x0, y0, R, d, glide, live) {
   g.lineWidth = 2;
   circle(x0 + fx, y0 + fy, 6);
   g.fillStyle = INK;
-  g.fillText(`${padName(Math.round(d.pad))} ${Math.hypot(d.s, d.c) < 1000 ? `${Math.hypot(d.s, d.c).toFixed(0)} m` : `${(Math.hypot(d.s, d.c) / 1000).toFixed(1)} km`}`, x0, y0 + R + 3);
+  words20(g,'fillText',`${padName(Math.round(d.pad))} ${Math.hypot(d.s, d.c) < 1000 ? `${Math.hypot(d.s, d.c).toFixed(0)} m` : `${(Math.hypot(d.s, d.c) / 1000).toFixed(1)} km`}`, x0, y0 + R + 3);
   // the tape: the height, the vertical speed's arrow, the director's mark
   const tx = x0 + R * 1.9;
   panel(tx, 54, 'H');
@@ -127,7 +128,7 @@ function drawApproach(g, x0, y0, R, d, glide, live) {
   g.lineWidth = 2;
   line(tx - 10, y0 - vs(d.fdVertical), tx + 10, y0 - vs(d.fdVertical));
   g.fillStyle = INK;
-  g.fillText(`${d.height < 1000 ? d.height.toFixed(1) : (d.height / 1000).toFixed(2) + 'k'}`, tx, y0 + R + 3);
+  words20(g,'fillText',`${d.height < 1000 ? d.height.toFixed(1) : (d.height / 1000).toFixed(2) + 'k'}`, tx, y0 + R + 3);
   g.restore();
 }
 

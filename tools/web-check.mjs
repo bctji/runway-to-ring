@@ -15,6 +15,7 @@ const corePath = '../build-web-core/orbit_core.js';
 // Deliberately explicit. Several otherwise mathematical suites start a browser or look
 // up system packages on import. Export fixtures, all-job rehearsals and load tests stay out.
 const suites = `
+  language20 i18n-signs20 xr-language20 i18n-desktop20 i18n-reports20
   lunar-log19 rubber-handoff19 deck-strike19 xr-suit19 arrival-slot19 lunar-sound19 lunar19 lunar-entry19 lunar-window19 lunar-correction19 selenography19 trajectory-chart19 xr-lunar19 expedition19
   booster18 booster-view18 booster-native18 booster-return18 freight-host18
   surface17 surface-replay17
@@ -85,7 +86,7 @@ async function main(args) {
   if (!existsSync(resolve(web, corePath))) throw new Error('Missing build-web-core/orbit_core.js. Run node tools/web-edition.mjs first.');
   const files = selected.filter((name) => name !== 'baseline').map((name) => `test/${name}.test.mjs`);
   for (const file of files) if (!existsSync(join(web, file))) throw new Error(`Missing suite ${file}`);
-  console.log(`Runway to Ring browser checks · Node ${process.version} · ${new Date().toISOString()}`);
+  console.log(`Runway to Ring Web 20 browser checks · Node ${process.version} · ${new Date().toISOString()}`);
   if (selected.includes('baseline')) await baseline();
   if (!files.length) return;
   console.log(`${files.length} test files, one at a time, ORBIT_CORE=${corePath}\n${files.join(' ')}`);

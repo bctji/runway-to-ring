@@ -32,7 +32,9 @@ try{
   });
   p.on('pageerror',e=>{errors.push(e.message);console.log(e.message,e.stack?.slice(0,450));});
   await p.addInitScript(rig);
-  const res=await p.goto(address+(live?'?vr':'?vr&q=low'));
+  const lang=process.env.RING_QA_LANG;
+  const res=await p.goto(address+(live?'?vr':'?vr&q=low')+(lang?'&lang='+encodeURIComponent(lang):''));
+  if(lang){await p.waitForFunction(l=>document.documentElement.lang===l,lang);console.log('Web 20 locale',lang);}
   if(live){assert.equal(res.status(),200);assert((await res.body()).equals(readFileSync('play/runway-to-ring.html')));}
   await p.waitForFunction(()=>window.orbitSketch?.state.whole&&document.querySelector('#enter-vr:not(:disabled)'));
   await p.evaluate(()=>{rig.deny=false;rig.stepMS=100;});

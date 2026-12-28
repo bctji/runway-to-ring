@@ -1,3 +1,5 @@
+import {ink20} from './xr-text20.js';
+import {revision} from './i18n/index.js';
 // The pilot sits in the same metre frame on both legs. Only the authority
 // for the wrist instrument changes. There is one mesh and one dial texture.
 import {Body13} from './xr-body13.js';
@@ -24,7 +26,7 @@ function wristPaint19(g,v){
   const accent=v.mode==='STOPPED'||v.mode==='PAUSED'?gold:mint;
   const ink=(s,x,y,size,w,color=white,face=mono)=>{
     g.fillStyle=color;g.textAlign='center';g.textBaseline='middle';
-    g.font='700 '+size+'px '+face;g.fillText(s,x,y,w);
+    g.font='700 '+size+'px '+face;ink20(g,s,x,y,w,'xr-watch');
   };
   const panel=(x,y,w,h,c,r=11)=>{
     g.fillStyle=c;g.beginPath();g.roundRect(x,y,w,h,r);g.fill();
@@ -54,12 +56,12 @@ class MoonDial19 {
   }
   draw(_,frame,now){
     const m=frame.mission,r=m.result;
-    const key=[m.running,m.rate,m.lost,m.wait>0,r?.phase,r?.done,r?.nextEvent?.kind].join('|');
+    const key=[revision(),m.running,m.rate,m.lost,m.wait>0,r?.phase,r?.done,r?.nextEvent?.kind].join('|');
     // Always acknowledge a pause, event or mode switch. Bound texture
     // uploads during accelerated coasts independently of headset refresh.
     if(this.key===key&&now>=this.at&&now-this.at<100&&m.running)return;
     this.key=key;this.at=now;
-    const reading=wristRead19(m),stamp=Object.values(reading).join('|');
+    const reading=wristRead19(m),stamp=revision()+'|'+Object.values(reading).join('|');
     if(this.code===stamp)return;
     this.code=stamp;this.reading=reading;
     wristPaint19(this.g,reading);this.map.needsUpdate=true;

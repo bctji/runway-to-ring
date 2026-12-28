@@ -47,6 +47,8 @@ export function bindPack16(ctx,v){
  pane.onclick=ev=>{const b=ev.target.closest('[data-id]');if(!b)return;b.blur();act(b.dataset.id);};
  for(const type of ['click','pointerdown','wheel'])pane.addEventListener(type,e=>e.stopPropagation());
  function key(e){
+   // A key held before opening the language panel still owns its release.
+   if(e.type==='keyup'&&keys.delete(e.code))return;
    const suit=v.eva;
    if(ctx.xr?.active||!suit?.available||e.altKey||e.metaKey||document.querySelector('dialog[open]'))return;
    if(!suit.active&&e.code!=='KeyP')return;

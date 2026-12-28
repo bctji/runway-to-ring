@@ -1,3 +1,5 @@
+import { words20 } from './i18n/canvas20.js';
+import { revision } from './i18n/index.js';
 // Ring Line, an on-foot scenic ride. These three meshes are only mounted in
 // the walk's OpenStage. The glazing is open to the actual rendered city; no
 // separate backdrop or second copy of the world is used.
@@ -102,24 +104,34 @@ function cabin(colour,direction) {
   return mesh;
 }
 
+function paintDestination(g,trip) {
+  g.fillStyle='#10212a'; g.fillRect(0,0,1024,128);
+  g.textBaseline='middle';
+  g.fillStyle=trip.to.color;
+  g.beginPath();g.arc(48,64,19,0,Math.PI*2);g.fill();
+  g.font='600 39px "Segoe UI",sans-serif';
+  words20(g,'fillText','RING  LINE',86,63,238);
+  g.fillStyle='#819099';g.fillRect(340,25,2,78);
+  g.font='600 64px "Segoe UI",sans-serif';g.fillStyle='#fff8e8';
+  words20(g,'fillText',trip.to.name,382,60,604);
+}
 function sign(trip) {
   if (typeof document==='undefined') return null;
   const canvas=document.createElement('canvas');
   canvas.width=1024;canvas.height=128;
   const g=canvas.getContext('2d');
   if (!g) return null;
-  g.fillStyle='#10212a'; g.fillRect(0,0,1024,128);
-  g.textBaseline='middle';
-  g.fillStyle=trip.to.color;
-  g.beginPath();g.arc(48,64,19,0,Math.PI*2);g.fill();
-  g.font='600 39px "Segoe UI",sans-serif';
-  g.fillText('RING  LINE',86,63);
-  g.fillStyle='#819099';g.fillRect(340,25,2,78);
-  g.font='600 64px "Segoe UI",sans-serif';g.fillStyle='#fff8e8';
-  g.fillText(trip.to.name,382,60,604);
+  paintDestination(g,trip);
   const texture=new THREE.CanvasTexture(canvas);
   texture.colorSpace=THREE.SRGBColorSpace;
   const board=new THREE.Mesh(new THREE.PlaneGeometry(1.04,.13),new THREE.MeshBasicMaterial({map:texture}));
+  let stamp=revision();
+  board.onBeforeRender=()=>{
+    if(stamp===revision())return;
+    paintDestination(g,trip);
+    texture.needsUpdate=true;
+    stamp=revision();
+  };
   board.name='ring-line.destination';
   board.position.set(.645*trip.direction,.618,-1.697);
   return board;

@@ -1,3 +1,6 @@
+import {ink20} from './xr-text20.js';
+import {revision} from './i18n/index.js';
+import {languageHit20,drawLanguage20,replayEntry20} from './xr-language20.js';
 // In-world controls for seated WebXR. Nothing on these displays needs a DOM overlay.
 import {SeatPilot19} from './xr-suit19.js';
 import {Switches13} from './xr-switches13.js';
@@ -50,7 +53,7 @@ function mark(parent,left) {
 const ink='#edf7fc', amber='#ffc067', mint='#72eadc';
 function label(g,txt,x,y,size,col=ink,align='left',weight=600,width=1080){
   g.fillStyle=col;g.font=weight+' '+size+'px Arial, sans-serif';g.textAlign=align;g.textBaseline='middle';
-  g.fillText(txt,x,y,width);
+  ink20(g,txt,x,y,width);
 }
 function box(g,x,y,w,h,color,rad=12){
   g.fillStyle=color;g.beginPath();g.roundRect(x,y,w,h,rad);g.fill();
@@ -103,7 +106,12 @@ export class XRConsole {
     surface.map.needsUpdate=true;
   }
   draw(ctx,xr,now,waiting=''){
-    const view=xr.review?.view?.();
+    if(this.revision!==revision()){
+      this.revision=revision();
+      this.mode=null;
+    }
+    const language=xr.languagePage;
+    const view=language?null:xr.review?.view?.();
     const plane=reviewPanel(view),review=!!plane,film=review&&view.mode==='film';
     if(film&&!this.transport){
       const t=TRANSPORT09;
@@ -112,7 +120,7 @@ export class XRConsole {
     if(this.transport)this.transport.mesh.visible=film;
     const paused=review||xr.menu||!!waiting;
     const op=!review&&ctx.moon19,lunar=!!op?.m?.owns;
-    const lunarMenu=paused&&op?.m&&(lunar||xr.moonPage);
+    const lunarMenu=!language&&paused&&op?.m&&(lunar||xr.moonPage);
     const chart=lunar&&!paused&&op.m.camera==='chart';
     const moonSeat=lunar&&!paused&&op.m.camera==='cockpit'&&!xr.foot&&!xr.escape?.active;
     const guided=!review&&!lunar&&!!ctx.direct07?.active;
@@ -154,19 +162,29 @@ export class XRConsole {
       if(!paused||!ray)continue;
       // Re-test the current plane after a trigger changes screens. A hit
       // on the previous surface must never mark a different control here.
-      const hit=review?reviewHit(ray.pos,pointing(ray.quat),view):
+      const hit=language?pointerHit(ray.pos,pointing(ray.quat)):review?reviewHit(ray.pos,pointing(ray.quat),view):
         lunarMenu?lunarHit19(ray.pos,pointing(ray.quat)):
         hand.hit && ('id' in hand.hit||hand.hit.lunar)?pointerHit(ray.pos,pointing(ray.quat)):hand.hit;
-      if(film&&!hit?.id)continue;
+      const choice=languageHit20(hit,language,review?replayEntry20(view):lunarMenu?'lunar':'seat');
+      if(film&&!hit?.id&&!choice)continue;
       beam.visible=true;beam.position.fromArray(ray.pos);beam.quaternion.fromArray(ray.quat);
       beam.scale.z=hit?hit.distance:.72;
       if(hit){
         const surface=plane||PANEL;
         point.visible=true;point.position.set(surface.x+(hit.x/surface.pixelsX-.5)*surface.width,
           surface.y+(.5-hit.y/surface.pixelsY)*surface.height,surface.z+.003);
-        if(review&&hit.id&&(!focus||hit.id===view.hover))focus=hit;
-        if(hit.index>=0)hover.push(hit.index);
+        if(review&&(choice||hit.id)&&(!focus||choice||hit.id===view.hover))focus=choice?{...hit,id:choice}:hit;
+        if(choice)hover.push(choice);
+        else if(hit.index>=0)hover.push(hit.index);
       }
+    }
+    if(language){
+      const key=hover.join('|');
+      if(this.mode==='language'&&this.key===key)return;
+      this.mode='language';this.key=key;
+      drawLanguage20(this.menu.g,hover);
+      this.menu.map.needsUpdate=true;
+      return;
     }
     if(seated&&xr.escape?.active)return;
     if(review){this.reviewDraw(view,now,focus,waiting);return;}
@@ -261,9 +279,9 @@ export class XRConsole {
         ctx.core.guard?.flying||ctx.cityGuard?.active?'GUARD':onDeck?'DECK':manual?'PILOT':'CREW';
       g.clearRect(0,0,1060,162);
       box(g,0,0,1060,162,'rgba(5,15,25,.90)',20);
-      label(g,reason,24,35,30,manual?amber:mint);
+      label(g,reason,24,35,30,manual?amber:mint,'left',600,198);
       drawLiveBadge10(g,live,24,75,198,true);
-      label(g,(ctx.core.systems?'GEAR '+gearLabel12(ctx.core.systems):s.gear>.5?'GEAR DOWN':'GEAR UP')+(manual&&input.hands.brake>.5?'   BRK':''),24,120,19);
+      label(g,(ctx.core.systems?'GEAR '+gearLabel12(ctx.core.systems):s.gear>.5?'GEAR DOWN':'GEAR UP')+(manual&&input.hands.brake>.5?'   BRK':''),24,120,19,ink,'left',600,198);
       const al=ctx.core.autoland, d=ctx.core.deck;
       const warning=ctx.core.guard?.flying>.5 || ctx.cityGuard?.active || ctx.cityGuard?.hit || s.crashed;
       const onFinal=al?.fdValid>.5 && al.phase>=3 && al.phase<=7;
@@ -281,7 +299,7 @@ export class XRConsole {
       const transit=mission&&(mission.staging||mission.fueling)?
         op.panel().title+'   ·   '+(op.fast?'FAST':'1×')+'   ·   B   Lunar':
         mission?.message?mission.message+'   ·   B   Lunar':'';
-      const text=ctx.cityGuard?.hit?'COLLISION   /   B   New flight':s.crashed>0?'B   Choose a fresh start':warning?'GUARD   /   Recovering':service||transit||sonic||xr.note||ctx.fdAssist?.text||phase;
+      const text=ctx.cityGuard?.hit?'COLLISION   /   B   New flight':s.crashed>0?'B   Choose a fresh start':warning?'GUARD   /   Recovering':service||transit||sonic||(xr.noteDevice!=='desktop'&&xr.note)||ctx.fdAssist?.text||phase;
       label(g,text,244,34,26,amber,'left',600,510);
       label(g,'POWER   '+Math.round((manual&&!warning?input.hands.throttle:s.throttle)*100)+'%'+(onFinal?'    V/S  '+d.vertical.toFixed(1)+' m/s':Number.isFinite(cue?.throttle)?'    FD   '+Math.round(cue.throttle*100)+'%':''),244,80,24,ink);
       label(g,ctx.core.systems?'SYS   '+systemCondition12(ctx.core.systems)+'  ·  '+Math.round(ctx.core.systems.maxSkinK)+' K':(!xr.left?'L missing':active.gripL?'L throttle held':'L squeeze for power')+'    /    '+(!xr.right?'R missing':active.gripR?'R stick held':'R squeeze to fly'),244,123,20,mint,'left',500,511);

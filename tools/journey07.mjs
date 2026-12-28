@@ -95,6 +95,7 @@ export async function run({lead=.6,delay=lead,step=.01,wait=0,wind=1,plain=false
    }
    if(wrong&&stage==='sweep'&&a.left<180&&a.left>=180-Math.abs(wrong))h.roll=Math.sign(wrong)*.3;
    if(negative&&stage==='sweep')h.roll=h.pitch=0;
+   rig?.observeGuide20?.(j,a);
    c.controls(h);city.step(c,h,1);
    elapsed=s.t;
  }

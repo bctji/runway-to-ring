@@ -1,3 +1,5 @@
+import {ink20} from './xr-text20.js';
+import {revision} from './i18n/index.js';
 // Emergency hardware is bolted to the seat. Nothing here moves the eyes.
 import * as T from 'three';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
@@ -19,6 +21,7 @@ function label(g,w,h,px,pos,rx=0){
  return {g:canvas.getContext('2d'),map,mesh:plane,stamp:null};
 }
 function surface(a,key,fn){
+ key=revision()+'|'+key;
  if(key===a.stamp)return;
  const g=a.g,w=g.canvas.width,h=g.canvas.height;
  g.fillStyle='#0b1520';g.fillRect(0,0,w,h);
@@ -136,8 +139,8 @@ export class CellView13{
      }
      surface(this.plate,prompt,(g,w,h)=>{
        g.fillStyle='#f1b643';g.fillRect(4,4,w-8,6);
-       g.font='800 58px Arial';g.fillStyle='#ffdb92';g.fillText(prompt,w/2,56,w-12);
-       g.font='bold 33px Consolas';g.fillStyle='#fff';g.fillText(f.armed?'LIFT  12.5 cm':'LOOK  •  GRIP  •  LIFT',w/2,115,w-15);
+       g.font='800 58px Arial';g.fillStyle='#ffdb92';ink20(g,prompt,w/2,56,w-12);
+       g.font='bold 33px Consolas';g.fillStyle='#fff';ink20(g,f.armed?'LIFT  12.5 cm':'LOOK  •  GRIP  •  LIFT',w/2,115,w-15);
      });
      return;
    }
@@ -152,10 +155,10 @@ export class CellView13{
    surface(this.info,a+b+c,(g,w,h)=>{
       g.fillStyle='#82d7c5';g.fillRect(0,0,w,6);
       g.fillStyle='#274255';g.fillRect(0,67,w,2);
-      g.textAlign='left';g.fillStyle='#89e6d5';g.font='600 33px Consolas';g.fillText('E-01',22,32);
-      g.font='700 37px Arial';g.fillStyle=cell.phase===6?'#ff9974':'#f4f7f8';g.fillText(a,146,32,w-180);
-      g.font='600 33px Consolas';g.fillStyle='#d1ebf2';g.fillText(b,22,94,w-208);
-      g.fillStyle='#ffce78';g.font='600 30px Consolas';g.fillText(c,22,136,w-160);
+      g.textAlign='left';g.fillStyle='#89e6d5';g.font='600 33px Consolas';ink20(g,'E-01',22,32,118);
+      g.font='700 37px Arial';g.fillStyle=cell.phase===6?'#ff9974':'#f4f7f8';ink20(g,a,146,32,w-180);
+      g.font='600 33px Consolas';g.fillStyle='#d1ebf2';ink20(g,b,22,94,w-208);
+      g.fillStyle='#ffce78';g.font='600 30px Consolas';ink20(g,c,22,136,w-160);
       g.fillStyle='#283c4c';g.fillRect(w-145,96,116,14);g.fillStyle='#82d7c5';g.fillRect(w-145,96,116*cell.reserve/900,14);
    });
  }

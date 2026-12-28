@@ -1,3 +1,4 @@
+import { words20 } from './i18n/canvas20.js';
 // guard-view.js — the guard on the page (orbit_guard.h): the ground kept off a person's flight, on unless it is switched off
 // with Shift-G, the button or ?guard=off, and remembered in this browser. Two features: the switch with its words, which comes
 // early in features.js so that its status line stands before the flying modes'; and the sign over the view, which comes late,
@@ -165,11 +166,11 @@ export const guardSign = {
       g.fillStyle = colour;
       g.font = `700 ${small ? 14 : 17}px ${SANS}`;
       if ('letterSpacing' in g) g.letterSpacing = '0.16em';
-      g.fillText('GUARD', tx, y - 3);
+      words20(g,'fillText','GUARD', tx, y - 3);
       if ('letterSpacing' in g) g.letterSpacing = '0px';
       g.fillStyle = 'rgba(236, 242, 248, 0.94)';
       g.font = `500 ${small ? 11.5 : 13}px ${SANS}`;
-      g.fillText(`${doingText(k.doing)}${k.load > 1.5 ? ` · ${fixed(k.load, 1)} g` : ''}`, tx, y + (small ? 13 : 16));
+      words20(g,'fillText',`${doingText(k.doing)}${k.load > 1.5 ? ` · ${fixed(k.load, 1)} g` : ''}`, tx, y + (small ? 13 : 16));
       g.restore();
     }
     this.drawn = true;

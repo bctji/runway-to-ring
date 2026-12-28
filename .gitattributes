@@ -8,3 +8,8 @@ web/index.html text eol=lf
 web/src/*.js text eol=lf
 LICENSE text eol=lf
 NOTICE.md text eol=lf
+web/src/i18n/*.js text eol=lf
+web/src/i18n/*.css text eol=lf
+web/tools/build.mjs text eol=lf
+web/fonts/OFL.txt text eol=lf -whitespace
+web/fonts/*.woff2 binary

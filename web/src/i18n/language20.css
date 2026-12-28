@@ -1,0 +1,204 @@
+#first .tools .lang20, #controls-strip .lang20 {
+  display:inline-flex;align-items:center;justify-content:center;gap:7px;color:#b9f1ec;
+  cursor:pointer;font:650 14px/1.2 var(--sans);white-space:nowrap;pointer-events:auto
+}
+#first #language20 {color:#c7f7eb;}
+#first .tools .lang20:is(:hover,:focus-visible), #controls-strip .lang20:is(:hover,:focus-visible) {color:#ffd08d}
+.lang20 svg{width:19px;height:19px;flex:none}
+#languages20, #languages20 * {box-sizing:border-box}
+#languages20{color-scheme:dark;width:min(438px,96vw);max-height:94dvh;overflow:auto;overscroll-behavior:contain;
+  font:500 15px/1.44 var(--sans);color:#f4f8fc;letter-spacing:normal;
+  background:linear-gradient(145deg,#14283c 0%,#0a1726 68%);margin:auto;padding:20px 25px 23px;
+  border:1px solid #5e7791;border-radius:15px;box-shadow:0 26px 110px #020b18b5;pointer-events:auto;
+  scrollbar-color:#4a6b82 transparent}
+#languages20::backdrop{background:#02101ed1;backdrop-filter:blur(4px)}
+#languages20:focus{outline:0}
+#languages20 header,#languages20 footer,#languages20 .l20book{display:flex;align-items:center;justify-content:space-between;gap:14px}
+#languages20 small{color:#ffc16a;font:700 12px var(--mono);letter-spacing:.1em}
+#languages20 h2{color:#f7faff;margin:3px 0 15px;font-size:30px;letter-spacing:-.022em}
+#languages20 h3{margin:15px 0 10px;font-weight:650;font-size:16px}
+#languages20 .l20grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+#languages20 button{border:1px solid #475c74;background:#12253a;border-radius:7px;padding:10px 7px;font:600 14px/1.25 var(--sans);color:inherit;min-height:44px;cursor:pointer}
+#languages20 button:hover{background:#243f5e}
+#languages20 button[aria-pressed=true]{color:#b0f7e6;border-color:#70dcc9;background:#114139;box-shadow:inset 0 -3px #70dcc9}
+#languages20 .close-lang{font:22px/1 var(--sans);padding:2px 10px;min-height:34px;color:#c3d7eb}
+#languages20 .l20auto{display:block;padding:9px 0;border:0;color:#94caee;font-size:13px;background:none;min-height:38px}
+#languages20 button:focus-visible,#languages20 a:focus-visible{outline:2px solid #ffbf66;outline-offset:2px}
+#languages20 p{color:#bdcfe3;font-size:13px;line-height:1.38;margin:10px 0 17px}
+#languages20 .l20book{border-block:1px solid #334b62;padding:14px 0;flex-wrap:wrap;gap:5px}
+#languages20 a{color:#8cebd7;text-underline-offset:4px;font-weight:650}
+#languages20 .l20book span{color:#c3d3e6;font:12px var(--mono)}
+#languages20 footer{margin-top:18px} #languages20 footer p{margin:0}
+#languages20 .l20done{background:#ffc16a;color:#0a1520;border-color:#ffc16a;padding:10px 20px}
+#languages20 .l20done:hover{background:#ffd99c}
+@media(max-width:1140px){
+  #first .tools{gap:12px}
+  #first .route span+span{display:none}
+  #first .tools kbd{display:none}
+}
+@media(max-width:960px){
+  #first .tools{flex-wrap:wrap;justify-content:flex-end;row-gap:0}
+  #first .tools button{font-size:12px;gap:5px}
+  #first .route span{display:none}
+  #top{max-width:min(46vw,500px)}
+}
+@media(max-width:710px){
+  #first .tools{gap:4px 10px;justify-content:space-between}
+  #first .tools button{min-width:0;min-height:35px}
+  #first .route{display:none}
+  #first #language20{font-size:12px}
+}
+@media(max-width:430px){
+  #languages20{padding:16px}#languages20 button{font-size:12px}
+}
+html:lang(es) #first .landing b{letter-spacing:-.025em}
+html:lang(es) #buttons button {font-stretch:condensed}
+html:lang(zh) #first .what,html:lang(zh) #first .ways span{line-height:1.52}
+html:lang(zh) #buttons button,html:lang(zh) #first .landing b {letter-spacing:.03em}
+html:lang(zh) #hint,html:lang(es) #hint {overflow-wrap:anywhere;white-space:normal}
+html:not(:lang(en)) #readouts {box-sizing:border-box;white-space:pre-wrap;overflow-wrap:anywhere}
+
+html:lang(es) body.walking #buttons .group[data-group="crew"]::before{content:"A PIE"}
+html:lang(zh) body.walking #buttons .group[data-group="crew"]::before{content:"步行"}
+html:not(:lang(en)) #readouts[data-more]{padding-right:65px}
+@media(pointer:coarse) {
+ html:lang(es) body.clear::after{content:"Toca para recuperar los controles"}
+ html:lang(zh) body.clear::after{content:"轻点恢复操作面板"}
+}
+
+/* The extra buttons live inside the panels that temporarily replace the HUD. */
+:is(#moon19,#m19-hud,#cruise-tools,#sys12-dialog,#cinema) button.language-extra20 {
+  display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;
+  min-width:38px;min-height:38px;padding:6px;color:#b9f1ec;cursor:pointer;
+  border-radius:7px;border:1px solid #77bbd05c;background:#10273a;touch-action:manipulation
+}
+:is(#moon19,#m19-hud,#cruise-tools,#sys12-dialog,#cinema) .language-extra20 svg,
+#controls-strip #language20-flight svg {
+  width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.65;flex:none
+}
+:is(#moon19,#m19-hud,#cruise-tools,#sys12-dialog,#cinema) .language-extra20:focus-visible {
+  outline:2px solid #ffbf66;outline-offset:2px
+}
+#sys12-dialog header .language-extra20,#cinema header .language-extra20 {margin-left:auto}
+#moon19 header:has(.language-extra20) {flex-wrap:wrap;gap:6px}
+#moon19 header:has(.language-extra20) span {flex:1 1 88px;min-width:0;overflow-wrap:anywhere}
+#cinema header:has(.language-extra20) {gap:6px;flex-wrap:wrap}
+#cinema header .film-name {min-width:0}
+#first #language20 svg {display:block}
+html:lang(es) #buttons button {white-space:normal;overflow-wrap:anywhere;line-height:1.15}
+html:lang(es) #buttons button[data-key]::after {flex:none}
+@media not all and (pointer:coarse) {
+  html:lang(es) body.controls-open #buttons {width:min(272px,calc(100vw - 24px))}
+  @media(max-width:1050px) {
+    #controls-strip #language20-flight {padding-inline:8px}
+    #controls-strip #language20-flight span {display:none}
+    #controls-strip #btn-controls {min-width:36px;padding-inline:8px}
+    #controls-strip #btn-controls svg:first-child {display:block}
+    #controls-strip #btn-controls span,#controls-strip #btn-controls svg:last-child {display:none}
+  }
+}
+/* Keep throttle and quick switches unobstructed. All top-row controls occupy
+   the same flex flow even when the systems, port or sound button appears. */
+@media(pointer:coarse) {
+  #controls-strip {
+    position:absolute;z-index:3;display:flex;flex-wrap:wrap;justify-content:flex-end;
+    align-items:flex-start;pointer-events:none;gap:4px;right:var(--edge-r);top:var(--edge-t);
+    max-width:min(49vw,410px)
+  }
+  #controls-strip > button:not([hidden]):not(#btn-controls) {
+    position:static;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;
+    min-height:40px;min-width:40px;max-width:112px;pointer-events:auto;touch-action:manipulation;
+    padding:5px 8px;border-radius:6px;border:1px solid #49657d;background:#0d1b29ed;
+    font:600 12px/1.15 var(--sans);white-space:normal;color:#b9f1ec
+  }
+  #controls-strip #language20-flight span,#controls-strip #sound-invite span {display:none}
+  #controls-strip > button[hidden] {display:none!important}
+  #top {box-sizing:border-box;right:auto;max-width:calc(49vw - var(--edge-l) - var(--edge-r))}
+  #statusline {overflow-wrap:anywhere}
+  #hud:has(#sound-invite:not([hidden])) #quick07,
+  #hud:has(#equipment-tab:not([hidden])) #quick07 {
+    top:calc(var(--edge-t) + 90px);right:var(--edge-r)
+  }
+  @media(max-width:540px){
+    #controls-strip > button:not([hidden]):not(#btn-controls) {
+      flex:0 1 auto;min-width:38px;max-width:94px;min-height:38px;padding-inline:5px
+    }
+    #controls-strip #equipment-tab:not([hidden]) {max-width:94px;white-space:nowrap}
+    #hud:has(#sound-invite:not([hidden])) #quick07,
+    #hud:has(#equipment-tab:not([hidden])) #quick07 {top:calc(var(--edge-t) + 86px)}
+    html:not(:lang(en)) #readouts {max-width:calc(100vw - 102px);font-size:10px}
+    #hud:has(#top) #readouts {top:calc(var(--edge-t) + 96px)}
+  }
+  @media(max-width:375px){
+    #controls-strip {gap:2px;max-width:calc(54vw - var(--edge-r))}
+    #top {max-width:calc(45vw - var(--edge-l))}
+  }
+}
+/* Keep all destinations reachable when the translated copy exceeds the
+   viewport. The runway outside the controls still receives normal gestures. */
+@media(max-width:1099px),(max-height:700px),(max-aspect-ratio:1/1) {
+  #first {overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
+  #first header,#first .welcome,#first .ways {flex:none;min-width:0}
+  #first .tools {max-width:100%;flex-wrap:wrap}
+  #first #box-library08 svg {display:block}
+  #first .ways button {min-width:0;overflow-wrap:anywhere}
+  #first .ways b,#first .ways span {min-width:0}
+  #first .practice-row {gap:5px;margin:12px 0}
+  #first .practice-row button,#first #open-atlas {margin-top:0;padding-inline:9px;max-width:100%;gap:5px}
+  #first #open-atlas span {display:none}
+}
+@media(max-width:630px),(max-aspect-ratio:1/1){
+  #first {--inset:clamp(8px,2vh,18px);--side:clamp(10px,4vw,28px)}
+  #first .tools {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+  #first .tools button,#first .tools #xr-entry-slot button,#first #language20 {
+    box-sizing:border-box;justify-content:center;text-align:center;width:100%;min-height:39px;
+    padding:4px 3px;white-space:normal;line-height:1.18;font-size:12px;overflow-wrap:anywhere;
+    border:1px solid #a7ccde42;border-radius:6px;background:#0c1a2b70
+  }
+  #first #xr-entry-slot button#enter-vr {border-color:currentColor;color:var(--sun)}
+  #first .tools svg,#first #box-library08 svg {display:none}
+  #first #box-library08 span {display:inline}
+  #first #language20 svg {display:block;width:16px;height:16px}
+  #first .welcome {margin-top:clamp(8px,2vh,18px)}
+  #first .launch {gap:6px;margin-top:12px}
+  #first .launch p {flex-wrap:wrap;gap:2px 10px}
+  #first .launch .landing {box-sizing:border-box;min-height:44px}
+  #first .practice-row {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+  #first .practice-row button,#first #open-atlas {
+    box-sizing:border-box;min-width:0;min-height:40px;font-size:12px;line-height:1.2;
+    padding:5px 8px;overflow-wrap:anywhere
+  }
+  #first .practice-row svg {width:16px;height:16px}
+  #first .ways {gap:7px 14px;padding-bottom:4px}
+  #first .ways button {padding:8px 0;min-height:48px;gap:4px 7px}
+  #first .ways b {font-size:15px}
+  #first .ways span {font-size:12px}
+  #first .ways .cruise-tile span {white-space:normal;text-align:right}
+  #first .ways .cruise-tile {grid-template-columns:auto 1fr minmax(0,44%)}
+}
+@media(max-width:410px) {
+  #first h1 {font-size:8.7vw}
+  #first .tools #xr-entry-slot button {padding-inline:2px}
+  #first .ways b {font-size:14px}
+  #first .ways span {font-size:11.5px}
+  #first .practice-row button,#first #open-atlas {padding:4px 5px;gap:4px}
+  #languages20 .l20grid button {padding-inline:3px;overflow-wrap:anywhere}
+}
+@media(min-width:631px) and (max-height:510px) and (orientation:landscape) {
+  #first {--inset:7px;--side:3vw}
+  #first .route {display:none}
+  #first .tools {width:100%;justify-content:space-between;gap:4px}
+  #first .tools button {white-space:normal;min-height:35px;font-size:12px;line-height:1.15}
+  #first .tools svg {display:none}
+  #first #language20 svg,#first #box-library08 svg {display:block}
+  #first .welcome {margin-top:6px}
+  #first .what {display:none}
+  #first .launch {margin-top:7px}
+  #first .launch .landing {min-height:40px}
+  #first .practice-row {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin:8px 0}
+  #first .practice-row button,#first #open-atlas {min-width:0;padding:3px 6px;font-size:12px;line-height:1.14}
+  #first .ways {gap:12px}
+  #first .ways button {min-height:44px;align-items:start}
+  #first .ways b {font-size:14px}
+  #first .ways span {display:none}
+}

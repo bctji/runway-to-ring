@@ -116,7 +116,12 @@ if (plain && !plain.includes('createOrbitCoreJs')) {
 const scripts = `<script>\n${inline(core)}\n</script>\n` + (plain ? `<script>\n${inline(plain)}\n</script>\n` : '') +
   `<script>\n${inline(page.outputFiles[0].text)}\n</script>\n`;
 const template = readFileSync(join(web, 'index.html'), 'utf8');
-const [head, body] = template.split('<!--BODY-->');
+const [original, body] = template.split('<!--BODY-->');
+const fontDir=join(web,'fonts');
+const ofl=readFileSync(join(fontDir,'OFL.txt'),'utf8');
+const glyphs=readFileSync(join(fontDir,'ring-cjk.woff2')).toString('base64');
+const css20=readFileSync(join(web,'src/i18n/language20.css'),'utf8');
+const head=original+'<style id="ring-cjk-font">/* '+ofl+' */\n@font-face{font-family:"Ring CJK";font-style:normal;font-weight:400;font-display:swap;src:url(data:font/woff2;base64,'+glyphs+') format("woff2")}</style>\n<style>'+css20+'</style>\n';
 if (body === undefined || !body.includes('<!--SCRIPTS-->')) {
   console.error('index.html needs its <!--BODY--> and <!--SCRIPTS--> markers');
   process.exit(2);

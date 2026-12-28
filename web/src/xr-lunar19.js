@@ -1,3 +1,5 @@
+import {ink20} from './xr-text20.js';
+import {drawEntry20} from './xr-language20.js';
 // One seat-relative plane serves the flight panel, mission controls and chart.
 // Both eyes use the same pixels and simulated instant. No time advances here.
 import {PANEL,surfaceHit} from './xr-seat.js';
@@ -40,7 +42,7 @@ function cancelConfirm19(op){
 }
 export function lunarLock19(xr){
   if(!xr.left?.axes||!xr.right?.axes)return 'Both controllers needed. Restore tracking to continue.';
-  return heldReason(xr.left,xr.right,true).replace('before Fly','to continue')||
+  return heldReason(xr.left,xr.right,true,'lunar')||
     (!xr.left.ray||!xr.right.ray?'Restore both controller pointers to continue.':'');
 }
 
@@ -96,7 +98,7 @@ const dark='#081824',edge='#456479',warn='#ff9c85';
 const mono='Consolas, "Roboto Mono", monospace',sans='Arial, sans-serif';
 function text(g,s,x,y,size,width,color=white,face=sans,weight=600,align='left'){
   g.font=weight+' '+size+'px '+face;g.fillStyle=color;
-  g.textAlign=align;g.textBaseline='middle';g.fillText(String(s??''),x,y,width);
+  g.textAlign=align;g.textBaseline='middle';ink20(g,s,x,y,width);
 }
 function box(g,x,y,w,h,bg,stroke,r=13){
   g.beginPath();g.roundRect(x,y,w,h,r);
@@ -127,7 +129,8 @@ export function drawLunarPanel19(g,p,hover,op){
     text(g,'B    Return to the planner',515,64,26,510,white);
     drawKey(g,{id:'map',name:'LUNAR PANEL',sub:'Back to planning',enabled:true},BACK,hover);
     g.save();
-    try{g.translate(0,145);op.chart(g,1440,840);}finally{g.restore();}
+    try{g.translate(0,145);op.chart(g,1440,755);}finally{g.restore();}
+    drawEntry20(g,'lunar',hover.includes('language-open'));
     return;
   }
   const grad=g.createLinearGradient(0,0,1440,1024);
@@ -147,8 +150,9 @@ export function drawLunarPanel19(g,p,hover,op){
   text(g,p.notice,33,254,26,1370,p.lock?warn:gold);
   p.keys.forEach((key,i)=>drawKey(g,key,i,hover));
   text(g,p.owns?'A   Next event      X   Camera      Right stick click   Play / pause':
-    'Aim with either controller and squeeze the index trigger',31,936,26,1370,white,sans);
-  text(g,'B   Return to view      ·      Y   Recenter seat',31,980,25,1370,mint);
+    'Aim with either controller and squeeze the index trigger',31,936,26,986,white,sans);
+  text(g,'B   Return to view      ·      Y   Recenter seat',31,980,25,986,mint);
+  drawEntry20(g,'lunar',hover.includes('language-open'));
 }
 
 const number=(v,d=0)=>Number.isFinite(v)?(Math.abs(v)<.5*10**-d?0:v).toFixed(d):'—';

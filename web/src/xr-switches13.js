@@ -1,9 +1,11 @@
+import {revision,style} from './i18n/index.js';
+import {pointing} from './xr-seat.js';
 // Edition 13. Presentation only. XR input owns all trigger, authority,
 // cover and flight decisions. Draw once from its snapshot before both eyes. MIT.
 import * as THREE from 'three';
 import {BANKS13} from './xr-switches13-layout.js';
 import {panel13} from './xr-switches13-mesh.js';
-import {atlas13,names13,paintStatic13,paintKey13,paintHeader13} from './xr-switches13-print.js';
+import {atlas13,focus13,paintStatic13,paintKey13,paintHeader13} from './xr-switches13-print.js';
 import {gearLabel12} from './systems12.js';
 
 export {BANKS13,SWITCHES13,HOVER13,TOUCH13,hit13} from './xr-switches13-layout.js';
@@ -70,12 +72,29 @@ function mechanical(id,part,reading,now,travel,fresh,turn){
   }
 }
 
+// Pointing offers help only. The real switch still requires fingertip
+// proximity, a fresh edge and all existing hardware interlocks.
+export function rayFocus20(hand,bank){
+  if(!hand?.ray||hand.rawSqueeze||hand.squeeze)return null;
+  const {pos,quat}=hand.ray;
+  if(!pos||!quat)return null;
+  const v=pointing(quat),dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+  const n=dot(v,bank.out);
+  if(!(n<-.001))return null;
+  const delta=pos.map((x,i)=>x-bank.origin[i]);
+  const d=(.028-dot(delta,bank.out))/n;
+  if(!(d>0&&d<1.4))return null;
+  const x=dot(delta,bank.across)+d*dot(v,bank.across);
+  const y=dot(delta,bank.up)+d*dot(v,bank.up);
+  return bank.cells.find(c=>Math.abs(c.x-x)<.044&&Math.abs(c.y-y)<.037)?.id??null;
+}
+
 export class Switches13 {
   constructor(scene){
     const canvas=document.createElement('canvas');
     canvas.width=atlas13.width;canvas.height=atlas13.height;
     this.g=canvas.getContext('2d');
-    paintStatic13(this.g);
+    paintStatic13(this.g);this.revision=revision();
     const map=this.map=new THREE.CanvasTexture(canvas);
     map.colorSpace=THREE.SRGBColorSpace;
     map.minFilter=THREE.LinearMipmapLinearFilter;map.anisotropy=4;
@@ -93,14 +112,19 @@ export class Switches13 {
     }
     const fresh=!this.group.visible;
     this.group.visible=true;
-    let upload=false;
+    const changed=this.revision!==revision();
+    if(changed){this.revision=revision();paintStatic13(this.g);}
+    let upload=changed;
     for(const panel of this.panels){
       const {left,motion,lamps}=panel;
+      const bank=BANKS13[left?0:1];
+      const pointer=style()==='aviation'||frame.hover?.left||frame.hover?.right?null:
+        rayFocus20(xr.right,bank)||rayFocus20(xr.left,bank);
       let dirty=false,kind='idle',word=left?'LANDING   /   DRIVE':'FLIGHT CONTROL';
       for(const id in motion){
         const part=motion[id],reading=indication13(id,ctx,frame);
         const {value,tone,closed}=reading;
-        if(part.value!==value||part.tone!==tone||part.closed!==closed){
+        if(changed||part.value!==value||part.tone!==tone||part.closed!==closed){
           paintKey13(this.g,id,reading);
           part.value=value;part.tone=tone;part.closed=closed;upload=true;
         }
@@ -113,9 +137,9 @@ export class Switches13 {
           for(let i=part.first;i<part.last;i++)lamps.setXYZ(i,c.r,c.g,c.b);
           part.mode=mode;dirty=true;
         }
-        if(rejected||hover&&kind==='idle'){
+        if(rejected||(hover||pointer===id)&&kind==='idle'){
           kind=rejected?'reject':'hover';
-          word=names13[id]+'   /   '+(rejected?'BLOCKED':value||'DARK');
+          word=focus13(id,value,rejected);
         }
         const push=press<155&&!rejected?1-smooth(clamp((press-32)/123)):0;
         mechanical(id,part,reading,now,push,fresh,frame.rotor);
@@ -130,7 +154,7 @@ export class Switches13 {
         }
       }
       if(dirty)lamps.needsUpdate=true;
-      if(panel.word!==word||panel.kind!==kind){
+      if(changed||panel.word!==word||panel.kind!==kind){
         paintHeader13(this.g,left,word,kind);
         panel.word=word;panel.kind=kind;upload=true;
       }

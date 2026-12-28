@@ -1,6 +1,20 @@
 # Runway to Ring
 
-**[Play Web Edition 19](https://bctji.github.io/runway-to-ring/)** · **[Open on Quest 3](https://bctji.github.io/runway-to-ring/?vr&edition=19)** · [Flight desk](https://bctji.github.io/runway-to-ring/lunar/) · [Lunar supplement (PDF)](https://bctji.github.io/runway-to-ring/lunar/Runway-to-Ring-Quest-3-Lunar-Flight-Supplement-19.pdf) · [Downloads and source](https://github.com/bctji/runway-to-ring/releases/tag/web-19)
+**[Play Web Edition 20](https://bctji.github.io/runway-to-ring/)** · **[Open on Quest 3](https://bctji.github.io/runway-to-ring/?vr)** · [Downloads and source](https://github.com/bctji/runway-to-ring/releases/tag/web-20) · [Flight desk](https://bctji.github.io/runway-to-ring/lunar/)
+
+## International Edition · 国际版 · Edición internacional
+
+One standalone flight simulator for desktop and WebXR. Choose the globe on screen or **B → Language · 语言 · Idioma** in the headset. Switch languages during a mission without restarting the flight. The cockpit offers standard aviation legends, translated labels and bilingual focus help.
+
+| Language | Start in browser | Quest 3 | Controls | 80-page handbook |
+| --- | --- | --- | --- | --- |
+| English | [Fly](https://bctji.github.io/runway-to-ring/?lang=en) | [Enter VR](https://bctji.github.io/runway-to-ring/?vr&lang=en) | [Quick guide](docs/play-20.md#english) | [Pilot’s Handbook](https://github.com/bctji/runway-to-ring/releases/download/web-19/Runway-to-Ring-Quest-3-Master-Pilots-Handbook-19.pdf) |
+| 简体中文 | [开始飞行](https://bctji.github.io/runway-to-ring/?lang=zh-Hans) | [进入 VR](https://bctji.github.io/runway-to-ring/?vr&lang=zh-Hans) | [操作指南](docs/play-20.md#简体中文) | [飞行员手册](https://github.com/bctji/runway-to-ring/releases/download/web-19/Runway-to-Ring-Quest-3-Master-Pilots-Handbook-19-zh-Hans.pdf) |
+| Español | [Volar](https://bctji.github.io/runway-to-ring/?lang=es) | [Entrar en VR](https://bctji.github.io/runway-to-ring/?vr&lang=es) | [Guía rápida](docs/play-20.md#español) | [Manual del piloto](https://github.com/bctji/runway-to-ring/releases/download/web-19/Runway-to-Ring-Quest-3-Master-Pilots-Handbook-19-es.pdf) |
+
+The manuals cover the full Edition 19 flight experience. The [Edition 20 guide](docs/play-20.md) adds language, controller and Black Box instructions. Standalone reports include their own language selector. The flight record stays in the browser. Existing recordings can include original notes, and instrument codes, call signs and some in-world markings retain their original spelling.
+
+[Web 20 build and verification](docs/build-20.md) · [Play Edition 19](https://bctji.github.io/runway-to-ring/web-19/) · [Edition 19 release](https://github.com/bctji/runway-to-ring/releases/tag/web-19) · [Lunar supplement in English](https://bctji.github.io/runway-to-ring/lunar/Runway-to-Ring-Quest-3-Lunar-Flight-Supplement-19.pdf)
 
 Fly Zero-One from Dallas Fort Worth to the Ring. Walk to the Gateway Lookout, watch a tanker deliver fuel, then board your ship for a lunar flight and return to runway 17C.
 
@@ -18,7 +32,7 @@ On Quest 3, open the game in the headset browser, select **Enter VR**, then **Lu
 
 The crew flies the lunar leg. In space, **A** advances to the next event, **X** cycles the views and a right stick click toggles playback. At Earth, choose **Return to 17C**. The transfer uses a moving Moon in one orbital plane and a projected entry corridor to Dallas. Station deliveries and ship equipment pause for the long coast.
 
-[Mission controls and model limits](docs/play-19.md) · [Build and tests](docs/build-19.md) · [Quest pilot’s handbook](https://github.com/bctji/runway-to-ring/releases/download/web-16/Runway-to-Ring-Quest-3-Pilots-Handbook-16.pdf)
+[Mission controls and model limits](docs/play-19.md) · [Build and tests](docs/build-19.md) · [Archived Quest handbook from Web 16](https://github.com/bctji/runway-to-ring/releases/download/web-16/Runway-to-Ring-Quest-3-Pilots-Handbook-16.pdf)
 
 ## Gateway freight and landing physics
 
@@ -32,7 +46,7 @@ Use **B → Spaceport** in the headset or **Spaceport → Deliveries** on deskto
 
 ## First flight in the suit
 
-**On Quest 3** open [the VR page](https://bctji.github.io/runway-to-ring/?vr&edition=19) in the headset browser. Select **Enter VR**, face forward and tap **Y**. Choose **Exit aircraft**. On the deck press **B → Pack flight → Arm pack** and release both triggers and grips.
+**On Quest 3** open [the VR page](https://bctji.github.io/runway-to-ring/?vr&edition=20) in the headset browser. Select **Enter VR**, face forward and tap **Y**. Choose **Exit aircraft**. On the deck press **B → Pack flight → Arm pack** and release both triggers and grips.
 
 - Choose **B → Fly route** for the short hop to Launch terrace. Wait for your boots to settle.
 - Choose **Across · Scenic** for the view past the hub. For a round trip on one tank, fly **Across · Economy** both ways and walk the last stretch.
@@ -186,7 +200,7 @@ The full recorder retains up to five minutes. The shorter setting and older comp
 | [The tank dry](https://bctji.github.io/runway-to-ring/?scene=glide&hands=calm&guard=on) | Try an engine-out glide toward runway 17C. |
 | [Continuous loops](https://bctji.github.io/runway-to-ring/?scene=loops&hands=free&guard=on&path=on) | Hold **S** or pull back on a mapped stick. Release on cue to leave the loop. |
 
-For offline play, download [Runway-to-Ring-19.html](https://github.com/bctji/runway-to-ring/releases/download/web-19/Runway-to-Ring-19.html) and open it in Chrome. The whole game fits in that one file. Click or press a key to enable sound.
+For offline play, download [Runway-to-Ring-20.html](https://github.com/bctji/runway-to-ring/releases/download/web-20/Runway-to-Ring-20.html) and open it in Chrome. The whole game fits in that one file. Click or press a key to enable sound.
 
 ## The full route
 
@@ -239,7 +253,7 @@ npm run build
 node tools/web-check.mjs baseline
 ```
 
-Open `build-web/index.html`. The baseline check compares it byte for byte with [the published game](play/runway-to-ring.html), then flies the reference ascent. See [rebuilding the C++ modules and running the test suite](docs/build-19.md) for the full checks. The [flight review](https://github.com/bctji/runway-to-ring/releases/download/web-14/Flight-Review-14.html) lets you explore a recorded approach offline.
+Open `build-web/index.html`. The baseline check compares it byte for byte with [the published game](play/runway-to-ring.html), then flies the reference ascent. See [rebuilding the C++ modules and running the test suite](docs/build-20.md) for the full checks. The [flight review](https://github.com/bctji/runway-to-ring/releases/download/web-14/Flight-Review-14.html) lets you explore a recorded approach offline.
 
 ## Earlier work and credits
 
@@ -261,6 +275,6 @@ Open `build-web/index.html`. The baseline check compares it byte for byte with [
 
 [Play Edition 07](https://bctji.github.io/runway-to-ring/web-07/) · [Edition 07 downloads](https://github.com/bctji/runway-to-ring/releases/tag/web-07) · [Edition 07 source](https://github.com/bctji/runway-to-ring/tree/web-07)
 
-The [Handover 6 tag](https://github.com/bctji/runway-to-ring/tree/handover-6) preserves the previous source, history and playable build. The [original game](play/handover-6.html) and [engineering handbook](HANDBOOK-HANDOVER-6.md) remain available. Web Edition 16 updates the browser game. The [Unreal handoff](unreal/) remains a separate reference.
+The [Handover 6 tag](https://github.com/bctji/runway-to-ring/tree/handover-6) preserves the previous source, history and playable build. The [original game](play/handover-6.html) and [engineering handbook](HANDBOOK-HANDOVER-6.md) remain available. Web Edition 20 updates the browser game. The [Unreal handoff](unreal/) remains a separate reference.
 
 [MIT license](LICENSE) · [Third-party notices](NOTICE.md) · [Provenance](docs/provenance.md)

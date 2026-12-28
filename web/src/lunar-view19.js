@@ -1,3 +1,4 @@
+import { words20 } from './i18n/canvas20.js';
 // One observer at zero, in metres. +X is the injection radius, -Z is
 // prograde at injection and +Y the orbit normal. Mission state is read only.
 // Each headset eye supplies its own projection and tracked offset. MIT.
@@ -182,7 +183,7 @@ function instruments(view,s,now) {
   const tenth=v=>(Math.abs(v)<.05?0:v).toFixed(1);
   const altitude=v=>v<10000?tenth(v)+' m':(v/1000).toFixed(v<1e5?1:0)+' km';
   const read=(x,y,t,size,colour)=>{
-    g.fillStyle=colour;g.font='bold '+size+'px monospace';g.fillText(t,x,y);
+    g.fillStyle=colour;g.font='bold '+size+'px monospace';words20(g,'fillText',t,x,y);
   };
   const screen=(i,title,a,b,c,fraction)=>{
     const x=i*320+18;

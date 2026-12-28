@@ -1,3 +1,4 @@
+import {readLanguage20} from './xr-language20.js';
 // In-headset mode switch. Keep flight, walking, and seated film controls
 // disjoint even across stale triggers, tracking loss and context changes.
 import {seatOrigin} from './xr-seat.js';
@@ -283,6 +284,7 @@ export class FootSession11 {
       }else this.packRelease(now);
       return;
     }
+    if(this.mode!=='walk'&&readLanguage20(xr,L,R,xr.left?.hit?.id,xr.right?.hit?.id))return;
     if(this.mode==='pause'&&model.pack&&R.secondary){
       if(!model.eva.failed)this.act('resume',null,now);
       return;

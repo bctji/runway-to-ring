@@ -18,8 +18,12 @@ export class Port17 {
    this.keys18=new Set();
    const key=ev=>{
      const f=this.freight;
-     if(!f.remote||this.ctx.xr?.active||ev.ctrlKey||ev.metaKey||ev.altKey)return;
      const k=ev.key.toLowerCase();
+     if(ev.type==='keyup'&&this.keys18.delete(k)){
+       if(f.remote&&!this.ctx.xr?.active)f.keyboard(this.keys18);
+       return;
+     }
+     if(!f.remote||this.ctx.xr?.active||ev.ctrlKey||ev.metaKey||ev.altKey||document.getElementById('languages20')?.open||ev.target?.closest?.('[data-i18n-skip]'))return;
      if(!['w','a','s','d',' ','shift','v','escape'].includes(k))return;
      ev.preventDefault();ev.stopImmediatePropagation();
      if(k==='v'||k==='escape'){if(ev.type==='keydown'&&!ev.repeat){f.leave();this.keys18.clear();}return;}

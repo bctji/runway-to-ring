@@ -1,3 +1,4 @@
+import { words20 } from './i18n/canvas20.js';
 // Four-second stick forecast. Pure flight copy in orbit_core.cpp. The page
 // places future station coordinates on the station as drawn at this instant.
 import { AUTO } from './core.js';
@@ -120,7 +121,7 @@ export const flightPath={
         if(fromNose>38){
           const x=Math.round(b[0]),y=Math.round(b[1]+20);
           g.fillStyle='rgba(7,24,38,.84)';g.beginPath();g.roundRect(x-16,y-11,32,16,4);g.fill();
-          g.fillStyle='#c4fff7';g.fillText(label,x,y+1);fromNose=0;
+          g.fillStyle='#c4fff7';words20(g,'fillText',label,x,y+1);fromNose=0;
         }
       }
     }

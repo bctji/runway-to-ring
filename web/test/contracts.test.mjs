@@ -89,8 +89,11 @@ test('the air on the page is the core\'s: the table reads as the function does, 
   assert.ok(worst < 2e-4, `the table is ${worst} off the core's air`);
   assert.equal(sigmaIn(table, -2), 1);
   assert.equal(sigmaIn(table, NaN), 0);
-  for (const f of readdirSync(join(here, '..', 'src'))) {
-    const src = readFileSync(join(here, '..', 'src', f), 'utf8');
+  const folder=join(here,'..','src');
+  for (const item of readdirSync(folder,{recursive:true,withFileTypes:true})) {
+    if (!item.isFile()) continue;
+    const f=join(item.parentPath,item.name);
+    const src = readFileSync(f,'utf8');
     assert.ok(!/OC_AIR_SCALE|air_?scale_m/i.test(src), `${f} has numbers of the air's own formula`);
   }
 });

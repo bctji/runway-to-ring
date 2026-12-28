@@ -12,13 +12,14 @@ export function tracked(t) {
     Math.abs(Math.hypot(q.x,q.y,q.z,q.w)-1)<.02);
 }
 
-export function heldReason(left,right,guided) {
+export function heldReason(left,right,guided,mode='fly') {
+  const next=mode==='walk'?'before stepping out':mode==='lunar'?'to continue':'before Fly';
   if ((!left && !right) || (guided && (!left || !right)))
-    return 'Both controllers needed. Restore tracking before Fly.';
+    return 'Both controllers needed. Restore tracking '+next+'.';
   for (const h of [left,right]) {
     if (!h) continue;
-    if (h.rawSqueeze || h.squeeze) return 'Release the grips before Fly.';
-    if (h.axes.some(v=>!Number.isFinite(v) || Math.abs(v)>.14)) return 'Center the thumbsticks before Fly.';
+    if (h.rawSqueeze || h.squeeze) return 'Release the grips '+next+'.';
+    if (h.axes.some(v=>!Number.isFinite(v) || Math.abs(v)>.14)) return 'Center the thumbsticks '+next+'.';
   }
   return '';
 }

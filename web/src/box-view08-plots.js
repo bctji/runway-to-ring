@@ -8,7 +8,7 @@ function canvas(id){
  if(el.width!==pw||el.height!==ph){el.width=pw;el.height=ph;}
  const g=el.getContext('2d');
  g.setTransform(pw/w,0,0,ph/h,0,0);g.clearRect(0,0,w,h);
- g.lineJoin='round';g.lineCap='round';g.textBaseline='middle';g.font='11px "Segoe UI",Arial';
+ g.lineJoin='round';g.lineCap='round';g.textBaseline='middle';g.font='11px "Segoe UI",Arial,"Ring CJK","Microsoft YaHei","PingFang SC",sans-serif';
  return {g,w,h};
 }
 function stroke(g,x,y,a,b,color,width=1,dash=[]){
@@ -68,15 +68,15 @@ function drawPlots(){
    }
    const color=ownerColor(i),label=ownerName(i);
    g.fillStyle=color;g.fillRect(left,4,Math.max(1,right-left-.4),lane-10);
-   g.font='600 11px "Segoe UI",Arial';g.textAlign='center';
+   g.font='600 11px "Segoe UI",Arial,"Ring CJK","Microsoft YaHei","PingFang SC",sans-serif';g.textAlign='center';
    if(right-left>g.measureText(label).width+18){g.fillStyle='#061826';g.fillText(label,(left+right)/2,lane/2-1);}
    i=j+1;
  }
- g.font='11px "Segoe UI",Arial';
+ g.font='11px "Segoe UI",Arial,"Ring CJK","Microsoft YaHei","PingFang SC",sans-serif';
  for(const [k,graph] of graphs.entries()){
    const {top,bottom,y,limits}=lanes[k];
    stroke(g,0,top,w,top,'#284054');
-   if(!limits){g.fillStyle='#91a6ba';g.textAlign='center';g.fillText('No reading',(w-1)/2,(top+bottom)/2);continue;}
+   if(!limits){g.fillStyle='#91a6ba';g.textAlign='center';g.fillText(tr('No reading'),(w-1)/2,(top+bottom)/2);continue;}
    if(limits.lower<0&&limits.upper>0)stroke(g,0,y(0),w,y(0),'#86aac5a0',.8,[4,4]);
    const trace=(name,color,width,dash=[])=>{
      g.beginPath();
@@ -134,8 +134,8 @@ function drawTrack(){
  const pts=[],pad=18;
  let left=Infinity,right=-Infinity,bottom=Infinity,top=-Infinity,walk=0,prior=null;
  const useAlt=field.has('alt');
- text('axes',side?'Horizontal travel / '+(useAlt?'altitude MSL':'site up'):'East → / North ↑');
- text('projection',side?'Axes scaled separately':'Site coordinates');
+ text('axes',tr(side?'Horizontal travel / '+(useAlt?'altitude MSL':'site up'):'East → / North ↑'));
+ text('projection',tr(side?'Axes scaled separately':'Site coordinates'));
  for(let i=lo;i<=hi;i++){
    const x=get(i,'x'),y=get(i,'y'),z=get(i,useAlt?'alt':'z');
    if(!valid(x)||!valid(y)||(side&&!valid(z))){pts.push(null);prior=null;continue;}
@@ -145,7 +145,7 @@ function drawTrack(){
    left=Math.min(a,left);right=Math.max(a,right);bottom=Math.min(b,bottom);top=Math.max(b,top);
  }
  if(left===Infinity){
-   g.fillStyle='#8fa5bc';g.textAlign='center';g.fillText('No position samples',w/2,h/2);trackMap=null;return;
+   g.fillStyle='#8fa5bc';g.textAlign='center';g.fillText(tr('No position samples'),w/2,h/2,w-8);trackMap=null;return;
  }
  const dx=Math.max(1,right-left),dy=Math.max(1,top-bottom),unit=Math.min((w-2*pad)/dx,(h-2*pad)/dy);
  const kx=side?(w-2*pad)/dx:unit,ky=side?(h-2*pad)/dy:unit;
@@ -159,11 +159,11 @@ function drawTrack(){
    const y=pad+i*(h-2*pad)/4;
    stroke(g,pad,y,w-pad,y,'#253e53',.7,[2,4]);
  }
- g.font='10.5px "Segoe UI",Arial';g.fillStyle='#aac0d4';
+ g.font='10.5px "Segoe UI",Arial,"Ring CJK","Microsoft YaHei","PingFang SC",sans-serif';g.fillStyle='#aac0d4';
  if(side){
   g.textAlign='left';g.fillText(quantity(top,0),pad,9);
   if(top!==bottom)g.fillText(quantity(bottom,0),pad,h-8);
-  g.textAlign='right';g.fillText(quantity(walk,0)+' traveled',w-pad,h-8);
+  g.textAlign='right';g.fillText(tr('{0} traveled',quantity(walk,0)),w-pad,h-8,Math.max(20,w*.54-pad));
  }else{
   const target=.22*w/unit,factor=10**Math.floor(Math.log10(target)),size=factor*([5,2,1].find(x=>x*factor<=target)||1);
   stroke(g,pad,h-11,pad+size*unit,h-11,'#abbed6',1.4);g.fillText(quantity(size),pad+size*unit+6,h-11);

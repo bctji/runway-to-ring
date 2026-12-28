@@ -31,6 +31,8 @@ const click=n=>page.locator(n).click();
 try{
  await start();await shot('menu');
  await click('#box-library08');await page.locator('#rec08[open] .empty').waitFor();await shot('library');
+ await page.selectOption('#rec-language','zh-Hans');
+ assert.equal(await page.locator('html').getAttribute('lang'),'zh-Hans');
  await click('#rec-close');
  const r=await page.evaluate(()=>{
    const {ctx,core:c,state,command}=orbitSketch;
@@ -51,11 +53,15 @@ try{
  await shot('impact');
  await click(r.id?'#city-box08':'#rec-impact08');
  await page.frameLocator('#rec08 iframe').locator('#recording').waitFor({state:'attached'});
+ const picker=page.frameLocator('#rec08 iframe').locator('#reportLanguage');
+ assert.equal(await picker.inputValue(),'zh-Hans');
+ await picker.selectOption('es');
+ assert.equal(await picker.inputValue(),'es');
  await page.waitForTimeout(500);await shot('report');
  for(const ext of ['html','json']){
     const waiting=page.waitForEvent('download');await click('#rec-'+ext);
     const f=await waiting;
-    assert.match(f.suggestedFilename(),/^Runway-to-Ring-14-Impact-/);
+    assert.match(f.suggestedFilename(),/^Runway-to-Ring-20-Impact-/);
     await f.saveAs(resolve(dir,'impact.'+(ext==='json'?'jsonl':'html')));
  }
  const lines=readFileSync(resolve(dir,'impact.jsonl'),'utf8').trim().split('\n').map(JSON.parse);
@@ -93,6 +99,7 @@ try{
  await click('#rec-close');
  const report=await browser.newPage();report.on('pageerror',e=>errors.push(e.message));
  await report.goto(pathToFileURL(resolve(dir,'impact.html')).href);await report.waitForSelector('#recording',{state:'attached'});
+ assert.equal(await report.locator('#reportLanguage').inputValue(),'zh-Hans');
  await report.waitForTimeout(350);await report.screenshot({path:resolve(dir,'download.png')});
  assert.deepEqual(errors,[]);console.log('PASS browser crash, read-only review, both downloads, browser restart, stored 3D replay, 30 s bookmark and recorder off');
 }finally{await browser?.close();server.close();}

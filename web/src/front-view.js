@@ -1,3 +1,4 @@
+import { sourceText } from './i18n/dom20.js';
 // The flight menu stays open over dawn until a flight is chosen. Its controls and the pilot's
 // panels share the same command path. The held runway and help never advance the simulation. MIT.
 
@@ -93,7 +94,7 @@ export const front = {
       const on = ctx.sound.on, unavailable = state.startsWith('failed');
       const label = unavailable ? 'No audio' : on ? 'Sound on' : needsSoundGesture(state) ? 'Enable sound' : 'Sound off';
       const span = this.sound.querySelector('span');
-      if (span.textContent !== label) span.textContent = label;
+      if (sourceText(span) !== label) span.textContent = label;
       if (this.sound.disabled !== unavailable) this.sound.disabled = unavailable;
       if (this.sound.getAttribute('aria-pressed') !== String(on)) this.sound.setAttribute('aria-pressed', String(on));
     }
@@ -306,7 +307,7 @@ export const front = {
     for (const b of all) {
       const key = b.dataset.cmd === 'menu' ? MENU_KEY : KEYS[b.dataset.cmd];
       if (key && !this.touch) b.dataset.key = SHORT[key] || key;
-      if (!b.title) b.title = this.words(b.textContent, key);
+      if (!b.title) b.title = this.words(sourceText(b), key);
     }
     this.count = all.length;
     this.there = new Set(all.map((b) => b.dataset.cmd));

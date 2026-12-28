@@ -1,3 +1,4 @@
+import { words20 } from './i18n/canvas20.js';
 // The cockpit's three displays, live: the drive and the craft on the left, the flight in the middle, the way on the
 // right. One canvas, three pictures side by side, painted a few times a second from the core's readouts and nothing else,
 // and shown on the panel by the craft's own material (craft-skin.js, uPanel). What each number says is worked out in
@@ -80,7 +81,7 @@ export class PanelScreens {
     g.textAlign = align;
     g.textBaseline = 'middle';
     g.fillStyle = colour;
-    g.fillText(t, x, y);
+    words20(g,'fillText',t, x, y);
   }
 
   drive(g, r, s, { deck }, H) {

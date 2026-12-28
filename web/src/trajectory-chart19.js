@@ -1,3 +1,4 @@
+import { words20 } from './i18n/canvas20.js';
 // Flight director chart. Distances in metres and time from injection in seconds.
 // No flight step, sim timer or persistent history. The solid portion is the
 // elapsed PLAN. Only event fixes and the current ship are observations. MIT.
@@ -33,7 +34,7 @@ const routeName=p=>p?.route==='land'?(p.site==='near'?'Near side':p.site==='far'
 
 function text(g,s,x,y,w,size,c=white,align='left',font=sans,weight=600){
   g.font=weight+' '+size+'px '+font;g.textBaseline='middle';g.textAlign=align;g.fillStyle=c;
-  g.fillText(s,x,y,w);
+  words20(g,'fillText',s,x,y,w);
 }
 function panel(g,x,y,w,h,fill,edge,r=14){
   g.beginPath();g.roundRect(x,y,w,h,r);g.fillStyle=fill;g.fill();

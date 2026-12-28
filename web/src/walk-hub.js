@@ -1,3 +1,4 @@
+import { words20 } from './i18n/canvas20.js';
 // The hub's hall, furnished: what stands in it, and who. walk-world.js builds the drum, the lifts and the wells
 // (walk-hub-plan.js) and asks here for the rest: ribs up the end walls to a boss on the axis, a gallery round each wall
 // and rails wherever a hand wants one at three hundredths of a g, hoops of light along the axis, the port's arch round
@@ -147,8 +148,8 @@ export function drawPortBoard(g, docked, W = 512, H = 320) {
   g.strokeStyle = '#22303c'; g.lineWidth = 1;
   for (let x = 32; x < W; x += 32) { g.beginPath(); g.moveTo(x, 54); g.lineTo(x, H - 58); g.stroke(); }
   g.font = '600 26px system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif'; g.textBaseline = 'middle'; g.textAlign = 'left';
-  g.fillStyle = line; g.fillText('THE PORT', 18, 28);
-  g.textAlign = 'right'; g.font = '500 18px system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif'; g.fillText(`${RING.port} m ALONG THE AXIS`, W - 18, 29);
+  g.fillStyle = line; words20(g,'fillText','THE PORT', 18, 28);
+  g.textAlign = 'right'; g.font = '500 18px system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif'; words20(g,'fillText',`${RING.port} m ALONG THE AXIS`, W - 18, 29);
   // the hub's face and the port's cone, from the side: the axis runs across the board, the hub is to the right
   const y = 158, face = 330;
   g.strokeStyle = line; g.lineWidth = 3;
@@ -163,6 +164,6 @@ export function drawPortBoard(g, docked, W = 512, H = 320) {
     g.fillStyle = '#0b1118'; g.fillRect(40, y + 28, 150, 4);
   }
   g.fillStyle = docked ? ok : idle; g.textAlign = 'left'; g.font = '600 26px system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif';
-  g.fillText(docked ? 'ZERO-ONE  \u00b7  DOCKED  \u00b7  SEALED' : 'PORT CLEAR  \u00b7  NOTHING DOCKED', 18, H - 30);
+  words20(g,'fillText',docked ? 'ZERO-ONE  \u00b7  DOCKED  \u00b7  SEALED' : 'PORT CLEAR  \u00b7  NOTHING DOCKED', 18, H - 30);
   g.beginPath(); g.arc(W - 30, H - 30, 9, 0, TAU); g.fill();
 }

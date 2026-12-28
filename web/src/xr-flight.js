@@ -1,3 +1,5 @@
+import {t,onChange} from './i18n/index.js';
+import {readLanguage20,languageHit20,replayEntry20} from './xr-language20.js';
 import {pressPort17} from './port17.js';
 import {interruptLunar19,lunarHit19,lunarLock19,pressLunar19,resumeLunar19} from './xr-lunar19.js';
 // Browser edition. Keep the same 50 Hz flight, with a single pose and input sample
@@ -17,7 +19,7 @@ import { VR_MENU, exitReason11, inSeat, seatOrigin, pointerHit, pointing, xrButt
 
 const VIEW_HOLD_MS = 550;
 const springs = ['pitch','roll','yaw','tx','ty','tz'];
-const word = (s) => String(s || '').replace(/\s+/g,' ').trim().slice(0,112);
+const word = (s) => String(s || '').replace(/\s+/g,' ').trim();
 
 export class XRFlight {
   constructor(ctx, hooks) {
@@ -39,9 +41,17 @@ export class XRFlight {
     this.frames=0;
     this.note='';
     this.slot=document.getElementById('xr-entry-slot');
+    if(this.slot)onChange(()=>this.entryText());
     this.asked=new URLSearchParams(location.search).has('vr');
     this.detect();
     navigator.xr?.addEventListener?.('devicechange',()=>this.detect());
+  }
+
+  entryText(label=this.entryLabel,title=this.entryTitle){
+    if(!this.button||!label)return;
+    this.entryLabel=label;this.entryTitle=title;
+    this.button.textContent=t(label,'xr');
+    this.button.title=t(title,'xr');
   }
 
   async detect() {
@@ -52,8 +62,9 @@ export class XRFlight {
     if(!ok&&!this.asked){this.slot.replaceChildren();return;}
     const b=this.button=document.createElement('button');
     b.id='enter-vr'; b.type='button';
-    b.textContent=ok?'Enter VR':'VR unavailable';
-    b.title=ok?'Fly, walk and use the EVA pack with two tracked controllers':'Use a headset browser with immersive WebXR over HTTPS';
+    b.setAttribute?.('data-i18n-skip',''); // This button owns its pending and retry captions.
+    this.entryText(ok?'Enter VR':'VR unavailable',
+      ok?'Fly, walk and use the EVA pack with two tracked controllers':'Use a headset browser with immersive WebXR over HTTPS');
     b.disabled=!ok;
     this.slot.replaceChildren(b);
     if(ok)b.addEventListener('click',e=>{e.stopPropagation();this.start();});
@@ -63,7 +74,7 @@ export class XRFlight {
     if(this.active||this.busy)return;
     this.busy=true;
     this.button.disabled=true;
-    this.button.textContent='Starting VR…';
+    this.entryText('Starting VR…');
     const {renderer}=this.ctx,gl=renderer.getContext();
     let session;
     try {
@@ -103,7 +114,7 @@ export class XRFlight {
       }
       ref.addEventListener('reset',()=>{if(this.session===session){this.origin=null;this.reset('Tracking reset. Look ahead and press Y.');}});
       session.addEventListener('visibilitychange',()=>{
-        if(this.session===session && session.visibilityState!=='visible')this.reset('Paused. Choose Fly to continue.');
+        if(this.session===session && session.visibilityState!=='visible')this.reset('Paused. Choose Fly to continue.',true,'visibility');
       });
       session.addEventListener('inputsourceschange',e=>{
         if(this.session===session && Array.from(e.removed||[]).some(s=>s===this.left?.source||s===this.right?.source))
@@ -116,7 +127,7 @@ export class XRFlight {
           if(session.visibilityState && session.visibilityState!=='visible'){this.ctx.state.last=now;return;}
           const pose=frame.getViewerPose(ref);
           if(!pose?.views?.length||!tracked(pose.transform)){
-            this.reset('Head tracking interrupted. Choose Fly when ready.');
+            this.reset('Head tracking interrupted. Choose Fly when ready.',true,'head');
             this.ctx.state.last=now;return;
           }
           if(!this.origin)this.origin=seatOrigin(pose.transform);
@@ -141,8 +152,8 @@ export class XRFlight {
         try {await session.end();}catch {}
         this.finish(session);
       }
-      this.button.textContent=error?.name==='NotAllowedError'?'VR declined · Retry':'VR unavailable · Retry';
-      this.button.title='Check immersive VR permissions and the headset connection.';
+      this.entryText(error?.name==='NotAllowedError'?'VR declined · Retry':'VR unavailable · Retry',
+        'Check immersive VR permissions and the headset connection.');
     }finally{
       this.busy=false;this.button.disabled=false;
     }
@@ -173,6 +184,7 @@ export class XRFlight {
   // Live camera preference belongs to one headset session. Menus, retry,
   // recentering and the independent black box player do not replace it.
   newSeat(){
+    this.languagePage=this.languageRelease=false;
     resetWarning14(this);
     this.touch?.cancel(this);
     this.wasAirborne=false;
@@ -215,7 +227,11 @@ export class XRFlight {
     return false;
   }
 
-  reset(note,interrupted=true){
+  reset(note,interrupted=true,reason=''){
+    this.languagePage=this.languageRelease=false;
+    this.noteDevice='xr';
+    this.recoveryReason=reason;
+    const tracking=['visibility','head','gap','controllers'].includes(reason);
     if(interrupted)interruptLunar19(this.ctx.moon19);
     resetWarning14(this);
     this.touch.cancel(this);
@@ -223,7 +239,7 @@ export class XRFlight {
     this.moonOwned=!!this.ctx.moon19?.m?.owns;
     this.moonPage=this.moonOwned||!!(this.moonPage&&!this.portPage&&!this.foot&&!this.escape.active&&
       !this.ctx.core.s.crashed&&!this.ctx.cityGuard?.hit&&!this.ctx.direct07?.active);
-    if(this.foot)this.foot.interrupt(note.includes('Fly')?'Tracking paused · Resume walk when ready.':note);
+    if(this.foot)this.foot.interrupt(tracking?'Tracking paused · Resume walk when ready.':note);
     this.cancelViewPress();
     this.review.interrupt();
     this.neutral();
@@ -231,7 +247,7 @@ export class XRFlight {
     this.blocked=new Set(['left','right']);
     this.lastRead=undefined;
     this.menu=true;
-    this.note=this.moonPage&&note.includes('Fly')?'Paused · Check tracking, then press B to return to the view.':note;
+    this.note=this.moonPage&&tracking?'Paused · Check tracking, then press B to return to the view.':note;
     this.until=Infinity;
     Object.assign(this.ctx.state,{warp:0,skipping:false,debt:0,view:this.liveView==='chase'?0:1,last:performance.now()});
   }
@@ -244,7 +260,8 @@ export class XRFlight {
   }
   canFly(){return !this.holdReason();}
 
-  message(text,now){
+  message(text,now,device='xr'){
+    this.noteDevice=device;
     this.note=word(text);
     this.until=this.menu?Infinity:now+2300;
   }
@@ -296,8 +313,8 @@ export class XRFlight {
     if(!this.menu||this.review.active||this.foot)return;
     const e=this.escape,site=this.recoverySite14();
     if(!site?.available)return;
-    const lock=heldReason(this.left,this.right,true);
-    if(lock){e.notice14=lock.replace('before Fly','before stepping out');return;}
+    const lock=heldReason(this.left,this.right,true,'walk');
+    if(lock){e.notice14=lock;return;}
     e.notice14='';
     const ctx=this.ctx,exit=()=>this.finishRecovery14(ctx.now??performance.now());
     let foot;
@@ -443,7 +460,7 @@ export class XRFlight {
     if(id==='guide-watch')say(d.demo?'Demo selected · Fly starts it · A to take over':'Demo unavailable');
     else if(id==='guide-resume')say(d.demo?'Demo still active':'Your controls · release grips to pick up');
     else if(id==='guide-end')say(d.active?'Guide still active':'Guide closed · free flight');
-    else say(message?.textContent||'');
+    else this.message(message?.textContent||'',now,'desktop');
     ctx.state.debt=0;
     if(this.menu)ctx.state.warp=0;
   }
@@ -462,7 +479,7 @@ export class XRFlight {
     }
     const review=this.review, elapsed=(now-this.lastRead)/1000;
     if((!this.menu || review.active || this.foot) && Number.isFinite(this.lastRead) && (now<this.lastRead || now-this.lastRead>500)){
-      this.reset('Tracking gap. Check controllers, then choose Fly.');return;
+      this.reset('Tracking gap. Check controllers, then choose Fly.',true,'gap');return;
     }
     this.lastRead=now;
     const result=d?.everDemo?'Demo used':d?.initial==='transfer'?'Orbit practice':'Hand flown';
@@ -497,9 +514,9 @@ export class XRFlight {
       if(!buttons.axes.every(Number.isFinite))continue;
       const t=source.targetRaySpace && frame.getPose(source.targetRaySpace,this.space);
       const ray=tracked(t?.transform) && !t.emulatedPosition && inSeat(t.transform,this.origin);
-      const pointer=this.moonPage&&this.menu?lunarHit19:pointerHit;
+      const pointer=this.languagePage?pointerHit:this.moonPage&&this.menu?lunarHit19:pointerHit;
       const sample=this[k]={...inSeat(grip.transform,this.origin),...buttons,rawSqueeze:buttons.squeeze,
-                            source,ray,hit:this.foot?null:ray && (v?reviewHit(ray.pos,pointing(ray.quat),v):pointer(ray.pos,pointing(ray.quat)))};
+                            source,ray,hit:this.foot?null:ray && (v&&!this.languagePage?reviewHit(ray.pos,pointing(ray.quat),v):pointer(ray.pos,pointing(ray.quat)))};
       if(this.lastSource[k]!==source)this.blocked.add(k);
       this.lastSource[k]=source;
       if(!sample.squeeze)this.blocked.delete(k);
@@ -508,17 +525,20 @@ export class XRFlight {
     const changed=(a,b)=>a?.source!==b?.source;
     if(!this.menu && (changed(oldL,this.left)||changed(oldR,this.right)||
         ((d?.active||this.foot||lunar) && (!this.left||!this.right)))){
-      this.reset('Controller tracking changed. Release grips, then choose Fly.');
+      this.reset('Controller tracking changed. Release grips, then choose Fly.',true,'controllers');
       return;
     }
     const delta=(a,b)=>pressEdges(changed(a,b)?null:a,b);
     const L=delta(oldL,this.left),R=delta(oldR,this.right);
     if(now>this.until)this.note='';
+    const settings=opening=>readLanguage20(this,L,R,languageHit20(this.left?.hit,this.languagePage,opening),
+      languageHit20(this.right?.hit,this.languagePage,opening));
     if(lunar||(this.menu&&this.moonPage&&this.ctx.moon19?.m)){
       if((oldL&&(changed(oldL,this.left)||oldL.ray&&!this.left?.ray))||
          (oldR&&(changed(oldR,this.right)||oldR.ray&&!this.right?.ray))){
         this.reset('Tracking changed · Check both controllers.');return;
       }
+      if(this.menu&&settings('lunar'))return;
       pressLunar19(this,L,R,now);return;
     }
     if(this.foot){
@@ -533,8 +553,10 @@ export class XRFlight {
       // cannot unpause a recording or operate the live plane.
       const signalLost=(prev,hand)=>prev && (changed(prev,hand)||prev.ray&&!hand?.ray);
       if(signalLost(oldL,this.left)||signalLost(oldR,this.right)){
+        this.languagePage=this.languageRelease=false;
         review.interrupt();return;
       }
+      if(settings(replayEntry20(v)))return;
       const command=review.read(this.left,this.right,L,R,Number.isFinite(elapsed)?elapsed:0);
       if(command==='seat'){
         review.close();
@@ -544,6 +566,7 @@ export class XRFlight {
     }
     // Only a fresh edge has authority. Select a demo from the panel, never
     // from an accidental A press while following the guide.
+    if(this.menu&&settings('seat'))return;
     if(R.secondary){this.dispatch(this.menu?'resume':'panel',now);return;}
     if(this.menu){
       if(L.secondary){this.dispatch('center',now);return;}
@@ -683,7 +706,7 @@ export class XRFlight {
     if(this.ctx.ring.open?.camera===this.eye)this.ctx.ring.open.camera=this.ctx.camera;
     const started=this.active;
     this.active=false;this.exiting=false;
-    this.button.textContent='Enter VR';
+    this.entryText('Enter VR','Fly, walk and use the EVA pack with two tracked controllers');
     this.panel?.dispose();
     // XR owns the framebuffer. Never ask Three to free it.
     if(this.target)this.ctx.renderer.properties.remove(this.target);

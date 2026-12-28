@@ -1,3 +1,5 @@
+import {ink20} from './xr-text20.js';
+import {drawEntry20} from './xr-language20.js';
 import {panelPort17,portSlot17} from './port17.js';
 // Seated WebXR glass. One texture per instrument, reused across both eyes. MIT.
 import { pct08, signed08, direction08, GATE08, liveIndicator10 } from './xr-hud08.js';
@@ -11,7 +13,7 @@ const mono='Consolas,"Roboto Mono",monospace', sans='Arial,sans-serif';
 function text(g,value,x,y,size,color=WHITE,width=400,align='center',font=sans,weight=600){
   g.fillStyle=color;g.textAlign=align;g.textBaseline='middle';
   g.font=weight+' '+size+'px '+font;
-  g.fillText(String(value),x,y,width);
+  ink20(g,value,x,y,width);
 }
 function rect(g,x,y,w,h,fill,r=10,stroke=null){
   g.beginPath();g.roundRect(x,y,w,h,r);
@@ -220,7 +222,7 @@ export function glyph08(g,id){
   }
 }
 
-const maxLine=(s,n)=>String(s||'').replace(/\s+/g,' ').trim().slice(0,n);
+const maxLine=(s,n)=>String(s||'').replace(/\s+/g,' ').trim();
 export function panel08(ctx,xr,waiting,owner,summary){
   const d=ctx.direct07,route=!!d?.active,j=d?.j,s=ctx.s;
   const live=liveIndicator10(xr,ctx.now);
@@ -307,9 +309,10 @@ export function drawPanel08(g,p,hover) {
   const cell=p.cell14;
   rect(g,30,22,172,43,cell?(p.state==='LANDED'?MINT:cell.terminal?RED:BLUE):ownerColor(p.owner),11);
   text(g,p.owner,116,44,25,DARK,158);
-  text(g,p.state,226,45,29,WHITE,353,'left');
-  text(g,p.top,894,44,25,MINT,314,'right',mono);
-  text(g,p.note,32,87,26,p.lock?GOLD:WHITE,864,'left',sans,600);
+  text(g,p.state,218,45,26,WHITE,207,'left');
+  text(g,p.top,619,44,21,MINT,179,'right',mono);
+  text(g,p.note,32,87,25,p.lock?GOLD:WHITE,586,'left',sans,600);
+  drawEntry20(g,'seat',hover.includes('language-open'));
   if(cell){
     // Keep the existing controller tile coordinates and replace dormant
     // flight switches with the release assessment and measured result.

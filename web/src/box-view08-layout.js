@@ -4,7 +4,7 @@ export const boxLayout08 = String.raw`<!doctype html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; connect-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; font-src data:; base-uri 'none'; form-action 'none'; connect-src 'none'">
 <title>Flight recorder · Runway to Ring</title>
 <style>
 :root {
@@ -12,11 +12,12 @@ export const boxLayout08 = String.raw`<!doctype html>
  --sky:#08131f; --deck:#0d1c2b; --layer:#102437; --ink:#e5f2fa; --muted:#9cb2c5;
  --line:#23394b; --soft:#1b3042; --ice:#82caff; --mint:#67e7c5; --gold:#ffc272;
  --lilac:#c0a3ff; --red:#ff8c80; --blue:#8bceff;
- --mono:"Cascadia Mono","SFMono-Regular",Consolas,"Liberation Mono",monospace;
+ --mono:"Cascadia Mono","SFMono-Regular",Consolas,"Liberation Mono","Ring CJK","Microsoft YaHei","PingFang SC",monospace;
+ --reader:"Segoe UI",Arial,"Ring CJK","Microsoft YaHei","PingFang SC",sans-serif;
  --side:clamp(242px,24%,318px); --pad:18px; --label:122px; --axis:58px;
 }
 *{box-sizing:border-box}
-body{margin:0;font:14px/1.4 "Segoe UI",Arial,sans-serif;font-variant-numeric:tabular-nums;background:var(--sky);color:var(--ink)}
+body{margin:0;font:14px/1.4 var(--reader);font-variant-numeric:tabular-nums;background:var(--sky);color:var(--ink)}
 main{margin:auto;max-width:1560px;padding:18px clamp(12px,2.3vw,36px) 20px}
 h1,h2,h3,p,ol,dl,dd{margin:0}
 button,select,input{color:inherit;font:inherit}
@@ -235,6 +236,29 @@ footer{display:flex;justify-content:space-between;align-items:baseline;gap:12px;
  .sys-tools button,.sys-tools select,#systems button{font-size:11.5px;padding:5px 7px}
  .sys-tools .links{gap:6px}
 }
+#cause,.readouts small{font-family:var(--reader)}
+.language{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:12px}
+.language select{color:var(--ink);min-height:28px;padding:3px 6px}
+.heading,.eventtop,.bar,.playback,.clock{flex-wrap:wrap}
+#filter{width:auto;max-width:100%;min-width:0}
+.sys-tools label,.sys-tools select,.tag,.meta{min-width:0;max-width:100%}
+.tag,.marker,#phase,#owner,#frame,#summary div>*,.sys-grid .alert{overflow-wrap:anywhere;white-space:normal}
+.readouts span{line-height:1.16}
+.readouts b{white-space:normal;overflow-wrap:anywhere}
+.readouts b span{white-space:nowrap}
+.readouts small{display:inline-block}
+.sys-grid th,.sys-grid td{padding-inline:2px}
+#allvalues dt{max-width:70%}
+@media(max-width:650px){
+ header{flex-wrap:wrap}
+ .meta{width:100%;display:flex;align-items:center;justify-content:space-between;gap:7px;flex-wrap:wrap}
+ .language{font-size:11px;gap:4px}
+ .bar button{min-width:0}
+ #events .entry{gap:2px 6px}
+ .sys-grid table{font-size:11px}
+ .sys-grid td{font-size:11px}
+}
+@media(max-width:400px){.language span{display:none}.sys-grid td{font-size:10px}}
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
 </style>
 </head>
@@ -242,8 +266,9 @@ footer{display:flex;justify-content:space-between;align-items:baseline;gap:12px;
 <main>
 <header>
  <div class="identity"><svg class="avatar" viewBox="0 0 48 48" aria-hidden="true"><rect x="1" y="1" width="46" height="46" rx="10" fill="#302b22" stroke="#84623a"/><path d="M6 24H14L18 15 23 33 28 11 33 24H42" fill="none" stroke="#ffc472" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/><path d="M11 39H37" stroke="#c49b5d" stroke-width="2" stroke-dasharray="2 3"/></svg>
- <div><div class="titleline"><div class="eyebrow">Flight recorder &nbsp; / &nbsp; Web 14</div><span id="cause"></span></div><h1 id="title">Flight data</h1></div></div>
- <div class="meta"><div class="tag"><svg class="icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M5 9V6a5 5 0 0 1 10 0v3M4 9h12v8H4z"/></svg>Read-only recording</div><time id="date"></time></div>
+ <div><div class="titleline"><div class="eyebrow">Flight recorder / Web 20</div><span id="cause"></span></div><h1 id="title">Flight data</h1></div></div>
+ <div class="meta"><label class="language"><span>Language · 语言 · Idioma</span><select id="reportLanguage" aria-label="Language · 语言 · Idioma"><option lang="en" value="en">English</option><option lang="zh-Hans" value="zh-Hans">简体中文</option><option lang="es" value="es">Español</option></select></label>
+ <div class="tag"><svg class="icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M5 9V6a5 5 0 0 1 10 0v3M4 9h12v8H4z"/></svg>Read-only recording</div><time id="date"></time></div>
 </header>
 <details id="cell13" hidden style="border:1px solid #36596b;border-radius:8px;padding:12px 16px;margin:0 0 14px;background:#102431">
  <summary style="cursor:pointer;color:#8be5d6;font-weight:600">E-01 · Rescue cell events</summary>

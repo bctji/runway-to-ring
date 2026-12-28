@@ -1,3 +1,4 @@
+import { words20 } from './i18n/canvas20.js';
 // dock-view.js — docking at the hub, on the page. DOCK (P) starts the crew's docking where it makes sense
 // and says why where it does not, and lets go of the port when docked; 5 holds a hand-flying pilot on
 // the port (OC_SAS_PORT). It adds the docking's lines to the HUD and the status line, a docking reticle
@@ -170,13 +171,13 @@ function drawReticle(g, cx, cy, R, d, beside = false, cue = null) {
   ];
   if (cue) rows.push([`FD ${cue.ahead > 0.02 ? 'ahead' : cue.ahead < -0.02 ? 'back' : 'hold'} ${Math.abs(cue.ahead).toFixed(2)}   across ${cue.across.toFixed(2)} m/s`, cue.onIt]);
   g.font = '600 13px ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace';
-  const wide = Math.max(...rows.map(([t]) => g.measureText(t).width)) + 18, tall = rows.length * 18 + 10, top = beside ? -tall / 2 : R + 16, mid = beside ? R + 26 + wide / 2 : 0;
+  const wide = Math.max(...rows.map(([t]) => words20(g,'measureText',t).width)) + 18, tall = rows.length * 18 + 10, top = beside ? -tall / 2 : R + 16, mid = beside ? R + 26 + wide / 2 : 0;
   g.shadowBlur = 0;
   g.fillStyle = 'rgba(6, 10, 16, 0.6)';
   g.fillRect(mid - wide / 2, top, wide, tall);
   g.textAlign = 'center';
   g.textBaseline = 'top';
-  rows.forEach(([t, ok], i) => { g.fillStyle = ok ? INK : AMBER; g.fillText(t, mid, top + 6 + i * 18); });
+  rows.forEach(([t, ok], i) => { g.fillStyle = ok ? INK : AMBER; words20(g,'fillText',t, mid, top + 6 + i * 18); });
   g.restore();
 }
 

@@ -3,7 +3,7 @@
 // the stick, keyboard and this physical button. MIT.
 
 const blocked = 'body.first,body.clear,body.walking,body.impact,body.ended,body.replay,body.replaying,body.filming,'+
-  '#scenes.shown,#help.shown,#sticks.shown,#score.shown,#buttons.open,dialog[open]';
+  '#scenes.shown,#help.shown,#sticks.shown,#score.shown,#buttons.open,dialog[open]:not(#languages20)';
 function obscured(ctx) {
   return document.hidden || ctx.xr?.active || ctx.state?.skipping || ctx.state?.warp===0 || ctx.state?.held ||
     ctx.front?.first || ctx.atlas?.box?.open || ctx.cinema?.playing || ctx.replay?.playing ||

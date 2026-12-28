@@ -1,3 +1,6 @@
+import {ink20} from './xr-text20.js';
+import {revision} from './i18n/index.js';
+import {languageHit20,drawLanguage20,drawEntry20} from './xr-language20.js';
 // Web 11. The walk has its own surfaces in local seat metres. No DOM
 // overlay, flight commands, head-following menu, or playback state. MIT.
 import * as THREE from 'three';
@@ -88,6 +91,8 @@ export function walkHit11(hand,model,xr) {
   if(model?.mode!=='watch'&&model?.mode!=='pause')return null;
   const p=sheetHit(ray,model);
   if(!p)return null;
+  const id=languageHit20(p,xr?.languagePage,'walk');
+  if(id||xr?.languagePage)return {...p,id};
   for(const t of walkTargets11(model)){
     const extra=t.id==='seek'?14:0;
     if(!t.enabled || p.x<t.x-extra || p.x>=t.x+t.w+extra || p.y<t.y || p.y>=t.y+t.h)continue;
@@ -132,17 +137,7 @@ function unavailable(a) {
 function text(g,value,x,y,size,col=INK,width=1000,align='left',font=SANS,weight=600) {
   g.textAlign=align;g.textBaseline='middle';g.fillStyle=col;
   g.font=weight+' '+size+'px '+font;
-  let s=String(value??'');
-  if(g.measureText&&g.measureText(s).width>width*1.18){
-    let lo=0,hi=s.length;
-    while(hi-lo>1){
-      const mid=(lo+hi)>>1;
-      if(g.measureText(s.slice(0,mid)+'…').width<width)lo=mid;
-      else hi=mid;
-    }
-    s=s.slice(0,lo).trimEnd()+'…';
-  }
-  g.fillText(s,x,y,width);
+  ink20(g,value,x,y,width);
 }
 function rect(g,x,y,w,h,fill,r=12,edge=null,weight=2) {
   g.beginPath();g.roundRect(x,y,w,h,r);
@@ -186,7 +181,7 @@ function arrow(g,x,y,bearing,color,r=47){
 function header(g,title,subtitle,width,alert=false) {
   panelBack(g,SHEET.pixelsX,SHEET.pixelsY);
   emblem(g,78,64,MINT);
-  text(g,title,137,65,51,INK,width-110,'left',SANS,700);
+  text(g,title,137,65,43,INK,371,'left',SANS,700);
   text(g,subtitle,44,131,29,alert?GOLD:DIM,width);
 }
 function button(g,t,hover,name,sub='',key='',primary=false,chosen=false){
@@ -213,7 +208,7 @@ function pausePanel(g,m,targets,hot) {
   const lock=clean(m.lock);
   const message=lock||xrOnly(m.note)||'Point at a control and press either index trigger.';
   header(g,m.rescue?'On foot   /   E-01':'On foot',message,1330,!!lock);
-  text(g,clean(m.title)||'GATEWAY',1398,64,29,MINT,780,'right',MONO);
+  text(g,clean(m.title)||'GATEWAY',1398,64,29,MINT,570,'right',MONO);
   button(g,t.resume,hot,lock?'Standby':'Resume walk',lock?'Check controllers':m.earth?'Return to Earth':'Return to the Ring','B',true);
   if(t.pack)button(g,t.pack,hot,'Pack flight',m.eva.canArm?'Arm here · Choose a route':'Check launch area','',false,true);
   const sub=a.playing?state(a)+'  ·  '+time(a.at)+' / '+time(a.duration):
@@ -595,6 +590,10 @@ export class XRWalkPanel11 {
         status:ship.eta!=null?'IN '+time(Math.ceil(ship.eta),false):ship.phase.toUpperCase()};
     }
     const rescueDial=model.watch===false||model.rescue&&!hasTrack(a);
+    if(this.revision!==revision()){
+      this.revision=revision();
+      this.wristKey=this.key=null;
+    }
     const wristKey=flying?['eva',packAlarm(e),e.assist,e.line>0,e.canStow,watch.time,
       model.rolling,model.stickRoll,model.rollWait,model.grabbing].join('|'):
       [wristHot,model.watch,model.eva?.available,rescueDial&&model.guide?.label,model.hop?.label,/checking/i.test(a.notice),
@@ -612,6 +611,15 @@ export class XRWalkPanel11 {
     }
     // Paint once per change, shared by both eyes. Changes of mode, tracking,
     // action availability and pointers never wait for the next scale update.
+    if(!walking&&xr.languagePage){
+      const key='language|'+[...hot].join('|');
+      if(this.key!==key){
+        drawLanguage20(this.panel.g,[...hot],SHEET.pixelsY);
+        this.panel.map.needsUpdate=true;
+        this.key=key;
+      }
+      return;
+    }
     const seekAt=hits.right?.fraction??hits.left?.fraction;
     const key=JSON.stringify([model.mode,model.title,model.note,model.lock,model.turn,model.nav,
       pack,flying,model.rolling,model.waiting,model.pending,e?.available,e?.canArm,e?.canStow,e?.canTarget,
@@ -640,6 +648,7 @@ export class XRWalkPanel11 {
     if(pack)packPanel(this.panel.g,model,t,hot);
     else if(model.mode==='watch')watchPanel(this.panel.g,model,t,hot,seekAt);
     else pausePanel(this.panel.g,model,t,hot);
+    drawEntry20(this.panel.g,'walk',hot.has('language-open'));
     this.panel.map.needsUpdate=true;
   }
   dispose(){

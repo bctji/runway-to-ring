@@ -1,3 +1,4 @@
+import { sourceText } from './i18n/dom20.js';
 // The tour on the page: a TOUR button (and the 0 key) that flies the whole loop by tour-plan.js's stages,
 // with a caption for each, setting the time warp and the view as it goes; and THE LANDING (Shift-0), the short
 // one of the approach into the open Ring and the landing. ?tour and ?tour=landing in the address start them. It
@@ -123,7 +124,7 @@ export const tour = {
   lit(on) {
     for (const b of [this.button, this.landingButton]) {
       if (!b) continue;
-      if (!b.dataset.name) b.dataset.name = b.textContent;
+      if (!b.dataset.name) b.dataset.name = sourceText(b);
       b.setAttribute('aria-pressed', String(b === on));
       b.textContent = b === on ? 'END TOUR' : b.dataset.name;
     }

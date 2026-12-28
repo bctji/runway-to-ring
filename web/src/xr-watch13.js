@@ -1,3 +1,5 @@
+import {ink20} from './xr-text20.js';
+import {revision} from './i18n/index.js';
 // The same left gauntlet on the flight deck and on the promenade. The dial
 // shares its physical plane with watchHit11, and its time with oc_out. MIT.
 import * as THREE from 'three';
@@ -86,7 +88,7 @@ const white='#f2fbff',blue='#a6d2ee',aqua='#76f7d9',gold='#ffd076',dark='#061521
 const mono='Consolas, "Roboto Mono", monospace',sans='Arial, sans-serif';
 function ink(g,text,x,y,size,c,w,align='left',face=mono){
   g.fillStyle=c;g.font='700 '+size+'px '+face;g.textAlign=align;g.textBaseline='middle';
-  g.fillText(text,x,y,w);
+  ink20(g,text,x,y,w,'xr-watch');
 }
 function surface(g,x,y,w,h,r,c){
   g.fillStyle=c;g.beginPath();g.roundRect(x,y,w,h,r);g.fill();
@@ -182,7 +184,7 @@ export class FlightWatch13 {
     this.at=-Infinity;
   }
   draw(ctx,frame,now){
-    const v=watchRead13(ctx,frame),signal=v.alarm+'|'+v.mode+'|'+(v.cabin==null);
+    const v=watchRead13(ctx,frame),signal=revision()+'|'+v.alarm+'|'+v.mode+'|'+(v.cabin==null);
     // Redraw at once for a new alarm or mission second. Limit changing
     // quantities to ten uploads/second regardless of the stereo eye rate.
     if(signal===this.signal&&v.time===this.time&&now>=this.at&&now-this.at<100)return;

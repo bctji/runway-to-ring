@@ -1,3 +1,4 @@
+import { words20 } from './i18n/canvas20.js';
 // tv-view.js — thrust vectoring on the page (orbit_tv.h). The key ` and the button switch it. While its law flies:
 //   - the chase camera looks along the way the craft goes, not behind its nose, so that the nose is seen to swing and the
 //     craft to slide on across it;
@@ -38,7 +39,7 @@ function arrow(g, x0, y0, x1, y1, head) {
   g.beginPath(); g.moveTo(x1, y1); g.lineTo(x1 - Math.cos(a - 0.42) * head, y1 - Math.sin(a - 0.42) * head); g.lineTo(x1 - Math.cos(a + 0.42) * head, y1 - Math.sin(a + 0.42) * head); g.closePath(); g.fill();
 }
 
-const words = (g, text, x, y, colour, font, align = 'left') => { g.font = font; g.textAlign = align; g.fillStyle = colour; g.fillText(text, x, y); };
+const words = (g, text, x, y, colour, font, align = 'left') => { g.font = font; g.textAlign = align; g.fillStyle = colour; words20(g,'fillText',text, x, y); };
 
 // The dial, its middle at cx, cy and R to its ring: the way the craft goes to the right, the craft turned from it.
 function drawDial(g, cx, cy, R, m) {
@@ -120,7 +121,7 @@ function drawPanel(g, x, y, m, small) {
   words(g, m.still ? 'HEIGHT, HELD' : 'LOAD', tx + (m.still ? 70 : 90), y + 64, m.still ? LIFT : DIM, `600 9px ${SANS}`);
   // the speed: now, how fast it is going, and the trace of it
   words(g, m.speed.toFixed(0), tx, y + 93, INK, `600 17px ${MONO}`);
-  const wide = g.measureText(m.speed.toFixed(0)).width;
+  const wide = words20(g,'measureText',m.speed.toFixed(0)).width;
   words(g, 'm/s', tx + wide + 4, y + 93, DIM, `600 10px ${MONO}`);
   const falling = m.rate < -3, rising = m.rate > 3;
   words(g, falling || rising ? `${falling ? '▾' : '▴'} ${Math.abs(m.rate).toFixed(0)} a second` : 'steady', tx + wide + 30, y + 93, falling ? WARN : DIM, `600 10px ${SANS}`);

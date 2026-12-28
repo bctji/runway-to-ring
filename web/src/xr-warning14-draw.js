@@ -1,3 +1,4 @@
+import {ink20} from './xr-text20.js';
 // The upper part of this instrument is an estimate. The narrow lower
 // strip repeats only the gesture currently accepted by the physical loop.
 const palette={
@@ -12,7 +13,7 @@ function text(g,s,x,y,size,width,color,align='left',face='Arial, sans-serif'){
   g.font='700 '+size+'px '+face;
   g.textBaseline='middle';g.textAlign=align;
   g.fillStyle=color;
-  g.fillText(s,x,y,width);
+  ink20(g,s,x,y,width,'xr-warning');
 }
 
 function icon(g,level,color){

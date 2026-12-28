@@ -2,6 +2,24 @@
 // share a closure in that document and require no parent window or store. MIT.
 export const boxReader08 = String.raw`
 const $=id=>document.getElementById(id);
+let language=document.documentElement.lang;
+let {tr,detail,fieldLabel}=project20(catalog20,language);
+// Save only template text, never numbers, keys or text supplied by a clip.
+const copy20=[];
+const walker20=document.createTreeWalker(document.querySelector('main'),4);
+while(walker20.nextNode()){
+ const node=walker20.currentNode,original=node.nodeValue,key=original.trim();
+ if(key)copy20.push(()=>{node.nodeValue=original.replace(key,()=>tr(key));});
+}
+for(const node of document.querySelectorAll('[title],[aria-label]'))for(const attr of ['title','aria-label']){
+ const key=node.getAttribute(attr);
+ if(key)copy20.push(()=>node.setAttribute(attr,tr(key)));
+}
+function localizeTemplate(){
+ document.documentElement.lang=language;
+ $('reportLanguage').value=language;
+ for(const apply of copy20)apply();
+}
 const rec=JSON.parse($('recording').textContent),rows=rec.rows,hz=rec.hz,end=rows.length-1;
 const field=new Map(rec.fields.map((name,i)=>[name,i]));
 const get=(i,key)=>{
@@ -14,8 +32,8 @@ const fmt=(x,d=1)=>valid(x)?(Math.abs(x)<.5/10**d?0:x).toFixed(d):missing;
 const val=(x,d=1,u='')=>valid(x)?fmt(x,d)+u:missing;
 const pct=x=>valid(x)?fmt(100*x,1)+'%':missing;
 const quantity=(x,d=1)=>valid(x)?Math.abs(x)>=1000?fmt(x/1000,2)+' km':fmt(x,d)+' m':missing;
-const code=(names,n)=>valid(n)?names[n]||'Code '+n:missing;
-const yes=x=>valid(x)?x?'On':'Off':missing;
+const code=(names,n)=>valid(n)?(names[n]?detail(names[n]):tr('Code')+' '+n):missing;
+const yes=x=>valid(x)?tr(x?'On':'Off'):missing;
 const put=(el,text)=>{if(el.textContent!==String(text))el.textContent=text;};
 const text=(id,v)=>put($(id),v);
 const elem=(tag,content=null,cls='')=>{
@@ -42,19 +60,19 @@ const meter=(name,key,color,d,unit,k=1)=>({name,key,color,d,unit,k});
 const flightGraphs=[meter('Drive','drive',mint,1,'%',100),meter('Main thrust','thrust','#8fd7fa',1,'kN',.001),
  meter('Fuel','fuel',lilac,1,'kg'),meter('Speed','speed','#a1df9e',1,'m/s'),meter('Climb','vs','#ffb589',1,'m/s')];
 let graphs=flightGraphs;
-const hold=i=>get(i,'form')===1?'Relative':get(i,'form')===2?'Rolling':
-  code(['Hold','Prograde','Retrograde','Target','Port','Deck'],get(i,'sas'));
+const hold=i=>get(i,'form')===1?tr('Relative'):get(i,'form')===2?tr('Rolling'):
+  language!=='en'&&get(i,'sas')===4?tr('Stability port'):code(['Hold','Prograde','Retrograde','Target','Port','Deck'],get(i,'sas'));
 const terms=[['aeroUp','Air'],['mainUp','Main engine'],['jetsUp','Small jets'],['gravityUp','Gravity'],['wheelsUp','Wheels'],['netUp','Net']];
 function forces(i){
   const ref=get(i,'upBasis');
   $('balance').hidden=!valid(ref);
   if(!valid(ref))return;
-  text('upref',ref===1?'UP TO RING AXIS':'UP FROM EARTH');
+  text('upref',tr(ref===1?'UP TO RING AXIS':'UP FROM EARTH'));
   const max=Math.max(1,...terms.map(([field])=>Math.abs(get(i,field)||0)));
   for(const term of terms){
     if(!term[2]){
       const box=elem('div');term[2]=elem('b');term[3]=elem('i');
-      box.append(elem('span',term[1]),term[2],term[3]);$('vectors').append(box);
+      box.append(elem('span',tr(term[1])),term[2],term[3]);$('vectors').append(box);
     }
     const v=get(i,term[0]);
     put(term[2],valid(v)?(v>.0005?'+':'')+val(Math.abs(v)<.0005?0:v,3,' m/s²'):missing);
@@ -73,7 +91,7 @@ const state=[
  ['Load',i=>val(get(i,'g'),2,' g')],['Clearance',i=>quantity(get(i,'clearance'))],
  ['Main thrust available',i=>val(get(i,'available'),0,' N')],['Fuel before tick',i=>val(get(i,'fuelBefore'),2,' kg')],
  ['Translation jets',i=>val(get(i,'rcs'),3,' m/s²')],['Nozzle',i=>val(get(i,'nozzle'),1,'°')],
- [rec.systems?'Gear request':'Gear',i=>valid(get(i,rec.systems?'sysGearDown':'gear'))?get(i,rec.systems?'sysGearDown':'gear')?'Down':'Up':missing],['Brake to core',i=>pct(get(i,'brake'))],
+ [rec.systems?'Gear request':'Gear',i=>valid(get(i,rec.systems?'sysGearDown':'gear'))?tr(get(i,rec.systems?'sysGearDown':'gear')?'Down':'Up'):missing],['Brake to core',i=>pct(get(i,'brake'))],
  ['Stability mode',hold],['Guard action',i=>code(actionNames,get(i,'action'))],['Native warning',i=>yes(get(i,'hopeless'))],
  ...[['Pitch request','wantPitchNm'],['Pitch limit ±','maxPitchNm'],['Pitch applied','torqueY']].map(([label,key])=>
    [label,i=>valid(get(i,key))?val(get(i,key)*1e-6,2,' MN·m'):missing])
@@ -103,46 +121,47 @@ function setupGraphs() {
  for(const spec of graphs) {
    const box=elem('div'),num=elem('b'),place=elem('span'),unit=elem('small',spec.unit);
    place.id='m-'+spec.key;num.style.setProperty('--tone',spec.color);
-   num.append(place,unit);box.append(elem('span',spec.name),num);$('values').append(box);
+   num.append(place,unit);box.append(elem('span',tr(spec.name)),num);$('values').append(box);
    spec.cell=num;spec.place=place;spec.unitNode=unit;spec.label=box.firstElementChild;
    const band=elem('div');spec.hi=elem('span');spec.lo=elem('span');band.append(spec.hi,spec.lo);$('scales').append(band);
  }
 }
 function setup() {
- const title=rec.title||'Recorded flight';
+ localizeTemplate();
+ const title=detail(rec.title||'Recorded flight');
  if(rec.rescue?.length){
    $('cell13').hidden=false;
    const zero=rec.rescue.find(e=>e.type==='Separation')?.tick??rec.rescue[0].tick;
    for(const e of rec.rescue){
      const row=elem('div');
      const when=((e.tick-zero)/hz).toFixed(2)+' s    ';
-     row.append(elem('b',when+e.type+'    '),elem('span',e.detail));
+     row.append(elem('b',when+detail(e.type)+'    '),elem('span',detail(e.detail)));row.title=e.detail;
      $('cell13-list').append(row);
    }
  }
- text('cause',rec.cause||'Log');$('cause').dataset.impact=String(rec.cause==='Impact');
- text('title',title);document.title=title+' · Flight recorder';
+ text('cause',detail(rec.cause||'Log'));$('cause').dataset.impact=String(rec.cause==='Impact');
+ text('title',title);document.title=title+' · '+tr('Flight recorder');
  const date=new Date(rec.created);
  text('date',valid(date.getTime())?date.toISOString().replace('T',' ').slice(0,19)+' UTC':rec.created);
  $('date').dateTime=rec.created;
  const gaps=lastTick-firstTick+1-rows.length;
- text('meta',[rec.cause||'Recording',rows.length.toLocaleString('en-US')+' samples',hz+' Hz','Schema '+rec.version,
-   rec.systems?'Systems v'+rec.systems.version:'',gaps?gaps+' missing ticks':''].filter(Boolean).join(' · '));
+ text('meta',[detail(rec.cause||'Recording'),tr('{0} samples',rows.length.toLocaleString(language)),hz+' Hz',tr('Schema')+' '+rec.version,
+   rec.systems?tr('Systems')+' v'+rec.systems.version:'',gaps?tr('{0} missing ticks',gaps):''].filter(Boolean).join(' · '));
  setupGraphs();
  if(rec.systems)setupSystems();
  for(const [title,suffix] of axes){
-   const tr=elem('tr');tr.append(elem('th',title));
+   const row=elem('tr');row.append(elem('th',tr(title==='Down'&&language!=='en'?'Axis down':title)));
    for(const prefix of ['p','a','d']){
-     const cell=elem('td');cell.id=prefix+suffix;tr.append(cell);
+     const cell=elem('td');cell.id=prefix+suffix;row.append(cell);
    }
-   $('inputs').append(tr);
+   $('inputs').append(row);
  }
  for(const metric of state){
-   const div=elem('div');metric[2]=elem('dd');div.append(elem('dt',metric[0]),metric[2]);$('summary').append(div);
-   if(metric[0]==='Native warning')div.title='The simulator’s hopeless estimate. It does not establish the outcome.';
+   const div=elem('div');metric[2]=elem('dd');div.append(elem('dt',tr(metric[0])),metric[2]);$('summary').append(div);
+   if(metric[0]==='Native warning')div.title=tr('The simulator’s hopeless estimate. It does not establish the outcome.');
  }
  for(const key of rec.fields){
-   const row=elem('div');row.append(elem('dt',key),elem('dd'));$('allvalues').append(row);
+   const row=elem('div');row.append(elem('dt',fieldLabel(key)),elem('dd'));$('allvalues').append(row);
  }
  const key=$('key'),seen=new Set();
  for(let i=0;i<=end;i++){
@@ -160,14 +179,14 @@ function instruments(){
  const read=k=>get(idx,k),tick=t(idx),drive=read('drive'),power=read('demand'),lever=read('pLever');
  const active=read('taken'),on=read('guard'),before=read('fuelBefore'),fuel=read('fuel'),thrust=read('thrust');
  const name=ownerName(idx),phase=code(rec.phases,read('phase'));
- text('position',offset(tick));text('tick','Tick '+tick);
+ text('position',offset(tick));text('tick',tr('Tick')+' '+tick);
  $('scrub').value=String(tick);
- $('scrub').setAttribute('aria-valuetext','Tick '+tick+' · '+offset(tick)+' · '+name);
+ $('scrub').setAttribute('aria-valuetext',tr('Tick')+' '+tick+' · '+offset(tick)+' · '+name);
  $('before').disabled=idx<=lo;$('after').disabled=idx>=hi;
  text('owner',name);$('owner').style.color=ownerColor(idx);
  text('phase',phase);text('frame',code(rec.frames,read('frame')));
  const armed=active?'Guard in control':on===1?'Guard armed':on===0?'Guard off':'Guard unknown';
- text('watch',armed+(active&&read('action')?' · '+code(actionNames,read('action')):''));
+ text('watch',tr(armed)+(active&&read('action')?' · '+code(actionNames,read('action')):''));
  $('watch').style.color=active?gold:'';
  for(const graph of graphs){
    const x=read(graph.key),v=valid(x)?x*graph.k:null;
@@ -175,8 +194,8 @@ function instruments(){
    const fraction=rec.systems&&graph.key.startsWith('sys')&&graph.unit==='%'&&valid(x);
    put(graph.place,fraction?sysPct(x).slice(0,-1):newtons?fmt(x,x<1?3:1):fmt(v,Math.abs(v)>=1000?0:graph.d));
    put(graph.unitNode,newtons?'N':graph.unit);
-   if(graph.key==='speed')put(graph.label,['Airspeed','Orbit speed','Deck speed'][read('frame')]||'Speed');
-   if(graph.key==='vs')put(graph.label,read('frame')===2?'Deck climb':'Climb');
+   if(graph.key==='speed')put(graph.label,tr(['Airspeed','Orbit speed','Deck speed'][read('frame')]||'Speed'));
+   if(graph.key==='vs')put(graph.label,tr(read('frame')===2?'Deck climb':'Climb'));
    graph.place.style.color=graph.color;
    graph.unitNode.hidden=!valid(v);
  }
@@ -194,15 +213,15 @@ function instruments(){
  if(read('crash'))pieces.push('Impact recorded.');
  if(before===0)pieces.push('Tank empty at the start of this tick.');
  else if(fuel===0)pieces.push('Tank empty at the recorded state.');
- if(power>0&&thrust===0)pieces.push('Drive requested at '+pct(power)+' with 0 N of measured thrust.');
- else if(active&&power!==null)pieces.push('Drive request '+pct(power)+' · measured thrust '+val(thrust,0,' N')+'.');
+ if(power>0&&thrust===0)pieces.push(tr('Drive requested at {0} with 0 N of measured thrust.',pct(power)));
+ else if(active&&power!==null)pieces.push(tr('Drive request {0} · measured thrust {1}.',pct(power),val(thrust,0,' N')));
  if(valid(read('wantPitchNm'))&&valid(read('maxPitchNm'))&&Math.abs(read('wantPitchNm'))>read('maxPitchNm')+.001&&active){
-   pieces.push('Pitch torque limited to '+val(read('maxPitchNm')*1e-6,2,' MN·m')+'.');
+   pieces.push(tr('Pitch torque limited to {0}.',val(read('maxPitchNm')*1e-6,2,' MN·m')));
  }
  if(read('hopeless'))pieces.push('The native guard raised a warning. This is an estimate.');
  if(!pieces.length)pieces.push('The pilot lever and the drive request can differ. Thrust is measured at the start of the integrated interval.');
  $('note').dataset.warn=String(!!read('crash')||!!read('hopeless')||fuel===0||before===0);
- text('note',pieces.join(' '));updateRaw();
+ text('note',pieces.map(piece=>tr(piece)).join(' '));updateRaw();
 }
 
 // Navigate individual records, including several events on the same tick.
@@ -210,12 +229,15 @@ function instruments(){
 function filterEvents(){
  const type=$('filter').value;
  eventList=inScope.filter(e=>!type||e.type===type||rec.systems&&type==='@systems'&&systemEventTypes.has(e.type));
+ activeEvent=-1;page=-1;lastMark=-1;highlight=null;
+ eventStats();
+}
+function eventStats(){
  const stats=key=>inScope.reduce((n,e)=>n+Number(e.type===key),0);
  const takes=stats('Takeover'),returns=stats('Handback');
  text('count',eventList.length);
- const warning=rec.systems?.trimmedThrough>=t(lo)?' · Some earlier markers dropped. Tick readings retained.':'';
- text('eventstats',takes+' takeover'+(takes===1?'':'s')+' · '+returns+' handback'+(returns===1?'':'s')+' in view'+warning);
- activeEvent=-1;page=-1;lastMark=-1;highlight=null;
+ const warning=rec.systems?.trimmedThrough>=t(lo)?' · '+tr('Some earlier markers dropped. Tick readings retained.'):'';
+ text('eventstats',(language==='en'?takes+' takeover'+(takes===1?'':'s')+' · '+returns+' handback'+(returns===1?'':'s')+' in view':tr('{0} takeovers · {1} handbacks in view',takes,returns))+warning);
 }
 function goEvent(i){
  const ev=eventList[i];if(!ev)return;
@@ -226,15 +248,15 @@ function renderEvents(p){
  page=p;
  const root=$('events');root.replaceChildren();root.scrollTop=0;
  if(!eventList.length){
-   const li=elem('li','No matching event in this time span.','empty');root.append(li);return;
+   const li=elem('li',tr('No matching event in this time span.'),'empty');root.append(li);return;
  }
  for(let i=p*batch;i<Math.min(eventList.length,(p+1)*batch);i++){
    const e=eventList[i],b=elem('button',null,'entry');
    b.style.setProperty('--tone',eventTone(e.type));
    b.dataset.tick=String(e.tick);b.dataset.id=String(i);
-   b.append(elem('strong',e.type||'Event'),elem('time',offset(e.tick)));
-   b.append(elem('small',e.detail||'Tick '+e.tick));
-   b.title='Tick '+e.tick+' · '+e.detail;
+   b.append(elem('strong',detail(e.type||'Event')),elem('time',offset(e.tick)));
+   b.append(elem('small',e.detail?detail(e.detail):tr('Tick')+' '+e.tick));
+   b.title=tr('Tick')+' '+e.tick+' · '+tr('Recorded text')+' · '+e.detail;
    b.onclick=()=>goEvent(i);
    const li=elem('li');li.append(b);root.append(li);
  }
@@ -271,7 +293,7 @@ function refresh(){
  instruments();syncEvents();paintCursor();paintBeacon();
 }
 function controls(){
- text('playWord',playing?'Pause':idx===hi?'Replay':'Play');
+ text('playWord',tr(playing?'Pause':idx===hi?'Replay':'Play'));
  $('playIcon').setAttribute('d',playing?'M3 2h3v12H3zM10 2h3v12h-3z':'M4 2 14 8 4 14Z');
  $('play').disabled=lo===hi;
 }
@@ -311,14 +333,14 @@ function spanSummary(){
    if(valid(j))jets=Math.max(jets??j,j);
    if(valid(g))load=Math.max(load??g,g);
  }
- const count=n=>n.toLocaleString('en-US');
+ const count=n=>n.toLocaleString(language);
  const label=dryRequest?count(dryRequest)+' tick'+(dryRequest===1?'':'s')+' with drive requested, empty tank and 0 N thrust.':
    count(hi-lo+1)+' recorded tick'+(hi===lo?'':'s')+'.';
- text('evidence',label);
+ text('evidence',language==='en'?label:dryRequest?tr('{0} ticks with drive requested, empty tank and 0 N thrust.',count(dryRequest)):tr('{0} recorded ticks.',count(hi-lo+1)));
  text('maxthrust',engine===null?missing:engine<1000?val(engine,0,' N'):val(engine/1000,1,' kN'));
  text('maxjets',val(jets,3,' m/s²'));
  text('maxload',val(load,2,' g'));
- $('evidence').title=count(pairs)+' samples with recorded drive request, fuel before the tick and thrust.';
+ $('evidence').title=tr('{0} samples with recorded drive request, fuel before the tick and thrust.',count(pairs));
 }
 function pickSpan(n){
  pause();span=n;
@@ -331,13 +353,7 @@ function pickSpan(n){
  if(span===30)idx=lo;
  else idx=clamp(idx,lo,hi);
  inScope=events.filter(e=>e.tick>=t(lo)&&e.tick<=t(hi)&&t(tickIndex(e.tick))===e.tick);
- const filter=$('filter');
- const types=[...new Set(events.map(e=>e.type))].filter(Boolean);
- const was=filter.value;
- filter.replaceChildren(new Option('All events',''));
- if(rec.systems)filter.append(new Option('Systems only','@systems'));
- for(const type of types)filter.append(new Option(type,type));
- if(types.includes(was)||rec.systems&&was==='@systems')filter.value=was;
+ fillFilter();
  filterEvents();
  if(span===0&&idx===end){
    const matching=eventList.findIndex(e=>e.type===rec.cause&&e.tick===lastTick);
@@ -348,6 +364,15 @@ function pickSpan(n){
  text('first',offset(t(lo)));text('last',offset(t(hi)));text('duration','/ '+offset(lastTick));
  spanSummary();if(rec.systems)spanSystems();drawPlots();drawTrack();controls();refresh();
 }
+function fillFilter(){
+ const filter=$('filter');
+ const types=[...new Set(events.map(e=>e.type))].filter(Boolean);
+ const was=filter.value;
+ filter.replaceChildren(new Option(tr('All events'),''));
+ if(rec.systems)filter.append(new Option(tr('Systems only'),'@systems'));
+ for(const type of types)filter.append(new Option(detail(type),type));
+ if(types.includes(was)||rec.systems&&was==='@systems')filter.value=was;
+}
 function pathView(profile){
  side=profile;
  $('plan').setAttribute('aria-pressed',String(!profile));
@@ -357,7 +382,28 @@ function pathView(profile){
 function move(direction,seconds=false){
  seek(seconds?pick(t(idx)+direction*hz):idx+direction);
 }
+function changeLanguage(next){
+ if(next===language||!['en','es','zh-Hans'].includes(next))return;
+ const scroll=$('events').scrollTop,chart=$('sysChart').value;
+ language=next;({tr,detail,fieldLabel}=project20(catalog20,language));
+ // Keep the active event ID (even multiple events on one tick), chart,
+ // time range, rate, RAF clock, cursor and open disclosure controls.
+ for(const id of ['cell13-list','inputs','summary','allvalues','key','vectors'])$(id).replaceChildren();
+ for(const term of terms)term.length=2;
+ if(rec.systems){
+   for(const id of ['sysBus','sysPower','sysLegs','sysHeat','sysChart'])$(id).replaceChildren();
+   for(const key of ['bus','power','legs','heat'])sysTables[key].length=0;
+   sysTables.charts.clear();
+ }
+ setup();fillFilter();eventStats();spanSummary();
+ page=-1;lastMark=-1;highlight=null;
+ if(rec.systems){spanSystems();systemChart(chart);}
+ else {drawPlots();refresh();}
+ drawTrack();paintBeacon();controls();
+ $('events').scrollTop=scroll;
+}
 setup();
+$('reportLanguage').onchange=e=>changeLanguage(e.target.value);
 const important=events.filter(e=>/^(Impact|Parked|Touchdown|Bookmark)$/i.test(e.type)&&e.tick>=firstTick&&e.tick<=lastTick);
 idx=important.length?pick(important[important.length-1].tick):0;
 side=field.has('alt');
@@ -394,4 +440,5 @@ document.addEventListener('keydown',e=>{
 });
 const observer=new ResizeObserver(()=>{drawPlots();drawTrack();paintCursor();paintBeacon();});
 observer.observe(plot);observer.observe($('spatial'));
+document.fonts?.load?.('12px "Ring CJK"','飞行').then(()=>{drawPlots();drawTrack();paintCursor();paintBeacon();}).catch(()=>{});
 `;

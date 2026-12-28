@@ -1,3 +1,5 @@
+import { words20 } from './i18n/canvas20.js';
+import { fontStack, revision, t } from './i18n/index.js';
 // The inside of the ring, drawn in its own frame at a person's scale: the rim floor and its plan (grass, paths,
 // the canal and its bridges, the spokes' plazas), the low blocks, the rim walls, the roof's lattice, the spokes
 // and the hub, the lifts, and the hub's lobby. Built once from the core's plan (oc_walk_boxes); each frame the
@@ -1000,24 +1002,38 @@ function buildWells(m, B) {
 }
 
 // A sign on a wall facing +c (or -c: facing -1), in a bender's frame: words lit on a dark plate, s and h its middle, w wide.
+function paintSign(g, source) {
+  const text = t(source, 'walk');
+  g.fillStyle = '#10161d';
+  g.fillRect(0, 0, 512, 96);
+  g.fillStyle = '#ffd36b';
+  const family = 'system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif';
+  g.font = '600 52px ' + (text === source ? family : fontStack(family));
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  const wide = words20(g,'measureText',text).width;
+  if (wide > 476) g.font = g.font.replace(/[\d.]+px/, `${((52 * 476) / wide).toFixed(1)}px`);   // words too long for the plate, smaller
+  words20(g,'fillText',text, 256, 50);
+}
+
 function sign(text, B, s, c, h, w, facing = 1) {
   const canvas = document.createElement('canvas');
   canvas.width = 512;
   canvas.height = 96;
   const g = canvas.getContext('2d');
-  g.fillStyle = '#10161d';
-  g.fillRect(0, 0, 512, 96);
-  g.fillStyle = '#ffd36b';
-  g.font = '600 52px system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif';
-  g.textAlign = 'center';
-  g.textBaseline = 'middle';
-  const wide = g.measureText(text).width;
-  if (wide > 476) g.font = g.font.replace(/[\d.]+px/, `${((52 * 476) / wide).toFixed(1)}px`);   // words too long for the plate, smaller
-  g.fillText(text, 256, 50);
+  paintSign(g, text);
   const map = new THREE.CanvasTexture(canvas);
   map.colorSpace = THREE.SRGBColorSpace;
   map.anisotropy = 4;
   const plate = new THREE.Mesh(new THREE.PlaneGeometry(w, (w * 96) / 512), new THREE.MeshBasicMaterial({ map }));
+  // Repaint only visible plates. Both eyes share the same refreshed pixels.
+  let stamp = revision();
+  plate.onBeforeRender = () => {
+    if (stamp === revision()) return;
+    paintSign(g, text);
+    map.needsUpdate = true;
+    stamp = revision();
+  };
   plate.position.set(...B.at(s, c, h));
   // the plate's x along the floor (spinward at s), its y up there, its face toward +c
   const sp = B.spin(s), up = B.up(s);
@@ -1255,9 +1271,10 @@ export class WalkWorld {
     const where = Math.round(o.where);
     this.lobby.visible = where === WHERE.hub || (where === WHERE.lift && o.liftR < RL + 400);
     const port = this.lobby.userData.port, docked = Boolean(this.ctx.core && this.ctx.core.dock && this.ctx.core.dock.docked > 0.5);
-    if (port.docked !== docked) {   // what is at the port: drawn when it changes
+    if (port.docked !== docked || port.revision !== revision()) {
       drawPortBoard(port.canvas.getContext('2d'), docked);
       port.docked = docked;
+      port.revision = revision();
       port.map.needsUpdate = true;
     }
     if (this.lobby.visible && this.hallFolk && eye) {

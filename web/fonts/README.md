@@ -1,0 +1,5 @@
+# Ring CJK · embedded game subset
+
+Ring CJK is a renamed subset of [Noto Sans SC](https://github.com/google/fonts/tree/main/ofl/notosanssc), copyright Adobe and contributors. It is distributed under the [SIL Open Font License 1.1](OFL.txt). The game and portable Black Box reader carry the license and use the embedded face for Simplified Chinese, including the language selector. Browser fallback handles characters outside the game vocabulary.
+
+Normal builds use the tracked WOFF2 file. To refresh it after adding Chinese strings, obtain the [variable TrueType source](https://raw.githubusercontent.com/google/fonts/main/ofl/notosanssc/NotoSansSC%5Bwght%5D.ttf) matching SHA-256 `a3041811a78c361b1de50f953c805e0244951c21c5bd412f7232ef0d899af0da`. From the repository root, use Python 3.12 with fonttools 4.69.1 and brotli 1.2.1 in an isolated environment and run `python tools/rebuild-cjk20.py path/to/font.ttf`. If the upstream revision has changed, inspect its license and coverage before changing the pin. Rebuild the HTML and check both the instrument textures and the separately exported report.

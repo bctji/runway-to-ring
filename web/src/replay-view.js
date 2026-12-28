@@ -55,7 +55,7 @@ export const replay = {
         this.stop();
       } else if (e.key === '[' && !e.repeat && !(e.target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) && !document.body.classList.contains('walking')) ctx.input.commands.push('replay');
     }, true);
-    window.addEventListener('pointerdown', (e) => { if (this.playing) { e.preventDefault(); e.stopImmediatePropagation(); this.stop(); } }, true);
+    window.addEventListener('pointerdown', (e) => { if (document.getElementById('languages20')?.open) return; if (this.playing) { e.preventDefault(); e.stopImmediatePropagation(); this.stop(); } }, true);
   },
 
   command(c, ctx) {

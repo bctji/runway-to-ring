@@ -1,3 +1,4 @@
+import { words20 } from './i18n/canvas20.js';
 // fd-view.js — the flight director on the page (orbit_fd.h): the crew's guidance, flown by hand. While a
 // person flies, the core runs the crew's guidance in the shadow and reads out what it would command; this
 // draws it, airliner style, on the HUD's own canvas:
@@ -112,7 +113,7 @@ function drawPfd(g, cx, cy, R, s, cue, ils, opts) {
     const half = p % 10 === 0 ? R * 0.28 : R * 0.13;
     g.strokeStyle = p > 0 ? INK : FAINT;
     line(g, -half, y, half, y);
-    if (p % 10 === 0) { g.fillText(String(Math.abs(p)), -half - 12, y); g.fillText(String(Math.abs(p)), half + 12, y); }
+    if (p % 10 === 0) { words20(g,'fillText',String(Math.abs(p)), -half - 12, y); words20(g,'fillText',String(Math.abs(p)), half + 12, y); }
   }
   g.restore();
   // the bank scale, fixed, and its pointers: the craft's (white, with the sky) and the director's (magenta)
@@ -177,19 +178,19 @@ function drawPfd(g, cx, cy, R, s, cue, ils, opts) {
   g.strokeStyle = FAINT; g.lineWidth = 1; g.strokeRect(tx - 7, tTop, 14, tBot - tTop);
   g.strokeStyle = CYAN; g.lineWidth = 3; line(g, tx - 9, ty(opts.hand), tx + 9, ty(opts.hand));
   if (cue) { g.fillStyle = MAGENTA; tri(g, tx - 15, ty(cue.throttle), Math.PI / 2, 7, true); }
-  g.fillStyle = INK; g.fillText('THR', tx, tBot + 12);
+  g.fillStyle = INK; words20(g,'fillText','THR', tx, tBot + 12);
   // the words: what the director follows, and on the way home its bank about the air and its angle of attack
   g.textAlign = 'left';
   const below = cy + R + (ils ? 38 : 16);
   g.fillStyle = cue ? MAGENTA : FAINT;
-  g.fillText(cue ? `FD · ${fdLabel(s.fdPhase)}` : 'FD', cx - R - 12, top + 13);
+  words20(g,'fillText',cue ? `FD · ${fdLabel(s.fdPhase)}` : 'FD', cx - R - 12, top + 13);
   g.fillStyle = INK;
   g.textAlign = 'right';
-  if (ils) g.fillText(`ILS ${opts.ilsId}${ils.loc.valid ? ` · ${(ils.distance / 1000).toFixed(1)} km` : ''}`, cx + R + 118, top + 13);
+  if (ils) words20(g,'fillText',`ILS ${opts.ilsId}${ils.loc.valid ? ` · ${(ils.distance / 1000).toFixed(1)} km` : ''}`, cx + R + 118, top + 13);
   g.textAlign = 'left';
-  if (cue && opts.air) g.fillText(`BANK ${fmtBank(s.fdLiftBank)}  α ${s.fdAlpha.toFixed(0)}°`, cx - R - 12, below + 8);
-  else if (cue) g.fillText(`P ${fixed(s.fdPitch)}°  B ${fmtBank(s.fdBank)}${cue.lateralIs === 'heading' ? `  HDG ${fmtHdg(s.fdHdg)}` : ''}`, cx - R - 12, below + 8);
-  if (cue && s.fdGear > 0.5 !== s.gear > 0.5) { g.fillStyle = AMBER; g.textAlign = 'right'; g.fillText(`GEAR ${s.fdGear > 0.5 ? 'DOWN' : 'UP'}`, cx + R + 118, below + 8); }
+  if (cue && opts.air) words20(g,'fillText',`BANK ${fmtBank(s.fdLiftBank)}  α ${s.fdAlpha.toFixed(0)}°`, cx - R - 12, below + 8);
+  else if (cue) words20(g,'fillText',`P ${fixed(s.fdPitch)}°  B ${fmtBank(s.fdBank)}${cue.lateralIs === 'heading' ? `  HDG ${fmtHdg(s.fdHdg)}` : ''}`, cx - R - 12, below + 8);
+  if (cue && s.fdGear > 0.5 !== s.gear > 0.5) { g.fillStyle = AMBER; g.textAlign = 'right'; words20(g,'fillText',`GEAR ${s.fdGear > 0.5 ? 'DOWN' : 'UP'}`, cx + R + 118, below + 8); }
   g.restore();
 }
 
@@ -231,13 +232,13 @@ function drawThrusters(g, cx, cy, R, cue, s, f) {
   g.strokeStyle = FAINT; g.lineWidth = 1; g.strokeRect(tx - 7, tTop, 14, tBot - tTop);
   g.strokeStyle = CYAN; g.lineWidth = 3; line(g, tx - 9, ty(cue.bar.has), tx + 9, ty(cue.bar.has));
   g.fillStyle = MAGENTA; tri(g, tx - 15, ty(cue.bar.want), Math.PI / 2, 7, true);
-  g.fillStyle = INK; g.fillText('CLOSING', tx + 6, tBot + 12);
+  g.fillStyle = INK; words20(g,'fillText','CLOSING', tx + 6, tBot + 12);
   g.textAlign = 'left';
-  g.fillStyle = MAGENTA; g.fillText(`FD · ${phaseLabel(s.fdPhase)}`, cx - R - 12, top + 13);
+  g.fillStyle = MAGENTA; words20(g,'fillText',`FD · ${phaseLabel(s.fdPhase)}`, cx - R - 12, top + 13);
   g.fillStyle = INK;
-  g.fillText(`${f.closing.toFixed(2)} of ${f.closeWant.toFixed(2)} m/s`, cx - R - 12, cy + R + 24);
+  words20(g,'fillText',`${f.closing.toFixed(2)} of ${f.closeWant.toFixed(2)} m/s`, cx - R - 12, cy + R + 24);
   g.textAlign = 'right';
-  g.fillText('PUSH', cx + R + 118, top + 13);
+  words20(g,'fillText','PUSH', cx + R + 118, top + 13);
   g.restore();
 }
 
