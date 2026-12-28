@@ -1,0 +1,239 @@
+{
+  "revision": "74c6674c1819fe298f2ed5cf0ea5ab7e9a5a92a4",
+  "sha256": "aafc49aaaaf36c7067e0022785742b9893d45ba490d32150c3213b40b1cde6de",
+  "scope": "Equivalent game bytes tested in Windows Chrome with simulated controllers. No physical headset result.",
+  "native": 3,
+  "runs": [
+    {
+      "name": "cold-tests",
+      "tests": 1341,
+      "pass": 1338,
+      "fail": 2,
+      "cancelled": 0,
+      "skipped": 1,
+      "duration_ms": 189700.175
+    },
+    {
+      "name": "final-focus",
+      "tests": 46,
+      "pass": 46,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0,
+      "duration_ms": 23296.9311
+    },
+    {
+      "name": "dom-final",
+      "tests": 7,
+      "pass": 7,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0,
+      "duration_ms": 2039.5846
+    }
+  ],
+  "resolved": [
+    {
+      "test": "Native EVA · ladder, scenic, canal bank",
+      "pass": "final-focus"
+    },
+    {
+      "test": "Native EVA · fresh far-side departure, reverse Scenic, Gateway and ship in strong wind",
+      "pass": "final-focus"
+    },
+    {
+      "test": "mouse, touch, pointer travel, refusal and explicit restoration in the cockpit strip",
+      "pass": "dom-final"
+    }
+  ],
+  "checksCovered": 1341,
+  "tests": [
+    {
+      "test": "econ-final",
+      "result": "PASS economy both ways, refusal of unaffordable hop, continued on foot"
+    },
+    {
+      "test": "manual-final",
+      "result": "PASS controller takeoff, tracking loss, landing, walk and boarding"
+    },
+    {
+      "test": "line-final",
+      "result": "PASS tracked pointer, launch, harness spring, payout and manual release."
+    },
+    {
+      "test": "desk-final",
+      "result": "PASS desktop launch, route, opposite bank, landing, export and stow"
+    },
+    {
+      "test": "exit-final",
+      "result": "PASS exit during ascent, cancel stays paused, explicit handoff, contact failure, retry and rearm"
+    },
+    {
+      "test": "brief-final",
+      "result": "PASS briefing assets, flight data, breakpoint layouts and file launch to powered pack"
+    },
+    {
+      "test": "scenic-verified",
+      "result": "PASS one stereo session, controllers, assisted terrace, vacuum crossing, boots and walk."
+    },
+    {
+      "test": "grab-verified",
+      "result": "PASS grab anywhere and alternate stick roll, ascent, descent and walking"
+    }
+  ],
+  "flights": [
+    {
+      "mode": "Hop",
+      "elapsed": 23.860000000000127,
+      "peak": 37.504490046969295,
+      "peakRate": 0.2024898482088817,
+      "vacuum": 0,
+      "used": 1.885209728998241,
+      "left": 16.11479027100176,
+      "limited": 0,
+      "guarded": 0,
+      "contact": {
+        "tick": 1174,
+        "speed": 0.3051782371846388,
+        "tilt": 1
+      },
+      "miss": 0.0005608639035077837
+    },
+    {
+      "mode": "Scenic",
+      "elapsed": 101.24000000000001,
+      "peak": 4100.000405246065,
+      "peakRate": 1.8914059363221465,
+      "vacuum": 68.66000000000348,
+      "used": 10.363948257861583,
+      "left": 5.750842013140176,
+      "limited": 0,
+      "guarded": 0,
+      "contact": {
+        "tick": 5043,
+        "speed": 0.3042289153342259,
+        "tilt": 0.999999976993005
+      },
+      "miss": 0.00006175683966196867
+    },
+    {
+      "mode": "Hop",
+      "elapsed": 24.539999999999964,
+      "peak": 37.178512610342295,
+      "peakRate": 0.06010087261816563,
+      "vacuum": 0,
+      "used": 1.8396010997230725,
+      "left": 3.911240913417103,
+      "limited": 0,
+      "guarded": 0,
+      "contact": {
+        "tick": 1208,
+        "speed": 0.30599215003805286,
+        "tilt": 1.0000000000000004
+      },
+      "miss": 0.0005585808145771257
+    },
+    {
+      "mode": "Hop",
+      "elapsed": 23.860000000000127,
+      "peak": 37.504490046969295,
+      "peakRate": 0.2024898482088817,
+      "vacuum": 0,
+      "used": 1.885209728998241,
+      "left": 16.11479027100176,
+      "limited": 0,
+      "guarded": 0,
+      "contact": {
+        "tick": 1174,
+        "speed": 0.3051782371846388,
+        "tilt": 1
+      },
+      "miss": 0.0005608639035077837
+    },
+    {
+      "mode": "Economy",
+      "elapsed": 120.15999999999985,
+      "peak": 601.8373059995847,
+      "peakRate": 6.428046902847417,
+      "vacuum": 94.97999999999824,
+      "used": 7.5668838712989395,
+      "left": 8.54790639970282,
+      "limited": 0,
+      "guarded": 0,
+      "contact": {
+        "tick": 5989,
+        "speed": 0.3047007408572931,
+        "tilt": 1.0000000000000004
+      },
+      "miss": 0.00041638134925026365
+    },
+    {
+      "mode": "Economy",
+      "elapsed": 120.16000000000008,
+      "peak": 601.8373060351696,
+      "peakRate": 6.427690955323297,
+      "vacuum": 94.97999999999824,
+      "used": 7.2048145005789985,
+      "left": 1.343091899123821,
+      "limited": 0,
+      "guarded": 0,
+      "contact": {
+        "tick": 5989,
+        "speed": 0.3046989571151154,
+        "tilt": 1
+      },
+      "miss": 0.00041638378845302817
+    },
+    {
+      "mode": "Scenic",
+      "elapsed": 101.24000000000001,
+      "peak": 4100.00012482425,
+      "peakRate": 1.893298745961932,
+      "vacuum": 68.66000000000348,
+      "used": 10.48893752170373,
+      "left": 7.511062478296269,
+      "limited": 0,
+      "guarded": 0,
+      "contact": {
+        "tick": 5043,
+        "speed": 0.3042102173455816,
+        "tilt": 0.9999999759766021
+      },
+      "miss": 0.00021605143846056016
+    },
+    {
+      "mode": "Hop",
+      "elapsed": 20,
+      "peak": 37.178915979518024,
+      "peakRate": 0.09458158799537433,
+      "vacuum": 0,
+      "used": 1.5553189751469745,
+      "left": 5.955743503149295,
+      "limited": 0,
+      "guarded": 0,
+      "contact": {
+        "tick": 981,
+        "speed": 0.3041770928924424,
+        "tilt": 1
+      },
+      "miss": 0.0005344761166249768
+    },
+    {
+      "mode": "Hop",
+      "elapsed": 20.819999999999936,
+      "peak": 37.34549911683371,
+      "peakRate": 0.20300743007905975,
+      "vacuum": 0,
+      "used": 1.6351392801459816,
+      "left": 4.320604223003313,
+      "limited": 0,
+      "guarded": 0,
+      "contact": {
+        "tick": 1022,
+        "speed": 0.30491520479908674,
+        "tilt": 0.9999999999999999
+      },
+      "miss": 0.0006376712787205071
+    }
+  ]
+}

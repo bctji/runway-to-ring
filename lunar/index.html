@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The Moon and back · Runway to Ring 19</title>
+<style>
+:root{color-scheme:dark;--paper:#fbf9f0;--tint:#b7cbd9;--gold:#ffc86e;--mint:#85e6ce;--line:#2c4350}
+*{box-sizing:border-box}
+body{margin:0;background:#08141e;color:var(--paper);font:17px/1.55 "Segoe UI",Arial,sans-serif}
+a{color:inherit;text-underline-offset:.3em}a:hover{color:var(--gold)}a:focus-visible{outline:3px solid var(--gold);outline-offset:5px}
+header,main,footer{width:min(1280px,91%);margin:auto}
+header,footer,nav,.brand,.links{display:flex;align-items:center;justify-content:space-between;gap:20px;flex-wrap:wrap}
+header{padding:18px 0}
+.brand{text-decoration:none;font-size:19px;font-weight:700;letter-spacing:-.03em;gap:10px}
+nav a,.links a{font-weight:600;font-size:15px}
+nav a{text-decoration:none}
+.eyebrow,th,dt,.pill{font:700 13px/1.5 Consolas,monospace;color:var(--mint);text-transform:uppercase;letter-spacing:.08em}
+.pill{border-left:1px solid var(--line);padding-left:16px;margin-left:7px}
+h1,h2,h3,p,figure{margin:0}
+h1,h2{letter-spacing:-.05em;line-height:1.02}
+h1{font-size:clamp(54px,7.8vw,106px);margin:20px 0 18px}
+h1 em{font-style:normal;color:var(--gold)}
+h2{font-size:clamp(34px,4vw,52px);margin:8px 0 20px}
+.hero{position:relative;overflow:hidden;isolation:isolate;min-height:555px;display:flex;align-items:center;background:#030608;border:1px solid var(--line);border-radius:18px}
+.hero img{position:absolute;mask-image:linear-gradient(transparent 0%,transparent 11%,black 24%);z-index:-2;inset:0 0 auto auto;width:83%;height:100%;object-fit:cover;object-position:58% 80%}
+.hero:after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,#030a11 0%,#050d16 20%,#04101ed6 33%,transparent 64%)}
+.hero article{padding:48px 5%;width:100%}
+.hero p{max-width:465px;color:#e0edf4;text-shadow:0 1px 7px #000}
+.links{margin-top:25px;justify-content:flex-start}
+a.launch{background:var(--gold);color:#071c2a;text-decoration:none;padding:14px 21px;border-radius:7px;display:inline-block;font-size:16px}
+a.launch:hover{background:#ffda9a}
+section{padding:52px 0;border-bottom:1px solid var(--line)}
+.route{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:27px}
+.route article{border-top:2px solid #5c7583;padding:17px 0 0}
+.route a,.gallery a{display:block;overflow:hidden;border-radius:7px}
+.route a img,figure img{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;transition:transform .2s}
+.route a img{object-position:center 75%}
+figure a:hover img,.route a:hover img{transform:scale(1.025)}
+.route article:first-child{border-top-color:var(--gold)}
+.route h3{font-size:25px;line-height:1.2;letter-spacing:-.035em;margin:18px 0 7px}
+.route a{text-decoration:none}
+.route p,figcaption,.split p,.aside{color:var(--tint);font-size:16px}
+.route b{color:var(--gold);display:block;margin-top:14px;font:700 14px/1.6 Consolas,monospace}
+.split{display:grid;grid-template-columns:1.15fr 1fr;gap:42px;align-items:center}
+.split a img{display:block;width:100%;border-radius:10px}
+dl{margin:20px 0}
+dl>div{display:flex;align-items:baseline;border-top:1px solid var(--line);padding:9px 0}
+dt{flex:0 0 130px;color:var(--gold)}
+dd{margin:0;font-size:15px}
+.gallery{display:grid;grid-template-columns:1fr 1fr;gap:25px}
+figcaption{margin:9px 0 0}
+figcaption b{color:white}
+.fold{margin-top:24px;border-top:1px solid var(--line);padding-top:18px}
+summary{font-weight:600;cursor:pointer}
+.fold p{margin:10px 0;color:var(--tint)}
+footer{padding:30px 0 48px;color:var(--tint);font-size:14px}
+@media(min-width:861px) and (max-width:1140px){.hero p{max-width:37%}.hero img{width:82%;object-position:31% center}.hero h1{font-size:7.3vw}.hero:after{background:linear-gradient(90deg,#030a11 0%,#050d16 21%,#04101ed6 41%,transparent 70%)}}
+@media(max-width:860px){.route{grid-template-columns:1fr}.split{grid-template-columns:1fr;gap:24px}.hero{min-height:490px}.hero article{padding-bottom:42%}.hero img{width:100%;height:auto;top:auto;object-fit:contain;object-position:right bottom}.hero:after{background:linear-gradient(#030911 10%,#030911aa 52%,transparent 77%)}.route article{display:grid;grid-template-columns:1fr 1fr;gap:10px 20px;align-items:start}.route h3{margin:0}.route article>a{grid-row:span 3}.route p,.route b{grid-column:2}.route b{margin:0}}
+@media(max-width:610px){body{font-size:16px}.brand{font-size:17px}.pill{font-size:11px}.hero article{padding:28px 6% 49%}.route article{display:block}.route h3{margin:15px 0 8px}.route b{margin-top:12px}.gallery{grid-template-columns:1fr}.links{gap:14px}.links a{font-size:14px}nav{gap:16px}section{padding:36px 0}dt{flex-basis:102px}}
+@media(prefers-reduced-motion:reduce){img{transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+<a class="brand" href="../">
+<svg width="46" height="36" viewBox="0 0 50 38" fill="none" stroke="#ffc86e" stroke-width="1.9" aria-hidden="true"><circle cx="23" cy="19" r="14"/><path d="M2 32 47 6"/><path fill="#ffc86e" stroke="none" d="m12 25 32-16-20 22-2-7Z"/></svg>
+Runway to Ring <span class="pill">Web 19</span></a>
+<nav><a href="#routes">Flights</a><a href="#quest">Quest controls</a><a href="#gallery">Photos</a><a href="Runway-to-Ring-Quest-3-Lunar-Flight-Supplement-19.pdf">Flight guide ↗</a></nav>
+</header>
+<main>
+<div class="hero">
+<img src="images/liftoff.png" alt="Zero-One lifting off from the far side of the Moon">
+<article><div class="eyebrow">KDFW 17C &nbsp; / &nbsp; Gateway &nbsp; / &nbsp; Moon</div>
+<h1>The Moon<br><em>and back</em></h1>
+<p>Call a tanker, fuel Zero-One on Pad 2 and follow the crew around the Moon. Keep enough propellant to slow down for Dallas.</p>
+<div class="links"><a class="launch" href="../?moon=free">Start free return &nbsp; →</a><a href="../">All flights</a></div></article>
+</div>
+<section id="routes">
+<div class="eyebrow">01 &nbsp; / &nbsp; Dispatch</div><h2>Choose your encounter</h2>
+<div class="route">
+<article><a href="../?moon=free"><img src="images/reentry.png" alt="Entry glow over the heat shield"><h3>Free return ↗</h3></a>
+<p>Load fuel from station stores. Coast through a 100 km flyby and keep the Earth braking burn enabled.</p><b>14 t &nbsp; / &nbsp; Direct from stores</b></article>
+<article><a href="../?moon=orbit"><img src="images/orbit.png" alt="The spaceplane at orbital altitude"><h3>Lunar orbit ↗</h3></a>
+<p>Use Call &amp; load. Burn to stay with the Moon for a circuit, then light the engines again to leave.</p><b>18 t &nbsp; / &nbsp; Tanker supply</b></article>
+<article><a href="../?moon=land"><img src="images/earthrise.png" alt="Earth above the near-side hills"><h3>Land &amp; return ↗</h3></a>
+<p>Fill the tank. Choose the near side to see Earth from the surface. Watch for wheel contact and the automatic pause.</p><b>30 t &nbsp; / &nbsp; Tanker supply</b></article>
+</div>
+<div class="links"><a href="../?port=tanker">Fly a tanker</a><a href="../?port=earth">17C final</a><a href="../?port=arrival">Ring final</a></div>
+</section>
+<section id="quest" class="split">
+<a href="images/cockpit.png"><img src="images/cockpit.png" alt="The lunar cockpit in two simulated headset views"></a>
+<article><div class="eyebrow">02 &nbsp; / &nbsp; Quest 3</div><h2>From the seat</h2>
+<p><a href="../?vr&amp;edition=19">Open the Quest flight panel</a> in your headset browser and select <strong>Enter VR</strong>. In VR choose <strong>B → Lunar</strong>. Press a trigger over a tile, then release both grips to resume.</p>
+<dl><div><dt>A</dt><dd>Advance to the next event in space</dd></div><div><dt>X</dt><dd>Cycle through five views</dd></div><div><dt>B / Y</dt><dd>Open the flight panel / recenter</dd></div><div><dt>R stick</dt><dd>Press the right thumbstick to play or pause</dd></div></dl>
+<p>On desktop use Space to play, N for the next event and V for the next view. At Earth choose <strong>Return to 17C</strong> and watch the crew bring it in.</p></article>
+</section>
+<section id="gallery"><div class="eyebrow">03 &nbsp; / &nbsp; Flight tests</div><h2>From the flight log</h2>
+<div class="gallery">
+<figure><a href="images/tyres.png"><img src="images/tyres.png" alt="Tire smoke behind each set of main wheels"></a><figcaption><b>17C.</b> The paired puffs trail the mains 0.32 seconds after first contact.</figcaption></figure>
+<figure><a href="images/wash.png"><img src="images/wash.png" alt="Exhaust wash across the grating on Pad 2"></a><figcaption><b>Pad 2.</b> At contact, 12.4 kN of suction exceeded 4.8 kN of fountain lift.</figcaption></figure>
+<figure><a href="images/lookout.png"><img src="images/lookout.png" alt="The twin cargo flights approaching with Zero-One parked beneath the window"></a><figcaption><b>Gateway Lookout.</b> On foot, press B and call T1 and C2. The two deliveries will settle on separate stands.</figcaption></figure>
+<figure><a href="images/earth-view.png"><img src="images/earth-view.png" alt="Twin Earth views at lunar touchdown"></a><figcaption><b>From the Moon.</b> Press X for the Earth view. The distant blue disk clears the hills at the near-side site.</figcaption></figure>
+<figure><a href="images/brine.png"><img src="images/brine.png" alt="Brine 18 braking over the supply stand"></a><figcaption><b>Brine 18.</b> Its own fuel pays for descent and ascent. A separate delivery tank holds 16 tonnes.</figcaption></figure>
+<figure><a href="images/log.png"><img src="images/log.png" alt="Lunar orbit crew flight log showing 624 kg on landing"></a><figcaption><b>Orbit and return.</b> The last column records observed fixes. This crew stopped with 624 kg in the tank.</figcaption></figure>
+</div>
+<details class="fold"><summary>What this edition simulates</summary><p>The Moon moves during a planar transfer with finite burns. The crew flies the lunar leg. Station deliveries and ship equipment pause during the long coast. The game aligns the incoming path with a Dallas entry corridor, carrying fuel, speed and thermal history into the native flight model.</p>
+<p>Stereo views use a simulated headset. Performance and comfort still need a physical Quest 3 check. <a href="https://bctji.github.io/runway-to-ring/web-16/">Play Edition 16</a> or <a href="https://github.com/bctji/runway-to-ring/releases/tag/web-19">download Edition 19</a>.</p></details>
+</section></main>
+<footer>Runway to Ring &nbsp; / &nbsp; Web Edition 19 <a href="../">Open the game ↑</a></footer>
+</body></html>
