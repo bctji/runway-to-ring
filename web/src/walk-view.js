@@ -10,7 +10,11 @@
 // flight's hands are kept as they were and given back at the hatch, so that it flies on from exactly where it was.
 
 import * as THREE from 'three';
-import { DT } from './core.js';
+import {DT} from './core.js';
+import {XREvaBody16} from './xr-eva16-body.js';
+import {Suit16} from './eva16.js';
+import {EvaScene16} from './eva-scene16.js';
+import {bindPack16} from './eva-desktop16.js';
 import { FEATURES } from './features.js';
 import { NO, PLACE, USE, WALK, WALK_OUT, WHERE, WalkCore } from './walk-core.js';
 import { districtAt } from './districts.js';
@@ -48,6 +52,7 @@ export const HELP_WALK = [
   ['drag, or click', 'look; a click holds the mouse, Esc lets go'],
   ['Shift', 'run'],
   ['T', 'Ring Line · select a district, Enter to arrive early, Esc to return'],
+  ['P', 'arm or stow the EVA pack on dry open ground. B opens Pack flight in VR'],
   ['J', 'walking motion · Natural, Reduced or Steady'],
   ['I', 'Watch my arrival · open or fold the recording controls'],
   ['K / L / U', 'play or pause the ship, look at it, or restore the parked aircraft'],
@@ -221,7 +226,8 @@ function start(ctx, place, rescue=null) {
     }else v.land.round(o.s, o.c, Infinity);
     v.core.step(0);
   }
-  v.step14=(ds,dc,commit)=>move14(v,visit,gait,ds,dc,commit);
+  if(open&&!rescue&&typeof ctx.core.m._oc_eva_arm==='function')v.eva=new Suit16(ctx,v,visit,ringLine,()=>again(ctx));
+  v.step14=(ds,dc,commit)=>!v.eva?.active&&move14(v,visit,gait,ds,dc,commit);
   watch(ctx);
   v.look = { heading: o.heading, pitch: o.pitch };
   v.prev = { ...v.core.o };
@@ -251,6 +257,10 @@ function start(ctx, place, rescue=null) {
 const stillness = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 function stop(ctx, text) {
+  v.evaBody?.dispose();v.evaBody=null;
+  v.evaScene?.dispose();v.evaScene=null;v.eva=null;
+  if(ctx.traffic15)ctx.traffic15.walker16=null;
+  if(v.desktop16)v.desktop16();
   v.arrival?.destroy();v.arrival=null;
   ringLine.reset(v);
   visit.reset();
@@ -288,7 +298,7 @@ function bindPointer(canvas) {
     v.drag = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: 0, mouse: e.pointerType === 'mouse' };
   });
   canvas.addEventListener('pointermove', (e) => {
-    if (!v.on) return;
+    if (!v.on||v.eva?.active) return;
     if (document.pointerLockElement === canvas) {
       v.look.heading += e.movementX * MOUSE;
       v.look.pitch -= e.movementY * MOUSE;
@@ -471,6 +481,10 @@ function viewNow(ctx, o, f) {
   const turn = (x) => { const c = Math.cos(back), sn = Math.sin(back), d = ctx.frames.dot(axis, x), cr = ctx.frames.cross(axis, x); return [0, 1, 2].map((i) => x[i] * c + cr[i] * sn + axis[i] * d * (1 - c)); };
   F.x = turn(F.x);
   F.z = ctx.frames.cross(F.x, F.y);
+  if(v.eva?.active){
+    const a={F0,F,...v.eva.pose(f)};
+    return ctx.xr?.foot?walkView11(ctx.xr,a):a;
+  }
   const ax = viewAxes(o.upTheta, v.look.heading, v.look.pitch);
   const up0 = outward(o.upTheta).map((x) => -x), felt = feltUp(o);
   if(ctx.xr?.foot){
@@ -542,6 +556,10 @@ function draw(ctx, o, f) {
   const near = open && v.world.open ? v.world : null;   // the near world, where it draws the open one
   const observed=v.arrival?.frame(o,view,open);
   if (open) v.stage.place(ctx, view, { sun, lit, litPart, earth, o, world: near });
+  if(v.eva?.active&&!v.evaScene)v.evaScene=new EvaScene16(v.stage.scene);
+  v.evaScene?.draw(v.eva,view);
+  if(v.eva?.active&&ctx.xr?.foot&&!v.evaBody)v.evaBody=new XREvaBody16(v.stage.scene);
+  v.evaBody?.draw(v.eva,f,ctx.xr?.foot?ctx.xr:null);
   v.cell14?.update(ctx.now);
   if (!enclosed || v.world.hallSky) {   // from the hub's hall the sky is seen through the wells in its floor
     // The renderer reuses one ship. Only the rendering passes see the
@@ -686,6 +704,7 @@ function again(ctx) {
   ringLine.reset(v);
   visit.reset();
   v.core.reset(began);
+  v.eva?.reset();
   if (v.land) { v.land.round(v.core.o.s, v.core.o.c, Infinity); v.core.step(0); }
   v.prev = { ...v.core.o };
   v.cur = { ...v.core.o };
@@ -702,6 +721,7 @@ export const walk = {
   name: 'walk',
 
   init(ctx) {
+    v.desktop16=bindPack16(ctx,v);
     bindTouch();
     bindKeys(ctx);
     bindPointer(ctx.renderer.domElement);
@@ -771,6 +791,26 @@ export const walk = {
     const foot=ctx.xr?.foot;
     if(foot?.mode==='pause'){
       draw(ctx,between(v.prev,v.cur,Math.min(1,v.debt/DT)),Math.min(1,v.debt/DT));
+      return;
+    }
+    v.desktop16?.();
+    if(v.eva?.active){
+      const e=v.eva;
+      v.debt=Math.min(.12,v.debt+Math.max(0,dt));
+      while(v.debt+1e-10>=DT){
+        v.debt-=DT;
+        v.prev=v.cur;e.step();v.cur={...wc.o};
+      }
+      const f=Math.max(0,Math.min(1,v.debt/DT));
+      draw(ctx,between(v.prev,v.cur,f),f);
+      if(!foot&&ctx.hud){
+        const h=ctx.hud,o=e.info();
+        h.top.textContent='EVA   /   '+(o.assist?'AUTO':o.law.toUpperCase())+'   ·   '+o.cue;
+        h.hint.textContent=o.failed?'P to retry at the ladder':o.assist?'V or steer to take over':
+          o.canStow?'Space to rise · V to fly route · P to stow':'Hold Ctrl to brake · Land upright to stow';
+        h.lines.textContent='';h.mark();h.place(h.fpm,null);h.place(h.tgt,null);
+        const line=document.getElementById('ring-line');if(line)line.hidden=true;
+      }
       return;
     }
     const c = foot?foot.controls(dt):hands(ctx,dt);

@@ -626,6 +626,8 @@ async function main() {
         ctx.command('menu');
         state.warp=0;
       }
+      // A Back gesture must not silently start a falling pilot on the flat display.
+      if(onFoot&&ctx.walk.v.eva?.active)dialog.addEventListener('cancel',event=>event.preventDefault());
       title.textContent = escaped?'Rescue cell · Session ended':(error || 'VR ended') + (onFoot?' · Walk paused':' · Flight paused');
       dialog.append(title, document.createElement('br'));
       for (const [label, target] of [['Continue on screen','resume'], ['Black box','review'], ['Main menu','home']]) {

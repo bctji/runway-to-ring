@@ -31,7 +31,7 @@ export const VR_MENU = [
   ['sonic','MACH 1 PASS','Level assist · Ring'],
   ['black-box','BLACK BOX','3D replays'],
   ['live-view','LIVE VIEW','Hold Y while flying'],
-  ['step-out','EXIT AIRCRAFT','Walk to lookout'],
+  ['step-out','EXIT AIRCRAFT','Walk · EVA pack'],
   ['systems12','SHIP SYSTEMS','Power · Gear · Heat'],
 ];
 // Larger angular targets while maintaining the same pixel boundaries for

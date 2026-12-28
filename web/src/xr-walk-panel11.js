@@ -13,13 +13,39 @@ const clamp=(x,min,max)=>Math.max(min,Math.min(max,x));
 const target=(id,x,y,w,h,enabled=true)=>({id,x,y,w,h,enabled:!!enabled});
 const seconds=[30,60,120,300];
 export function walkPanel11(model){
-  return model?.mode==='pause'||model?.mode==='watch'?SHEET:STRIP;
+  if(model?.mode!=='pause'&&model?.mode!=='watch')return STRIP;
+  const yaw=model.panelYaw;
+  if(!finite(yaw)||!yaw)return SHEET;
+  return {...SHEET,x:-Math.sin(yaw)*SHEET.z,z:Math.cos(yaw)*SHEET.z,yaw};
+}
+function sheetHit(ray,model){
+  const yaw=model?.panelYaw,v=pointing(ray.quat);
+  if(!finite(yaw)||!yaw)return surfaceHit(ray.pos,v,SHEET);
+  const c=Math.cos(yaw),s=Math.sin(yaw),local=([x,y,z])=>[c*x+s*z,y,c*z-s*x];
+  return surfaceHit(local(ray.pos),local(v),SHEET);
 }
 
 export function walkTargets11(model) {
   const allow=!model?.lock;
   if(model?.mode==='pause'){
+    if(model.pack&&model.eva){
+      const e=model.eva,go=allow&&!model.pending&&!e.failed;
+      const main=e.failed?'retry':e.active?'stow':'arm';
+      const use=allow&&!model.pending&&(e.failed||!!(e.active?e.canStow:e.canArm));
+      return [
+        target('center',817,29,225,88),target('resume',1060,29,338,88,go),
+        target('prev',42,300,168,107,!e.failed&&!e.assist),target('next',1230,300,168,107,!e.failed&&!e.assist),
+        target('law',42,425,324,109,!e.failed),target('guard',386,425,324,109,!e.failed),
+        target('target',730,425,324,109,e.active&&!e.failed&&!e.assist&&(e.canTarget!==false||e.guided)),
+        target('assist',1074,425,324,109,go&&e.active&&(e.canTarget!==false||e.assist)),
+        target(main,42,553,435,109,use),
+        e.active?target('release',495,553,321,109,go&&e.line>0):target('back',495,553,321,109),
+        target('sound',834,553,273,109),target('leave',1125,553,273,109),
+        target('grab',42,680,666,94,!model.pending),target('roll',732,680,666,94,!model.pending)
+      ];
+    }
     const actions=['resume'];
+    if(model.eva?.available&&!model.rescue&&!model.earth)actions.push('pack');
     // Keep End walk in place when a stored clip finishes loading.
     if(model.watch!==false||model.archive)actions.push('watch');
     if(model.rescue)actions.push('finish');
@@ -55,11 +81,11 @@ export function walkHit11(hand,model,xr) {
   if(ray?.pos?.length!==3 || ray?.quat?.length!==4 || !ray.quat.every(finite) ||
     !ray.pos.every(finite) || Math.abs(Math.hypot(...ray.quat)-1)>.025)return null;
   if(model?.mode==='walk'){
-    if(model.lock||model.watch===false||model.aiming||!xr?.left||!(hand===xr.right||hand.source?.handedness==='right'))return null;
+    if(model.eva?.active||model.lock||model.watch===false||model.aiming||!xr?.left||!(hand===xr.right||hand.source?.handedness==='right'))return null;
     return watchHit11(ray,xr);
   }
   if(model?.mode!=='watch'&&model?.mode!=='pause')return null;
-  const p=surfaceHit(ray.pos,pointing(ray.quat),SHEET);
+  const p=sheetHit(ray,model);
   if(!p)return null;
   for(const t of walkTargets11(model)){
     const extra=t.id==='seek'?14:0;
@@ -188,6 +214,7 @@ function pausePanel(g,m,targets,hot) {
   header(g,m.rescue?'On foot   /   E-01':'On foot',message,1330,!!lock);
   text(g,clean(m.title)||'GATEWAY',1398,64,29,MINT,780,'right',MONO);
   button(g,t.resume,hot,lock?'Standby':'Resume walk',lock?'Check controllers':m.earth?'Return to Earth':'Return to the Ring','B',true);
+  if(t.pack)button(g,t.pack,hot,'Pack flight',m.eva.canArm?'Arm here · Choose a route':'Check launch area','',false,true);
   const sub=a.playing?state(a)+'  ·  '+time(a.at)+' / '+time(a.duration):
     hasTrack(a)?clean(a.title||clipOf(a)?.title)||'Open recordings':
       /checking/i.test(a.notice)?'Checking recordings…':'No saved arrivals';
@@ -223,6 +250,136 @@ function pausePanel(g,m,targets,hot) {
   line(g,LINE,2,[702,718],[702,922]);
 }
 function lineRule(g,x,x2,y){line(g,LINE,2,[x,y],[x2,y]);}
+
+// EVA instrumentation uses the same sheet, lettering and ray coordinates
+// as the walk. All figures come from the last accepted pack state.
+const amount=(v,n=0,suffix='')=>finite(v)?v.toFixed(n)+suffix:'—';
+const percent=v=>amount(v*100,0,'%');
+const velocity=v=>finite(v)?(v>.05?'+':'')+amount(Math.abs(v)<.05?0:v,1):'—';
+const ambient=e=>e.pressure===0?'Vacuum':amount(e.pressure/1000,1,' kPa');
+const packNotice=(m,note)=>m.grab?note.replace('Left trigger lifts','Hold the left grip and raise your hand'):note;
+const along=e=>[distance(e.distance),finite(e.eta)&&e.eta>=0?'ETA '+time(e.eta,false):''].filter(Boolean).join('   ·   ');
+function packAlarm(e){
+  return e.failed?'FAILED':e.guard?'GUARD':e.air<=0?'NO AIR':e.air<60?'LOW AIR':
+    e.fuel<=0?'NO FUEL':e.charge<=0?'NO POWER':e.heat>=.9?'HOT':e.fuel<1?'LOW FUEL':
+    e.charge<.1?'BATTERY':'';
+}
+function packPanel(g,m,t,hot){
+  const e=m.eva,alarm=packAlarm(e);
+  const prompt=e.failed?'Select Retry to recover.':!e.active?e.canArm?
+    m.grab?'Arm and release the controls. Hold the left grip and raise your hand to lift off.':
+      'Choose a route or fly freely. Arm, release both triggers, then squeeze the left trigger to rise.':
+    'Walk clear of the ladder and stop on dry, open ground.':
+    e.snag?'Snag · Hold X to pay out, or press A to cut the line.':
+    e.line>0?'A releases the line. X pays out. Release the trigger, then squeeze again to reel in.':
+    e.canStow?'Boots down. Choose Stow to walk, or resume to fly again.':
+    'Hold the left stick click to brake. Land and settle before stowing.';
+  const plan=e.estimate,hasPlan=finite(plan?.arrivalKg)&&finite(plan?.reserveKg);
+  const low=hasPlan&&plan.arrivalKg<plan.reserveKg;
+  const prediction=hasPlan?(low?'Below reserve  ·  Arrival fuel  ':'Planned arrival fuel  ')+amount(plan.arrivalKg,2,' kg')+
+    '      ·      Landing reserve  '+amount(plan.reserveKg,2,' kg'):'';
+  const planNote=e.active?xrOnly(e.planNote):'';
+  const note=m.lock||xrOnly(m.note)||planNote||prediction||xrOnly(e.note)||prompt;
+  const advice=planNote===note||prediction===note;
+  const warn=m.lock||alarm||!e.active&&!e.canArm||advice&&(e.planBlocked||low);
+  const status=e.failed?'Recovery':e.active?e.grounded?'On ground':'Paused':e.canArm?'Ready':'Stowed';
+  header(g,'EVA pack    /    '+status,'',754);
+  text(g,packNotice(m,note),44,141,28,warn?GOLD:advice?MINT:DIM,1352);
+  button(g,t.center,hot,'Recenter','','Y');
+  button(g,t.resume,hot,e.active?'Resume flight':'Resume walk','','B',e.active);
+  const values=[
+    ['PROPELLANT',amount(e.fuel,2,' kg'),e.fuel<1],['SUIT AIR',time(e.air,false),e.air<60],
+    ['CHARGE',percent(e.charge),e.charge<.1],['PACK HEAT',percent(e.heat),e.heat>=.9],
+    ['OUTSIDE',ambient(e),false]
+  ];
+  rect(g,42,174,1356,106,'#071a28',17,LINE);
+  values.forEach(([name,value,low],i)=>{
+    const x=42+1356*(i+.5)/5;
+    if(i)line(g,LINE,2,[x-135.6,192],[x-135.6,262]);
+    text(g,name,x,204,24,low?GOLD:BLUE,242,'center',MONO);
+    text(g,value,x,248,39,low?GOLD:INK,242,'center',MONO,700);
+  });
+  button(g,t.prev,hot,'‹  Prev');button(g,t.next,hot,'Next  ›');
+  rect(g,228,300,984,107,'#0b2434',16,LINE);
+  arrow(g,292,353,e.active?e.bearing:null,BLUE,40);
+  text(g,clean(e.route)||'Free flight',355,335,34,INK,522);
+  text(g,along(e)||'Select a landing site',355,379,27,BLUE,562);
+  text(g,e.assist?'AUTO BURNS':e.guided?'DIRECTOR':'MANUAL',1182,335,26,e.assist?GOLD:MINT,267,'right',MONO);
+  text(g,e.active?direction(e.bearing):'Select route',1182,379,27,DIM,268,'right');
+  button(g,t.law,hot,clean(e.law),'Change flight law');
+  button(g,t.guard,hot,e.protect?'Guard on':'Guard off',e.guard?'Intervening':'Last-second braking','',false,e.protect);
+  button(g,t.target,hot,e.guided?'Director on':'Director off',e.active?'Guidance only':'Arm first','',false,e.guided);
+  button(g,t.assist,hot,e.assist?'Stop auto flight':'Fly route',
+    !e.active?'Arm first':e.assist?'Return to manual':'Automatic burns','',e.active&&!e.assist,e.assist);
+  if(t.arm)button(g,t.arm,hot,'Arm pack',e.canArm?'Release controls to confirm':'Find clear, dry ground','',true);
+  if(t.stow)button(g,t.stow,hot,'Stow and walk',e.canStow?'Boots settled':e.line>0?'Release the line':'Land and settle','',false,e.canStow);
+  if(t.retry)button(g,t.retry,hot,'Retry','Recover pilot','',true);
+  if(t.release)button(g,t.release,hot,'Release line',e.line>0?distance(e.line)+'  ·  '+amount(e.tension,0,' N'):'No tether','A');
+  if(t.back)button(g,t.back,hot,'Walk options','Back to menu');
+  button(g,t.sound,hot,m.audio?'Sound on':'Sound off');
+  button(g,t.leave,hot,'Exit VR');
+  button(g,t.grab,hot,m.grab?'Move  ·  Grab Anywhere':'Move  ·  Left stick',
+    m.grab?'Switch to left stick':'Switch to Grab Anywhere','',false,m.grab);
+  button(g,t.roll,hot,m.stickRoll?'Roll  ·  Grip + stick':'Roll  ·  Wrist twist',
+    m.stickRoll?'Switch to wrist twist':'Switch to grip + stick','',false,m.stickRoll);
+  const help=[
+    m.grab?['Left grip','Hold and move in 3D']:['Left trigger / grip','Rise / descend'],
+    ['Left stick click','Hold to brake'],['X  /  A','Pay out / release line'],
+    ['Right stick','Yaw / pitch'],['Right grip',m.stickRoll?'Stick sideways to roll':'Hold and twist to roll'],
+    ['Right trigger','Fire · Squeeze again to reel']
+  ];
+  for(const [i,[key,label]] of help.entries()){
+    const x=i<3?47:732,y=811+i%3*50;
+    text(g,key,x,y,27,BLUE,236);
+    text(g,label,x+248,y,28,INK,410);
+  }
+  line(g,LINE,2,[713,797],[713,928]);
+}
+function packStrip(g,m){
+  const e=m.eva,alarm=packAlarm(e),onCourse=e.assist||e.guided;
+  const tether=e.line>0,accent=alarm?GOLD:MINT;
+  g.clearRect(0,0,1240,176);g.lineCap=g.lineJoin='round';
+  rect(g,5,6,1230,163,'rgba(5,20,33,.95)',23,alarm?GOLD:LINE,alarm?4:2);
+  for(const x of [338,875])line(g,LINE,2,[x,25],[x,151]);
+  text(g,alarm||[e.law,e.protect?'Guard on':'Guard off'].join(' · '),27,39,26,accent,290);
+  text(g,amount(e.speed,1,' m/s'),27,87,38,INK,288,'left',MONO);
+  text(g,'V/S '+velocity(e.vertical)+'   '+distance(e.height),27,136,25,BLUE,291,'left',MONO);
+  arrow(g,398,86,e.bearing,onCourse?BLUE:GOLD,41);
+  text(g,clean(e.route)||'Free flight',459,39,29,INK,395);
+  const ground=m.grab?m.grabbing?'Raise hand to rise':'L grip · Raise hand':'Left trigger · Rise';
+  const manual=m.grab?m.grabbing?'Move left hand':'L grip · Move hand':'Hold L click · Brake';
+  const cue=m.lock||(e.failed?'B · Retry':e.guard?'Guard intervening':
+    onCourse?clean(e.cue):e.grounded?ground:packNotice(m,xrOnly(e.note))||manual);
+  text(g,cue||'Fly by hand',459,87,31,alarm||m.lock?GOLD:BLUE,395);
+  text(g,e.grounded&&!onCourse?'B · Choose route or stow':along(e)||'B · Pack controls',459,136,25,DIM,395);
+  const label=m.rollWait?'CENTER STICK':m.rolling?'ROLL':tether?e.snag?'SNAG · PAY OUT':'TETHER':e.assist?'AUTO BURNS':'RIGHT TRIGGER';
+  const value=m.rollWait?'Center right stick':m.rolling?m.stickRoll?'R stick · Left / right':'Twist right wrist':
+    tether?distance(e.line)+' · '+amount(e.tension,0,' N'):
+    e.assist?m.grab?'Brake to take over':'Stick to take over':clean(e.aim)||'Aim at a socket';
+  const action=m.rolling?'Release grip to aim':tether?'X · Out     A · Release':e.assist?'B · Stop auto flight':
+    e.grounded?'Aim and fire tether':'B · Pack controls';
+  text(g,label,898,39,24,e.assist||tether?GOLD:MINT,317,'left',MONO);
+  text(g,value,898,87,30,INK,315);
+  text(g,action,898,136,25,DIM,317);
+}
+function packFace(g,m,watch){
+  const e=m.eva;
+  const color=watchHeader13(g,{time:watch.time,mode:e.assist?'AUTO':'EVA',alarm:packAlarm(e)});
+  const supplies=[['FUEL kg',amount(e.fuel,1),e.fuel<1],['AIR',time(e.air,false),e.air<60],
+    ['BATT',percent(e.charge),e.charge<.1]];
+  supplies.forEach(([label,value,low],i)=>{
+    const x=98+158*i;
+    text(g,label,x,121,29,BLUE,149,'center',MONO);
+    text(g,value,x,171,46,low?GOLD:INK,149,'center',MONO,700);
+  });
+  lineRule(g,27,485,209);
+  text(g,e.line>0?'LINE  '+distance(e.line):ambient(e),32,243,32,INK,232,'left',MONO);
+  text(g,e.line>0?amount(e.tension,0,' N'):amount(e.thrust,0,' N'),480,243,32,INK,208,'right',MONO);
+  const hint=e.failed?'B · Retry':e.line>0?'X out  ·  A release':m.rollWait?'Center right stick':
+    m.rolling?m.stickRoll?'R stick · Roll':'Twist to roll':m.grabbing?'Release to reset':
+    e.canStow?'B · Route or stow':'B · Pack controls';
+  text(g,hint,256,285,33,color,448,'center');
+}
 
 function watchPanel(g,m,t,hot,seekAt){
   const a=m.arrival||{},has=hasTrack(a),current=clipOf(a),i=indexOf(a);
@@ -307,10 +464,11 @@ function guideStrip(g,m,wristHot){
   }
   if(showMiddle){
     rect(g,462,6,339,163,use?'#15374a':'rgba(7,26,40,.91)',23,use?BLUE:LINE);
-    text(g,wristHot?'RIGHT TRIGGER':use?'A  /  R TRIGGER':'B   MENU     Y   CENTER',632,40,22,wristHot?GOLD:use?BLUE:DIM,302,'center',MONO);
-    text(g,wristHot?'Open watch':use||(m.turn==='smooth'?'Smooth turn':'Snap turn  ·  30°'),632,86,30,INK,307,'center');
+    const pack=m.eva?.available;
+    text(g,wristHot?'RIGHT TRIGGER':use?'A  /  R TRIGGER':pack?'B   MENU':'B   MENU     Y   CENTER',632,40,22,wristHot?GOLD:use?BLUE:DIM,302,'center',MONO);
+    text(g,wristHot?'Open watch':use||(pack?'Pack flight':m.turn==='smooth'?'Smooth turn':'Snap turn  ·  30°'),632,86,30,INK,307,'center');
     const help=m.teleport?'L trigger · Teleport':m.basis==='body'?'Body heading':'Left grip to run';
-    text(g,wristHot&&use?'A   '+use:note||(use?'B   Menu':help),632,132,24,DIM,308,'center');
+    text(g,wristHot&&use?'A   '+use:use&&pack?'B   ·   Pack flight':note||(use?'B   Menu':help),632,132,24,pack&&use?MINT:DIM,308,'center');
   }
   if(playing||showNav){
     rect(g,813,6,422,163,'rgba(7,26,40,.93)',23,playing?MINT:LINE);
@@ -337,7 +495,7 @@ function guideStrip(g,m,wristHot){
 function watchFace(g,m,hot,watch) {
   const a=m.arrival||{},active=!!a.playing;
   g.lineCap=g.lineJoin='round';
-  const color=watchHeader13(g,watch,hot);
+  const color=watchHeader13(g,m.eva?.available&&!m.hop?{...watch,mode:'B  PACK'}:watch,hot);
   // Looking to the side can put the fixed strip out of sight. The left
   // watch still shows the decision and the cancel gesture at the pointer.
   if(m.hop){
@@ -398,58 +556,82 @@ export class XRWalkPanel11 {
   }
   draw(xr,model,now){
     const walking=model.mode==='walk',a=model.arrival||{},w=this.hands;
+    const e=model.eva,flying=!!e?.active,pack=model.mode==='pause'&&model.pack&&!!e;
     const hits={left:walkHit11(xr.left,model,xr),right:walkHit11(xr.right,model,xr)};
     const hot=new Set([hits.left?.id,hits.right?.id]);
     if(!walking){
+      const p=walkPanel11(model);
+      this.panel.mesh.position.set(p.x,p.y,p.z);
+      this.panel.mesh.rotation.y=-(p.yaw||0);
       // The dot should still locate the pointer over a gap or a disabled
       // control. This neutral position never enters the command path.
       for(const key of ['left','right']){
         const ray=xr[key]?.ray;
-        if(!hits[key]&&ray?.pos&&ray.quat)hits[key]=surfaceHit(ray.pos,pointing(ray.quat),SHEET);
+        if(!hits[key]&&ray?.pos&&ray.quat)hits[key]=sheetHit(ray,model);
       }
     }
+    // A short local sight never participates in UI hit testing. The host
+    // owns the real depth-tested hook and line in the station scene.
+    if(walking&&flying&&!model.rolling&&!model.waiting&&!e.line&&!e.assist&&!e.aim&&xr.right?.ray)
+      hits.right={distance:.57};
     this.hands.draw(xr,model.mode,hits);
     this.panel.mesh.visible=!walking;
-    this.strip.mesh.visible=walking&&!!(model.nav!==false||model.action||model.note||a.playing||model.hop);
+    this.strip.mesh.visible=walking&&!!(flying||model.nav!==false||model.action||model.note||a.playing||model.hop);
     // Move the status clear of the floor mark when aiming straight ahead.
-    this.strip.mesh.position.y=model.hop?-.13:STRIP.y;
+    this.strip.mesh.position.y=model.hop?-.13:flying?-.485:STRIP.y;
     const wristHot=walking&&hot.has('watch');
     const watch=watchRead13(xr.ctx,{walk:xr.foot?.v?.core?.o||xr.ctx?.walk?.v?.core?.o||{}});
-    if(!model.rescue&&!a.playing&&xr.ctx?.traffic15?.enabled){
+    if(!flying&&!model.rescue&&!a.playing&&xr.ctx?.traffic15?.enabled){
       const list=xr.ctx.traffic15.ships||[];
       const ship=list.find(s=>s.phase==='go-around')||list.find(s=>s.eta!=null)||list.find(s=>s.phase==='climb')||list[0];
       if(ship)watch.traffic={name:ship.callsign+' · P'+ship.pad,
         status:ship.eta!=null?'IN '+time(Math.ceil(ship.eta),false):ship.phase.toUpperCase()};
     }
     const rescueDial=model.watch===false||model.rescue&&!hasTrack(a);
-    const wristKey=[wristHot,model.watch,rescueDial&&model.guide?.label,model.hop?.label,/checking/i.test(a.notice),
+    const wristKey=flying?['eva',packAlarm(e),e.assist,e.line>0,e.canStow,watch.time,
+      model.rolling,model.stickRoll,model.rollWait,model.grabbing].join('|'):
+      [wristHot,model.watch,model.eva?.available,rescueDial&&model.guide?.label,model.hop?.label,/checking/i.test(a.notice),
       state(a),a.id,a.duration,a.touch,watch.time,watch.alarm,watch.traffic?.name,watch.traffic?.status,
       watch.pressure==null?null:Math.round(watch.pressure/1000)].join('|');
-    const faceReading=model.hop?distance(model.hop.range):rescueDial?targetText(model.guide):
+    const faceReading=flying?[amount(e.fuel,1),time(e.air,false),percent(e.charge),ambient(e),amount(e.thrust),
+      distance(e.line),amount(e.tension)].join('|'):model.hop?distance(model.hop.range):rescueDial?targetText(model.guide):
       [contact(a)&&a.at<a.touch?time(a.touch-a.at,false):time(a.at,false),targetText(a)].join('|');
     if(w.left.group.visible && (this.wristKey!==wristKey ||
-      ((a.playing||rescueDial||model.hop)&&this.faceReading!==faceReading&&now-this.faceAt>=85))){
-      watchFace(w.g,model,wristHot,watch);w.map.needsUpdate=true;
+      ((flying||a.playing||rescueDial||model.hop)&&this.faceReading!==faceReading&&now-this.faceAt>=85))){
+      if(flying)packFace(w.g,model,watch);
+      else watchFace(w.g,model,wristHot,watch);
+      w.map.needsUpdate=true;
       this.wristKey=wristKey;this.faceReading=faceReading;this.faceAt=now;
     }
     // Paint once per change, shared by both eyes. Changes of mode, tracking,
     // action availability and pointers never wait for the next scale update.
     const seekAt=hits.right?.fraction??hits.left?.fraction;
     const key=JSON.stringify([model.mode,model.title,model.note,model.lock,model.turn,model.nav,
+      pack,flying,model.rolling,model.waiting,model.pending,e?.available,e?.canArm,e?.canStow,e?.canTarget,
+      model.grab,model.stickRoll,model.grabbing,model.rollWait,pack&&e.planNote,pack&&e.planBlocked,e?.snag,
+      e?.law,e?.assist,e?.guided,e?.protect,e?.guard,e?.route,e?.failed,e?.grounded,e?.line>0,
+      flying&&packAlarm(e),pack&&e.estimate?.arrivalKg,pack&&e.estimate?.reserveKg,(pack||flying)&&e.note,
       model.basis,model.teleport,model.rescue,model.earth,model.watch,model.archive,model.hop?.label,
       model.guide?.label,model.action,model.audio,...hot,a.id,a.items?.length,a.title,a.notice,a.valid,
       a.playing,a.paused,a.duration,a.touch,a.lead,a.mode]);
-    const reading=[Math.round(a.at*10),Math.round(a.range),Math.round(a.bearing),
+    const reading=flying||pack?[along(e),direction(e.bearing),amount(e.speed,1),velocity(e.vertical),distance(e.height),
+      distance(e.line),amount(e.tension),e.aim,e.cue,pack&&faceReading,pack&&percent(e.heat)].join('|'):
+      [Math.round(a.at*10),Math.round(a.range),Math.round(a.bearing),
       Math.round(model.guide?.range*10),Math.round(model.guide?.bearing),Math.round(model.hop?.range*10),
       Math.round(seekAt*500)].join('|');
     if(key===this.key&&(this.reading===reading||now-this.last<(finite(seekAt)?35:95)))return;
     this.mode=model.mode;this.key=key;this.reading=reading;this.last=now;
     if(walking){
-      if(this.strip.mesh.visible){guideStrip(this.strip.g,model,wristHot);this.strip.map.needsUpdate=true;}
+      if(this.strip.mesh.visible){
+        if(flying)packStrip(this.strip.g,model);
+        else guideStrip(this.strip.g,model,wristHot);
+        this.strip.map.needsUpdate=true;
+      }
       return;
     }
     const t=Object.fromEntries(walkTargets11(model).map(item=>[item.id,item]));
-    if(model.mode==='watch')watchPanel(this.panel.g,model,t,hot,seekAt);
+    if(pack)packPanel(this.panel.g,model,t,hot);
+    else if(model.mode==='watch')watchPanel(this.panel.g,model,t,hot,seekAt);
     else pausePanel(this.panel.g,model,t,hot);
     this.panel.map.needsUpdate=true;
   }

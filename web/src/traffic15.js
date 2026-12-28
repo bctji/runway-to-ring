@@ -47,6 +47,7 @@ export class Traffic15 {
     this.reset();
   }
   reset(){
+    this.walker16=null;
     this.airport.reset();this.station?.reset();
     this.air=[];this.ships=[];this.et=this.rt=-1;
     this.earthView.root.visible=this.ringView.root.visible=false;
@@ -71,7 +72,7 @@ export class Traffic15 {
   stationStep(core){
     const t=core.s.t;
     if(!this.station||!this.enabled||!valid(t)||t===this.rt)return this.ships;
-    this.ships=this.station.sample(t,core.deck,core.s);
+    this.ships=this.station.sample(t,core.deck,core.s,this.walker16);
     this.rt=t;return this.ships;
   }
   stationTracks=(s,c,h,t,reach,send,core)=>{

@@ -139,7 +139,7 @@ export class StationTraffic15 {
     q.tick=this.tick;q.last=this.last.map(a=>({...a}));q.flights=this.flights.map(a=>({...a}));
     return q.sample(t,deck,s);
   }
-  sample(t,deck,s){
+  sample(t,deck,s,walker=null){
     const tick=Math.round(t/DT);
     if(!Number.isFinite(t)||tick<0)return [];
     if(tick===this.tick)return this.last;
@@ -147,7 +147,7 @@ export class StationTraffic15 {
       this.reset();this.flights=roster.map(q=>fresh(q,tick*DT));
       this.tick=tick;
     }
-    const conflict=this.flights.map(q=>occupied(q,deck,s));
+    const conflict=this.flights.map(q=>occupied(q,deck,s)||!!(walker&&occupied(q,walker,s)));
     // Transfer ownership of the common lower volume on observed clearance.
     // The stable roster tie break is independent of visual sort order.
     const order=this.flights.map((q,i)=>[q,i]).sort(([a],[b])=>a.id-b.id);

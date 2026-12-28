@@ -8,6 +8,7 @@ import {LiftButton11} from './xr-lift11.js';
 import {RF,wrapPi} from './walk-math.js';
 import {XRHop14} from './xr-hop14.js';
 import {HopView14} from './xr-hop14-view.js';
+import {XREva16,packLock16,packTracking16} from './xr-eva16.js';
 
 export function walkLock11(xr){
   const hands=[xr.left,xr.right];
@@ -26,6 +27,9 @@ export class FootSession11 {
     this.ui=new XRWalkPanel11();
     this.lift=v.earth14?null:new LiftButton11(v.stage.scene);
     this.aim=new XRHop14();
+    this.pack=false;
+    this.panelYaw=0;
+    this.suit=new XREva16(xr.session??xr);
     this.marker=new HopView14(v.earth14?this.ui.scene:v.stage.scene);
     const prefs=xr.preferences14;
     this.basis=prefs?.basis==='body'?'body':'gaze';
@@ -37,7 +41,7 @@ export class FootSession11 {
     this.use=this.jump=false;
     this.v.pressed.clear();
     this.xr.origin=seatOrigin(xr.pose.transform);
-    this.note=v.rescue14?'B · Rescue options':'Left stick to walk';this.until=now+2800;
+    this.note=v.rescue14?'B · Rescue options':v.eva?.available?'B  ·  Pack flight':'Left stick to walk';this.until=now+2800;
     this.listener=null;
   }
   message(s,now){this.note=s;this.until=now+2600;}
@@ -46,6 +50,8 @@ export class FootSession11 {
   }
   clearInput(){
     this.use=this.jump=false;this.drag=null;
+    this.suit.reset();
+    this.v.eva?.neutral();
     this.stride.reset();
     if(this.lift)this.lift.ready=false;
     // The left trigger may itself have selected Resume or a recording.
@@ -59,6 +65,8 @@ export class FootSession11 {
   }
   interrupt(note){
     this.mode='pause';
+    this.pack=!!this.v.eva?.active;
+    this.panelYaw=this.pack?headYaw11(this.xr):0;
     this.reference=null;
     this.clearInput();
     this.v.debt=0;
@@ -67,6 +75,7 @@ export class FootSession11 {
   }
   modeTo(mode,now,reason=''){
     const xr=this.xr;
+    const active=!!this.v.eva?.active;
     if(mode==='watch'&&!this.hasWatch())return;
     // Watch advances the world too. A tracking pause cannot be bypassed
     // by pressing X with a disconnected hand or a displaced stick.
@@ -76,18 +85,24 @@ export class FootSession11 {
     if(mode!=='walk' && this.mode==='walk'){
       // Place the panel where the person was looking. Preserve their
       // world heading when changing the tracking reference.
-      this.reference={heading:this.v.look.heading,origin:xr.origin};
-      this.v.look.heading=wrapPi(this.v.look.heading+headYaw11(xr));
-      xr.origin=seatOrigin(xr.pose.transform);
+      this.reference={heading:this.v.look.heading,origin:xr.origin,active};
+      // An active pack has a physical orientation. Put the paused sheet
+      // at the viewer's current azimuth without jumping the outside world.
+      if(active)this.panelYaw=headYaw11(xr);
+      else{
+        this.v.look.heading=wrapPi(this.v.look.heading+headYaw11(xr));
+        xr.origin=seatOrigin(xr.pose.transform);
+      }
     }else if(mode==='walk'&&this.reference){
       // Looking sideways to open a menu must not steer the next body step.
-      if(this.basis==='body'){
-        this.v.look.heading=this.reference.heading;
+      if(this.basis==='body'||this.reference.active){
+        if(!this.reference.active&&!active)this.v.look.heading=this.reference.heading;
         xr.origin=this.reference.origin;
       }
       this.reference=null;
     }
-    this.mode=mode;this.clearInput();
+    if(mode!=='pause'||!active)this.panelYaw=0;
+    this.mode=mode;this.pack=mode==='pause'&&active;this.clearInput();
     xr.menu=mode==='pause';
     this.ctx.state.last=now;
     this.v.debt=0;
@@ -96,12 +111,18 @@ export class FootSession11 {
   }
   hasWatch(){
     const v=this.v;
-    return !v.earth14&&(!v.rescue14||v.arrival?.clock?.duration>0);
+    return !v.eva?.active&&!v.earth14&&(!v.rescue14||v.arrival?.clock?.duration>0);
+  }
+  packInfo(){
+    const v=this.v,e=v.eva;
+    return !v.earth14&&!v.rescue14&&(e?.active||e?.available)?e.info():null;
   }
   model(now){
     const {xr,v,ctx}=this,w=v.arrival,c=w?.clock;
+    const eva=this.packInfo(),pack=!!eva&&(this.pack||!!eva.active);
+    const pending=this.suit.pending?.id;
     const yaw=headYaw11(xr);
-    let guide=v.earth14?v.guide14?.(yaw):walkGuide11(v,yaw);
+    let guide=eva?.active?null:v.earth14?v.guide14?.(yaw):walkGuide11(v,yaw);
     // Once at the rail, the interesting direction is the pad, not the
     // few centimetres to the center of the floor waypoint.
     const o=v.core.o;
@@ -115,17 +136,50 @@ export class FootSession11 {
         range:Math.hypot(along,across,o.h-(target.h||0))};
     }
     const tip=this.note&&now<this.until?this.note:'';
-    const action=v.earth14||this.aim?.busy?'':o.use===USE.screen?'Screen only':guide?.action||'';
+    const action=eva?.active||v.earth14||this.aim?.busy?'':o.use===USE.screen?'Screen only':guide?.action||'';
     return {mode:this.mode,turn:this.turn,nav:this.nav,guide,action,
+      eva,pack,pending,panelYaw:this.panelYaw,rolling:this.suit.rolling,waiting:!!eva?.active&&this.suit.neutral,
+      grab:this.suit.layout.grab,stickRoll:this.suit.layout.stickRoll,
+      grabbing:!!this.suit.origin,rollWait:this.suit.waitHorizontal,
       rescue:!!v.rescue14,earth:!!v.earth14,watch:this.hasWatch(),archive:!v.earth14&&!!w,
       basis:this.basis,teleport:this.teleport,hop:this.aim?.target??null,aiming:!!this.aim?.busy,
-      lock:this.mode==='walk'?'':walkLock11(xr),
+      lock:pack&&(this.mode!=='walk'||this.suit.neutral)?packLock16(xr,!!pending||this.mode==='walk'):
+        this.mode==='walk'?'':walkLock11(xr),
       title:guide?.label||(v.rescue14?'E-01 recovery':'Ring promenade'),
-      hint:action?'A or trigger · '+action:v.rescue14?'B · Rescue options':'X · Watch my arrival',
+      hint:eva?.active?'B · Pack controls':action?'A or trigger · '+action:v.rescue14?'B · Rescue options':
+        eva?'B · Pack flight':'X · Watch my arrival',
       note:tip,audio:!!ctx.sound?.on,
       arrival:{valid:!!w?.ready,notice:w?.notice||'',title:c?.track?.title||'',items:w?.items||[],id:c?.track?.id??null,
         playing:!!c?.playing,paused:!!c?.paused,at:c?.time||0,duration:c?.duration||0,
         touch:c?.touchdown??null,bearing:w?.bearing??null,range:w?.range??null,lead:c?.lead,mode:c?.mode}};
+  }
+  // Keep simulation paused while acknowledging a menu selection. The
+  // release belongs to that selection even when it came from the left
+  // trigger, which normally starts teleport or lift.
+  packRelease(now){
+    const {xr,suit,v}=this,{id,owners}=suit.pending;
+    if(!packTracking16(xr)||!suit.same(xr,owners)){
+      this.interrupt('Tracking changed · Select again');
+      xr.menu=true;
+      return;
+    }
+    if(packLock16(xr,true))return;
+    suit.pending=null;
+    const before=this.packInfo();
+    if(!before)return;
+    if(id==='arm'&&this.reference&&this.basis==='body')v.look.heading=this.reference.heading;
+    const note=id==='resume'||id==='release'?'':v.eva.action(id);
+    const after=this.packInfo();
+    if(id==='arm'&&!after?.active||id==='stow'&&after?.active||
+      id==='assist'&&!after?.assist||after?.failed){
+      this.message(note||after?.note||'Check pack status',now);
+      return;
+    }
+    this.modeTo('walk',now,note);
+    if(after?.active)suit.ready(xr,after);
+    // modeTo clears every queued edge. Queue the cut only after handing
+    // flight control back to the next accepted tick.
+    if(id==='release'&&after?.active)this.message(v.eva.action('release'),now);
   }
   act(id,fraction,now){
     const {xr,ctx,v}=this,w=v.arrival;
@@ -135,9 +189,38 @@ export class FootSession11 {
     }
     if(id==='center'){
       xr.origin=seatOrigin(xr.pose.transform);
+      this.panelYaw=0;
       this.reference=null;
       this.clearInput();
       this.message('Centered',now);return;
+    }
+    if(this.mode==='pause'&&id==='pack'&&this.packInfo()){
+      this.pack=true;this.message('',now);return;
+    }
+    if(this.mode==='pause'&&(this.pack||v.eva?.active)){
+      if(id==='back'&&!v.eva?.active){this.pack=false;this.message('',now);return;}
+      if(id==='sound'){ctx.sound?.mute?.(ctx.sound.on);return;}
+      if(id==='grab'||id==='roll'){
+        const layout=this.suit.layout;
+        if(id==='grab'){
+          layout.grab=!layout.grab;
+          this.message(layout.grab?'Grab anywhere. Hold the left grip, move your hand, then release to reset.':
+            'Left stick to move. Left trigger to rise, left grip to descend.',now);
+        }else{
+          layout.stickRoll=!layout.stickRoll;
+          this.message(layout.stickRoll?'Hold the right grip and move the right stick sideways to roll.':
+            'Hold the right grip and twist your wrist to roll.',now);
+        }
+        return;
+      }
+      if(['arm','stow','assist','retry','resume','release'].includes(id)){
+        if(!packLock16(xr))this.suit.request(id,xr);
+        return;
+      }
+      if(['law','guard','next','prev','target'].includes(id)){
+        this.message(v.eva.action(id),now);
+      }
+      return;
     }
     if(id==='pause'||id==='resume'||id==='watch'){
       this.modeTo(id==='resume'?'walk':id,now);return;
@@ -179,8 +262,36 @@ export class FootSession11 {
     const {xr,v}=this;
     const model=this.model(now);
     for(const h of [xr.left,xr.right])if(h)h.hit=walkHit11(h,model,xr);
+    if(this.suit.pending){
+      if(R.secondary||L.secondary){
+        this.suit.pending=null;this.message('Selection canceled',now);
+      }else this.packRelease(now);
+      return;
+    }
+    if(this.mode==='pause'&&model.pack&&R.secondary){
+      if(!model.eva.failed)this.act('resume',null,now);
+      return;
+    }
+    if(this.mode==='pause'&&model.pack&&R.primary&&model.eva.line>0&&!model.eva.failed){
+      this.act('release',null,now);return;
+    }
     if(R.secondary){this.modeTo(this.mode==='walk'?'pause':'walk',now);return;}
     if(L.secondary){this.act('center',null,now);return;}
+    if(this.mode==='walk'&&model.eva?.active){
+      const o=model.eva;
+      if(!packTracking16(xr)||!this.suit.same(xr)){
+        this.interrupt('Tracking interrupted · Select Resume when ready');
+        xr.menu=true;return;
+      }
+      if(o.failed){this.modeTo('pause',now,o.note);return;}
+      if(this.suit.neutral){
+        if(R.primary&&o.line>0)v.eva.control({cut:true});
+        else if(!packLock16(xr,true))this.suit.ready(xr,o);
+        return;
+      }
+      v.eva.control(this.suit.sample(xr,R,o));
+      return;
+    }
     if(this.mode==='walk'&&this.teleport){
       const result=this.aim.read(xr,v,L,R,now);
       if(result!==null){
@@ -190,7 +301,7 @@ export class FootSession11 {
         return;
       }
     }
-    if(L.primary&&this.hasWatch()){this.modeTo(this.mode==='watch'?'walk':'watch',now);return;}
+    if(!model.pack&&L.primary&&this.hasWatch()){this.modeTo(this.mode==='watch'?'walk':'watch',now);return;}
     const click=R.trigger?xr.right:L.trigger?xr.left:null;
     if(this.mode!=='walk'){
       if(R.primary&&this.mode==='watch'){this.modeTo('walk',now);return;}
@@ -222,7 +333,7 @@ export class FootSession11 {
   }
   controls(dt){
     const {v,xr}=this;
-    const c=this.stride.controls(xr,v,this.mode==='walk'&&!this.aim?.busy?dt:0,
+    const c=this.stride.controls(xr,v,this.mode==='walk'&&!v.eva?.active&&!this.aim?.busy?dt:0,
       {turn:this.turn,basis:this.basis,use:this.use,jump:this.jump});
     if(dt>0){this.use=false;this.jump=false;}
     return c;
@@ -232,6 +343,7 @@ export class FootSession11 {
       axes:{fwd:view.fwd,right:view.right,up:view.lean}};
     this.lift?.draw(this.v.core.o,!!this.ctx.walk.visit.trip,now);
     const model=this.model(now);
+    if(model.eva?.active&&this.mode==='walk')this.suit.feedback(this.xr,model.eva);
     this.marker.draw(model.hop,this.v);
     this.snapshot=model;
     for(const h of [this.xr.left,this.xr.right])if(h)h.hit=walkHit11(h,model,this.xr);

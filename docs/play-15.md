@@ -1,13 +1,13 @@
 # Flight guide · Web Edition 15
 
-**DFW has company.** Start [by the parallel departure](https://bctji.github.io/runway-to-ring/?spot=apron&date=2026-11-12T19:00Z) to follow Prairie 215, or [park on the Ring](https://bctji.github.io/runway-to-ring/?scene=deck&world=open&spot=atlas) to see Atlas 08. The spaceplane you control is still Zero-One. Watching another vehicle never takes its controls.
+**DFW has company.** Start [by the parallel departure](https://bctji.github.io/runway-to-ring/web-15/?spot=apron&date=2026-11-12T19:00Z) to follow Prairie 215, or [park on the Ring](https://bctji.github.io/runway-to-ring/web-15/?scene=deck&world=open&spot=atlas) to see Atlas 08. The spaceplane you control is still Zero-One. Watching another vehicle never takes its controls.
 
 ### Look around
 
 - Open **Flight controls → Traffic** for live aircraft, runway names, phases, speed, estimated touchdown when available and the latest local message. At DFW, filter arrivals, departures or ground traffic. Click **Spot next** to change vantage point. Press **V** to return.
-- **Spotting** also works directly from Flight controls. At DFW cycle through a fixed runway camera, the parallel departure, [Dallas after dark](https://bctji.github.io/runway-to-ring/?spot=dallas&date=2026-11-12T03:00Z) and [Fort Worth](https://bctji.github.io/runway-to-ring/?spot=fort-worth&date=2026-11-12T03:00Z). Your ship continues flying while you look away. Leave the crew in charge for a sightseeing flight.
-- At the open Ring the same button follows the freighter and the transfer craft. On a fresh **On the deck** start, Atlas 08 on Pad 1 lifts about 10 simulation seconds after loading. Gateway 31 approaches Pad 3 and touches down about 80 seconds in, if the path is clear. [Start with Gateway 31](https://bctji.github.io/runway-to-ring/?scene=deck&world=open&spot=gateway). Use the ordinary clock and account for pauses.
-- Use the [full menu](https://bctji.github.io/runway-to-ring/) for the original routes and exercises. The [quiet traffic option](https://bctji.github.io/runway-to-ring/?traffic=off) disables the new guest flights. It keeps the original traffic and skyline. The original Web 14 release remains separate.
+- **Spotting** also works directly from Flight controls. At DFW cycle through a fixed runway camera, the parallel departure, [Dallas after dark](https://bctji.github.io/runway-to-ring/web-15/?spot=dallas&date=2026-11-12T03:00Z) and [Fort Worth](https://bctji.github.io/runway-to-ring/web-15/?spot=fort-worth&date=2026-11-12T03:00Z). Your ship continues flying while you look away. Leave the crew in charge for a sightseeing flight.
+- At the open Ring the same button follows the freighter and the transfer craft. On a fresh **On the deck** start, Atlas 08 on Pad 1 lifts about 10 simulation seconds after loading. Gateway 31 approaches Pad 3 and touches down about 80 seconds in, if the path is clear. [Start with Gateway 31](https://bctji.github.io/runway-to-ring/web-15/?scene=deck&world=open&spot=gateway). Use the ordinary clock and account for pauses.
+- Use the [full menu](https://bctji.github.io/runway-to-ring/web-15/) for the original routes and exercises. The [quiet traffic option](https://bctji.github.io/runway-to-ring/web-15/?traffic=off) disables the new guest flights. It keeps the original traffic and skyline. The original Web 14 release remains separate.
 
 ### Fly in the same airspace
 
@@ -23,7 +23,7 @@ On the Ring, the two guests have different high return lanes, common approach pr
 
 Use the [Quest controller guide](quest-15.md) for the inherited actions. On the Ring, choose **Exit aircraft** while safely parked, walk to Gateway and take the lift. When you are walking, the watch can show a live traffic name, pad and time remaining. Teleport, rescue and personal replay take priority. Press **X** for your own recording. Personal playback does not reserve a pad or control a guest flight.
 
-The external spotting lenses and full board are desktop features. In VR, turn your head or use your existing flight cameras. Nobody forces your view toward another aircraft. Open [Edition 15 in Quest Browser](https://bctji.github.io/runway-to-ring/?vr) for a standalone session. [Edition 14](https://bctji.github.io/runway-to-ring/web-14/?vr) is also available.
+The external spotting lenses and full board are desktop features. In VR, turn your head or use your existing flight cameras. Nobody forces your view toward another aircraft. Open [Edition 15 in Quest Browser](https://bctji.github.io/runway-to-ring/web-15/?vr) for a standalone session. [Edition 14](https://bctji.github.io/runway-to-ring/web-14/?vr) is also available.
 
 ### What this edition covers
 

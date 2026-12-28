@@ -29,6 +29,7 @@ import { canalHeard, detectWalk, draughtAt, liftHeard, newWalkEvents, newWalkMem
 import { WALK } from './walk-core.js';
 import { viewAxes } from './walk-math.js';
 import { TrafficAudio15 } from './traffic-audio15.js';
+import { EvaAudio16 } from './eva-audio16.js';
 
 export { CUES, Engine, REF_LUFS, TRIM } from './sound-engine.js';   // for the tests
 
@@ -43,6 +44,7 @@ const WHERE_SCENE = [2, 3, 1];   // the walk's WHERE (hub, lift, floor) as a sce
 
 const st = {
   guests: new TrafficAudio15(),
+  suit: new EvaAudio16(),
   ctx: null, ac: null, engine: null, button: null,
   wanted: true,        // the pilot has not muted it
   failed: '',          // why there is no sound, if there is none
@@ -109,6 +111,7 @@ function remember() {
 }
 
 function audible() { return Boolean(st.wanted && !st.failed && st.ac && st.ac.state === 'running'); }
+function stopListeners() { st.guests.stop(); st.suit.stop(); }
 
 function showState() {
   if (!st.button) return;
@@ -126,7 +129,7 @@ function start() {
     st.engine = new Engine(st.ac, { wait: !st.atOnce, fine: !(st.ctx.quality && st.ctx.quality.name === 'low') });
     for (const v of joined()) seat(v);
     st.ac.onstatechange = () => {
-      if (st.ac?.state !== 'running') st.guests.stop();
+      if (st.ac?.state !== 'running') stopListeners();
       showState();
     };
     requestAnimationFrame(tick);
@@ -169,7 +172,7 @@ function wake() {
 // Sound on or off, as the pilot wants it.
 function want(on) {
   st.wanted = on;
-  if (!on) st.guests.stop();
+  if (!on) stopListeners();
   if (st.engine) st.engine.forget();
   if (on) {
     if (!st.ac) start();
@@ -210,7 +213,7 @@ function toggle() {
 
 function setVolume(v) {
   st.volume = Math.min(1, Math.max(0, Number(v) || 0));
-  if (!st.volume) st.guests.stop();
+  if (!st.volume) stopListeners();
   remember();
   return st.volume;
 }
@@ -550,6 +553,9 @@ function needles(ctx) {
 // frames on its own clock (walk-view.js), so this runs beside them, from tick().
 function playWalk(ctx, walk) {
   const e = st.engine, v = walk.v, o = v.core.o, i = st.inputs;
+  const eva = v.eva?.pack?.o;
+  const sealed = !!eva?.active;
+  if (!sealed && st.suit.armed) st.suit.stop(true);
   const ear=ctx.xr?.foot?.listener;
   const heading=ear?.heading??v.look.heading;
   const where = Math.round(o.where), scene = st.scene !== null ? st.scene : WHERE_SCENE[where] ?? 1;
@@ -562,8 +568,8 @@ function playWalk(ctx, walk) {
   const ra = ctx.core.ringAir, open = scene === 1 && ra && ra.open > 0.5;
   i.open = open ? 1 : 0;
   i.earAir = open ? airAbove(ctx, o) : 1;
-  if (open) landFor(o.s, o.c, o.h + WALK.eye, walkersRight(heading), Number.isFinite(o.windS) ? Math.hypot(o.windS, o.windC) : breezeAt(ctx.s.t, o.s), i);
-  if (open) lifeFor(ctx, o.s, o.c, o.h + WALK.eye, st.right, i);
+  if (open && !sealed) landFor(o.s, o.c, o.h + WALK.eye, walkersRight(heading), Number.isFinite(o.windS) ? Math.hypot(o.windS, o.windC) : breezeAt(ctx.s.t, o.s), i);
+  if (open && !sealed) lifeFor(ctx, o.s, o.c, o.h + WALK.eye, st.right, i);
   canalHeard(o.s, o.c, heading, st.canal);
   i.canal = where === 2 ? st.canal[0] : 0;
   i.canalPan = st.canal[1];
@@ -579,6 +585,24 @@ function playWalk(ctx, walk) {
   e.roomFor(scene, open);
   bakeSoon();
   const now = st.ac.currentTime;
+  if (sealed) {
+    // No walking contacts or ground ambience through the closed helmet.
+    // Preserve live guest aircraft only while the helmet is in the air.
+    i.earAir = Math.min(1, Math.max(0, held(eva.pressure) / 101325));
+    i.canal = i.lift = i.draught = i.car = i.breeze = 0;
+    const m = mix(i, st.mix);
+    m.place = m.wheel = m.eyeWind = m.actuator = 0;
+    e.apply(m, now);
+    st.suit.update(ctx, e, i, walk);
+    if (i.earAir > 0 && st.suit.live) st.guests.update(ctx, e, i, walk, st.table);
+    else st.guests.stop();
+    st.walkMemory.valid = 0;
+    st.lifeT = st.struck = NaN;
+    st.simT = ctx.s.t;
+    walk.gait?.consume();
+    others(ctx, true);
+    return;
+  }
   e.apply(mix(i, st.mix), now);
   st.guests.update(ctx, e, i, walk, st.table);
   others(ctx, true);
@@ -656,7 +680,7 @@ function beside(nowMs) {
     st.walking = walking;
     st.walkMemory.valid = 0;
     // back in the flight, whose own update() is on its way: this frame is not one that nobody draws
-    if (!walking) { st.simT = -1; st.updatedAt = nowMs; if (st.engine) st.engine.forget(); }
+    if (!walking) { st.suit.stop(true); st.simT = -1; st.updatedAt = nowMs; if (st.engine) st.engine.forget(); }
   }
   st.ticked = true;
   if (!audible()) {
@@ -688,7 +712,7 @@ const api = {
   // Immersive browsers may suspend ordinary document frame callbacks.
   // Clock the walk mixer once per XR frame. Live flight retains update().
   headsetFrame(now) {
-    if (st.ctx?.xr?.menu || st.ctx?.xr?.review?.active) st.guests.stop();
+    if (st.ctx?.xr?.menu || st.ctx?.xr?.review?.active) stopListeners();
     if(st.ac&&st.ac.state!=='closed'&&!st.failed&&(st.walking||st.ctx?.xr?.foot))
       safely(()=>beside(now));
   },
@@ -796,7 +820,7 @@ export const sound = {
     });
     document.addEventListener('visibilitychange', () => {   // a hidden page is a silent one
       if (!st.ac || st.ac.state === 'closed') return;
-      if (document.hidden) { st.guests.stop(); st.ac.suspend().catch(() => {}); }
+      if (document.hidden) { stopListeners(); st.ac.suspend().catch(() => {}); }
       else if (st.wanted) wake();
     });
     showState();

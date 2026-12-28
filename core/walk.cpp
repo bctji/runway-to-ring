@@ -23,6 +23,7 @@
 
 #include "internal.h"
 #include "orbit_walk.h"
+#include "orbit_eva16.h"
 #include "walk_land.h"
 #include "skyline.h"
 #include "deck_internal.h"
@@ -1086,9 +1087,19 @@ void ballOpen() {
 
 // ---- the step, the readouts ---------------------------------------------------------------------
 
+#include "walk_eva16.h"
+
 void stepOnce() {
     const bool jump = w.jumpNow != 0, use = w.useNow != 0;
     w.jumpNow = w.useNow = 0;
+    if (eva16::pack.active) {
+        for (Car& car : w.car) moveCar(car);
+        eva16::step();
+        if (w.ball.zone == OC_WALK_ON_FLOOR) ballOpen();
+        else ballStep();
+        ++w.n;
+        return;
+    }
     if (!w.aboard && use) doUse();
     if (w.aboard) { ++w.n; return; }   // the walk is over: only its clock runs
     for (int k = 0; k < SPOKES; ++k) moveCar(w.car[k]);
@@ -1125,7 +1136,7 @@ void walkWriteOut() {
     out[OC_WALK_H] = feetAbove();
     out[OC_WALK_R] = radiusOf(w.p);
     out[OC_WALK_UP_THETA] = up < 0 ? up + 2 * PI : up;
-    const V3 eye = w.p - down * (OC_WALK_EYE_M - CM);
+    const V3 eye = eva16::pack.active ? eva16::eye() : w.p - down * (OC_WALK_EYE_M - CM);
     out[OC_WALK_EYE_X] = eye.x; out[OC_WALK_EYE_Y] = eye.y; out[OC_WALK_EYE_Z] = eye.z;
     out[OC_WALK_VS] = dot(w.v, sp); out[OC_WALK_VC] = w.v.y; out[OC_WALK_VH] = -dot(w.v, down);
     out[OC_WALK_SPEED] = std::hypot(out[OC_WALK_VS], out[OC_WALK_VC]);
@@ -1141,7 +1152,7 @@ void walkWriteOut() {
     out[OC_WALK_LIFT_R] = car.r;
     out[OC_WALK_LIFT_V] = car.v;
     out[OC_WALK_LIFT_A] = car.a;
-    out[OC_WALK_USE] = useWould();
+    out[OC_WALK_USE] = eva16::pack.active ? OC_USE_NOTHING : useWould();
     out[OC_WALK_ABOARD] = w.aboard;
     out[OC_WALK_JUMPS] = (double)w.jumps;
     out[OC_WALK_JUMP_DS] = w.jumpDs; out[OC_WALK_JUMP_DC] = w.jumpDc;
@@ -1152,12 +1163,16 @@ void walkWriteOut() {
     out[OC_WALK_BALL_DS] = w.ball.ds; out[OC_WALK_BALL_DC] = w.ball.dc; out[OC_WALK_BALL_T] = w.ball.tFall;
     for (int i = 0; i < SPOKES; ++i) out[OC_WALK_CAR_R0 + i] = w.car[i].r;
     out[OC_WALK_OPEN] = w.open;
-    out[OC_WALK_PRESSURE] = headPressure();
+    out[OC_WALK_PRESSURE] = eva16::pack.active ? eva16::airAt(eye).pressure : headPressure();
     out[OC_WALK_SIGMA] = out[OC_WALK_PRESSURE] / OC_AIR_FLOOR_PA;   // one temperature: the density goes as the pressure
     out[OC_WALK_BREATH] = w.breath;
     if (inOpen()) {
         double wind[2];
-        breezeAt(w.n * OC_DT, out[OC_WALK_S], w.p.y, wind);
+        if (eva16::pack.active) {
+            const V3 u=eva16::flowAt(w.p,w.v,timeOf(g)).wind;
+            wind[0]=dot(u,sp);
+            wind[1]=u.y;
+        } else breezeAt(w.n * OC_DT, out[OC_WALK_S], w.p.y, wind);
         out[OC_WALK_WIND_S] = wind[0];
         out[OC_WALK_WIND_C] = wind[1];
         out[OC_WALK_WADING] = w.ground ? waterOver(th, w.p.y, w.groundH) : 0;
@@ -1215,6 +1230,28 @@ bool craftOnDeck() { return ring.valid && !g.crashed && !g.dock.held && g.deck.o
 
 extern "C" {
 
+int oc_eva_arm(double heading, int law) {
+    if (!eva16::arm(heading, law)) return 0;
+    walkWriteOut();
+    return 1;
+}
+int oc_eva_stow(void) {
+    if (!eva16::stow()) return 0;
+    walkWriteOut();
+    return 1;
+}
+int oc_eva_block(double fraction) {
+    if (!eva16::block(fraction)) return 0;
+    walkWriteOut();
+    return 1;
+}
+int oc_eva_solid(double x, double y, double z, double radius) {
+    if (!std::isfinite(x+y+z+radius) || radius <= 0) return -1;
+    return dockSolidAt(g, timeOf(g), {x, y, z}, radius);
+}
+double* oc_eva_input(void) { return eva16::intent; }
+const double* oc_eva_out(void) { return eva16::read(); }
+
 // Return altitude above the reference sphere at a site-frame point.
 // No surface is offered for open sea. The Earth and Ring never share a spawn.
 double oc_surface14(double e,double n,double u){
@@ -1228,6 +1265,7 @@ double oc_surface14(double e,double n,double u){
 // This chooses a direction beside the landed shell, never another start
 // point. Resolve the terminal inertial position in the Ring at touchdown.
 double oc_step_out14(double direction){
+    if (eva16::pack.active) return Blocked14;
     if(!std::isfinite(direction)||!w.started||!inOpen()||w.aboard||w.rescue14||
        !ringOpen(g)||!ring.valid||g.cell.phase!=5||g.cell.region!=1||!g.cell.clear)return Blocked14;
     const auto F=deck::frameAt(timeOf(g));
@@ -1244,6 +1282,7 @@ double oc_step_out14(double direction){
 }
 
 double oc_step_target14(double ds,double dc,double heading,int commit){
+    if (eva16::pack.active) return Blocked14;
     if(!w.started||!w.ground||w.jumping||w.climb||w.aboard||!inOpen()||
        !std::isfinite(heading)||!land::told)return Blocked14;
     const double th=angleOf(w.p),c=w.p.y;
@@ -1267,6 +1306,7 @@ void oc_walk_reset(int place) {
     plan();
     planDeck();
     w = Walker{};
+    eva16::reset();
     w.started = 1;
     w.open = ringOpen(g);
     w.breath = 1;
@@ -1289,6 +1329,7 @@ void oc_walk_reset(int place) {
 }
 
 int oc_walk_put(double s_m, double c_m) {
+    if (eva16::pack.active) return 0;
     if (!w.started || w.aboard || !std::isfinite(s_m) || !std::isfinite(c_m)) return 0;
     double th = wrapPi(s_m / RF), c = c_m, us = 0, uc = 0;
     const double th0 = th;
@@ -1316,6 +1357,7 @@ int oc_walk_put(double s_m, double c_m) {
 }
 
 void oc_walk_controls(double fwd, double right, double heading, double pitch, int run, int jump, int use) {
+    if (eva16::pack.active) return;
     if (!std::isfinite(fwd) || !std::isfinite(right) || !std::isfinite(heading) || !std::isfinite(pitch)) return;
     w.fwd = clampd(fwd, -1, 1);
     w.right = clampd(right, -1, 1);
@@ -1329,6 +1371,7 @@ void oc_walk_controls(double fwd, double right, double heading, double pitch, in
 }
 
 void oc_walk_ball(double height_m, double speed) {
+    if (eva16::pack.active) return;
     if (!w.started || w.aboard || !std::isfinite(height_m) || !std::isfinite(speed)) return;
     if (height_m < 0 || height_m > OC_WALK_BALL_HIGH_M || speed < 0 || speed > 30) return;
     Ball& b = w.ball;
@@ -1426,6 +1469,7 @@ unsigned oc_walk_hash(void) {
         const double loc[]={w.seatS14,w.seatC14,w.seatH14};
         hashDoubles(h,loc,3);
     }
+    eva16::hash(h);
     return h;
 }
 

@@ -7,6 +7,7 @@ import {NO,PLACE,USE,WHERE} from '../src/walk-core.js';
 import {FOUND,GATEWAY,CAR} from '../src/visit-plan.js';
 import {viewAxes} from '../src/walk-math.js';
 import {dot,sub} from '../src/frames.js';
+import {XREva16} from '../src/xr-eva16.js';
 import {pose} from './xr-pilot08-fixture.mjs';
 import {vessel,start} from './city-guard-flight.mjs';
 import {SCENE} from '../src/scenes-cards.js';
@@ -43,7 +44,7 @@ const setup=()=>{
     audio:{stop(){}},track:null,ready:true,clock:{duration:50,track:{id:'a'},playing:false},items:[{id:'a'},{id:'b'}],
     action(...args){calls.push(args);if(['play','arrival','full','pass','again'].includes(args[0]))this.clock.playing=true;}
   }};
-  const foot=Object.assign(Object.create(FootSession11.prototype),{xr,ctx,v,mode:'walk',turn:'snap',
+  const foot=Object.assign(Object.create(FootSession11.prototype),{xr,ctx,v,suit:new XREva16(xr),mode:'walk',turn:'snap',
     lift:{ready:true,contact:()=>false},stride:{reset(){}},nav:true});
   return {xr,ctx,left,right,foot,v,calls};
 };

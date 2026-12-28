@@ -57,6 +57,13 @@ function listener(ctx,i,walk,table){
   if(walk){
     const o=walk.v.core.o,axes=ctx.xr?.foot?.listener?.axes;
     if(!o.open||o.where!==2||walk.v.rescue14||walk.ringLine?.active)return null;
+    if(walk.v.eva?.active){
+      const suit=walk.v.eva.pack.o,[x,y,z]=suit.eye;
+      if(suit.pressure<=0)return null;
+      const angle=Math.atan2(x,z);
+      return {p:[angle*RING.floor,y,RING.floor-Math.hypot(x,z)],density:clamp(suit.pressure/101325,0,1),
+        right:tangent(valid(axes?.right)?axes.right:suit.right,angle),inside:true};
+    }
     const yaw=walk.v.look.heading,at=local(o),h=o.h+1.7;
     const inside=(o.h<HALL.ceiling&&Math.abs(at.x)<HALL.x&&at.z>=HALL.front&&at.z<=HALL.back)||inHall(o.s,o.c);
     return {p:[o.s,o.c,h],density:sigmaIn(table,h),inside,

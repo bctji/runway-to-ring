@@ -1176,7 +1176,7 @@ export class WalkWorld {
   // there to be seen, the ground, the houses and the trees being the near world's.
   leaveOut(camera) {
     const ring = this.far && this.ctx.ring, off = (m) => { if (m && m.visible) { m.visible = false; this.left.push(m); } };
-    if (!ring) return;
+    if (!ring||this.ctx.walk?.v.eva?.active) return;
     if (camera.near >= 1) { if (this.near) this.near.past(camera.near, off); return; }
     const e = camera.matrixWorld.elements, s = Math.atan2(e[12], e[14]) * RF, pitch = SECTOR * RF, m = camera.far + 20, O = ring.open;
     const spoke = Math.abs(s - Math.round(s / pitch) * pitch) < m, wall = Math.abs(e[13]) > EDGE - m;
@@ -1186,7 +1186,7 @@ export class WalkWorld {
     if (this.near) this.near.before40(camera.far);
   }
   // where in the picture the sky is seen: over the walls, and through the windows in them, which may be anywhere
-  skyWindow(eye, axes, fov, aspect) { return this.near && this.near.walls.windows ? { x0: 0, x1: 1, y0: 0, y1: 1 } : openSkyWindow(eye, axes, fov, aspect); }
+  skyWindow(eye, axes, fov, aspect) { return this.ctx.walk?.v.eva?.active||this.near && this.near.walls.windows ? { x0: 0, x1: 1, y0: 0, y1: 1 } : openSkyWindow(eye, axes, fov, aspect); }
   // in the hub's hall: where in the picture its wells are, and the sky with them, as boxes; none when no well is in it
   // (and with no well in it nothing outside the hall is drawn at all, for this frame: update() has it back for the next)
   hallSky(eye, axes, fov, aspect) {

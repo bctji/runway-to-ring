@@ -101,7 +101,7 @@ export class WatchArrival {
     this.gap=distanceToStand(o);
     const blocked=!!(v.readingOn||v.reading>0||ctx.atlas?.box?.open||document.querySelector(
       '#help.shown,#scenes.shown,#sticks.shown,dialog[open]')||document.body.matches('.first,.clear'));
-    this.visible=!!(v.on&&open&&!v.down&&(!blocked||ctx.xr?.foot));
+    this.visible=!!(!v.eva?.active&&v.on&&open&&!v.down&&(!blocked||ctx.xr?.foot));
     // The landing gear and ladder still belong to the live vehicle.
     // Show the original before a person can run into its hidden solids.
     if(c.playing && (!open || this.gap<CLEAR || o.use===USE.board || v.down))this.stop();

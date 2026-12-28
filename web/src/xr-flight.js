@@ -51,7 +51,7 @@ export class XRFlight {
     const b=this.button=document.createElement('button');
     b.id='enter-vr'; b.type='button';
     b.textContent=ok?'Enter VR':'VR unavailable';
-    b.title=ok?'Fly, step outside and watch your arrival with two tracked controllers':'Use a headset browser with immersive WebXR over HTTPS';
+    b.title=ok?'Fly, walk and use the EVA pack with two tracked controllers':'Use a headset browser with immersive WebXR over HTTPS';
     b.disabled=!ok;
     this.slot.replaceChildren(b);
     if(ok)b.addEventListener('click',e=>{e.stopPropagation();this.start();});
@@ -434,7 +434,7 @@ export class XRFlight {
     if(!this.escape.active&&!this.foot&&!review.active&&this.wasAirborne&&c.deck?.onDeck&&!exitReason11(this.ctx)){
       this.wasAirborne=false;
       this.outcome=outcome;
-      this.reset('Parked · Exit aircraft for the Gateway Lookout. X opens your watch on foot.');
+      this.reset('Parked · Exit aircraft. B for Pack flight or X for your watch on foot.');
       return;
     }
     if(this.escape.terminal&&!this.foot)this.recoverySite14();
