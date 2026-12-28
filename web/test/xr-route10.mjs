@@ -9,7 +9,7 @@ import {placeOf} from '../src/replay.js';
 
 const plain=process.argv.includes('--plain');
 const rate=Number(process.argv.find(s=>s.startsWith('--hz='))?.slice(5)||50);
-const options={plain,hz:rate,lead:.6,delay:.6,regrip:rate===72?.25:0};
+const options={plain,systems:process.argv.includes('--systems'),hz:rate,lead:.6,delay:.6,regrip:rate===72?.25:0};
 const baseline=await run(options);
 const mount=new XRChase10(),shots=[],seen=new Set();
 const change=(a,b)=>Math.acos(Math.min(1,Math.max(-1,dot(a,b))))*180/Math.PI;

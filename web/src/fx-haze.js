@@ -54,13 +54,14 @@ export class Haze {
   // jets: the two ducts'; dense: the air's density over sea level's.
   update(jets, throttle, dense, clock, craft) {
     const amount = Math.min(1, dense) * Math.pow(throttle, 0.5);
-    this.mesh.visible = amount > 0.03 && jets.length > 1;
+    const active = jets.slice(0,2).filter(j=>j.power>.003);
+    this.mesh.visible = amount > 0.03 && active.length>0;
     if (!this.mesh.visible) return;
     this.mesh.position.copy(craft.position);
     this.mesh.quaternion.copy(craft.quaternion);
-    for (let i = 0; i < 2; i++) { this.place.setXYZ(i, ...jets[i].p); this.way.setXYZ(i, ...jets[i].d); }
+    for (let i = 0; i < active.length; i++) { this.place.setXYZ(i, ...active[i].p); this.way.setXYZ(i, ...active[i].d); }
     this.place.needsUpdate = this.way.needsUpdate = true;
-    this.mesh.geometry.instanceCount = 2;
+    this.mesh.geometry.instanceCount = active.length;
     this.uniforms.uClock.value = clock % 1000;
     this.uniforms.uBend.value = 0.0065 * amount;
     this.uniforms.uLong.value = 12 + 26 * throttle;

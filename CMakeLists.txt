@@ -19,7 +19,7 @@ endif()
 # and says nothing. The core's state is 17 KB, and is copied on the stack by a crew that looks ahead and by a start point that
 # may have to be put back: on 2026-12-23 what the page flies went 52 KB deep, measured, and two tests' own copies went over.
 if(EMSCRIPTEN)
-  add_link_options(-sSTACK_SIZE=1048576 -sSTACK_OVERFLOW_CHECK=1)   # and it says so, should a megabyte ever not do
+  add_link_options(-sSTACK_SIZE=2097152 -sSTACK_OVERFLOW_CHECK=1)   # and it says so, should a megabyte ever not do
   add_link_options(-sINITIAL_MEMORY=67108864)   # the Range's heights, its water and the pieces of its ground kept near by are 18 MB (core/range.cpp), and its making asks for 5 more; a program has 16 unless it asks
 endif()
 
@@ -29,7 +29,17 @@ file(GLOB ORBIT_CORE_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/core/
 
 # The independent city collision module targets freestanding wasm32.
 list(REMOVE_ITEM ORBIT_CORE_SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/core/city_airspace.cpp")
+file(STRINGS "${CMAKE_CURRENT_SOURCE_DIR}/core/systems12/sources.txt" systems12_files)
+list(TRANSFORM systems12_files PREPEND "core/")
+add_library(ship12 STATIC ${systems12_files})
+target_include_directories(ship12 PUBLIC core)
+if(MSVC)
+  target_compile_options(ship12 PRIVATE /fp:precise)
+else()
+  target_compile_options(ship12 PRIVATE -ffp-contract=off)
+endif()
 add_library(orbit_core STATIC ${ORBIT_CORE_SOURCES})
+target_link_libraries(orbit_core PUBLIC ship12)
 target_include_directories(orbit_core PUBLIC core)
 if(MSVC)
   target_compile_options(orbit_core PRIVATE /W4)
@@ -45,6 +55,12 @@ target_link_libraries(orbit_fingerprint PRIVATE orbit_core)
 # One test program for each part of the core; each names its tests in lines of its own that read
 # "// TEST: <name>", and is registered here from them, so a part's tests change with its file.
 enable_testing()
+foreach(suite power damage)
+  add_executable(systems12_${suite} test/systems12_${suite}.cpp)
+  target_link_libraries(systems12_${suite} PRIVATE ship12)
+  add_test(NAME systems12.${suite} COMMAND systems12_${suite})
+endforeach()
+target_compile_definitions(systems12_power PRIVATE SHIP12_WITH_HOST)
 file(GLOB ORBIT_TESTS CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/test/test_*.cpp)
 foreach(src ${ORBIT_TESTS})
   string(REGEX REPLACE ".*/test_(.*)\\.cpp$" "\\1" part ${src})
@@ -78,6 +94,7 @@ if(EMSCRIPTEN)
     endforeach()
   endforeach()
   add_executable(orbit_core_js ${ORBIT_CORE_SOURCES})
+  target_link_libraries(orbit_core_js PRIVATE ship12)
   set_target_properties(orbit_core_js PROPERTIES OUTPUT_NAME orbit_core SUFFIX .js)
   target_link_options(orbit_core_js PRIVATE --no-entry -sMODULARIZE=1 -sEXPORT_NAME=createOrbitCore
     -sENVIRONMENT=web,node -sSINGLE_FILE=1 -sFILESYSTEM=0
@@ -85,6 +102,7 @@ if(EMSCRIPTEN)
     "SHELL:-sEXPORTED_RUNTIME_METHODS=HEAPF64")
   # The same core as plain JavaScript, for a host that refuses WebAssembly; the page falls back to it.
   add_executable(orbit_core_plainjs ${ORBIT_CORE_SOURCES})
+  target_link_libraries(orbit_core_plainjs PRIVATE ship12)
   set_target_properties(orbit_core_plainjs PROPERTIES OUTPUT_NAME orbit_core_plain SUFFIX .js)
   target_link_options(orbit_core_plainjs PRIVATE --no-entry -sMODULARIZE=1 -sEXPORT_NAME=createOrbitCoreJs -sWASM=0
     -sENVIRONMENT=web,node -sFILESYSTEM=0

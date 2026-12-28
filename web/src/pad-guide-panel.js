@@ -120,6 +120,8 @@ export function stickCue(g) {
 export function pilotHint(g) {
   const { hand, aim } = g;
   if (!hand.gear) return 'Lower the gear · G';
+  if(g.phase==='Capture'&&g.gearState&&g.gearState!=='LOCKED')
+    return g.gearState==='MOVING'?'Gear moving · Hold above the pad':'Gear '+g.gearState+' · Hold and check systems';
   if (Math.abs(hand.yaw) > .1) return 'Release yaw · Use the stick for side movement';
   if (g.down) return hand.throttle > .03 ? 'Press X for descent · Keep the stick centered' : 'Lever at 0% · Deck hold eases the sink';
   const [x,y] = deflect(hand), [u,v] = deflect(aim);
@@ -244,8 +246,8 @@ export class PadPanel {
     text(this.read[1],coord(g.across,'→','←'));
     this.read[1].dataset.good = String(Math.abs(g.across)<2);
     text(this.glide,capture?'Gear':'Glide');
-    text(this.read[2],capture?(g.hand.gear?'Down':'Up · G'):coord(g.glide,'↓','↑'));
-    this.read[2].dataset.good = String(capture ? g.hand.gear : Math.abs(g.glide)<5);
+    text(this.read[2],capture?(g.gearState||(g.hand.gear?'Down':'Up · G')):coord(g.glide,'↓','↑'));
+    this.read[2].dataset.good = String(capture ? g.hand.gear&&(!g.gearState||g.gearState==='LOCKED') : Math.abs(g.glide)<5);
     text(this.read[3],val(g.height)+' m');
     text(this.rate,capture?'Drift':'Speed');
     text(this.read[4],capture?val(g.drift):g.v.toFixed(1));

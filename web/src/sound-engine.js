@@ -889,8 +889,19 @@ export class Engine {
     wire(g, gainOf(ac, TOUCH), this.hullIn);
     o.start(t);
     o.stop(t + 2.9);
-    this.strike(t + 2.32, 0.45, 700);
-    this.thump(t + 2.32, 0.3, 90, 55, 0.15);
+    this.gearLatch(t + 2.32,1);
+  }
+
+  // Classic uses the original timed cue above. Systems supplies each
+  // mechanical transition when the corresponding physical state changes.
+  gearLatch(t,k) {
+    this.strike(t, 0.45*k, 700);
+    this.thump(t, 0.3*k, 90, 55, 0.15);
+  }
+
+  gearBreak(t,k) {
+    this.strike(t, 0.65*k, 1750, 0.018);
+    this.thump(t, 0.5*k, 125, 40, 0.22);
   }
 
   touchdown(t, strength = 0.6, screech = 0) {

@@ -4,6 +4,8 @@
 import { boxLayout08 } from './box-view08-layout.js';
 import { boxPlots08 } from './box-view08-plots.js';
 import { boxReader08 } from './box-view08-reader.js';
+import { boxSystems12 } from './box-view12-systems.js';
+import { hasSystems12,systemsHeader12 } from './recorder12-systems.js';
 
 const literal = value => JSON.stringify(value).replace(/[<>&\u2028\u2029]/g,
   c => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0'));
@@ -30,10 +32,11 @@ export function reviewHTML(clip) {
   const events = Array.isArray(clip.events) ? clip.events
     .filter(e=>e && Number.isSafeInteger(e.tick))
     .map(e=>({tick:e.tick,type:str(e.type),detail:str(e.detail)})) : [];
-  const data = literal({version,hz,fields,rows,events,title:str(clip.title),cause:str(clip.cause),
+  const systems=hasSystems12(clip)?systemsHeader12(clip.systems.trimmedThrough):undefined;
+  const data = literal({version,hz,fields,rows,events,systems,title:str(clip.title),cause:str(clip.cause),
     created:str(clip.created),owners:names(clip.owners),phases:names(clip.phases),frames:names(clip.frames)});
   const close = '</'+'script>';
   return boxLayout08 + '<script type="application/json" id="recording">' + data + close +
-    '<script>(()=>{"use strict";\n' + boxPlots08 + '\n' + boxReader08 + '\n})();' +
+    '<script>(()=>{"use strict";\n' + boxPlots08 + '\n' + (systems?boxSystems12:'') + '\n' + boxReader08 + '\n})();' +
     close + '</body></html>';
 }

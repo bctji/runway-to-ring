@@ -2,6 +2,7 @@
 // the craft is going and where the Ring is. Text only, drawn by the page; no instruments. MIT.
 
 import { AUTO, PHASES, PH, STANDOFF_M } from './core.js';
+import { gearLabel12 } from './systems12.js';
 
 export function fmtDistance(m) {
   const a = Math.abs(m);
@@ -72,6 +73,9 @@ export function coach(s, hands, touch = false) {
   if (s.gear < 0.5 && s.vs < -1 && s.alt < 700 && s.tas < 160 && hands.gear !== true) return touch ? 'GEAR: gear down' : 'G: gear down';
   // on the way down to 17C by hand: who does only this lands (found by flying it so, keys alone)
   if (s.gear > 0.5 && s.tas < 160) {
+    const gear=gearLabel12(s.equipment12);
+    if(gear&&gear!=='LOCKED'&&s.vs<0&&s.alt<700)
+      return gear==='MOVING'?'Gear moving · Check for lock':'Gear '+gear+' · Check systems';
     if (s.alt < FLARE_M && power < 0.4 && s.tas > 40) return touch ? 'the stick back, a little: let it settle' : 'S, a little: the nose up, and let it settle';
     if (Math.round(s.fdPhase) === DIRECTED) return touch ? 'the stick: match your controls to the cue · THR: the power' : 'W S A D: match your controls to the cue · = −: the power';
   }
@@ -223,7 +227,8 @@ export function few(s, view, extra = []) {
       `HEIGHT  ${fmtDistance(over)}   ${way}`);
     if (s.alt >= 1e5) lines.push(`ORBIT   ${s.apo > 1e9 ? 'none: it would leave the Earth' : s.peri > 1e5 ? `${fmtDistance(s.peri)} to ${fmtDistance(s.apo)} up` : s.vs < 0 ? 'none: on the way down' : `not yet: it would top out at ${fmtDistance(s.apo)}`}`);
   }
-  lines.push(`POWER   ${(s.throttle * 100).toFixed(0)}%   propellant ${((s.prop / 30000) * 100).toFixed(0)}%${s.gear > 0.5 ? '   gear DOWN' : ''}${brakes ? '   BRAKES' : ''}`);
+  const gear=gearLabel12(s.equipment12)||(s.gear>.5?'DOWN':'');
+  lines.push(`POWER   ${(s.throttle * 100).toFixed(0)}%   propellant ${((s.prop / 30000) * 100).toFixed(0)}%${gear?'   gear '+gear:''}${brakes ? '   BRAKES' : ''}`);
   return [...lines, ...extra.filter((l) => KEPT.test(l))].join('\n');
 }
 
@@ -237,6 +242,7 @@ export function readouts(s, view, narrow = false, extra = []) {
   const apo = s.apo > 1e9 ? 'escape' : fmtDistance(s.apo);
   const rate = s.ringRate <= 0 ? `closing ${(-s.ringRate).toFixed(1)} m/s` : `opening ${s.ringRate.toFixed(1)} m/s`;
   const vrel = Math.hypot(s.vrelE, s.vrelN, s.vrelU);
+  const gear=gearLabel12(s.equipment12);
   if (narrow) {
     return [
       `${mission(s.t, view.from)}  ${warp}  ${view.view}`,
@@ -245,6 +251,7 @@ export function readouts(s, view, narrow = false, extra = []) {
       `APO ${apo}  PER ${peri}`,
       `THR ${(s.throttle * 100).toFixed(0)}%  PROP ${((s.prop / 30000) * 100).toFixed(0)}%  ${s.g.toFixed(1)} g${brakes ? '  BRAKES' : ''}`,
       `RING ${fmtDistance(s.ringRange)}  ${s.ringRate <= 0 ? '−' : '+'}${Math.abs(s.ringRate).toFixed(0)} m/s`,
+      ...(gear?['GEAR '+gear]:[]),
       ...extra,
     ].join('\n');
   }
@@ -255,7 +262,7 @@ export function readouts(s, view, narrow = false, extra = []) {
     `ATT  pitch ${fixed(s.pitch, 1)}°  bank ${fixed(s.roll, 1)}°  hdg ${s.hdg.toFixed(0).padStart(3, '0')}°`,
     `AERO α ${fixed(s.alpha, 1)}°  β ${fixed(s.beta, 1)}°  ${s.g.toFixed(2)} g`,
     `ORB  ${s.vorb.toFixed(0)} m/s   apo ${apo}   peri ${peri}   inc ${s.inc.toFixed(1)}°`,
-    `ENG  thrust ${(s.throttle * 100).toFixed(0)}%   propellant ${(s.prop / 1000).toFixed(2)} t (${((s.prop / 30000) * 100).toFixed(0)}%)   gear ${s.gear > 0.5 ? 'DOWN' : 'up'}${brakes ? '   BRAKES' : ''}`,
+    `ENG  thrust ${(s.throttle * 100).toFixed(0)}%   propellant ${(s.prop / 1000).toFixed(2)} t (${((s.prop / 30000) * 100).toFixed(0)}%)   gear ${gear||(s.gear > 0.5 ? 'DOWN' : 'up')}${brakes ? '   BRAKES' : ''}`,
     `RING ${fmtDistance(s.ringRange)}   ${rate}   rel ${vrel.toFixed(1)} m/s`,
     ...extra,
   ].join('\n');

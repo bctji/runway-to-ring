@@ -39,6 +39,19 @@ const FRAG_HEAD = /* glsl */ `
   uniform sampler2D uMarks;
   uniform float uGlow[8];
   uniform vec3 uGlowTint[8];
+  uniform float uSkin12[8];
+  uniform float uWear12[8];
+  uniform float uBias12;
+  // Aircraft mesh axes are forward, up, right. Zone samples stay fixed
+  // to the skin when the pilot rolls. Blend over the shoulder of the hull.
+  float region12(float samples[8]) {
+    bool leftWing=vAt.z<0.0;
+    if(vZone==7)return vAt.x>4.0?samples[5]:(leftWing?samples[6]:samples[7]);
+    float body=mix(samples[1],samples[2],smoothstep(-0.42,0.42,vUp.y+0.19*vAt.y));
+    float wing=leftWing?samples[3]:samples[4];
+    body=mix(body,wing,smoothstep(2.5,4.0,abs(vAt.z)));
+    return mix(body,samples[0],smoothstep(12.6,15.8,vAt.x));
+  }
   uniform vec3 uHot;                 // K: the nose's carbon, the leading edges', the belly's tiles
   uniform vec4 uLamp[6];             // light thrown on the craft: view space place, and the size of its source, m (two the plumes', four a deck's floods)
   uniform vec3 uLampColour[6];
@@ -237,6 +250,13 @@ const PAINT = /* glsl */ `
       }
     #endif
   }
+  if(uSkin12[0]>0.0 && ((vZone>=1 && vZone<=4)||vZone==7)){
+    float erosion=region12(uWear12);
+    float speckle=noise(vAt.xz*vec2(0.65,3.7)+vAt.y);
+    float burnt=smoothstep(.02,.82,erosion*(.72+.6*speckle))*.85;
+    paint=mix(paint,vec3(.063,.039,.030)*(.6+.6*speckle),burnt);
+    rough=mix(rough,.93,burnt);
+  }
   diffuseColor.rgb = paint;
 `;
 
@@ -249,9 +269,15 @@ const SHINE = /* glsl */ `
       vec3 g = uGlowTint[which] * uGlow[which] * share * share;
       if (vZone == 8) g = texture2D(uPanel, vec2((vTone.r - 1.0 + vPaint.x) / 3.0, vPaint.y)).rgb * uGlow[which] * share;
       if (vZone == 9) g = vTone * uGlow[which] * share;
+      if(which==1)g*=max(0.0,1.0+sign(vAt.z)*uBias12);
       totalEmissiveRadiance += g;
     }
-    if (uHot.x > 700.0 && vZone >= 1 && vZone <= 4) {
+    if(uSkin12[0]>0.0) {
+      if((vZone>=1 && vZone<=4)||vZone==7) {
+        float T=region12(uSkin12);
+        if(T>700.0)totalEmissiveRadiance+=4.0*hotLight(T);
+      }
+    } else if (uHot.x > 700.0 && vZone >= 1 && vZone <= 4) {
       // by where a point is, whatever it is painted: hottest at the nose, along the edges and under the belly, falling off
       // smoothly on to the white; a brighter light than Planck's alone, for a camera set to see it (chosen: four times)
       float az = abs(vAt.z), away = max(0.0, (min(max(1.95 + 0.229 * (9.5 - vAt.x), 4.7 + 0.4526 * (-2.5 - vAt.x)), 9.0) - az) * 0.91), nose = max(0.0, 15.9 - vAt.x);
@@ -392,6 +418,7 @@ export function craftMaterial(detail) {
   blank.needsUpdate = true;
   const uniforms = {
     uMarks: { value: marks }, uGlow: { value: new Float32Array(8) }, uGlowTint: { value: Array.from({ length: 8 }, () => new THREE.Vector3(1, 1, 1)) },
+    uSkin12:{value:new Float32Array(8)},uWear12:{value:new Float32Array(8)},uBias12:{value:0},
     uHot: { value: new THREE.Vector3(0, 0, 0) }, uLamp: { value: Array.from({ length: 6 }, () => new THREE.Vector4(0, 0, -1e4, 1)) },
     uLampColour: { value: Array.from({ length: 6 }, () => new THREE.Vector3()) }, uSunIn: { value: 1 }, uFlow: { value: new THREE.Vector3(0, -1, 0) }, uFlowColour: { value: new THREE.Vector3() },
     uFill: { value: new THREE.Vector3() }, uNight: { value: 0 }, uPrint: { value: new THREE.Vector4(1, 0.17, 0.2, 0.4) }, uSky: { value: 1 }, uSky2: { value: 1 }, uPanel: { value: blank }, uSunAt: { value: new THREE.Vector3(0, 1, 0) }, uCabin: { value: new THREE.Vector3() }, uChar: { value: 0 },

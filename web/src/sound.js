@@ -22,7 +22,7 @@ import { joinSound, joined, onJoin, taken } from './sound-bus.js';
 import { CUES, Engine, FIRST_BEDS, SHARED, fin } from './sound-engine.js';
 import {
   C0, NOZZLE_AFT, RHO0, airOf, bodyRates, boomStrength, carried, conePassed, creakRate, detect, detectDeck, heatOf, jetBorne, jetWork, joints, mix,
-  newDeckEvents, newDeckMemory, newEvents, newInputs, newMemory, newMix, thrusting, tickRate, toCamera, turnRate, turning,
+  newDeckEvents, newDeckMemory, newEvents, newInputs, newMemory, newMix, thrusting, tickRate, toCamera, turnRate, turning, gearInputs12,
 } from './sound-mix.js';
 import { BELLS, BELL_C, GIVES_BACK, arcTo, bellArc, bellsStruck, breezeAt, inRing, mirrors, sunSpoke, throughRing } from './sound-ring.js';
 import { canalHeard, detectWalk, draughtAt, liftHeard, newWalkEvents, newWalkMemory, toListener, underfoot, winded } from './sound-walk.js';
@@ -222,7 +222,9 @@ function listen(ctx, owned) {
   i.rho = st.air.rho; i.jetAir = NaN; i.earAir = NaN;
   i.sound = st.air.sound;
   i.tas = s.tas; i.mach = s.mach; i.qbar = s.qbar; i.alpha = s.alpha;
-  i.onGround = s.onGround; i.gear = s.gear; i.crashed = ctx.cityGuard?.hit ? 1 : s.crashed;
+  i.onGround = s.onGround; i.crashed = ctx.cityGuard?.hit ? 1 : s.crashed;
+  st.extra.systems=ctx.core.systems??s.equipment12;
+  gearInputs12(i,s,st.extra.systems);
   const dock = ctx.core.dock;
   i.docked = dock && dock.docked > 0.5 ? 1 : 0;
   // how far the wheels have rolled: the runway's joints are laid along it
@@ -461,6 +463,8 @@ function play(ctx, owned) {
   if (ev.boom && !i.outside && !taken('boom') && !ctx.boom) e.boom(t, 1);
   if (st.boomOut > 0 && !taken('nwave') && !ctx.boom) e.nwave(t, st.boomOut, st.boomSec);
   if (ev.gear) e.gear(t, ev.gear > 0);
+  if (ev.gearLatch) e.gearLatch(t,ev.gearLatch);
+  if (ev.gearBreak) e.gearBreak(t,ev.gearBreak);
   if (ev.touchdown) e.touchdown(t, ev.touchdown, ev.screech);
   if (ev.crash) e.crash(t);
   if (ev.capture) e.capture(t);
@@ -527,6 +531,7 @@ function needles(ctx) {
   const n = st.needle;
   n.deck = ctx.core.deck || null;
   n.tv = ctx.core.tv || null;
+  n.systems=ctx.core.systems??ctx.s.equipment12;
   n.dots = Number.isFinite(st.set.path) ? st.set.path : needleOf(ctx.s, ctx.P, ctx.core.autoland, st.field);
   return n;
 }
@@ -540,6 +545,7 @@ function playWalk(ctx, walk) {
   const heading=ear?.heading??v.look.heading;
   const where = Math.round(o.where), scene = st.scene !== null ? st.scene : WHERE_SCENE[where] ?? 1;
   i.scene = scene;
+  i.gearMotor=0;i.gearExposure=NaN;
   i.thr = 0; i.thrRate = 0; i.rho = 0; i.tas = 0; i.mach = 0; i.qbar = 0; i.onGround = 1; i.crashed = 0; i.docked = 1;
   i.rcs = 0; i.att = 0; i.nozzle = 0; i.nozzleRate = 0; i.posts = 0; i.liftJet = 0; i.outside = 0; i.heard = 0;
   i.gimbal = 0; i.gimbalRate = 0; i.burst = 0; i.jetAir = 0; i.onRing = 1; i.nozzleHeight = 1e9;

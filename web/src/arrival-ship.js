@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { Motion } from './craft-motion.js';
 import { dot, sub, unit, length } from './frames.js';
 import { RING } from './core.js';
-import { jetsNow } from './fx-now.js';
+import { jetsNow, paintAirframe12 } from './fx-now.js';
 import { portsFor, valve } from './fx-math.js';
 import { CraftDepth } from './fx-volume.js';
 import { Plumes } from './fx-plume.js';
@@ -59,7 +59,7 @@ export class ArrivalShip {
     const throttle=Math.max(0,Math.min(1,n(q.throttle)));
     const swivel=n(q.nozzle)*rad;
     const pressure=q.pressure??(n(q.density)*101325);
-    const input={t,gear:n(q.gear),onFloor:!!q.onDeck,height:height<12?height:null,up,
+    const input={t,legs:q.systems?.legs,gear:n(q.gear),onFloor:!!q.onDeck,height:height<12?height:null,up,
       speed:n(q.speed),throttle,swivel,turnX:n(q.turnX),turnY:n(q.turnY),turnZ:n(q.turnZ),
       qbar:q.qbar??(n(q.density)*.6125*q.speed*q.speed),alpha:n(q.alpha),brake:n(q.brake),steer:n(q.steer)*rad,probe:0};
     const body=this.motion.step(input);
@@ -71,11 +71,12 @@ export class ArrivalShip {
     const heat=Math.pow(throttle,.75);
     glow[1]=heat*7.5;glow[2]=5*body.jet*heat;glow[3]=4*body.jet*heat;
     tint[1].set(1,.72,.52);tint[2].set(1,.66,.42);tint[3].set(1,.6,.35);
-    glow[6]=body.gear>.9?7:0;tint[6].set(1,.95,.86);
+    glow[6]=(body.legs?body.legs[0].locked&&(q.systems?.feed?.[0]??280)>140:body.gear>.9)?7:0;tint[6].set(1,.95,.86);
     this.effects.position.copy(craft.group.position);
     this.effects.quaternion.copy(craft.group.quaternion);
     const eye=local(sub(view.eye,at),q);
-    const jets=jetsNow({throttle,swivel,gimbalPitch:body.gimbalPitch,gimbalYaw:body.gimbalYaw,
+    paintAirframe12(craft.uniforms,q.systems);
+    const jets=jetsNow({throttle,bias:q.systems?.bias,swivel,gimbalPitch:body.gimbalPitch,gimbalYaw:body.gimbalYaw,
       gimbalRoll:body.gimbalRoll,jet:body.jet,turnX:input.turnX});
     const normal=height<360?{up,w:-height}:null;
     this.exhaust.update(jets,throttle,pressure,t,eye,normal,1.5);

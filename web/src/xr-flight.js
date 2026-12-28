@@ -2,6 +2,7 @@
 // per headset frame. A native layer lets us keep all the game's separate depth
 // ranges. Three's automatic XR camera would replace their projections. MIT.
 import * as THREE from 'three';
+import { pressSystem12 } from './xr-systems12.js';
 import { FootSession11 } from './xr-foot11.js';
 import { XRPilot08, heldReason, hasTrim, pilotOwns, tracked } from './xr-pilot08.js';
 import { XRReview09 } from './xr-review09.js';
@@ -196,6 +197,7 @@ export class XRFlight {
   }
 
   reset(note){
+    this.systemsPage=false;
     if(this.foot)this.foot.interrupt(note.includes('Fly')?'Tracking paused · Resume walk when ready.':note);
     this.cancelViewPress();
     this.review.interrupt();
@@ -251,6 +253,7 @@ export class XRFlight {
     const say=text=>this.message(text,now);
     if(id==='leave'){this.end();return;}
     if(this.foot)return;
+    if(id==='systems12'){if(tileEnabled(id,ctx,this))this.systemsPage=!this.systemsPage;return;}
     if(id==='step-out'){this.disembark(now);return;}
     if(id==='panel'){this.reset('Paused. Aim and press an index trigger.');return;}
     if(id==='center'){
@@ -281,7 +284,7 @@ export class XRFlight {
       if(d?.active && d.ready){say('Flight still on standby. Choose Retry.');return;}
       this.cancelViewPress();
       this.neutral();
-      this.menu=false;
+      this.menu=false;this.systemsPage=false;
       Object.assign(ctx.state,{debt:0,warp:1,last:now});
       say(d?.demo?'Demo pilot flying · A to take over':'');
       return;
@@ -413,7 +416,8 @@ export class XRFlight {
     if(this.menu){
       if(L.secondary){this.dispatch('center',now);return;}
       const tile=(R.trigger?this.right:L.trigger?this.left:null)?.hit?.index;
-      if(tile>=0)this.dispatch(VR_MENU[tile][0],now);
+      if(this.systemsPage && tile>=3 && tile<=26)pressSystem12(this.ctx,this,tile,now);
+      else if(tile>=0)this.dispatch(VR_MENU[tile][0],now);
       return;
     }
     if(this.cameraKey(L.secondary,now))return;

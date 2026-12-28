@@ -283,7 +283,13 @@ const CARRIED = SKELETON.map((n) => {
 
 // Every bone's matrix for a state of the craft (REST's keys): twelve numbers each, craft-mesh.js's rows.
 export function pose(state) {
-  const s = { ...REST, ...state }, m = names.map(still), g = gearTravel(s.gear), set = (n, v) => { m[BONE[n]] = v; };
+  const s = { ...REST, ...state }, m = names.map(still), set = (n, v) => { m[BONE[n]] = v; };
+  const travel=k=>{
+    const leg=s.legs?.[k];
+    if(!leg)return gearTravel(s.gear);
+    return {...gearTravel(leg.pos),small:leg.door,big:leg.inner};
+  };
+  const nose=travel(0);
   const X = [1, 0, 0], Y = [0, 1, 0], Z = [0, 0, 1], quarter = Math.PI / 2;
   for (const [i, side] of [[0, -1], [1, 1]]) {
     const L = side < 0 ? 'L' : 'R';
@@ -295,6 +301,7 @@ export function pose(state) {
     set(`rudder${L}`, turn([a[0], a[1], side * a[2]], d, s.rudder[i]));
     ductPose(side, s).forEach((v, k) => set(`duct${L}${k}`, v));
     // the main legs swing in under the body, wheels toward the centreline
+    const g=travel(i+1);
     const G = GEAR[i + 1], leg = turn([G.x, G.trunnion, G.z], X, side * quarter * (1 - g.leg));
     const piston = times(leg, shift([0, s.compress[i + 1] + SHRINK * (1 - g.stretch), 0]));
     set(`leg${L}`, leg);
@@ -303,17 +310,23 @@ export function pose(state) {
     const y = (x, z) => lowY(x, z), D = DOORS;
     set(`innerDoor${L}`, turn([0, y(-3, D.inner.z[0]), side * D.inner.z[0]], X, side * quarter * 0.97 * g.big));
     set(`legDoor${L}`, turn([0, y(-3, D.leg.z[1]), side * D.leg.z[1]], X, -side * quarter * 0.92 * g.small));
-    set(`noseDoor${L}`, turn([0, y(9, D.nose.z), side * D.nose.z], X, -side * quarter * 1.02 * g.small));
+    set(`noseDoor${L}`, turn([0, y(9, D.nose.z), side * D.nose.z], X, -side * quarter * 1.02 * nose.small));
     // the lift jet's doors: two wing-cases on the spine, two leaves in the belly; a roll post's under each wing
     set(`jetTop${L}`, turn([0, topY(6.5, D.jetTop.z) - 0.02, side * D.jetTop.z], X, side * 1.95 * s.jet));
     set(`jetLow${L}`, turn([0, y(6.5, D.jetLow.z), side * D.jetLow.z], X, -side * quarter * 0.95 * s.jet));
     set(`post${L}`, turn([0, y(-6, D.post.z[1]), side * D.post.z[1]], X, -side * quarter * 0.95 * s.jet));
   }
+  const g=nose;
   const N = GEAR[0], noseLeg = times(turn([N.x, N.trunnion, 0], Z, -quarter * (1 - g.leg)), turn([N.x, 0, 0], Y, s.steer));
   const nosePiston = times(noseLeg, shift([0, s.compress[0] + SHRINK * (1 - g.stretch), 0]));
   set('legN', noseLeg);
   set('pistonN', nosePiston);
   set('wheelN', times(nosePiston, turn([N.x, GROUND + N.wheel, 0], Z, s.spin[0])));
+  if(s.legs) for(const [i,k] of ['N','L','R'].entries()){
+    const leg=s.legs[i];
+    if(leg.state===5)for(const name of ['leg','piston','wheel'])set(name+k,new Array(12).fill(0));
+    if(leg.doorLost)for(const name of i?['innerDoor'+k,'legDoor'+k]:['noseDoorL','noseDoorR'])set(name,new Array(12).fill(0));
+  }
   if (s.aboard) set('pilot', new Array(12).fill(0));   // folded to a point
   set('stick', times(turn(STICK, Z, 0.24 * s.stick[0]), turn(STICK, X, 0.24 * s.stick[1])));
   set('lever', shift([0.26 * s.lever, 0, 0]));

@@ -4,6 +4,7 @@
 // has the words. MIT.
 
 import * as THREE from 'three';
+import { transferLever12 } from './systems12.js';
 import { AUTO, SAS } from './core.js';
 import { deckHoldMakesSense } from './deck-hud.js';
 import { HOVER, HOVER_NO, HOVER_OUT, MIDDLE, REFUSED, hoverChanges, hoverLines, hoverSays, hoverStatus, overGround } from './hover-hud.js';
@@ -92,7 +93,7 @@ export const hover = {
       if (phase === HOVER.down) input.hands.gear = true;   // it stands on them, whoever has it next
       else if (this.was.phase === HOVER.down) input.hands.gear = false;
     } else if (this.was.on && Math.round(s.auto) === AUTO.off && input.throttleBy !== 'lever') {
-      input.hands.throttle = s.onGround > 0.5 ? 0 : Math.max(0.3, Math.min(1, s.throttle));   // the lever where the drive stands, not in the middle of a hover's
+      input.hands.throttle = s.onGround > 0.5 ? 0 : s.equipment12 ? transferLever12(s) : Math.max(0.3, Math.min(1, s.throttle));
       input.throttleBy = null;
     }
     this.was = now;

@@ -4,7 +4,10 @@ export const boxReader08 = String.raw`
 const $=id=>document.getElementById(id);
 const rec=JSON.parse($('recording').textContent),rows=rec.rows,hz=rec.hz,end=rows.length-1;
 const field=new Map(rec.fields.map((name,i)=>[name,i]));
-const get=(i,key)=>rows[i]?.[field.get(key)]??null;
+const get=(i,key)=>{
+ if(rec.systems&&key.startsWith('sys')&&rows[i]?.[field.get('sysTick')]!==rows[i]?.[field.get('tick')])return null;
+ return rows[i]?.[field.get(key)]??null;
+};
 const t=i=>get(i,'tick');
 const missing='—',valid=Number.isFinite,clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const fmt=(x,d=1)=>valid(x)?(Math.abs(x)<.5/10**d?0:x).toFixed(d):missing;
@@ -36,8 +39,9 @@ const firstTick=t(0),lastTick=t(end);
 const offset=tick=>clock((tick-firstTick)/hz);
 const axes=[['Pitch','Pitch'],['Roll','Roll'],['Yaw','Yaw'],['Lever','Lever'],['Forward','X'],['Right','Y'],['Down','Z']];
 const meter=(name,key,color,d,unit,k=1)=>({name,key,color,d,unit,k});
-const graphs=[meter('Drive','drive',mint,1,'%',100),meter('Main thrust','thrust','#8fd7fa',1,'kN',.001),
+const flightGraphs=[meter('Drive','drive',mint,1,'%',100),meter('Main thrust','thrust','#8fd7fa',1,'kN',.001),
  meter('Fuel','fuel',lilac,1,'kg'),meter('Speed','speed','#a1df9e',1,'m/s'),meter('Climb','vs','#ffb589',1,'m/s')];
+let graphs=flightGraphs;
 const hold=i=>get(i,'form')===1?'Relative':get(i,'form')===2?'Rolling':
   code(['Hold','Prograde','Retrograde','Target','Port','Deck'],get(i,'sas'));
 const terms=[['aeroUp','Air'],['mainUp','Main engine'],['jetsUp','Small jets'],['gravityUp','Gravity'],['wheelsUp','Wheels'],['netUp','Net']];
@@ -69,7 +73,7 @@ const state=[
  ['Load',i=>val(get(i,'g'),2,' g')],['Clearance',i=>quantity(get(i,'clearance'))],
  ['Main thrust available',i=>val(get(i,'available'),0,' N')],['Fuel before tick',i=>val(get(i,'fuelBefore'),2,' kg')],
  ['Translation jets',i=>val(get(i,'rcs'),3,' m/s²')],['Nozzle',i=>val(get(i,'nozzle'),1,'°')],
- ['Gear',i=>valid(get(i,'gear'))?get(i,'gear')?'Down':'Up':missing],['Brake to core',i=>pct(get(i,'brake'))],
+ [rec.systems?'Gear request':'Gear',i=>valid(get(i,rec.systems?'sysGearDown':'gear'))?get(i,rec.systems?'sysGearDown':'gear')?'Down':'Up':missing],['Brake to core',i=>pct(get(i,'brake'))],
  ['Stability mode',hold],['Guard action',i=>code(actionNames,get(i,'action'))],['Native warning',i=>yes(get(i,'hopeless'))],
  ...[['Pitch request','wantPitchNm'],['Pitch limit ±','maxPitchNm'],['Pitch applied','torqueY']].map(([label,key])=>
    [label,i=>valid(get(i,key))?val(get(i,key)*1e-6,2,' MN·m'):missing])
@@ -91,6 +95,19 @@ const label=(name,tone)=>{
  const e=elem('span',null,'marker');e.style.setProperty('--tone',tone);e.append(elem('i'),document.createTextNode(name));
  return e;
 };
+function setupGraphs() {
+ for(const id of ['values','scales']){
+   const node=$(id);
+   node.replaceChildren(node.firstElementChild);
+ }
+ for(const spec of graphs) {
+   const box=elem('div'),num=elem('b'),place=elem('span'),unit=elem('small',spec.unit);
+   place.id='m-'+spec.key;num.style.setProperty('--tone',spec.color);
+   num.append(place,unit);box.append(elem('span',spec.name),num);$('values').append(box);
+   spec.cell=num;spec.place=place;spec.unitNode=unit;spec.label=box.firstElementChild;
+   const band=elem('div');spec.hi=elem('span');spec.lo=elem('span');band.append(spec.hi,spec.lo);$('scales').append(band);
+ }
+}
 function setup() {
  const title=rec.title||'Recorded flight';
  text('cause',rec.cause||'Log');$('cause').dataset.impact=String(rec.cause==='Impact');
@@ -100,14 +117,9 @@ function setup() {
  $('date').dateTime=rec.created;
  const gaps=lastTick-firstTick+1-rows.length;
  text('meta',[rec.cause||'Recording',rows.length.toLocaleString('en-US')+' samples',hz+' Hz','Schema '+rec.version,
-   gaps?gaps+' missing ticks':''].filter(Boolean).join(' · '));
- for(const spec of graphs) {
-   const box=elem('div'),num=elem('b'),place=elem('span'),unit=elem('small',spec.unit);
-   place.id='m-'+spec.key;num.style.setProperty('--tone',spec.color);
-   num.append(place,unit);box.append(elem('span',spec.name),num);$('values').append(box);
-   spec.cell=num;spec.place=place;spec.unitNode=unit;spec.label=box.firstElementChild;
-   const band=elem('div');spec.hi=elem('span');spec.lo=elem('span');band.append(spec.hi,spec.lo);$('scales').append(band);
- }
+   rec.systems?'Systems v'+rec.systems.version:'',gaps?gaps+' missing ticks':''].filter(Boolean).join(' · '));
+ setupGraphs();
+ if(rec.systems)setupSystems();
  for(const [title,suffix] of axes){
    const tr=elem('tr');tr.append(elem('th',title));
    for(const prefix of ['p','a','d']){
@@ -150,7 +162,8 @@ function instruments(){
  for(const graph of graphs){
    const x=read(graph.key),v=valid(x)?x*graph.k:null;
    const newtons=graph.key==='thrust'&&x>0&&x<1000;
-   put(graph.place,newtons?fmt(x,x<1?3:1):fmt(v,Math.abs(v)>=1000?0:graph.d));
+   const fraction=rec.systems&&graph.key.startsWith('sys')&&graph.unit==='%'&&valid(x);
+   put(graph.place,fraction?sysPct(x).slice(0,-1):newtons?fmt(x,x<1?3:1):fmt(v,Math.abs(v)>=1000?0:graph.d));
    put(graph.unitNode,newtons?'N':graph.unit);
    if(graph.key==='speed')put(graph.label,['Airspeed','Orbit speed','Deck speed'][read('frame')]||'Speed');
    if(graph.key==='vs')put(graph.label,read('frame')===2?'Deck climb':'Climb');
@@ -167,6 +180,7 @@ function instruments(){
  }
  for(const [,fn,node] of state)put(node,fn(idx));
  const pieces=[];
+ if(rec.systems)drawSystems(idx,pieces);
  if(read('crash'))pieces.push('Impact recorded.');
  if(before===0)pieces.push('Tank empty at the start of this tick.');
  else if(fuel===0)pieces.push('Tank empty at the recorded state.');
@@ -185,11 +199,12 @@ function instruments(){
 // Page long event lists without dropping any underlying sample or event.
 function filterEvents(){
  const type=$('filter').value;
- eventList=inScope.filter(e=>!type||e.type===type);
+ eventList=inScope.filter(e=>!type||e.type===type||rec.systems&&type==='@systems'&&systemEventTypes.has(e.type));
  const stats=key=>inScope.reduce((n,e)=>n+Number(e.type===key),0);
  const takes=stats('Takeover'),returns=stats('Handback');
  text('count',eventList.length);
- text('eventstats',takes+' takeover'+(takes===1?'':'s')+' · '+returns+' handback'+(returns===1?'':'s')+' in view');
+ const warning=rec.systems?.trimmedThrough>=t(lo)?' · Some earlier markers dropped. Tick readings retained.':'';
+ text('eventstats',takes+' takeover'+(takes===1?'':'s')+' · '+returns+' handback'+(returns===1?'':'s')+' in view'+warning);
  activeEvent=-1;page=-1;lastMark=-1;highlight=null;
 }
 function goEvent(i){
@@ -310,8 +325,9 @@ function pickSpan(n){
  const types=[...new Set(events.map(e=>e.type))].filter(Boolean);
  const was=filter.value;
  filter.replaceChildren(new Option('All events',''));
+ if(rec.systems)filter.append(new Option('Systems only','@systems'));
  for(const type of types)filter.append(new Option(type,type));
- if(types.includes(was))filter.value=was;
+ if(types.includes(was)||rec.systems&&was==='@systems')filter.value=was;
  filterEvents();
  if(span===0&&idx===end){
    const matching=eventList.findIndex(e=>e.type===rec.cause&&e.tick===lastTick);
@@ -320,7 +336,7 @@ function pickSpan(n){
  for(const b of document.querySelectorAll('[data-window]'))b.setAttribute('aria-pressed',String(Number(b.dataset.window)===span));
  const scrub=$('scrub');scrub.min=t(lo);scrub.max=t(hi);scrub.disabled=lo===hi;
  text('first',offset(t(lo)));text('last',offset(t(hi)));text('duration','/ '+offset(lastTick));
- spanSummary();drawPlots();drawTrack();controls();refresh();
+ spanSummary();if(rec.systems)spanSystems();drawPlots();drawTrack();controls();refresh();
 }
 function pathView(profile){
  side=profile;

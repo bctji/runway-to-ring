@@ -89,6 +89,13 @@ double surface(V3 place, double t) { return groundUneven(place, 60) ? groundHeig
 // Whether wheels can stand on what is under the craft: water does not bear them.
 bool bears(const State& s) { return hillAt(s.r, timeOf(s), true) > hillAt(s.r, timeOf(s)) - 1; }
 
+// A closed drive switch does not guarantee a usable motor. The flight
+// integrator still owns actual flow and the response of the throttle.
+double availableThrust(const State& s) {
+    return s.sys.enabled && s.prop <= 0 ? 0 : T_MAX * forecastDrive(s);
+}
+bool canStand(const State& s) { return !s.sys.enabled || supportedGear(s); }
+
 Here hereOf(const State& s, const Local& L) {
     Here h;
     const double t = timeOf(s);
@@ -100,12 +107,18 @@ Here hereOf(const State& s, const Local& L) {
     h.ground = surface(h.place, t);
     // How fast what is under it comes up, or down: a deck that heaves, a slope it goes over. From the last step's: a host's ground does not say what it was.
     h.rises = s.hover.on && s.hover.step == s.n - 1 ? clampd((h.ground - s.hover.ground) / OC_DT, -RISES_MOST, RISES_MOST) : 0;
-    h.low = -lowest(irot(s.q, L.up), true);
+    const V3 up = irot(s.q, L.up);
+    h.low = -lowest(up, !s.sys.enabled);
+    if (s.sys.enabled) {
+        h.low = std::fmax(h.low, -std::fmin(dot({9,0,1.25}, up), dot({-12,0,1.25}, up)));
+        for (int i=0; i<3; ++i) if (legPresent(s,i))
+            h.low = std::fmax(h.low, -dot(legPoint(s,i),up));
+    }
     h.over = L.alt - h.ground - h.low;
     h.through = rot(s.q, L.vAirBody);
-    h.mass = M_DRY + s.prop;
+    h.mass = flightMass(s);
     h.weight = MU / dot(s.r, s.r) - (dot(s.v, s.v) - L.vs * L.vs) / norm(s.r);
-    h.most = T_MAX / h.mass;
+    h.most = availableThrust(s) / h.mass;
     return h;
 }
 
@@ -170,15 +183,15 @@ double flown(State& s, const Local& L, const Here& h, V3 want, double rest, doub
     const double high = wrap(std::atan2(dot(is.x, L.up), dot(is.x, ahead)) - k.pitch);
     // About each axis no faster than it can stop turning again with what turns it there: a light craft, its drive half shut and the bells
     // aft, has a third of a radian a second a second, and swung past where it should be, and back.
-    const double jet = s.thr * std::sin(nozzle);
-    const V3 stops = bells ? V3{RCS_ANG[0] + 0.3 * s.thr, RCS_ANG[1] + 1.6 * s.thr, RCS_ANG[2] + 1.2 * s.thr}
-                           : V3{RCS_ANG[0] + ROLL_POST_ANG * jet, RCS_ANG[1] + TVC_ANG * s.thr + LIFT_JET_ANG * jet, RCS_ANG[2] + TVC_ANG * s.thr};
+    const double giving = s.thr * forecastDrive(s), jet = giving * std::sin(nozzle);
+    const V3 stops = bells ? V3{RCS_ANG[0] + 0.3 * giving, RCS_ANG[1] + 1.6 * giving, RCS_ANG[2] + 1.2 * giving}
+                           : V3{RCS_ANG[0] + ROLL_POST_ANG * jet, RCS_ANG[1] + TVC_ANG * giving + LIFT_JET_ANG * jet, RCS_ANG[2] + TVC_ANG * giving};
     const double keen = bells ? 4.0 : 2.5;
     const V3 full = ratesToward(s, fromAxes(a.x, a.y, a.z), keen, 1e9);
     const auto axis = [&](double w, double can) { return std::copysign(std::fmin(std::fabs(w), std::fmin(std::sqrt(1.2 * can * std::fabs(w) / keen) + 0.01, 80 * D2R)), w); };
     const V3 rates = V3{axis(full.x, stops.x), axis(full.y, stops.y), axis(full.z, stops.z)} + V3{0, k.phase == OC_HOVER_REAR ? 0.8 * (k.pitch - was) / OC_DT : 0, 0};
-    const double share = g.thrust / h.most;
-    *throttle = clampd(s.thr + (share - s.thr) * 2.2, least, 1);   // ahead of its lag
+    const double share = h.most > 0 ? g.thrust / h.most : 0;
+    *throttle = h.most > 0 ? clampd(s.thr + (share - s.thr) * 2.2, least, 1) : 0;   // ahead of its lag
     if (bells) {
         tv::steer(s, L, rates, 0.97 * OC_TV_LOAD_G);
         s.nozzleCmd = 0;
@@ -362,7 +375,8 @@ double gainsYet(double lean, double rate, double stops) {
 struct Goes { V3 way{0, 0, 0}, now{0, 0, 0}, late{0, 0, 0}; double first = 0; };
 double goes(State& s, const Local& L, const Here& h, const Goes& to, double climb, double rest, double from, double tips, double hard, double* throttle) {
     const V3 axis = thrustAxis(s.nozzle), pushes = rot(s.q, axis) * (s.thr * h.most) + airOn(h, L, {rot(s.q, {1, 0, 0}), rot(s.q, {0, 1, 0}), rot(s.q, {0, 0, 1})}), turns = rot(s.q, cross(s.w, axis)) * (s.thr * h.most / h.weight);
-    const double jet = s.thr * std::sin(s.nozzle), stops = 0.8 * std::fmin(RCS_ANG[0] + ROLL_POST_ANG * jet, RCS_ANG[1] + TVC_ANG * s.thr + LIFT_JET_ANG * jet);
+    const double giving = s.thr * forecastDrive(s), jet = giving * std::sin(s.nozzle);
+    const double stops = 0.8 * std::fmin(RCS_ANG[0] + ROLL_POST_ANG * jet, RCS_ANG[1] + TVC_ANG * giving + LIFT_JET_ANG * jet);
     const bool settling = s.hover.phase == OC_HOVER_SETTLE, slow = !settling || std::hypot(h.ve, h.vn) < 15;
     const double keen = settling ? 0.7 : K_GOING;
     const auto asks = [&](V3 e, double v) {
@@ -393,7 +407,7 @@ void settles(State& s, const Local& L, const Here& h, double* throttle) {
         if (room < needs) to.first = std::fmin(8.0, std::fmax(to.first, 1.2 * level * level / (2 * std::fmax(room - 0.7 * level, 3.0))));
     }
     const double high = goes(s, L, h, to, clampd(K_ALT * (k.alt - L.alt), -4, 7), REST, stands, tips, clampd(2.5 + 0.4 * level, 3, A_STOPS), throttle);
-    if (level < 0.8 && std::fabs(h.vu) < 1 && std::fabs(high) < 6 * D2R && std::fabs(k.pitch) < TIPS && norm(s.w) < 0.12) {
+    if ((!s.sys.enabled || h.most >= h.weight) && level < 0.8 && std::fabs(h.vu) < 1 && std::fabs(high) < 6 * D2R && std::fabs(k.pitch) < TIPS && norm(s.w) < 0.12) {
         begins(s, OC_HOVER_HOLD);
         keeps(s, h);
         k.keptAlt = 1;
@@ -460,8 +474,10 @@ void holds(State& s, const Local& L, const Here& h, double* throttle) {
     // up over what comes, or rises before it, by itself; and there it stays
     if (k.overs > climb) { climb = std::fmin(k.overs, 1.4 * OC_HOVER_CLIMB); if (k.overs > 0.2) k.keptAlt = 0; }
     if (h.over < GEAR_OUT) s.gear = 1;
+    // Do not command descent through the last four metres on an unlocked leg.
+    if (h.over < GEAR_OUT && !canStand(s)) climb = std::fmax(climb, h.rises - 0.5 * std::fmax(0.0,h.over-4));
     goes(s, L, h, to, climb, REST, -TIPS, TIPS, A_GOING, throttle);
-    if (s.onGround && k.wantUp <= 0 && h.over < 0.1) begins(s, OC_HOVER_DOWN);
+    if (s.onGround && canStand(s) && k.wantUp <= 0 && h.over < 0.1) begins(s, OC_HOVER_DOWN);
 }
 
 bool swivelled(const State& s) { return s.nozzle > NOZZLE_MAX - 3 * D2R; }   // down, or as good as
@@ -728,6 +744,10 @@ bool hoverPilot(State& s, const Local& L, double* throttle) {
 // that stands still, or is being set down, for one that falls. On its way to a stand it is so when that way has been flown to its end, on a copy.
 bool hoverKeepsClear(const State& s) {
     const HoverState& k = s.hover;
+    if (s.sys.enabled && k.on) {
+        if (k.phase == OC_HOVER_DOWN) return s.onGround && supportedGear(s);
+        if (availableThrust(s) <= flightMass(s) * (MU / dot(s.r,s.r))) return false;
+    }
     return k.on && (k.phase == OC_HOVER_HOLD || k.phase == OC_HOVER_DOWN || (k.phase != OC_HOVER_AWAY && k.safe));
 }
 
@@ -739,9 +759,10 @@ void hoverWriteOut(const State& s) {
     out[OC_HOVER_ON] = k.on;
     out[OC_HOVER_PHASE] = k.phase;
     out[OC_HOVER_WHY] = k.why;
-    const double mass = M_DRY + s.prop, g = MU / dot(s.r, s.r);
-    out[OC_HOVER_SPARE] = T_MAX / (mass * g) - 1;
-    out[OC_HOVER_LASTS] = s.prop * ISP * G0 / (mass * g);
+    const double mass = flightMass(s), g = MU / dot(s.r, s.r);
+    const double thrust = availableThrust(s);
+    out[OC_HOVER_SPARE] = thrust / (mass * g) - 1;
+    out[OC_HOVER_LASTS] = s.sys.enabled && thrust < mass*g ? 0 : s.prop * ISP * G0 / (mass * g);
     if (!k.on) return;
     const Local L = localOf(s);
     const Here h = hereOf(s, L);
@@ -809,7 +830,7 @@ int oc_hover(int on) {
     k.leverSeen = 0;
     k.kept = k.keptAlt = 0;
     keeps(s, h);
-    if (s.onGround) { begins(s, OC_HOVER_DOWN); k.step = -2; }
+    if (s.onGround && canStand(s)) { begins(s, OC_HOVER_DOWN); k.step = -2; }
     else begins(s, L, h);
     writeOut();
     return 1;

@@ -38,7 +38,7 @@ double out[OC_COUNT];
 // The public last-tick readout is captured only on an explicit live step.
 double measured08[30] = {-1};
 static inline double driveForce08(const State& s, double prop) {
-    return prop > 0 ? s.thr * T_MAX * (1 + s.deck.dThrust) : 0;
+    return prop > 0 ? s.thr * T_MAX * (1 + s.deck.dThrust) * driveAvailable(s) : 0;
 }
 }
 
@@ -376,10 +376,12 @@ double hillAt(V3 r, double t, bool wheels) {
 
 GearLoad gearLoad(const State& s, V3 r, V3 v, Q q, V3 w, double hill) {
     GearLoad out{{0, 0, 0}, {0, 0, 0}, 0};
-    if (!s.gear) return out;
+    if (!hasLegs(s)) return out;
     const V3 xb = rot(q, {1, 0, 0});
     for (int i = 0; i < 3; ++i) {
-        const V3 arm = rot(q, GEAR[i]);
+        if(!legPresent(s,i))continue;
+        const V3 pt=legPoint(s,i);
+        const V3 arm = rot(q, pt);
         const V3 p = r + arm;
         const double pm = norm(p);
         const double depth = RE + hill - pm;
@@ -389,10 +391,12 @@ GearLoad gearLoad(const State& s, V3 r, V3 v, Q q, V3 w, double hill) {
         // slide toward the equator.
         const V3 spin = cross(V3{0, 0, WE}, p);
         const V3 up = unit(p * (MU / (pm * pm * pm)) + cross(V3{0, 0, WE}, spin));
-        const V3 vp = v + rot(q, cross(w, GEAR[i])) - spin;   // against the ground
+        const V3 vp = v + rot(q, cross(w, pt)) - spin;   // against the ground
         const double sink = -dot(vp, up);
         double nrm = GEAR_K[i] * depth + GEAR_C[i] * sink;
         if (nrm <= 0) continue;
+        out.normal[i]=nrm;
+        if(!supports(s,i)|| (s.sys.enabled && nrm>ship12::contactLimit(s.sys.skin,i,bool(s.sys.priorLock&(1u<<i)))))continue;
         out.contact = 1;
         V3 fwd = unit(xb - up * dot(xb, up));
         if (i == 0) fwd = rotateAbout(fwd, up, -s.steer);   // the nose wheel turns with the pedals
@@ -402,15 +406,15 @@ GearLoad gearLoad(const State& s, V3 r, V3 v, Q q, V3 w, double hill) {
         const double side = clampd(4.0e5 * vl, -0.8 * nrm, 0.8 * nrm);
         const V3 f = up * nrm - fwd * roll - left * side;
         out.force = out.force + f;
-        out.moment = out.moment + cross(GEAR[i], irot(q, f));
+        out.moment = out.moment + cross(pt, irot(q, f));
     }
     return out;
 }
 
 // t: the time of the stage, for what moves with the ring (the deck).
-Deriv deriv(const State& s, double t, V3 r, V3 v, Q q, V3 w, double prop) {
+Deriv deriv(const State& s, double t, V3 r, V3 v, Q q, V3 w, double prop, bool endBurn=false) {
     Deriv d;
-    const double rm = norm(r), mass = M_DRY + prop;
+    const double rm = norm(r), mass = M_DRY + prop - (s.sys.enabled?s.sys.loads.lostKg:0.);
     V3 acc = r * (-MU / (rm * rm * rm));
     V3 mom = s.torque;
 
@@ -440,7 +444,7 @@ Deriv deriv(const State& s, double t, V3 r, V3 v, Q q, V3 w, double prop) {
         measured08[20]=dot(rot(q,s.rcs),up08);
     }
     // the drive and the small thrusters
-    const double thrust = driveForce08(s, prop);   // the drive as it is, not as asked (oc_deck_disturb; 0 unless a test says)
+    const double thrust = endBurn ? s.thr*T_MAX*(1+s.deck.dThrust)*driveAvailable(s) : driveForce08(s, prop);   // the drive as it is, not as asked (oc_deck_disturb; 0 unless a test says)
     if (s.tv.flying) {   // thrust vectoring: the drive pushes where its bells point, on their arm (tv.cpp)
         V3 push, twist;
         tvDrive(s, thrust, &push, &twist);
@@ -454,6 +458,15 @@ Deriv deriv(const State& s, double t, V3 r, V3 v, Q q, V3 w, double prop) {
         const V3 push=s.nozzle != 0 ? thrustAxis(s.nozzle)*thrust : V3{thrust,0,0};
         if(log08)main08=push;
         fBody = fBody + push + s.rcs * mass;
+    }
+    if(s.sys.enabled){
+        const auto& load=s.sys.loads;
+        fBody=fBody+V3{load.force.x,load.force.y,load.force.z};
+        mom=mom+V3{load.moment.x,load.moment.y,load.moment.z};
+        if(!s.tv.flying && s.sys.bias!=0) {
+            const V3 differential={thrust*std::cos(s.nozzle),0,-thrust*tv::BELL_DOWN*std::sin(s.nozzle)};
+            mom=mom+cross({0,s.sys.bias*tv::BELL_OUT,0}, differential);
+        }
     }
     acc = acc + rot(q, fBody) * (1.0 / mass);
     if (ringOpen(s)) acc = acc + ringSuck(s, t, r, q, thrust) * ((1 + s.ringAir.suckOff) / mass);   // the jets near the open Ring's floor (ring_air.cpp)
@@ -475,17 +488,46 @@ Deriv deriv(const State& s, double t, V3 r, V3 v, Q q, V3 w, double prop) {
     d.qd = qmul(q, Q{0, w.x * 0.5, w.y * 0.5, w.z * 0.5});
     d.wd = {(mom.x - (IZZ - IYY) * w.y * w.z) / IXX, (mom.y - (IXX - IZZ) * w.z * w.x) / IYY,
             (mom.z - (IYY - IXX) * w.x * w.y) / IZZ};
+    if(s.sys.enabled && s.sys.loads.lostKg>0){
+        // Re-reference the net applied wrench about the remaining body COM.
+        const auto& l=s.sys.loads;
+        const V3 centre=V3{l.lostFirst.x,l.lostFirst.y,l.lostFirst.z}*(-1./mass);
+        mom=mom-cross(centre,fBody+irot(q,gl.force+dl.force));
+        const double x=IXX-l.lostInertia.x-mass*(centre.y*centre.y+centre.z*centre.z);
+        const double y=IYY-l.lostInertia.y-mass*(centre.x*centre.x+centre.z*centre.z);
+        const double z=IZZ-l.lostInertia.z-mass*(centre.x*centre.x+centre.y*centre.y);
+        d.wd={(mom.x-(z-y)*w.y*w.z)/x,(mom.y-(x-z)*w.z*w.x)/y,(mom.z-(y-x)*w.x*w.y)/z};
+    }
     d.propd = -thrust / (ISP * G0);
     return d;
 }
 
+// Final applied limit after command selection. A lost feed or an exhausted
+// drive removes its gimbal and bleed authority immediately. RCS remains on
+// its own electrical path. In vector mode bell moments are applied in tvDrive.
+static void deliveredLimits12(State& s){
+    const auto L=localOf(s);
+    const double a=s.thr*s.sys.authority, roll=a*std::sin(s.nozzle);
+    const double gas=s.tv.flying||!s.onGround?1.:0.,gimbal=s.tv.flying?0.:TVC_ANG*a;
+    const V3 f=surfaceGrip(L.alpha,L.beta,L.mach);
+    const double q=L.qbar*S_REF;
+    const auto& b=s.sys;
+    const double available=b.control*std::fmin(b.skin.authority[0],b.skin.authority[1]);
+    const V3 lim=V3{q*SPAN*CL_CTRL*f.x+IXX*gas*(RCS_ANG[0]+ROLL_POST_ANG*roll),
+        q*CHORD*CM_CTRL*f.y+IYY*gas*(RCS_ANG[1]+gimbal+LIFT_JET_ANG*roll),
+        q*SPAN*CN_CTRL*f.z+IZZ*gas*(RCS_ANG[2]+gimbal)}*available;
+    s.torque={clampd(s.torque.x,-lim.x,lim.x),clampd(s.torque.y,-lim.y,lim.y),clampd(s.torque.z,-lim.z,lim.z)};
+    if(!s.tv.flying)s.torqueLimit08=lim;
+    else if(a==0)s.torqueLimit08=lim;
+}
+
 // One RK4 step of h from time t.
-static void rk4(State& s, double h, double t) {
+static void rk4(State& s, double h, double t, bool endBurn=false) {
     auto qadd = [](Q a, Q b, double k) { return Q{a.w + b.w * k, a.x + b.x * k, a.y + b.y * k, a.z + b.z * k}; };
     const Deriv k1 = deriv(s, t, s.r, s.v, s.q, s.w, s.prop);
     const Deriv k2 = deriv(s, t + h / 2, s.r + k1.rd * (h / 2), s.v + k1.vd * (h / 2), qadd(s.q, k1.qd, h / 2), s.w + k1.wd * (h / 2), s.prop + k1.propd * h / 2);
     const Deriv k3 = deriv(s, t + h / 2, s.r + k2.rd * (h / 2), s.v + k2.vd * (h / 2), qadd(s.q, k2.qd, h / 2), s.w + k2.wd * (h / 2), s.prop + k2.propd * h / 2);
-    const Deriv k4 = deriv(s, t + h, s.r + k3.rd * h, s.v + k3.vd * h, qadd(s.q, k3.qd, h), s.w + k3.wd * h, s.prop + k3.propd * h);
+    const Deriv k4 = deriv(s, t + h, s.r + k3.rd * h, s.v + k3.vd * h, qadd(s.q, k3.qd, h), s.w + k3.wd * h, endBurn ? 0 : s.prop + k3.propd * h, endBurn);
     const double c = h / 6;
     s.r = s.r + (k1.rd + k2.rd * 2 + k3.rd * 2 + k4.rd) * c;
     s.v = s.v + (k1.vd + k2.vd * 2 + k3.vd * 2 + k4.vd) * c;
@@ -501,9 +543,27 @@ static void rk4(State& s, double h, double t) {
 // the step: the controls and the commands are held across it, and the deck's spots are fixed through it.
 // (Found by the audit of 599e051. The owner's booster lander sub-steps its contact the same way.)
 void integrate(State& s) {
-    const int pieces = s.gear && s.deck.near ? 10 : 1;
+    const int pieces = hasLegs(s) && (s.deck.near || (s.sys.enabled && norm(s.r)<RE+100+hillAt(s.r,timeOf(s),true))) ? 10 : 1;
     const double t = timeOf(s);
-    for (int i = 0; i < pieces; ++i) rk4(s, OC_DT / pieces, t + i * (OC_DT / pieces));
+    for (int i = 0; i < pieces; ++i) {
+        const double h=OC_DT/pieces, start=t+i*h;
+        const double flow=s.sys.enabled?driveForce08(s,s.prop)/(ISP*G0):0;
+        if(flow>0 && s.prop<=h*flow){
+            // The accepted part of the stage ends exactly at depletion. RK4's
+            // fourth sample on the powered side uses the left-hand limit.
+            const double burn=s.prop/flow;
+            rk4(s,burn,start,true);
+            s.prop=0;
+            s.thr=0;
+            deliveredLimits12(s);
+            if(h>burn)rk4(s,h-burn,start+burn);
+        } else rk4(s,h,start);
+        if(s.sys.enabled && pieces>1){
+            const GearLoad load=s.deck.near?deckGearLoad(s,start+h,s.r,s.v,s.q,s.w):
+                gearLoad(s,s.r,s.v,s.q,s.w,hillAt(s.r,start+h,true));
+            for(int k=0;k<3;++k)systemsContact(s,bool(s.deck.near),k,load.normal[k]);
+        }
+    }
 }
 
 // ---- the stability plane: rates in, torque out --------------------------------------------------
@@ -534,9 +594,10 @@ V3 ratesToward(const State& s, Q target, double gain, double limit) {
 // The torque that chases a rate command, inside what the surfaces, thrusters and gimbal can give.
 void rateLoop(State& s, const Local& L, V3 wc) {
     const double kq = L.qbar * S_REF;
-    const double tvc = s.onGround ? 0 : TVC_ANG * s.thr;
+    const double giving = s.thr*forecastDrive(s);
+    const double tvc = s.onGround ? 0 : TVC_ANG * giving;
     const double rcsOn = s.onGround ? 0 : 1;
-    const double jet = s.onGround ? 0 : s.thr * std::sin(s.nozzle);   // jet-borne: the roll posts and the lift jet
+    const double jet = s.onGround ? 0 : giving * std::sin(s.nozzle);   // jet-borne: the roll posts and the lift jet
     const V3 grip = surfaceGrip(L.alpha, L.beta, L.mach);   // all of it, below the burst
     const double lim[3] = {kq * SPAN * CL_CTRL * grip.x + IXX * (RCS_ANG[0] * rcsOn + ROLL_POST_ANG * jet),
                            kq * CHORD * CM_CTRL * grip.y + IYY * (RCS_ANG[1] * rcsOn + tvc + LIFT_JET_ANG * jet),
@@ -920,10 +981,17 @@ void pilot(State& s, const Local& L, double* throttle) {
 // ---- one step -----------------------------------------------------------------------------------
 
 void driveFollows(State& s, double throttle) {
+    if(s.sys.enabled){
+        systemsAdvance(s);
+        s.rcs=s.rcs*s.sys.control;
+        s.torque=s.torque*(s.sys.control*std::fmin(s.sys.skin.authority[0],s.sys.skin.authority[1]));
+        if(s.sys.control<1)s.nozzleCmd=s.nozzle+(s.nozzleCmd-s.nozzle)*s.sys.control;
+    }
     s.thr += (throttle - s.thr) * (OC_DT / 0.4);
     if ((throttle == 0 && s.thr < 1e-3) || s.prop <= 0) s.thr = 0;   // shut down, not idling forever
     const double swivelTo = s.deck.dLag > 0 ? (s.deck.lagged += (clampd(s.nozzleCmd, 0, NOZZLE_MAX) - s.deck.lagged) * std::fmin(1.0, OC_DT / s.deck.dLag)) : s.nozzleCmd;
-    s.nozzle += clampd(clampd(swivelTo, 0, NOZZLE_MAX) - s.nozzle, -NOZZLE_RATE * OC_DT, NOZZLE_RATE * OC_DT);   // the swivel at its rate, after its lag if a test gives it one
+    s.nozzle += clampd(clampd(swivelTo, 0, NOZZLE_MAX) - s.nozzle, -NOZZLE_RATE * OC_DT, NOZZLE_RATE * OC_DT);
+    if(s.sys.enabled)deliveredLimits12(s);   // the swivel at its rate, after its lag if a test gives it one
 }
 
 void whoFlies(State& s, const Local& L, double* throttle) {
@@ -959,8 +1027,8 @@ void lieStill(State& s) {
 void stepOnce(State& s) {
     s.ringRoll=0;
     if (s.autoMode!=OC_AUTO_OFF || s.guard.flying || s.crashed || s.bankController) s.ringPitch=0;
-    if (dockRide(s)) { ++s.n; stonesAfterStep(s); nerveAfterStep(s); jobAfterStep(s); return; }   // docked, or wrecked on the ring: the ring carries the craft (dock.cpp)
-    if (s.crashed) { lieStill(s); ++s.n; return; }
+    if (dockRide(s)) { if(s.sys.enabled)systemsAdvance(s); ++s.n; stonesAfterStep(s); nerveAfterStep(s); jobAfterStep(s); return; }   // docked, or wrecked on the ring: the ring carries the craft (dock.cpp)
+    if (s.crashed) { lieStill(s); if(s.sys.enabled)systemsAdvance(s); ++s.n; return; }
     s.torqueRequest08=s.torqueLimit08=V3{NAN,NAN,NAN};
     const Local L = localOf(s);
     if (s.hover.on && s.autoMode != OC_AUTO_OFF) hoverLetGo(s, OC_HOVER_NO_CREW);   // a crew called takes the craft from the hover too
@@ -991,7 +1059,7 @@ void stepOnce(State& s) {
         const double r[] = { double(s.n+1), throttle, driveForce08(s, s.prop), norm(s.rcs),
             s.rcs.x, s.rcs.y, s.rcs.z, s.torque.x, s.torque.y, s.torque.z, s.prop,
             double(s.guard.flying), double(s.guard.doing), double(s.guard.hopeless),
-            double(s.autoMode), double(s.formation), s.prop > 0 ? T_MAX*(1+s.deck.dThrust) : 0. };
+            double(s.autoMode), double(s.formation), s.prop > 0 ? T_MAX*(1+s.deck.dThrust)*driveAvailable(s) : 0. };
         static_assert(sizeof(r)+13*sizeof(double)==sizeof(measured08));
         std::memcpy(measured08, r, sizeof r);
         const auto request=s.torqueRequest08,limit=s.torqueLimit08;
@@ -1005,7 +1073,7 @@ void stepOnce(State& s) {
     const GearLoad gl = gearLoad(s, s.r, s.v, s.q, s.w, hillAt(s.r, timeOf(s), true));
     const double alt = norm(s.r) - RE - hill;
     if (gl.contact && !s.onGround && vsBefore < -8) s.crashed = 1;
-    if (alt < 0.4 || (!s.gear && alt < 2.0)) s.crashed = 1;
+    if (alt < 0.4 || (!hasLegs(s) && alt < 2.0)) s.crashed = 1;
     // The tail, for a craft that stands on its thrust too near the ground. It is let 3 m under before it counts: the crew's
     // own rotation dips the bells 0.6 m into the runway, and one pulled hard by hand 1.7 (test_tv.cpp).
     if (alt < 20 && alt + dot(rot(s.q, {TAIL_X, 0, 0}), unit(s.r)) < -3) s.crashed = 1;
@@ -1127,7 +1195,7 @@ void writeOut() {
     out[OC_G] = norm(d.vd - s.r * (-MU / (rm * rm * rm))) / G0;
     out[OC_VORB] = norm(s.v);
     out[OC_APO] = o.apo; out[OC_PERI] = o.peri; out[OC_INC_DEG] = o.inc * R2D; out[OC_T_APO] = o.tApo;
-    out[OC_THROTTLE] = s.thr; out[OC_PROP] = s.prop; out[OC_MASS] = M_DRY + s.prop;
+    out[OC_THROTTLE] = s.thr*driveAvailable(s); out[OC_PROP] = s.prop; out[OC_MASS] = flightMass(s);
     out[OC_GEAR] = s.gear; out[OC_ON_GROUND] = s.onGround;
     const V3 rr = ringPos(t), rv = ringVel(t);
     const V3 rp = posSite(rr);
@@ -1179,6 +1247,7 @@ unsigned flightHash() {
                         hands.pitch, hands.roll, hands.yaw, hands.throttle, hands.tx, hands.ty, hands.tz, (double)hands.gearDown, hands.brake};
     unsigned h = 2166136261u;
     hashDoubles(h, v, sizeof v / sizeof v[0]);
+    if(g.sys.enabled){const auto h12=ship12::fingerprint(g.sys);hashBytes(h,&h12,sizeof(h12));}
     if(g.circuit){const double aid[]={double(g.circuit),double(g.circuitActive),g.loopTrim};hashDoubles(h,aid,3);}
     if(g.formation){
       const double v07[]={double(g.formation),double(g.formAt),g.formBearing,g.yawOffset,g.formStart.w,g.formStart.x,g.formStart.y,g.formStart.z,g.formAcceleration.x,g.formAcceleration.y,g.formAcceleration.z};

@@ -4,6 +4,7 @@
 import {chromium} from 'playwright';
 import {graphicsArgs} from './graphics.mjs';
 import {rig} from './xr-runtime.mjs';
+import {equipmentTiles12} from '../web/src/xr-systems12.js';
 import {VR_MENU,tile,PANEL} from '../web/src/xr-seat.js';
 import {liftFace11} from '../web/src/xr-lift11.js';
 import {viewAxes} from '../web/src/walk-math.js';
@@ -68,7 +69,12 @@ try{
   const click=async(id,frac=.5,side='R')=>{
     const model=await p.evaluate(()=>orbitSketch.ctx.xr.foot?.snapshot||null);
     const panel=model?walkPanel11(model):PANEL;
-    const ix=VR_MENU.findIndex(row=>row[0]===id);
+    let ix=VR_MENU.findIndex(row=>row[0]===id);
+    if(id.startsWith('sys:')){
+      const env=await p.evaluate(()=>{const {ctx}=orbitSketch;return {s:ctx.s,core:{systems:ctx.core.systems},cityGuard:{hit:ctx.cityGuard.hit},direct07:{active:ctx.direct07.active}};});
+      ix=equipmentTiles12(env).findIndex(row=>row.id===id)+3;
+      assert(ix>=3&&ix<27);
+    }
     const r=model?walkTargets11(model).find(t=>t.id===id&&t.enabled):ix>=0?tile(ix):null;
     assert(r,'Unreachable '+id+' '+JSON.stringify(model));
     const x=panel.x+((r.x+r.w*frac)/panel.pixelsX-.5)*panel.width;
@@ -168,7 +174,22 @@ try{
     assert(Math.abs(at.h-(up?18:.085))<.02);
   };
   await shot('01-flight-menu');
-  const initial=await click('scene-approach');assert(initial.menu&&initial.auto===7);
+  let initial;
+  if(process.argv.includes('--systems')){
+    await click('systems12');
+    assert(await p.evaluate(()=>orbitSketch.ctx.xr.systemsPage));
+    await shot('sys-flights');
+    initial=await click('sys:new-transfer');
+    assert(await p.evaluate(()=>!!orbitSketch.core.systems&&orbitSketch.ctx.xr.menu));
+    await click('systems12');
+    await shot('sys-power');
+    await click('sys:heater');
+    assert(await p.evaluate(()=>!orbitSketch.core.systems.heater));
+    await click('sys:heater',.5,'L');
+    assert(await p.evaluate(()=>orbitSketch.core.systems.heater));
+    await click('systems12');
+  }else initial=await click('scene-approach');
+  assert(initial.menu&&initial.auto===7);
   await p.waitForFunction(()=>orbitSketch.state.whole&&!orbitSketch.state.held);
   assert(!(await press('R',5)).menu);
   await p.evaluate(()=>{
@@ -232,6 +253,12 @@ try{
   const home=await navigate('ladder');assert.equal(home.use,'Board ship');
   await press('R',4);const seat=await shot('11-reboard');
   assert(!seat.walk&&seat.menu&&seat.deck&&seat.fuel===parked.fuel);
+  if(process.argv.includes('--systems')){
+    const receipt=await p.evaluate(()=>orbitSketch.core.systems);
+    assert(receipt&&receipt.legs.every(g=>g.locked)&&receipt.tie);
+    assert(receipt.source[1]<1&&Math.abs(receipt.tick*.02-seat.t)<1e-6);
+    console.log('PASS equipped VR arrival and active parked supply',receipt.tick,receipt.source[1]);
+  }
   const proof={parked,left,view,starting,paused,moving,seek,replay,restored,seat};
   writeFileSync(resolve(out,'walk.json'),JSON.stringify(proof,null,2));
   // Post-run fallback. Ending a session on foot must preserve the walk.

@@ -1,6 +1,8 @@
 // The core, from the page: the WebAssembly module (orbit_core.h) behind names. The readouts' order is
 // the header's enum, and a test reads the header to hold the two equal. MIT.
 
+import {systemsRead12,ACTION12} from './systems12.js';
+
 export const OUT = [
   't', 'phase', 'auto', 'sas', 'crashed', 'window', 'siteE', 'siteN', 'siteU', 'qw', 'qx', 'qy', 'qz',
   'lat', 'lon', 'alt', 'hdg', 'pitch', 'roll', 'tas', 'mach', 'qbar', 'vs', 'alpha', 'beta', 'g',
@@ -101,9 +103,25 @@ export class Core {
 
   hash() { return this.m._oc_hash() >>> 0; }
 
+  equip(profile=1) {
+    if (!this.m._oc_systems_enable?.(profile))return false;
+    this.read();
+    return !!this.systems;
+  }
+
+  equipmentAction(id,serial=(this.systems?.serial||0)+1) {
+    if(!this.systems||!Object.hasOwn(ACTION12,id)||!Number.isSafeInteger(serial)||serial<1||serial>4294967295)return false;
+    const ok=!!this.m._oc_systems_action(ACTION12[id],serial);
+    this.read();
+    return ok;
+  }
+
   read() {
     const h = this.m.HEAPF64, p = this.m._oc_out() / 8;
     for (let i = 0; i < OUT.length; i++) this.s[OUT[i]] = h[p + i];
+    this.systems=systemsRead12(this.m);
+    if(this.systems)this.s.equipment12=this.systems;
+    else if(this.s.equipment12)delete this.s.equipment12;
     this.s.ringRoll = this.m._oc_ring_roll?.() || 0;
     this.s.ringPitch = this.m._oc_ring_pitch?.() || 0;
     for (const b of this.blocks) {

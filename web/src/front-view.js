@@ -175,7 +175,7 @@ export const front = {
   // An open panel owns its keys. Otherwise the arrows choose a flight; Enter without
   // a selection remains the original First Light shortcut. Space still takes the stick.
   key(ctx, e) {
-    if(ctx.atlas?.box.open)return;
+    if(ctx.atlas?.box.open||ctx.equipment?.dialog.open)return;
     if (e.ctrlKey || e.metaKey || e.altKey || ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) return;
     if (ctx.input.pads.quiet || document.getElementById('scenes')?.classList.contains('shown') || ctx.replay?.playing || ctx.autoland?.film?.on) return;
     if (e.key === MENU_KEY && !this.first && !ctx.renderer.xr?.isPresenting) {

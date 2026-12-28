@@ -343,7 +343,7 @@ bool seaTakes(const State& s) {
         const V3 at = earthFixed(s.r + rot(s.q, p), t);
         return norm(at) - RE < seaHeight(at, t) - by;
     };
-    if (s.gear) for (const V3& w : GEAR) if (under(w, 0)) return true;
+    for(int i=0;i<3;++i)if(legPresent(s,i)&&under(legPoint(s,i),0))return true;
     for (const V3& h : HULL) if (under(h, DIP)) return true;
     return false;
 }

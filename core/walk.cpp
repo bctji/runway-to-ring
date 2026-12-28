@@ -1202,7 +1202,7 @@ void findCraft() {
     const V3 f{dot(nose, x), dot(nose, y), dot(nose, z)};
     w.craftTurn = std::atan2(f.y, dot(f, spinward(w.craftTh)));
 }
-bool craftOnDeck() { return ring.valid && !g.crashed && !g.dock.held && g.deck.onDeck != 0; }
+bool craftOnDeck() { return ring.valid && !g.crashed && !g.dock.held && g.deck.onDeck != 0 && (!g.sys.enabled || supportedGear(g)); }
 
 }   // namespace
 

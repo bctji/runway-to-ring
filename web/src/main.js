@@ -8,6 +8,8 @@ import * as THREE from 'three';
 import { isScenery } from './cinema-view.js';
 import { Airport } from '../../vendor/flight-web/src/airport.js';
 import { findRunwayEnd, validateAirport } from '../../vendor/flight-web/src/airport-layout.js';
+import { transferLever12 } from './systems12.js';
+import { SystemPanel12 } from './systems-panel12.js';
 import { origin } from '../../vendor/flight-web/src/scene-math.js';
 import KDFW from '../../vendor/flight-web/data/kdfw.json' with { type: 'json' };
 import { AUTO, DT, HUB_PORT_M, PH, SAS, START, loadCore } from './core.js';
@@ -397,7 +399,7 @@ async function main() {
 
   const handOver = () => {
     const h = input.hands;
-    h.throttle = s.throttle;
+    h.throttle = transferLever12(s);
     h.gear = s.gear > 0.5;
     h.brake = s.onGround > 0.5 && s.tas < 1 ? 1 : 0;
     core.auto(AUTO.off);
@@ -412,6 +414,7 @@ async function main() {
   };
 
   function command(c, now) {
+    if(ctx.equipment?.command(c))return;
     if(c==='black-box'){recorder.open();return;}
     if(ctx.cinema?.command(c,ctx))return;
     if(ctx.sonic?.active && c==='guard')ctx.sonic.changedGuard=true;
@@ -459,7 +462,7 @@ async function main() {
       case 'gear':
         if (crewFlies(now)) break;
         input.hands.gear = !input.hands.gear;
-        say(input.hands.gear ? 'Gear down' : 'Gear up', now);
+        say((input.hands.gear ? 'Gear down' : 'Gear up') + (core.systems?' requested':''), now);
         break;
       case 'brake':
         if (crewFlies(now)) break;
@@ -615,7 +618,8 @@ async function main() {
   });
   function frame(now, immersive = false) {
     if (xr.active !== immersive) return;
-    if(!immersive && recorder.dialog.open){ctx.loopPractice?.suspend();raf=0;state.last=now;schedule();return;}
+    ctx.equipment?.update(now,immersive);
+    if(!immersive && (recorder.dialog.open||ctx.equipment?.dialog.open)){ctx.loopPractice?.suspend();raf=0;state.last=now;schedule();return;}
     if (!immersive) raf = 0;
     if (state.held) {
       if (!state.held.until()) { statusEl.textContent = state.held.words; state.last = now; state.stood++; schedule(); return; }
@@ -934,6 +938,7 @@ async function main() {
 
   ctx.cruise = new CruiseView(ctx);
   ctx.atlas = new RingGuide(ctx);
+  ctx.equipment=new SystemPanel12(ctx,params);
   if(params.get('lesson')==='pad'&&!params.has('scene'))ctx.command('pad-start');
   if(params.has('guided')&&!['scene','lesson','tour','job','walk','challenge','at'].some(k=>params.has(k))){
     ctx.command(({orbit:'guide-orbit',demo:'guide-demo'})[params.get('guided')] || 'guide-start');
@@ -941,6 +946,7 @@ async function main() {
   if(params.has('sonic')&&!['scene','lesson','guided','cruise','screensaver','district','tour','job','walk','challenge','at'].some(k=>params.has(k)))ctx.command('sonic');
   const chosen=DISTRICTS.find(d=>d.id===params.get('district'));
   if ((chosen || params.has('cruise') || params.has('screensaver')) && !['scene', 'lesson', 'guided', 'job', 'tour', 'walk', 'sticks', 'challenge', 'at'].some(k => params.has(k))) ctx.cruise.enter(chosen);
+  ctx.equipment.startFromURL(params);
   window.orbitSketch = { core, renderer, earth, ring, craft, state, ctx, quality, pipeline, governor, gpuTime, warmer, hands, command: (c) => command(c, performance.now()) };   // for tests
   statusEl.textContent = core.note || '';
   schedule();

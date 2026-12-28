@@ -23,7 +23,7 @@ import {
   KEEP, keepMuch, mistSeen, waterLight,
 } from './fx-math.js';
 import { Mist } from './fx-mist.js';
-import { alongCraft, atCraft, floorUnder, flowPast, jetsNow } from './fx-now.js';
+import { alongCraft, atCraft, floorUnder, flowPast, jetsNow, paintAirframe12 } from './fx-now.js';
 import { Plumes } from './fx-plume.js';
 import { Ports } from './fx-ports.js';
 import { Puffs, setKeep } from './fx-puffs.js';
@@ -197,7 +197,7 @@ export const fx = {
     // its parts, moved
     const spaceborne = s.qbar < 5 && s.alt > 9e4 && !(onDeck && deck.onDeck > 0.5 && inRing);
     const pose = this.motion.step({
-      t, gear: s.gear > 0.5 ? 1 : 0, alpha: s.alpha, qbar: s.qbar, onFloor: s.onGround > 0.5 || (onDeck && deck.onDeck > 0.5), height: floor && floor.height < 12 ? floor.height : null, up: upCraft,
+      t, legs:core.systems?.legs, gear: s.gear > 0.5 ? 1 : 0, alpha: s.alpha, qbar: s.qbar, onFloor: s.onGround > 0.5 || (onDeck && deck.onDeck > 0.5), height: floor && floor.height < 12 ? floor.height : null, up: upCraft,
       speed: floor ? floor.speed : 0, throttle: s.throttle, swivel, turnX: core.craft.turnX, turnY: core.craft.turnY, turnZ: core.craft.turnZ,
       gimbalPitch: gimballed ? tv.gimbalPitch * D2R : null, gimbalYaw: gimballed ? tv.gimbalYaw * D2R : null, gimbalRoll: gimballed ? (tv.gimbalRoll || 0) * D2R : null, brake: core.craft.brake, steer: core.craft.steer * D2R, probe: spaceborne ? 1 : 0,
     });
@@ -216,7 +216,7 @@ export const fx = {
     const slab = floor ? { up: upCraft, w: -floor.height } : null, near = s.ringRange < 12000 ? 24 : 1.5;   // by the Ring the picture starts further off (slices.js)
 
     // the exhaust, and the light of it
-    const jets = this.crash ? [] : jetsNow({ throttle: s.throttle, swivel, gimbalPitch: pose.gimbalPitch, gimbalYaw: pose.gimbalYaw, gimbalRoll: pose.gimbalRoll, jet: pose.jet, turnX: core.craft.turnX });
+    const jets = this.crash ? [] : jetsNow({ throttle: s.throttle, bias:core.systems?.bias, swivel, gimbalPitch: pose.gimbalPitch, gimbalYaw: pose.gimbalYaw, gimbalRoll: pose.gimbalRoll, jet: pose.jet, turnX: core.craft.turnX });
     // Effects live in a sibling of the craft. Hiding its hull in the
     // windshield or telescope cannot hide the sibling automatically.
     const hasHull = drawn && craft.group.visible && craft.body.visible && craft.mesh.visible && craft.mesh.material.visible;
@@ -225,7 +225,7 @@ export const fx = {
     const lamp = plumeLamp(exhaust(s.throttle, pressure)), flicker = 1 + 0.07 * (seeded(Math.floor(t * 50), 3) - 0.5);
     for (let i = 0; i < 2; i++) {
       const j = jets[i], l = craft.lamps[i];
-      l.colour.set(...PLUME_LIGHT).multiplyScalar(j ? lamp.power * flicker : 0);
+      l.colour.set(...PLUME_LIGHT).multiplyScalar(j ? lamp.power * j.power * flicker : 0);
       l.size = lamp.size;
       if (j) l.p.set(j.p[0] + j.d[0] * lamp.back, j.p[1] + j.d[1] * lamp.back, j.p[2] + j.d[2] * lamp.back);
     }
@@ -234,6 +234,7 @@ export const fx = {
     const heat = ret ? ret.heat : 0, glow = sheath(heat, s.tas), hot = ret && ret.temp > 0 ? ret.temp : air.T, want = [hot, 200 + 0.80 * hot, 200 + 0.62 * hot];
     for (let i = 0; i < 3; i++) this.skin[i] = jumped ? want[i] : follow(this.skin[i], Math.max(want[i], 200), lived);
     craft.uniforms.uHot.value.set(...this.skin);
+    paintAirframe12(craft.uniforms,core.systems);
     p.sheath.update(this.tier.hdr ? glow : { ...glow, strength: 0.62 * glow.strength, full: glow.strength }, flow, t, eye, near, inside);   // where each thing is tone-mapped by itself, light on light comes out too bright
     craft.flow.set(-flow[0], -flow[1], -flow[2]);
     craft.uniforms.uFlowColour.value.set(...glow.core).multiplyScalar(6 * glow.strength * glow.strength * flicker);
@@ -298,14 +299,14 @@ export const fx = {
     g[3] = 4 * jet; tint[3].set(1.0, 0.6, 0.35);
     g[4] = 1; tint[4].set(...brakes);
     g[5] = 1.5 - 0.6 * night;   // turned down in the dark, as a pilot would
-    g[6] = s.gear > 0.5 && pose.gear > 0.9 && s.crashed < 0.5 ? 9 : 0; tint[6].set(1, 0.95, 0.86);
+    g[6] = (pose.legs ? pose.legs[0].locked && (core.systems?.feed?.[0]??280)>140 : s.gear > 0.5 && pose.gear > 0.9) && s.crashed < 0.5 ? 9 : 0; tint[6].set(1, 0.95, 0.86);
     g[7] = 0.9 * night; tint[7].set(0.62, 1.0, 0.55);
     craft.uniforms.uNight.value = night;
     // the landing lights' shaft, by what air there is to see it by; dark is the sky's, or the Ring's own night
     const dark = inRing ? 1 - Math.min(1, craft.uniforms.uSunIn.value) : night;
-    p.beam?.update(s.gear > 0.5 && pose.gear > 0.9 && s.crashed < 0.5 && !inside ? dark : 0, dense, LAMPS[0].p, [0.985, -0.174, 0], floor && floor.height < 200 ? three(floor.up) : null, floor ? new THREE.Vector3(...three(floor.up)).dot(craft.group.position) - floor.height : 0);
+    p.beam?.update((pose.legs ? pose.legs[0].locked && (core.systems?.feed?.[0]??280)>140 : s.gear > 0.5 && pose.gear > 0.9) && s.crashed < 0.5 && !inside ? dark : 0, dense, LAMPS[0].p, [0.985, -0.174, 0], floor && floor.height < 200 ? three(floor.up) : null, floor ? new THREE.Vector3(...three(floor.up)).dot(craft.group.position) - floor.height : 0);
     // and the floods' own, down to the floor: its way in the craft's axes, from the floor's up there
-    const turnedDown = inRing && floor && floor.height < FLOOD.from && s.gear > 0.5 && pose.gear > 0.9 && s.crashed < 0.5 && !inside ? dark : 0;
+    const turnedDown = inRing && floor && floor.height < FLOOD.from && (pose.legs ? pose.legs[0].locked && (core.systems?.feed?.[0]??280)>140 : s.gear > 0.5 && pose.gear > 0.9) && s.crashed < 0.5 && !inside ? dark : 0;
     if (p.flood && turnedDown > 0) { const k = upCraft[0], n = Math.hypot(1 - k * k, k * upCraft[1], k * upCraft[2]) || 1, c = Math.cos(FLOOD.ahead), sn = Math.sin(FLOOD.ahead) / n; p.flood.update(0.8 * turnedDown, dense, FLOOD.at, [-upCraft[0] * c + (1 - k * k) * sn, -upCraft[1] * c - k * upCraft[1] * sn, -upCraft[2] * c - k * upCraft[2] * sn], three(floor.up), new THREE.Vector3(...three(floor.up)).dot(craft.group.position) - floor.height); } else p.flood?.update(0, 0, FLOOD.at, [0, -1, 0]);
     this.watch(ctx, onDeck, t, jumped ? 0 : dt);
     const lampsUp = onDeck && floor.height < 120 ? 1 - floor.height / 120 : 0;
@@ -316,7 +317,7 @@ export const fx = {
     if (this.panel) {   // painted ten times a second for a pilot, twice for whoever looks in from near by, else not at all
       const far = craft.group.position.length();
       this.panel.brake = core.craft.brake;
-      if (inside || far < 60) this.panel.update(ctx.now / 1000, inside ? 0.1 : 0.5, s, { deck, ret, dock: core.dock, ground: ctx.groundUnder ? ctx.groundUnder(ctx.P) : 0 });
+      if (inside || far < 60) this.panel.update(ctx.now / 1000, inside ? 0.1 : 0.5, s, { systems:core.systems,deck, ret, dock: core.dock, ground: ctx.groundUnder ? ctx.groundUnder(ctx.P) : 0 });
       craft.uniforms.uPanel.value = this.panel.texture;
     }
     p.haze.update(outsideJets, s.throttle, dense, t, craft.group);
@@ -403,11 +404,11 @@ export const fx = {
     if (floor.height < 90) {
       const strong = PLUME_LIGHT.map((x) => x * lamp.power * flicker);
       if (jets.length) for (const [k, share] of pressure > 2000 ? [[1.6, 0.9], [5.5, 0.9], [11, 0.6]] : [[lamp.back * 0.6, 1.24], [lamp.back * 2.4 + 3, 0.76]]) {   // a flame is long: a row of lamps, the two ducts' as one, 2.7 m apart as they are
-        const c = onFloor([0, 1, 2].map((n) => (jets[0].p[n] + jets[1].p[n]) / 2 + jets[0].d[n] * k));
+        const c = onFloor([0, 1, 2].map((n) => (jets[0].p[n]*jets[0].power + jets[1].p[n]*jets[1].power) / 2 + jets[0].d[n] * k));
         c[1] = Math.max(c[1], 1.5);
         lamps.push({ p: c, size: lamp.size, colour: strong.map((x) => x * share) });
       }
-      if (pose.gear > 0.9 && s.crashed < 0.5 && (night || onDeck)) {
+      if ((pose.legs ? pose.legs[0].locked && (core.systems?.feed?.[0]??280)>140 : pose.gear > 0.9) && s.crashed < 0.5 && (night || onDeck)) {
         const beam = turned([0.985, -0.174, 0]), n = Math.hypot(...beam);
         lamps.push({ p: onFloor(LAMPS[0].p).map((x, k) => (k === 2 ? 0 : x)), size: 0.3, colour: LAMP_LIGHT.map((x) => x * (0.25 + 0.75 * night)), beam: [...beam.map((x) => x / n), 0.93] });
       }
@@ -416,7 +417,7 @@ export const fx = {
     }
     // the floods, turned to the floor (craft-flood.js): the two as one, from their own height, first of the lamps so that none of the others has their place.
     // The Ring's land draws their pool itself (ctx.flood; ring-view.js hands it on); this one is the deck's plating's
-    const lit = onFloor(FLOOD.at), flood = inRing ? floodLight(lit[1], 1 - Math.min(1, craft.uniforms.uSunIn.value), s.gear > 0.5 && pose.gear > 0.9 && s.crashed < 0.5) : null;
+    const lit = onFloor(FLOOD.at), flood = inRing ? floodLight(lit[1], 1 - Math.min(1, craft.uniforms.uSunIn.value), (pose.legs ? pose.legs[0].locked && (core.systems?.feed?.[0]??280)>140 : s.gear > 0.5 && pose.gear > 0.9) && s.crashed < 0.5) : null;
     ctx.flood = flood;
     if (flood) lamps.unshift({ p: [lit[0], Math.max(lit[1], 1.2), 0], size: 0.6, colour: flood, beam: [Math.sin(FLOOD.ahead), -Math.cos(FLOOD.ahead), 0, FLOOD.edge], flood: FLOOD.wide });
     if (flash) lamps.push({ p: onFloor(flash.p), size: flash.size, colour: flash.colour });
@@ -468,7 +469,7 @@ export const fx = {
     // what burns near by lights it: a wreck's fire, or the drive's flame where it meets the floor
     const plane = foot.dot(U), shines = [], shine = (c, size, colour) => { v.set(...c).applyQuaternion(q).add(at); shines.push({ p: v.toArray(), size, colour }); };
     if (this.crash) { const l = this.crash.lamp(); if (l) shine(l.p, 4, l.colour); }
-    else if (jets.length && floor.height < 60) for (const k of [2.5, 9]) shine([0, 1, 2].map((n) => (jets[0].p[n] + jets[1].p[n]) / 2 + jets[0].d[n] * k), 1.5 + lamp.size, PLUME_LIGHT.map((x) => x * lamp.power * flicker * (k < 5 ? 0.9 : 0.6)));
+    else if (jets.length && floor.height < 60) for (const k of [2.5, 9]) shine([0, 1, 2].map((n) => (jets[0].p[n]*jets[0].power + jets[1].p[n]*jets[1].power) / 2 + jets[0].d[n] * k), 1.5 + lamp.size, PLUME_LIGHT.map((x) => x * lamp.power * flicker * (k < 5 ? 0.9 : 0.6)));
     // and the craft is kept in sight through what its own jets blow up as it sets down (fx-math.js, KEEP)
     setKeep({ at: at.toArray(), along: new THREE.Vector3(KEEP.along, 0, 0).applyQuaternion(q).toArray(), much: this.crash ? 0 : keepMuch(floor.height, Math.max(0, ...jets.map((j) => -turned(j.d)[1]))) });
     p.smoke.update(t, { ...this.lightFor(ctx, onDeck ? [0, 1, 0] : up, onDeck ? -1e6 : plane, day), lamps: shines });

@@ -4,6 +4,7 @@ import { RING, AUTO, SAS } from './core.js';
 import { DECK_V } from './deck-hud.js';
 import { pathHeight, SLOPE } from './autoland-math.js';
 import { WHEELS_M } from './autoland-hud.js';
+import { gearLabel12 } from './systems12.js';
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const limit = (v, top) => clamp(v, -top, top);
@@ -50,7 +51,9 @@ export class PadDirector {
     const hand = { pitch: hands.pitch, roll: hands.roll, tx: hands.tx, ty: hands.ty, yaw: hands.yaw,
       gear: !!hands.gear, throttle: hands.throttle };
     const last = this.previous, dt = last ? s.t - last.t : 0;
-    if (last && dt === 0) return { ...last, hand };
+    const gearState=gearLabel12(core.systems??s.equipment12);
+    if (last && dt === 0 && (last.gearState||'')===gearState && (!gearState||last.hand.gear===hand.gear))
+      return { ...last, hand };
     if (!last || dt < 0 || dt > .4) this.reset();
     const old = this.previous;
     const arc = d.sectorS, height = Math.max(0, d.height - WHEELS_M), across = d.c;
@@ -70,8 +73,9 @@ export class PadDirector {
     // circle must include that corner, with room to settle before the 5 m test.
     const captured = distance < 2.8 && drift < .24 && Math.hypot(f,r) < .3;
     this.stable = captured && old ? this.stable + dt : 0;
-    if (this.stable > .65 && hand.gear && s.gear > .95) this.down = true;
-    if (distance > 4 || drift > .7 || !hand.gear) this.down = false;
+    const ready=gearState?gearState==='LOCKED':s.gear>.95;
+    if (this.stable > .65 && hand.gear && ready) this.down = true;
+    if (distance > 4 || drift > .7 || !hand.gear || gearState&&!ready) this.down = false;
     const down = this.down;
     const aim = { pitch: 0, roll: 0, tx: 0, ty: 0, yaw: 0, gear: true, throttle: .5 };
     const speed = Math.min(54, Math.sqrt(3.6 * Math.abs(arc)));
@@ -103,6 +107,7 @@ export class PadDirector {
     aim.throttle = down ? 0 : Math.round(lever(-sink) * 100) / 100;
     const phase = down ? 'Touchdown' : near ? 'Capture' : arc < 850 ? 'Brake' : 'Approach';
     return this.previous = { t:s.t, phase, hand, aim, arc, height, across, drift, v, right, speed, glide,
-      sink, actualSink:-d.vertical, short, side, distance, captured, down, thrust:s.throttle };
+      sink, actualSink:-d.vertical, short, side, distance, captured, down, thrust:s.throttle,
+      ...(gearState?{gearState}:{}) };
   }
 }

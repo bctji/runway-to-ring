@@ -32,6 +32,7 @@ export const VR_MENU = [
   ['black-box','BLACK BOX','3D replays'],
   ['live-view','LIVE VIEW','Hold Y while flying'],
   ['step-out','EXIT AIRCRAFT','Walk to lookout'],
+  ['systems12','SHIP SYSTEMS','Power · Gear · Heat'],
 ];
 // Larger angular targets while maintaining the same pixel boundaries for
 // pointerHit and an inset around all four edges in both seated eyes.
@@ -39,6 +40,7 @@ export const PANEL={width:1.6992,height:1.20832,x:0,y:-.045,z:-1.19,pixelsX:1440
 export function tile(i) {
   // The live camera has its own switch in the header. Existing ray targets,
   // including the replay button, keep their positions.
+  if(i===31)return {x:1083,y:926,w:327,h:82};
   if(i===29)return {x:922,y:15,w:488,h:88};
   // Keep the original indices. The two exits are separated to prevent
   // an accidental session exit when the player wants to step outside.
@@ -51,6 +53,7 @@ export function tile(i) {
 export function tileEnabled(id,ctx,xr) {
   const d=ctx.direct07, route=!!d?.active, s=ctx.s||ctx.core.s, manual=s.auto===0;
   if (['leave','center','reset','guide-start','guide-orbit','sonic','black-box'].includes(id) || id.startsWith('scene-')) return true;
+  if(id==='systems12')return !!ctx.equipment && !!xr?.menu && !xr.review?.active;
   if (id==='step-out') return !!xr?.menu&&!xr.review?.active&&!exitReason11(ctx);
   if (id==='bookmark') return typeof ctx.blackbox?.bookmark==='function';
   if (id==='live-view') return !!xr?.menu && !xr?.review?.active;

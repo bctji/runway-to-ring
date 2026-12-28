@@ -53,6 +53,10 @@ export class RingCity {
       name: 'RingCity', uniforms: { ...light }, vertexShader: CITY_VERTEX, fragmentShader: CITY_FRAGMENT,
       defines: { TIER: Math.min(1,tier), ...(light.uLots ? { PLOT_SHADOWS: 1 } : {}) },
     });
+    // A downtown scene is never safe to show with just its painted lots.
+    // The shuttle variant uses instancing. Keep its program out of the
+    // building material even when WebGL links both on the same frame.
+    this.material.userData.must=true;
     this.sections = [];
     const bins = Array.from({ length: SECTIONS }, () => []);
     for (const b of BUILDINGS) bins[Math.floor(b.s / (TAU*RING.floor) * SECTIONS) % SECTIONS].push(b);
@@ -72,7 +76,11 @@ export class RingCity {
       const close = make(false), away = make(true);
       this.sections.push({ close, away, bounds: close.geometry.boundingSphere });
     }
-    this.traffic = new ShuttleLine(this.material,geometry,tier);
+    this.transitMaterial = new THREE.ShaderMaterial({
+      name:'RingShuttles',uniforms:this.material.uniforms,
+      vertexShader:CITY_VERTEX,fragmentShader:CITY_FRAGMENT,defines:{...this.material.defines}
+    });
+    this.traffic = new ShuttleLine(this.transitMaterial,geometry,tier);
     this.group.add(this.traffic.mesh);
   }
 
@@ -91,6 +99,7 @@ export class RingCity {
     for (const part of this.group.children) part.geometry.dispose();
     this.traffic.mesh.dispose();
     this.material.dispose();
+    this.transitMaterial.dispose();
     this.group.removeFromParent();
   }
 }

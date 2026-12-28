@@ -2,6 +2,7 @@
 // interpolates these observations. The 50 Hz black box remains authoritative.
 import {Film, layout} from './cinema.js';
 import {DT} from './core.js';
+import {gearTrack12} from './recorder12-systems.js';
 const capacity=752;
 export class RecordedView08 {
  constructor(c){
@@ -33,7 +34,8 @@ export class RecordedView08 {
    data.set(this.buf.subarray(pos*this.width,(pos+len)*this.width));
    if(len<n)data.set(this.buf.subarray(0,(n-len)*this.width),len*this.width);
    if(extra)this.store(c,h,data,n*this.width);
-   return {data,width:this.width,parts:this.parts,world:!!c.ringAir?.open};
+   const parts=this.parts.map(({key,names})=>({key,names:[...names]}));
+   return {data,width:this.width,parts,world:!!c.ringAir?.open};
  }
 }
 export function recordedFilm08(clip,core){
@@ -50,5 +52,6 @@ export function recordedFilm08(clip,core){
  }
  if(Math.round(marks.at(-1).t/DT)!==clip.last)return null;
  const arrival=clip.events.findLast(e=>e.type==='Touchdown'&&e.tick*DT>=t0);
- return new Film(parts,marks,arrival?{kind:'land',t:arrival.tick*DT}:null,clip.cause==='Impact'?{t:marks.at(-1).t}:null);
+ return new Film(parts,marks,arrival?{kind:'land',t:arrival.tick*DT}:null,clip.cause==='Impact'?{t:marks.at(-1).t}:null,
+   gearTrack12(clip,Math.round(t0/DT),clip.last));
 }

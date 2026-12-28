@@ -34,6 +34,7 @@ export const HELP_PAGES = [
   { name: 'Ring practice and replay', rows: [
     ['S', 'continuous loops · hold fully back in Loop training for pitch and power assistance'],
     ['Shift-B', 'toggle windshield in cockpit or chase'],
+    ['Shift-E', 'ship systems, electrical faults and gear protection'],
     ['Shift-P', 'estimated four-second path with manual inputs held'],
     ['Shift-6', 'Pad Guide for the manual approach to Pad 2'],
     ['Shift-[', 'Flight film · replay the recent flight and choose a camera'],
@@ -115,6 +116,7 @@ export const HELP_TOUCH_PAGES = [
     ['the stick', 'left thumb: down lifts the nose, to a side banks'],
     ['THR', 'right thumb: the throttle, slid up and down'],
     ['GEAR', 'gear up / down'],
+    ['SYSTEMS', 'equipment, power transfer, gear loads and heat'],
     ['BRAKES', 'brakes on / off'],
     ['GUARD', 'guard on / off. It can help you recover from a bad turn'],
     ['HOLD', 'what the craft holds to by itself, in turn: attitude, prograde, retrograde, the Ring, the hub\'s port, the deck (hover)'],

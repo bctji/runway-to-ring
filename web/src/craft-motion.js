@@ -39,6 +39,7 @@ export class Motion {
     const s = this.state, first = this.t === null, dt = first ? 0 : i.t - this.t, set = first || dt < -1e-6 || dt > JUMP;
     this.t = i.t;
     const d = set ? 0 : Math.max(0, dt);
+    s.legs = i.legs || null;
     s.gear = set ? i.gear : toward(s.gear, i.gear, d / TIMES.gear);
     s.probe = set ? i.probe : toward(s.probe, i.probe, d / TIMES.probe);
     const jet = Math.sin(i.swivel) > 0.05 ? 1 : 0;
@@ -63,7 +64,7 @@ export class Motion {
     // The legs and the wheels: pressed as the floor presses them, turning with it while they touch it.
     s.steer = -i.steer;
     GEAR.forEach((g, k) => {
-      s.compress[k] = i.height === null || s.gear < 1 ? 0 : pressed(g, i.height, i.up);
+      s.compress[k] = i.height === null || (s.legs ? !s.legs[k].locked : s.gear < 1) ? 0 : pressed(g, i.height, i.up);
       const on = s.compress[k] > 0;
       this.rate[k] = on ? i.speed / g.wheel : set ? 0 : ease(this.rate[k], 0, d, i.gear > 0.5 ? 9 : 0.5);   // brought to rest before they are stowed
       s.spin[k] = (s.spin[k] - this.rate[k] * d) % (Math.PI * 2);

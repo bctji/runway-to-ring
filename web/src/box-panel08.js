@@ -126,11 +126,11 @@ export function mountBox08(ctx){
      card.append(flag,title,action('Review',handler,'main'));archive.append(card);return card;
    };
    if(tape.enabled&&tape.count&&!tape.sealed&&!ctx.front?.first){
-      const card=row('Live',tape.label,fmtTime((tape.count-1)/50)+' · Unsaved window',()=>show(tape.snapshot()));
+      const card=row('Live',tape.label,fmtTime((tape.count-1)/50)+(tape.fields.includes('sysTick')?' · Systems':'')+' · Unsaved window',()=>show(tape.snapshot()));
       card.append(action('Bookmark',async()=>{store.bookmark();await library();}));
    }
    for(const h of list){
-      const card=row(h.cause,h.title,new Date(h.created).toLocaleString()+' · '+fmtTime((h.last-h.first)/h.hz)+' · '+h.storage,()=>read(h.id));
+      const card=row(h.cause,h.title,new Date(h.created).toLocaleString()+' · '+fmtTime((h.last-h.first)/h.hz)+(h.systemsVersion?' · Systems':'')+' · '+h.storage,()=>read(h.id));
       const b=action('Remove',async()=>{
         if(deleting!==h.id){deleting=h.id;for(const el of archive.querySelectorAll('.remove'))el.textContent='Remove';b.textContent='Confirm removal';return;}
         try{await store.forget(h.id);await library();}catch{note.textContent='Storage unavailable. Recording retained.';}
@@ -162,7 +162,7 @@ export function mountBox08(ctx){
  find('#rec-back').onclick=library;
  function save(kind){
    if(!active)return;
-   const name='Runway-to-Ring-11-'+active.cause+'-'+active.created.replace(/[^0-9T]/g,'').slice(0,15);
+   const name='Runway-to-Ring-12-'+active.cause+'-'+active.created.replace(/[^0-9T]/g,'').slice(0,15);
    if(kind==='html')download(report,name+'.html','text/html');
    else download(jsonLines08(active),name+'.jsonl','application/x-ndjson');
  }

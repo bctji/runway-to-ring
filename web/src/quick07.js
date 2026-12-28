@@ -2,6 +2,7 @@
 // Buttons use the ordinary command route, including any refusal. MIT.
 import { AUTO } from './core.js';
 import { HANDS } from './hands-hud.js';
+import { gearLabel12 } from './systems12.js';
 
 const LABELS = {crew:'AP', guard:'GUARD', hands:'LAW', gear:'GEAR'};
 const TITLES = {crew:'Autopilot', guard:'Flight guard', hands:'Control law', gear:'Landing gear'};
@@ -37,6 +38,9 @@ export function switchStates(ctx) {
   const reference = formation === 2 ? 'Rolling frame' : 'Relative velocity';
   const lawKnown = Number.isFinite(tv?.hands), free = tv?.hands === HANDS.free;
   const gearKnown = Number.isFinite(s.gear), down = s.gear > .5, locked = down && weight(core);
+  // The weight interlock applies to the lever. Only valid downlocks light
+  // the equipment indication green, even while the lever stays down.
+  const physical=gearLabel12(core.systems??s.equipment12);
   return {
     crew: {
       value: ctx.sonic?.active?'LVL':demo ? 'DEMO' : !crewKnown ? '—' : ap ? 'ON' : 'OFF', pressed:ap, tone:ap ? 'blue' : 'idle',
@@ -58,9 +62,10 @@ export function switchStates(ctx) {
         route ? 'Exit guide to change control law' : free ? 'Select calm control' : 'Select free control',
     },
     gear: {
-      value:!gearKnown ? '—' : down ? 'DOWN' : 'UP', pressed:down, tone:down ? 'green' : 'idle',
+      value:physical||(!gearKnown ? '—' : down ? 'DOWN' : 'UP'), pressed:down,
+      tone:physical ? physical==='LOCKED'?'green':physical==='UP'?'idle':physical==='MOVING'?'blue':'amber' : down ? 'green' : 'idle',
       locked, disabled:locked || ap || protectedNow || !gearKnown || !crewKnown,
-      action: locked ? 'Locked with weight on wheels' : demo ? 'Take over from the demo to change gear' :
+      action: locked ? physical?'Retraction blocked on the ground':'Locked with weight on wheels' : demo ? 'Take over from the demo to change gear' :
         ap ? 'Take manual control to change gear' : protectedNow ? 'Guard has control' :
         down ? 'Retract landing gear' : 'Lower landing gear',
     },
@@ -111,9 +116,11 @@ const css = `
   content:''; display:block; width:5px; height:5px; border-radius:50%; background:var(--lamp);
   box-shadow:0 0 6px var(--lamp);
 }
+#quick07-gear[data-long=true] b {font-size:12px;letter-spacing:0;gap:3px}
 #quick07-bank [data-tone=idle] b::before {background:#090f19; box-shadow:0 0 0 1px #8ba1b4}
 #quick07-bank [aria-disabled=false] svg {display:none}
 #quick07-bank svg {width:10px; height:11px; color:#afffd5}
+#quick07-gear[data-tone=amber] svg,#quick07-gear[data-tone=blue] svg {color:var(--lamp)}
 #quick07-bank button[aria-disabled=true] {cursor:help}
 #quick07-fold {
   height:25px; display:flex; justify-content:center; align-items:center; gap:6px;
@@ -137,6 +144,7 @@ const css = `
   #quick07-bank span {font-size:10px; letter-spacing:.04em; gap:2px}
   #quick07-bank b {font-size:12px; gap:4px}
   #quick07-bank b::before {width:4px; height:4px}
+  #quick07-gear[data-long=true] b {font-size:10px;gap:2px}
 }
 @media (max-height:480px) {
   #quick07 {--q-height:40px; --q-gap:4px}
@@ -268,7 +276,7 @@ export const quick07 = {
       return true;
     }
     if (!gearInhibit(ctx)) return false;
-    ctx.say('Landing gear locked · weight on wheels');
+    ctx.say(ctx.core.systems?'Gear retraction blocked on the ground':'Landing gear locked · weight on wheels');
     return true;
   },
 
@@ -293,6 +301,7 @@ export const quick07 = {
       const s = states[id], b = this.buttons[id], was = this.previous[id];
       if (was && was.value===s.value && was.action===s.action && was.disabled===s.disabled && was.pressed===s.pressed) continue;
       b.lastElementChild.textContent = s.value;
+      if(id==='gear')b.dataset.long=String(s.value.length>5);
       b.dataset.tone = s.tone;
       b.dataset.locked = String(!!s.locked);
       b.setAttribute('aria-disabled',String(s.disabled));

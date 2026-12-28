@@ -8,6 +8,7 @@ import {TIMES,CRAFT_OUT} from './craft-motion.js';
 import {BOOM_OUT} from './boom-hud.js';
 import {DECK_OUT} from './deck-hud.js';
 import {RING_AIR_OUT} from './ring-air.js';
+import {gearTrack12} from './recorder12-systems.js';
 
 const HZ=Math.round(1/DT),MAX_TICKS=300*HZ,FIELD_COUNT=30;
 const SIGNATURE='open-ring/'+RING.floor+'/'+RING.width+'/'+RING.spin;
@@ -210,7 +211,7 @@ function legacyMotion(clip){
   return last===clip.last?stamp(data,first,last):null;
 }
 
-function playback(meta,data,step){
+function playback(meta,data,step,gear){
   const {first,last}=meta;
   const duration=(last-first)*DT;
   function read(seconds){
@@ -249,12 +250,15 @@ function playback(meta,data,step){
       alpha,brake:field(26),steer:field(27),qbar:field(28),pressure:field(29),
       inAir,onDeck:deck,controlsKnown:!!(flags&8)};
     for(let i=0;i<6;i++)sample[AERO[i]]=mix(14+i);
+    // ArrivalClock leaves the playhead one microsecond short on End so
+    // the final pose remains visible. Include the last discrete gear state.
+    if(gear)sample.systems=gear(seconds===duration-1e-6?last:first+tick);
     return sample;
   }
   return Object.freeze({...meta,duration,hz:HZ/step,read});
 }
 
-function decode(clip){
+function decode(clip,pinnedGear){
   if(clip?.version!==1||clip.hz!==HZ||!Number.isSafeInteger(clip.first)||
      !Number.isSafeInteger(clip.last)||clip.first<0||clip.last<=clip.first||
      clip.last-clip.first>MAX_TICKS||typeof clip.id!=='string'||!clip.id)return null;
@@ -291,11 +295,12 @@ function decode(clip){
   if(!airborne)return null;
   const {id,title,cause,created}=clip;
   if(![title,cause,created].every(x=>typeof x==='string'))return null;
-  return playback({id,title,cause,created,first,last,touch,legacy},legacy?data:data.slice(),step);
+  return playback({id,title,cause,created,first,last,touch,legacy},legacy?data:data.slice(),step,
+    pinnedGear??gearTrack12(clip,first,last));
 }
 
-export function decodeArrival(clip){
+export function decodeArrival(clip,pinnedGear=null){
   // A corrupt or incompatible optional track must not break access to the
   // other archive entries or the independent black box report.
-  try{return decode(clip);}catch{return null;}
+  try{return decode(clip,pinnedGear);}catch{return null;}
 }

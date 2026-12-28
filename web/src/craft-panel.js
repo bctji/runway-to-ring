@@ -4,6 +4,7 @@
 // `readings`, without a browser, so the tests can hold it to the readouts. MIT.
 
 import * as THREE from 'three';
+import { gearLabel12 } from './systems12.js';
 
 const D2R = Math.PI / 180, RE = 6371000;
 const GREEN = '#5dff9a', CYAN = '#6fdcff', AMBER = '#ffb545', WHITE = '#eef5f8', DIM = '#5d7480', RED = '#ff5a48', MAGENTA = '#ff7df0';
@@ -16,14 +17,16 @@ const way = (m) => (m < 1000 ? `${fixed(m)} m` : m < 1e5 ? `${fixed(m / 1000, 1)
 // What the displays say, from the readouts: s the flight's, and docking's, the deck's and the flight home's where there
 // are any. The speed is through the air while there is any to speak of, and else the speed in space. The height is over what
 // is solid under the craft: ground, m, is what mountain stands there over the sphere.
-export function readings(s, { deck = null, ret = null, dock = null, ground = 0 } = {}) {
+export function readings(s, { deck = null, ret = null, dock = null, ground = 0, systems = s.equipment12 } = {}) {
   const air = s.qbar > 20 || s.alt < 60000, near = s.ringRange < 2e5;
   return {
     speed: fixed(air ? s.tas : s.vorb), speedIs: air ? 'AIR m/s' : 'SPACE m/s', mach: s.mach > 0.3 && s.alt < 1.2e5 ? `M ${fixed(s.mach, 2)}` : '',
     height: height(s.alt - (ground > 0 ? ground : 0)), climb: `${s.vs >= 0 ? '+' : ''}${fixed(s.vs, Math.abs(s.vs) < 10 ? 1 : 0)}`, heading: fixed(((Math.round(s.hdg) % 360) + 360) % 360).padStart(3, '0'),
     attack: `${fixed(s.alpha, 1)}°`, load: `${fixed(s.g, 2)} g`,
     thrust: Math.round(s.throttle * 100), propellant: `${fixed(s.prop / 1000, 1)} t`, share: Math.min(1, Math.max(0, s.prop / 30000)), swivel: deck && Number.isFinite(deck.nozzle) ? deck.nozzle : 0,
-    gear: s.gear > 0.5 ? 'DOWN' : 'UP', skin: ret && ret.temp > 0 ? `${fixed(ret.temp)} K` : '', hot: ret && ret.heat > 1e5,
+    gear: gearLabel12(systems)||(s.gear > 0.5 ? 'DOWN' : 'UP'),
+    skin: systems?.heat ? fixed(Math.max(...systems.heat))+' K' : ret && ret.temp > 0 ? `${fixed(ret.temp)} K` : '',
+    hot: systems?.heat ? Math.max(...systems.heat)>900 : ret && ret.heat > 1e5,
     top: s.apo > 1e9 ? 'escape' : way(Math.max(0, s.apo)), bottom: s.peri > 0 ? way(s.peri) : 'ground', tilt: `${fixed(s.inc, 1)}°`,
     ring: way(near && dock ? dock.range : s.ringRange), closing: `${s.ringRate > 0 ? '+' : ''}${fixed(s.ringRate, Math.abs(s.ringRate) < 10 ? 2 : 0)} m/s`, near,
     orbit: s.alt > 80000 && s.apo < 1e9 && s.peri > -RE,
@@ -56,7 +59,17 @@ export class PanelScreens {
       g.save();
       g.setTransform(k, 0, 0, k, i * w, 0);
       g.beginPath(); g.rect(4, 4, 392, h / k - 8); g.clip();
-      draw.call(this, g, r, s, blocks, h / k);
+      const sys=blocks?.systems??s.equipment12;
+      const side=i===0?0:1, standby=i===1;
+      const power=!sys || (standby?sys.control!==0:
+        sys.displays?.[side]??(sys.feed?.[side]??280)>140);
+      const data=!sys || standby || (sys.sensors?.[side]??sys.legs?.[side]?.valid??true);
+      if(power && data)draw.call(this,g,r,s,blocks,h/k);
+      else if(power){
+        this.text(g, i===0?'DRIVE':'NAV',16,22,17,DIM);
+        this.text(g,'DATA UNAVAILABLE',200,h/k/2,26,AMBER,'center');
+        this.text(g,'CHECK SENSOR FEED',200,h/k/2+34,16,WHITE,'center');
+      }
       g.restore();
     });
     this.texture.needsUpdate = true;
@@ -93,7 +106,9 @@ export class PanelScreens {
     g.fillStyle = r.share < 0.08 ? RED : GREEN; g.fillRect(16, H - 52, 196 * r.share, 12);
     this.text(g, `LOAD ${r.load}`, 16, H - 22, 15, WHITE);
     this.text(g, 'GEAR', 236, H - 66, 14, DIM);
-    this.text(g, r.gear, 384, H - 66, 17, r.gear === 'DOWN' ? GREEN : DIM, 'right');
+    const gearColour=r.gear==='DOWN'||r.gear==='LOCKED'?GREEN:r.gear==='UP'?DIM:
+      r.gear==='MOVING'?CYAN:r.gear==='LOST'||r.gear==='FOLDED'?RED:AMBER;
+    this.text(g, r.gear, 384, H - 66, 17, gearColour, 'right');
     this.text(g, 'SKIN', 236, H - 44, 14, DIM);
     this.text(g, r.skin || '---', 384, H - 44, 17, r.hot ? AMBER : WHITE, 'right');
     this.text(g, 'BRAKE', 236, H - 22, 14, DIM);

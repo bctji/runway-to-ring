@@ -1,0 +1,75 @@
+// Headless player check. The command path is the same as the visible controls.
+import {chromium} from 'playwright';
+import {graphicsArgs} from './graphics.mjs';
+import assert from 'node:assert/strict';
+import {mkdirSync,writeFileSync,readFileSync} from 'node:fs';
+import {resolve} from 'node:path';
+import {pathToFileURL} from 'node:url';
+const dir=resolve('proof',process.argv[2]||'systems12'),url=process.argv[3]||'build-web/index.html';
+mkdirSync(dir,{recursive:true});
+const live=url.startsWith('https://bctji.github.io/runway-to-ring/');
+const b=await chromium.launch({headless:true,channel:process.env.CHANNEL||'chrome',args:graphicsArgs(true)});
+try {
+ const p=await b.newPage({viewport:{width:1440,height:880}});
+ p.setDefaultTimeout(60000);
+ const err=[];
+ p.on('console',m=>{if(m.type()==='error'&&!m.location().url.endsWith('favicon.ico')){console.log('ERROR',m.text().slice(0,500));err.push(m.text().slice(0,300));}});
+ p.on('pageerror',e=>{err.push(e.message);console.log('ERROR',e.stack?.slice(0,750));});
+ const shot=async(name)=>{
+   await p.screenshot({path:resolve(dir,name+'.png')});
+   const v=await p.evaluate(()=>{const {core:c,ctx,command}=orbitSketch,o=c.systems;return {t:c.s.t,deck:c.deck.onDeck,profile:ctx.equipment.scenario,view:ctx.VIEWS[ctx.state.view],tab:ctx.equipment.tab,title:document.querySelector('#sys12 h2').textContent,first:document.body.classList.contains('first'),fold:ctx.equipment.fold,rec:ctx.blackbox.tape.count,legs:o?.legs.map(l=>l.state),fault:o?.fault,gear:o?.gear,drive:o?.authority,volts:o?.feed,q:c.s.qbar};});
+   console.log(name,JSON.stringify(v));assert.deepEqual(err,[]);return v;
+ };
+ const nav=async suffix=>{
+   const response=await p.goto((live?url:pathToFileURL(resolve(url)).href)+suffix);
+   if(live)assert((await response.body()).equals(readFileSync('play/runway-to-ring.html')));
+   await p.waitForFunction(()=>window.orbitSketch?.state.whole&&!orbitSketch.state.held);
+ };
+ const press=key=>p.locator('#sys12 [data-e='+key+']:visible').first().click();
+ const start=async name=>{
+   await p.locator('[data-start='+name+']').click();
+   await p.waitForFunction(()=>orbitSketch.core.systems&&orbitSketch.state.whole&&!orbitSketch.state.held);
+   await p.waitForTimeout(350);
+ };
+ await nav(live?'':'?q=low');
+ await shot('01-menu');
+ await p.click('#equipment-intro');await shot('02-scenarios');
+ await start('transfer');
+ await p.waitForFunction(()=>orbitSketch.core.systems?.tie);
+ const x=await shot('03-transfer');assert.equal(x.fault,1);assert(!x.first);
+ await press('gear');await p.waitForFunction(()=>orbitSketch.core.systems.legs.every(g=>g.locked));
+ await shot('04-locked');await press('power');await press('sourceL');
+ await p.waitForFunction(()=>orbitSketch.core.systems.online[0]);
+ await press('fold');await p.mouse.move(200,180);await p.keyboard.press('v');
+ assert((await shot('05-folded')).fold);
+ await p.click('#equipment-tab');await press('flights');await start('pass');
+ await p.evaluate(()=>{const {ctx}=orbitSketch;ctx.input.hands.throttle=1;ctx.sonic.ready=false;
+  for(let k=0;k<810&&ctx.sonic.active&&ctx.s.mach<1.02;k++)ctx.sonic.step(ctx,1);});
+ await p.keyboard.press('g');
+ await p.waitForFunction(()=>orbitSketch.core.systems?.inhibit===1);
+ await shot('06-inhibited');await press('bypass');
+ await p.waitForFunction(()=>orbitSketch.core.systems.legs.some(g=>g.state===5));
+ await shot('07-damage');
+ await press('replay');
+ await p.locator('#rec08 .item .main').first().click();
+ const review=p.frameLocator('#rec08 iframe');
+ await review.locator('#sysTools').waitFor({state:'visible',timeout:14000});
+ await review.locator('#sysDamage').click();
+ await shot('08-review');await p.click('#rec-close');
+ await press('flights');await start('inverted');
+ await p.evaluate(()=>{const {core:c,ctx}=orbitSketch;c.controls(ctx.input.hands);
+  for(let i=0;i<150&&!(c.systems.fault&16);i++)c.step(100);});
+ await p.waitForFunction(()=>orbitSketch.core.systems.fault&16);
+ await shot('09-cascade');
+ await press('flights');await start('stand');
+ await press('power');await press('service');
+ await p.waitForFunction(()=>orbitSketch.core.systems.ground);
+ await shot('10-service');await p.setViewportSize({width:1024,height:600});
+ await shot('11-compact');await press('flights');
+ await p.setViewportSize({width:390,height:844});await shot('12-small');
+ await p.keyboard.press('Escape');await p.setViewportSize({width:1280,height:720});
+ await p.keyboard.press('Home');await p.waitForFunction(()=>!orbitSketch.core.systems&&document.body.classList.contains('first'));
+ await p.click('[data-first="scene-approach"]');await p.waitForFunction(()=>orbitSketch.core.s.auto===7);
+ assert(!(await shot('13-classic')).profile);
+ assert.deepEqual(err,[]);console.log('PASS systems transfer, locks, reset, gear override, replay, heating, service, classic');
+}finally{await b.close();}

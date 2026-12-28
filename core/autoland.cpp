@@ -338,7 +338,7 @@ void turnTo(State& s, const Local& L, Q want, V3 rate, double most_rate = 0) {
 // that has nose and top as they are given but for what the swivel cannot reach and a bank for what the small thrusters
 // cannot give sideways; the cabin turned toward that, itself turning at rate.
 void give(State& s, const Local& L, Asked want, V3 nose, V3 top, V3 rate, double* throttle, double fast = 0) {
-    const double most = THRUST_MOST * T_MAX / (M_DRY + s.prop), much = norm(want.drive);
+    const double most = THRUST_MOST * T_MAX / (flightMass(s)), much = norm(want.drive);
     if (much > most) want.drive = want.drive * (most / much);
     const V3 side = cross(top, nose);
     const Jet jet = allocate(s, want.drive - side * clampd(dot(want.drive, side), -A_SIDE, A_SIDE), nose, top, 15 * D2R);
@@ -437,7 +437,7 @@ double attackFor(const State& s, double t, double much) {
     V3 moves;
     if (!ringAirAt(s, t, s.r, air, &moves)) return PI;
     const V3 v = s.v - moves;
-    const double q = 0.5 * air[OC_AIR_RHO] * dot(v, v) * S_REF / (M_DRY + s.prop);
+    const double q = 0.5 * air[OC_AIR_RHO] * dot(v, v) * S_REF / (flightMass(s));
     double lo = 0, hi = ALPHA_BURST;
     auto gives = [&](double a) { double cl, cd; liftDrag(a, 0, &cl, &cd); return q * (cl * std::cos(a) + cd * std::sin(a)); };
     if (gives(hi) < much) return PI;
@@ -485,7 +485,7 @@ void steady(State& s, const Local& L, const Frame& f, const Over& o, V3 tide, do
     // Far over, too little of the drive's push points the right way for it to be asked for much; but the jets that roll the craft are
     // fed by it. So until the craft is near level the drive is held up to the craft's weight, if it lifts at all. (Let go, it left a
     // craft 52 degrees over at 120 m with no jets to right it, and it fell the whole way on its side.)
-    if (dot(rot(s.q, {0, 0, -1}), top) < std::cos(OVER) && dot(rot(s.q, thrustAxis(s.nozzle)), as.up) > 0) *throttle = std::fmax(*throttle, clampd(norm(a.drive) * (M_DRY + s.prop) / T_MAX, 0, THRUST_MOST));
+    if (dot(rot(s.q, {0, 0, -1}), top) < std::cos(OVER) && dot(rot(s.q, thrustAxis(s.nozzle)), as.up) > 0) *throttle = std::fmax(*throttle, clampd(norm(a.drive) * (flightMass(s)) / T_MAX, 0, THRUST_MOST));
     // Turned there slowed in time to stop. On its wings, which answer to every degree, gently for the last of it, but righted as fast as they can turn it: they
     // pull it aside for as long as it is over. (At 7 degrees a second a craft 78 degrees over went 400 m to the side.)
     const double askew = angleTo(s.q, att);
@@ -554,7 +554,7 @@ WayGoal goalOf(const AutolandState& k, const double* x) {
 // Where the craft is, as the way has it.
 void spotOf(const State& s, const Frame& f, const Over& o, double* x) {
     const V3 up = fromRing(f, o.out * -1.0), w = s.w - irot(s.q, f.y * o.psid);
-    const double nose = std::asin(clampd(dot(rot(s.q, {1, 0, 0}), up), -1, 1)), push = s.prop > 0 ? s.thr * T_MAX * (1 + s.deck.kT) / ((M_DRY + s.prop) * (1 + s.deck.dMass)) : 0;
+    const double nose = std::asin(clampd(dot(rot(s.q, {1, 0, 0}), up), -1, 1)), push = s.prop > 0 ? s.thr * T_MAX * driveAvailable(s) * (1 + s.deck.kT) / ((flightMass(s)) * (1 + s.deck.dMass)) : 0;
     const double at[WAY_X] = {arcTo(o, padAngle(s.autoland.pad)), o.h, o.c, o.sd, o.hd, o.cd, nose, w.y,
                               std::asin(clampd(-dot(rot(s.q, {0, 1, 0}), up) / std::fmax(std::cos(nose), 0.1), -1, 1)), push * std::sin(s.nozzle), push * std::cos(s.nozzle)};
     std::memcpy(x, at, sizeof at);
@@ -564,7 +564,7 @@ void spotOf(const State& s, const Frame& f, const Over& o, double* x) {
 WayAir airNow(const State& s, const Frame& f, const Over& o, double t, double since) {
     const V3 w = toRing(f, ringWind(s, t, s.r));
     const double grown = std::fmax(windGrows(o.h), 0.5), now[2] = {-dot(w, o.spin) / grown, w.y / grown}, share = s.autoland.solves > 0 ? clampd(since / MEAN, 0, 1) : 1;
-    WayAir a{(M_DRY + s.prop) * (1 + s.deck.dMass), {0, 0}};
+    WayAir a{(flightMass(s)) * (1 + s.deck.dMass), {0, 0}};
     for (int i = 0; i < 2; ++i) a.wind[i] = s.autoland.air.wind[i] + (now[i] - s.autoland.air.wind[i]) * share;
     return a;
 }
@@ -976,7 +976,7 @@ void beginCapture(State& s, double t) {
     const Over o = navOf(s, f);
     const V3 at = f.c + fromRing(f, o.p), fall = pull(at), v = f.vc + fromRing(f, o.u + V3{o.p.z, 0, -o.p.x} * W);
     const Over then = overOf(at + v * on + fall * (on * on / 2), v + fall * on, frameAt(t + on));
-    const Start st{t + on, then.p, then.u, (M_DRY + s.prop) * (1 + s.deck.dMass), {0, 0, 0}};
+    const Start st{t + on, then.p, then.u, (flightMass(s)) * (1 + s.deck.dMass), {0, 0, 0}};
     // From the axis one arrival is as good as another, the Ring being round; from far out the best is when the fix comes by
     // near the craft, once in a turn. So there the lengths swept are a whole turn's.
     const double far = farOut(st.r);
@@ -1255,7 +1255,7 @@ void wayOut(State& s, const Local& L, const Frame& f, const Over& o, V3 tide, do
     const V3 up = fromRing(f, o.out * -1.0), along = fromRing(f, o.spin * -1.0);
     s.gear = o.h < OUT_GEAR;
     if (k.phase == OC_AL_PH_CLIMB) {   // the plan on from the path's end, a plan a step, just before the craft is there
-        if (k.search == 0 && k.plan.n == 0 && pathTime() - k.tau < OUT_CHOICE) beginAway(k, t, (M_DRY + s.prop) * (1 + s.deck.dMass));
+        if (k.search == 0 && k.plan.n == 0 && pathTime() - k.tau < OUT_CHOICE) beginAway(k, t, (flightMass(s)) * (1 + s.deck.dMass));
         if (k.search > 0 && chooseLength(s, t) < 0) { toApproach(s, OC_DECK_NO_PLAN); return; }
         if (k.tau >= pathTime() && k.search == 0) k.phase = OC_AL_PH_AWAY;
     }
@@ -1330,7 +1330,7 @@ Left leftOf(const AutolandState& k, double t, double h) {
     if (k.plan.n == 0 || k.search > 0) return {0, L.dv + 205};
     return leftOfPlan(k, t, L);
 }
-double propFor(const State& s, double dv) { return (M_DRY + s.prop) * (1 - std::exp(-dv / (ISP * G0))); }
+double propFor(const State& s, double dv) { return (flightMass(s)) * (1 - std::exp(-dv / (ISP * G0))); }
 
 // ---- by place, for a person ---------------------------------------------------------------------------------
 
@@ -1439,7 +1439,7 @@ bool autolandAtFix(State& s, int pad) {
     const Frame f = frameAt(t);
     const int how = s.autoland.manner, chosen = s.autoland.chosen;
     double x[WAY_X];
-    fixSpot(how, M_DRY + s.prop, x);
+    fixSpot(how, flightMass(s), x);
     const double th = padAngle(pad) + x[WX_S] / R, rho = R - x[WX_H], cn = std::cos(x[WX_NOSE]), sn = std::sin(x[WX_NOSE]);
     const V3 outward{std::sin(th), 0, std::cos(th)}, spin{std::cos(th), 0, -std::sin(th)};
     const V3 at = outward * rho, u = spin * (x[WX_SD] * rho / R) - outward * x[WX_HD];
@@ -1450,7 +1450,7 @@ bool autolandAtFix(State& s, int pad) {
     s.q = fromAxes(nose, cross(top * -1.0, nose), top * -1.0);
     s.w = irot(s.q, f.y * o.psid);
     s.nozzle = s.nozzleCmd = NOZZLE_MAX;
-    s.thr = s.prop > 0 ? x[WX_UP] * (M_DRY + s.prop) / T_MAX : 0;
+    s.thr = s.prop > 0 ? x[WX_UP] * (flightMass(s)) / T_MAX : 0;
     s.gear = 1;
     s.onGround = 0;
     s.autoMode = OC_AUTO_AUTOLAND;
@@ -1465,7 +1465,7 @@ bool autolandAtFix(State& s, int pad) {
     k.prop0 = s.prop;
     k.phase = OC_AL_PH_FINAL;
     k.level = H_HOVER;
-    k.last = toRing(f, (top * x[WX_UP]) + ringPush(s, t, s.r, s.v, s.q, s.thr * T_MAX));
+    k.last = toRing(f, (top * x[WX_UP]) + ringPush(s, t, s.r, s.v, s.q, s.thr * T_MAX * driveAvailable(s)));
     seekNow(s, f, navOf(s, f));   // the way down from there
     return true;
 }
@@ -1664,7 +1664,7 @@ void leaveDeck(State& s, int was) {
     s.brake = 0;
     if (s.deck.onDeck) { k.fb[1] = -OUT_SOFT; return; }
     k.calm = 1;
-    k.last = forceNow(s, f) + toRing(f, ringPush(s, t, s.r, s.v, s.q, s.prop > 0 ? s.thr * T_MAX : 0));
+    k.last = forceNow(s, f) + toRing(f, ringPush(s, t, s.r, s.v, s.q, s.prop > 0 ? s.thr * T_MAX * driveAvailable(s) : 0));
     takeUp(k, o);
 }
 
@@ -1673,7 +1673,7 @@ void leaveDeck(State& s, int was) {
 void join(State& s, const Frame& f, const Over& o) {
     AutolandState& k = s.autoland;
     const double t = timeOf(s);
-    k.last = forceNow(s, f) + toRing(f, ringPush(s, t, s.r, s.v, s.q, s.prop > 0 ? s.thr * T_MAX : 0, ringWind(s, t, s.r)));
+    k.last = forceNow(s, f) + toRing(f, ringPush(s, t, s.r, s.v, s.q, s.prop > 0 ? s.thr * T_MAX * driveAvailable(s) : 0, ringWind(s, t, s.r)));
     k.level = k.phase == OC_AL_PH_FINAL ? H_HOVER : o.h;
     k.tau = k.phase == OC_AL_PH_FINAL ? toGoOf(k, arcTo(o, padAngle(k.pad))) : 0;
     takeUp(k, o);
@@ -1839,7 +1839,7 @@ void autolandCrew(State& s, const Local& L, double* throttle) {
             if (got > 0 && s.prop - propFor(s, leftOf(k, t, o.h).dv) < OC_AL_RESERVE_KG) { k.refused = OC_AL_NO_RESERVE; giveUp(s, t); return; }
             if (got == 0) { turnTo(s, L, k.turning ? k.att : s.q, {0, 0, 0}); return; }
         }
-        if (k.coasted) solveAhead(k, t, M_DRY + s.prop - propFor(s, leftOfPlan(k, t, {0, 0}).dv));
+        if (k.coasted) solveAhead(k, t, flightMass(s) - propFor(s, leftOfPlan(k, t, {0, 0}).dv));
         if (alongPlan(s, L, f, o, t, throttle)) return;
         // At its end the craft is at the fix, and the way down from there is solved. Nowhere near it, there is another way from where the
         // craft is, or none (seekOn).
@@ -1864,7 +1864,7 @@ void autolandAfterStep(State& s) {
 
 // Who holds the craft up and who slows it, and who turns it, as the last step was flown.
 void whoCarries(const State& s, const Frame& f, const Over& o, double t) {
-    const double mass = M_DRY + s.prop, thrust = s.prop > 0 ? s.thr * T_MAX * (1 + s.deck.dThrust) : 0;
+    const double mass = flightMass(s), thrust = s.prop > 0 ? s.thr * T_MAX * driveAvailable(s) * (1 + s.deck.dThrust) : 0;
     const V3 going = o.spin * o.us + V3{0, o.u.y, 0}, up = fromRing(f, o.out * -1.0), back = fromRing(f, norm(going) > 0.5 ? unit(going) * -1.0 : o.spin);
     const V3 by[3] = {ringPush(s, t, s.r, s.v, s.q, thrust, ringWind(s, t, s.r)), rot(s.q, thrustAxis(s.nozzle)) * (thrust / mass), rot(s.q, s.rcs)};
     for (int i = 0; i < 3; ++i) {
@@ -1874,7 +1874,7 @@ void whoCarries(const State& s, const Frame& f, const Over& o, double t) {
     // each axis's moment as the surfaces and the rest can give it, side by side (rateLoop)
     const Local L = localOf(s);
     const V3 grip = surfaceGrip(L.alpha, L.beta, L.mach);
-    const double kq = L.qbar * S_REF, jet = s.thr * std::sin(s.nozzle), swivel = TVC_ANG * s.thr;
+    const double kq = L.qbar * S_REF, jet = s.thr * driveAvailable(s)*std::sin(s.nozzle), swivel = TVC_ANG * s.thr * driveAvailable(s);
     const double air[3] = {kq * SPAN * CL_CTRL * grip.x, kq * CHORD * CM_CTRL * grip.y, kq * SPAN * CN_CTRL * grip.z};
     const double rest[3] = {IXX * (RCS_ANG[0] + ROLL_POST_ANG * jet), IYY * (RCS_ANG[1] + swivel + LIFT_JET_ANG * jet), IZZ * (RCS_ANG[2] + swivel)};
     const double asked[3] = {std::fabs(s.torque.x) + 1, std::fabs(s.torque.y) + 1, std::fabs(s.torque.z) + 1};

@@ -64,10 +64,20 @@ const int AGAIN = 5;                        // steps between the looks at a reco
 const int TRUST = 25;                       // steps of the pilot's own hands, as they are, that must be safe before they have the craft back
 const int LAND_EVERY = 50, LAND_STEPS = 2500;   // steps between the looks at a landing all the way down, from a way out; and how long such a look lasts at most: 50 s
 
-double all(const State& s) { return s.prop > 0 ? T_MAX / (M_DRY + s.prop) : 0; }   // m/s2: the whole drive
+double all(const State& s) { return s.prop > 0 ? (T_MAX * forecastDrive(s)) / flightMass(s) : 0; }   // m/s2: the whole drive
+double jets(const State& s) { return s.sys.enabled ? RCS_ACC * s.sys.control : RCS_ACC; }
+// Deck contact can belong to just one wheel. A brake or a hand-back needs
+// all three supports and a handle which will leave them in place.
+bool onWheels(const State& s) {
+    return s.deck.onDeck && (!s.sys.enabled || (s.gear && supportedGear(s)));
+}
 
 // For how long a coast must be clear to be safe, s.
-double followed(const State& s, double speed) { return ISP * G0 * std::log1p(s.prop / M_DRY) > 1.2 * speed + 60 ? COAST_S : FAR_S; }
+double followed(const State& s, double speed) {
+    if (s.sys.enabled && all(s) <= 0) return FAR_S;
+    const double dryMass = s.sys.enabled ? M_DRY - s.sys.loads.lostKg : M_DRY;
+    return ISP * G0 * std::log1p(s.prop / dryMass) > 1.2 * speed + 60 ? COAST_S : FAR_S;
+}
 
 // ---- turning the craft ---------------------------------------------------------------------------------------------------
 
@@ -81,11 +91,13 @@ void turnAt(State& s, const Local& L, V3 w) {
 // bells turn it hardly at all: 0.34 in roll and 0.17 in pitch in a hover, against 1.6 in pitch with the whole drive aft. (Counting on
 // 0.7 for all, the first hover this flew swung from side to side until it fell.)
 V3 grips(const State& s, const Local& L) {
-    const double T = s.prop > 0 ? s.thr * T_MAX : 0, k = std::sin(tv::GIMBAL_MAX), fwd = std::cos(s.nozzle), down = tv::BELL_DOWN * std::sin(s.nozzle), kq = L.qbar * S_REF;
+    const double giving = s.thr * forecastDrive(s);
+    const double T = s.prop > 0 ? giving * T_MAX : 0, k = std::sin(tv::GIMBAL_MAX), fwd = std::cos(s.nozzle), down = tv::BELL_DOWN * std::sin(s.nozzle), kq = L.qbar * S_REF;
     const V3 fins = surfaceGrip(L.alpha, L.beta, L.mach);
-    return {RCS_ANG[0] + ROLL_POST_ANG * s.thr + (tv::BELL_OUT * T * fwd * k + kq * SPAN * CL_CTRL * fins.x) / IXX,
-            RCS_ANG[1] + LIFT_JET_ANG * s.thr * std::sin(s.nozzle) + (tv::BELL_AFT * T * fwd * k + kq * CHORD * CM_CTRL * fins.y) / IYY,
+    const V3 maxRates{RCS_ANG[0] + ROLL_POST_ANG * giving + (tv::BELL_OUT * T * fwd * k + kq * SPAN * CL_CTRL * fins.x) / IXX,
+            RCS_ANG[1] + LIFT_JET_ANG * giving * std::sin(s.nozzle) + (tv::BELL_AFT * T * fwd * k + kq * CHORD * CM_CTRL * fins.y) / IYY,
             RCS_ANG[2] + (tv::BELL_AFT * T * std::hypot(fwd, down) * k + kq * SPAN * CN_CTRL * fins.z) / IZZ};
+    return s.sys.enabled ? maxRates * (s.sys.control * std::fmin(s.sys.skin.authority[0],s.sys.skin.authority[1])) : maxRates;
 }
 double rateFor(double angle, double grip) { return std::copysign(std::fmin(QUICK, std::fmin(2.5 * std::fabs(angle), std::sqrt(2 * STOPS * grip * std::fabs(angle)))), angle); }
 
@@ -281,9 +293,9 @@ void thrust(State& s, const Local& L, V3 a, double turn, double* throttle) {
 // To rest at a place among the stars: as fast toward it as it can stop from.
 void halt(State& s, const Local& L, const Frame& f, const Way& w, double* throttle) {
     const V3 d = w.to - (s.r - f.c), u = s.v - f.vc, tide = pull(s.r) - pull(f.c);
-    const double dist = norm(d), brake = w.turn == SMALL ? 0.4 * RCS_ACC : 0.5 * std::fmax(all(s), RCS_ACC), in = dist > 1e-6 ? std::fmin(std::sqrt(2 * brake * dist), 0.6 * dist) / dist : 0;
+    const double dist = norm(d), brake = w.turn == SMALL ? 0.4 * jets(s) : 0.5 * std::fmax(all(s), jets(s)), in = dist > 1e-6 ? std::fmin(std::sqrt(2 * brake * dist), 0.6 * dist) / dist : 0;
     V3 a = (d * in - u) * 1.2 - tide;
-    const double m = norm(a), most = w.turn == SMALL ? 0.8 * RCS_ACC : std::fmax(all(s) * 0.95, RCS_ACC);
+    const double m = norm(a), most = w.turn == SMALL ? 0.8 * jets(s) : std::fmax(all(s) * 0.95, jets(s));
     if (m > most) a = a * (most / m);
     thrust(s, L, a, std::fmax(w.turn, 0.0), throttle);
 }
@@ -304,7 +316,7 @@ void roll(State& s, const Local& L, const Frame& f, const Over& o, double* throt
     s.nozzleCmd = s.autoMode != OC_AUTO_OFF && norm(o.u) < 2 ? NOZZLE_MAX : s.nozzle;   // for a crew that waits (orderly)
     s.brake = 1;
     s.steer = 0;
-    if (!s.deck.onDeck || norm(o.u) > 0.5 || !dockWithin(s, OFF_WALL)) return;
+    if (!onWheels(s) || norm(o.u) > 0.5 || !dockWithin(s, OFF_WALL)) return;
     State back = s, on = s;
     const V3 step = rot(s.q, {0.5, 0, 0});
     back.r = s.r - step;
@@ -322,7 +334,7 @@ double fly(State& s, const Local& L, const Frame& f, const Over& o, const Way& w
         case WING: return wing(s, L, f, o, w, throttle);
         case RISE: return rise(s, L, f, o, w, throttle);
         case HALT: halt(s, L, f, w, throttle); break;
-        case AWAY: thrust(s, L, w.to * std::fmax(all(s), RCS_ACC), w.turn, throttle); break;
+        case AWAY: thrust(s, L, w.to * std::fmax(all(s), jets(s)), w.turn, throttle); break;
         case ROLL: roll(s, L, f, o, throttle); break;
         default: turnAt(s, L, {0, 0, 0}); *throttle = 0; s.nozzleCmd = s.nozzle; break;   // coast, turning no more
     }
@@ -365,7 +377,7 @@ int coasts(const State& s, const Frame& f, double ball = ROOM, double* room = nu
     const double lasts = followed(s, norm(s.v - f.vc));
     double r, w;
     int what = meets(s, f, s.r - f.c, s.v - f.vc, {0, 0, 0}, 0, dying, ball, lasts, &r, &w);
-    const bool runsOut = s.prop < 1.5 * T_MAX * s.thr / (ISP * G0) * TAU_LEAD;
+    const bool runsOut = s.prop < 1.5 * T_MAX * s.thr * forecastDrive(s) / (ISP * G0) * TAU_LEAD;
     if (!what && (norm(s.w) > 0.15 || runsOut) && norm(dying) > 0.5) {   // turning, there is no saying which way that push goes, nor with the last of the tank how much of it comes: clear without it too
         double r2, w2;
         what = meets(s, f, s.r - f.c, s.v - f.vc, {0, 0, 0}, 0, {0, 0, 0}, ball, lasts, &r2, &w2);
@@ -380,7 +392,7 @@ int coasts(const State& s, const Frame& f, double ball = ROOM, double* room = nu
 // in will take it, and the stop. (The climb left out, a craft going up at 57 m/s was told to come down with half of what that took.)
 double toLand(const State& s, const Over& o) {
     const double weight = o.rho * W * W, top = o.h + (o.hd > 0 ? o.hd * o.hd / (2 * std::fmax(weight, 1.0)) : 0), time = 10 + sinkTime(std::fmin(top, R)) + 4;
-    return (M_DRY + s.prop) * (weight * time * 1.3 + std::fabs(o.us) + std::fabs(o.cd)) / (ISP * G0) + 30;
+    return flightMass(s) * (weight * time * 1.3 + std::fabs(o.us) + std::fabs(o.cd)) / (ISP * G0) + 30;
 }
 
 // Whether it is on its way out of the wheel: as fast up as takes it over the walls' tops by itself, for what it weighs at the speed it
@@ -425,12 +437,12 @@ bool holdsLane(const State& s, const Over& o) {
 double feet(const State& s, const Frame& f, const Over& o, bool* borne) {
     const V3 down = irot(s.q, fromRing(f, o.out));
     double low = 1e9;
-    for (int i = 0; i < 3; ++i) low = std::fmin(low, o.h - dot(GEAR[i], down));
+    for (int i = 0; i < 3; ++i) if(!s.sys.enabled||legPresent(s,i)) low = std::fmin(low, o.h - dot(legPoint(s,i), down));
     const V3 nose = toRing(f, rot(s.q, {1, 0, 0})), on = o.spin * o.us + V3{0, o.u.y, 0};
     V3 ahead = nose - o.out * dot(nose, o.out);
     ahead = norm(ahead) > 0.1 ? unit(ahead) : o.spin;
     const double across = norm(on - ahead * dot(on, ahead));
-    *borne = -o.hd < 0.8 * OC_DECK_CRASH_SINK && across < 0.7 * OC_DECK_CRASH_DRIFT && std::acos(clampd(down.z, -1, 1)) < 0.8 * OC_DECK_CRASH_TILT_DEG * D2R;
+    *borne = (!s.sys.enabled||supportedGear(s)) && -o.hd < 0.8 * OC_DECK_CRASH_SINK && across < 0.7 * OC_DECK_CRASH_DRIFT && std::acos(clampd(down.z, -1, 1)) < 0.8 * OC_DECK_CRASH_TILT_DEG * D2R;
     return low;
 }
 
@@ -441,11 +453,11 @@ bool stands(const State& s, const Frame& f, const Over& o, double askew) {
     const double weight = o.rho * o.psid * o.psid, spare = 0.6 * (all(s) - weight);
     const V3 swing = s.w - irot(s.q, f.y * o.psid);   // rad/s, and how much further that takes it, with what there is to stop it once the drive points down: the least in pitch
     const double on = swing.x * swing.x / (2 * 0.22) + swing.y * swing.y / (2 * 0.11) + swing.z * swing.z / (2 * 0.3);
-    if (askew > 0.2 || askew + on > 0.3 || o.hd > 25 || weight > 0.8 * all(s)) return false;
+    if (askew > 0.2 || askew + on > 0.3 || o.hd > 25 || weight > 0.8 * all(s) || spare <= 0) return false;
     if (s.nozzle < 60 * D2R) return false;   // on its tail, or its wing: the swing down to come is where it can still go wrong
     if (o.h - under(s, o) < 14) {            // low, it must be off the floor for good: still, or on its way up, and its feet clear
         bool borne;
-        if ((o.hd < 0.5 && std::hypot(o.us, o.u.y) > 1) || (s.gear && feet(s, f, o, &borne) < 0.5 && !borne)) return false;
+        if ((o.hd < 0.5 && std::hypot(o.us, o.u.y) > 1) || (hasLegs(s) && feet(s, f, o, &borne) < 0.5 && !borne)) return false;
         const double turns = norm(swing);   // rad/s; with the drive straight down it can take off a tenth of that a second, and the bells are 18 m out
         if (lowest(s, f, o) - under(s, o) < 0.6 + 18 * turns * turns / (2 * 0.1)) return false;
         if (o.h - under(s, o) < 10 && s.nozzle < 85 * D2R && 17.8 * std::cos(s.nozzle) + 1.05 + 1 > o.h - under(s, o)) return false;   // nor with the tail to come down yet, as the drive is stood on
@@ -502,7 +514,7 @@ Look ahead(State s, const Way& w, bool fresh, double bare, bool chosen, int land
             }
             l.low = std::fmin(l.low, low);
             if (low < keepFloor) { l.off = OC_DOCK_HIT_DECK; return l; }
-            if (band && s.gear && !s.deck.onDeck && o.h < 12) {   // the feet: not nearly touching where a touch would be a crash
+            if (band && hasLegs(s) && !onWheels(s) && o.h < 12) {   // the feet: not nearly touching where a touch would be a crash
                 bool borne;
                 if (feet(s, f, o, &borne) < FEET_M * ease && !borne) { l.off = OC_DOCK_HIT_DECK; l.low = std::fmin(l.low, FEET_M); return l; }
             }
@@ -520,7 +532,7 @@ Look ahead(State s, const Way& w, bool fresh, double bare, bool chosen, int land
             if (const int what = dockWithin(s, keepWall + between)) { l.off = what; l.low = std::fmin(l.low, 0.0); return l; }
         }
         const Local L = localOf(s);
-        if (w.kind == STAND || w.kind == RISE ? stands(s, f, o, askew) : w.kind == WING ? cruises(s, L, o) : w.kind == SETTLE ? s.deck.onDeck && (landed ? norm(o.u) < 0.5 && s.prop > LEFT : norm(o.u) < 1 && s.thr < 0.05) : w.kind == ROLL ? s.deck.onDeck && norm(o.u) < 0.4 && s.thr < 0.05
+        if (w.kind == STAND || w.kind == RISE ? stands(s, f, o, askew) : w.kind == WING ? cruises(s, L, o) : w.kind == SETTLE ? onWheels(s) && (landed ? norm(o.u) < 0.5 && s.prop > LEFT : norm(o.u) < 1 && s.thr < 0.05) : w.kind == ROLL ? onWheels(s) && norm(o.u) < 0.4 && s.thr < 0.05
             : (s.n % EVERY == 0 && coasts(s, f, ball) == OC_DOCK_HIT_NONE) || (w.kind == HALT && norm(s.v - f.vc) < 0.05 && dockRests(s) > 0.5)) { l.safe = l.clear = true; return l; }
         if (w.kind == DRIFT) {
             if (i % 5 == 0) {
@@ -539,11 +551,16 @@ Look ahead(State s, const Way& w, bool fresh, double bare, bool chosen, int land
         ++s.n;
     }
     l.clear = true;
-    if (w.kind == SETTLE) { l.safe = !landed; return l; }
+    if (w.kind == SETTLE) {
+        // Clear sky at the horizon cannot certify a landing on absent wheels.
+        if (s.sys.enabled && (!supportedGear(s) || !s.gear || all(s) <= 0)) l.clear = false;
+        l.safe = !landed && l.clear;
+        return l;
+    }
     if (w.kind == ROLL) {   // still rolling: only with room for the rest of it (the brakes take off 3.6 m/s2)
         const Over e = overOf(s.r, s.v, frameAt(timeOf(s)));
         const double rest = norm(e.u) / (2 * 3.0);
-        l.safe = s.deck.onDeck && std::fabs(e.c + e.cd * rest) < OC_RING_LAND_M - 30 && (ringOpen(s) || std::fabs(arcTo(e, A0) + e.us * rest) < R * BETA - 60);
+        l.safe = onWheels(s) && std::fabs(e.c + e.cd * rest) < OC_RING_LAND_M - 30 && (ringOpen(s) || std::fabs(arcTo(e, A0) + e.us * rest) < R * BETA - 60);
         return l;
     }
     const Frame f = frameAt(timeOf(s));
@@ -570,7 +587,9 @@ double bareOf(const State& s) {   // how near the floor the craft's lowest point
 bool refuge(const State& s, const Frame& f, int dir, V3* to) {
     const V3 p = s.r - f.c, u = s.v - f.vc;
     const double speed = norm(u);
-    const V3 stop = p + u * (speed > 2 ? 1.5 : 0.2) + u * (speed / std::fmax(all(s), RCS_ACC));   // at half the drive
+    const double braking = std::fmax(all(s), jets(s));
+    if (braking <= 0) return false;
+    const V3 stop = p + u * (speed > 2 ? 1.5 : 0.2) + u * (speed / braking);   // at half the drive
     const double y = dot(stop, ring.axis);
     V3 out = stop - ring.axis * y;
     const double rho = norm(out);
@@ -589,10 +608,10 @@ int waysFrom(const State& s, const Frame& f, const Over& o, Way* w) {
     int n = 0;
     const bool band = overBand(s, o) && std::fabs(o.us) < 260;
     const Way brakes{ROLL, {0, 0, 0}, 0};
-    if (s.deck.onDeck && s.gear && norm(o.u) < 15) w[n++] = brakes;
+    if (onWheels(s) && s.gear && norm(o.u) < 15) w[n++] = brakes;
     if (band && ringOpen(s) && o.us < -55 && o.h < 90) w[n++] = {WING, {0, 0, 0}, 0.35};
     if (band) { w[n++] = {STAND, {0, 0, 0}, 0.35}; w[n++] = {RISE, {0, 0, 0}, 1.0}; w[n++] = {RISE, {0, 0, 0}, 0.35}; w[n++] = {STAND, {0, 0, 0}, 0.0}; }
-    if (s.deck.onDeck && s.gear && norm(o.u) >= 15) w[n++] = brakes;
+    if (onWheels(s) && s.gear && norm(o.u) >= 15) w[n++] = brakes;
     if (V3 to; norm(s.v - f.vc) < SLOW && refuge(s, f, 0, &to)) w[n++] = {HALT, to, SMALL};
     for (int dir = 0; dir < 5; ++dir) { V3 to; if (refuge(s, f, dir, &to)) { w[n++] = {HALT, to, 0.35}; w[n++] = {HALT, to, 1.0}; } }
     const V3 u = s.v - f.vc;
@@ -609,7 +628,7 @@ int waysFrom(const State& s, const Frame& f, const Over& o, Way* w) {
             const double angle = std::acos(clampd(dot(rot(s.q, thrustAxis(s.nozzle)), way), -1, 1));
             double room, when;
             const bool drive = all(s) > 0;   // or the small thrusters, that push any way at once
-            const int what = meets(s, f, s.r - f.c, u, way * (drive ? 0.9 * all(s) : 0.7 * RCS_ACC), drive ? 0.6 + 1.1 * angle : 0, {0, 0, 0}, ROOM, followed(s, norm(u)), &room, &when);
+            const int what = meets(s, f, s.r - f.c, u, way * (drive ? 0.9 * all(s) : 0.7 * jets(s)), drive ? 0.6 + 1.1 * angle : 0, {0, 0, 0}, ROOM, followed(s, norm(u)), &room, &when);
             const double worth = what ? when * 0.01 : 1 + room;
             if (worth > most) { second = first; next = most; first = {AWAY, way, 1.0}; most = worth; }
             else if (worth > next) { second = {AWAY, way, 1.0}; next = worth; }
@@ -623,7 +642,7 @@ int waysFrom(const State& s, const Frame& f, const Over& o, Way* w) {
 Way kept(const RingGuardState& r) { return {r.kind, V3{r.to[0], r.to[1], r.to[2]}, r.turn}; }
 // The way it would go on from here: the one it had, but that a craft let down stands on its wheels now, and what stops it there is its
 // brakes. (Kept as the way down, which is over, that let hands nudge the craft at a terrace until it struck, and then braked with none.)
-Way held(const State& s) { return s.deck.onDeck && s.gear && s.ringGuard.kind == SETTLE ? Way{ROLL, {0, 0, 0}, 0} : kept(s.ringGuard); }
+Way held(const State& s) { return onWheels(s) && s.gear && s.ringGuard.kind == SETTLE ? Way{ROLL, {0, 0, 0}, 0} : kept(s.ringGuard); }
 void keep(RingGuardState& r, const Way& w) { r.kind = w.kind; r.to[0] = w.to.x; r.to[1] = w.to.y; r.to[2] = w.to.z; r.turn = w.turn; }
 
 // The way that serves from a state: the one kept, or to coast, or one of the others, TRIES of them a look, in turn; the one that
@@ -711,7 +730,7 @@ void leaveIn(State& s, bool band, bool wing) {
 bool orderly(const State& s) {
     const Frame f = frameAt(timeOf(s));
     const Over o = overOf(s.r, s.v, f);
-    if (s.deck.onDeck) return norm(o.u) < 0.5 && s.nozzle > 85 * D2R;   // and the drive swung down: a take-off brings it up as it swings, and rolls the craft ahead
+    if (s.deck.onDeck) return onWheels(s) && norm(o.u) < 0.5 && s.nozzle > 85 * D2R;   // and the drive swung down: a take-off brings it up as it swings, and rolls the craft ahead
     if (!overBand(s, o)) return norm(s.w) < 0.1 && (coasts(s, f) == OC_DOCK_HIT_NONE || (norm(s.v - f.vc) < 0.5 && dockRests(s) > 0.5));
     return norm(s.w - irot(s.q, f.y * o.psid)) < 0.15 && std::fabs(o.hd) < 4 && std::hypot(o.us, o.u.y) < 20 && dot(rot(s.q, {0, 0, 1}), fromRing(f, o.out)) > 0.94 && s.nozzle > 60 * D2R && o.h - under(s, o) > 6;
 }
@@ -726,7 +745,7 @@ const int CREW_AGAIN = 25;     // steps: while it waits it is asked twice a seco
 const int CREW_WAITS = 500;    // steps, in order all the while: after that it is the pilot's again
 bool crewClears(State s) {
     const bool lands = s.autoMode == OC_AUTO_AUTOLAND && !s.autoland.out;
-    if (lands && orderly(s)) return true;
+    if (lands && orderly(s) && (!s.sys.enabled || supportedGear(s))) return true;
     const int crew = s.autoMode;
     s.guard.on = 0;
     s.fd.on = 0;
@@ -734,7 +753,7 @@ bool crewClears(State s) {
         stepOnce(s);
         if (s.crashed) return false;
         if (s.dock.held) return true;
-        if (s.autoMode != crew) return !lands || (s.deck.phase == OC_DECK_PH_LANDED && s.deck.verdict == OC_DECK_V_LANDED);   // there; or let go, and the guard has it again
+        if (s.autoMode != crew) return !lands || ((!s.sys.enabled || onWheels(s)) && s.deck.phase == OC_DECK_PH_LANDED && s.deck.verdict == OC_DECK_V_LANDED);
     }
     return !lands;
 }
@@ -801,8 +820,8 @@ bool flyOn(State& s, const Local& L, double* throttle) {
             Look m;
             if (findWay(then, true, bareOf(s), false, 1, &r.looked, &next, &m)) { handBack(s, L); leaveIn(s, band, wing); return true; }
         }
-        if (w.kind == SETTLE && s.deck.onDeck && norm(o.u) < 0.5) { handBack(s, L); leaveIn(s, true, false); return true; }
-        if (w.kind == ROLL && s.deck.onDeck && norm(o.u) < 0.6 && s.thr < 0.05 && (!dockWithin(s, OFF_WALL) || s.n - k.since > 500)) { handBack(s, L); return true; }   // (or after ten seconds of trying to back off it)
+        if (w.kind == SETTLE && onWheels(s) && norm(o.u) < 0.5) { handBack(s, L); leaveIn(s, true, false); return true; }
+        if (w.kind == ROLL && onWheels(s) && norm(o.u) < 0.6 && s.thr < 0.05 && (!dockWithin(s, OFF_WALL) || s.n - k.since > 500)) { handBack(s, L); return true; }   // (or after ten seconds of trying to back off it)
     }
     k.doing = doingOf(w);
     s.gear = s.gear || o.h < 8 ? s.gear : s.gear;
@@ -866,7 +885,7 @@ void ringGuardPilot(State& s, const Local& L, double* throttle) {
     if (s.n < k.next && !waits) { whoFlies(s, L, throttle); return; }
     const State was = s;
     if (!waits) whoFlies(s, L, throttle);
-    if (!waits && s.deck.onDeck && s.gear && *throttle == 0) {   // on the deck and staying there
+    if (!waits && onWheels(s) && s.gear && *throttle == 0) {   // on the deck and staying there
         const Over o = overOf(s.r, s.v, frameAt(timeOf(s)));
         if (norm(o.u) < 0.5 && !dockWithin(s, 2)) { k.silent = OC_GUARD_NO_GROUND; k.low = 0; return; }
     }

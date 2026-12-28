@@ -1,4 +1,6 @@
 // In-world controls for seated WebXR. Nothing on these displays needs a DOM overlay.
+import { gearLabel12 } from './xr-systems12.js';
+import {systemCondition12} from './systems12.js';
 import * as THREE from 'three';
 import { fdLabel, fdCues } from './fd-hud.js';
 import { thrusterCue } from './fd-goal.js';
@@ -187,7 +189,7 @@ export class XRConsole {
       box(g,0,0,1060,162,'rgba(5,15,25,.90)',20);
       label(g,reason,24,35,30,manual?amber:mint);
       drawLiveBadge10(g,live,24,75,198,true);
-      label(g,(s.gear>.5?'GEAR DOWN':'GEAR UP')+(manual&&input.hands.brake>.5?'   BRK':''),24,120,19);
+      label(g,(ctx.core.systems?'GEAR '+gearLabel12(ctx.core.systems):s.gear>.5?'GEAR DOWN':'GEAR UP')+(manual&&input.hands.brake>.5?'   BRK':''),24,120,19);
       const al=ctx.core.autoland, d=ctx.core.deck;
       const warning=ctx.core.guard?.flying>.5 || ctx.cityGuard?.active || ctx.cityGuard?.hit || s.crashed;
       const onFinal=al?.fdValid>.5 && al.phase>=3 && al.phase<=7;
@@ -203,7 +205,7 @@ export class XRConsole {
       const text=ctx.cityGuard?.hit?'COLLISION   /   B   New flight':s.crashed>0?'B   Choose a fresh start':warning?'GUARD   /   Recovering':sonic||xr.note||ctx.fdAssist?.text||phase;
       label(g,text,244,34,26,amber,'left',600,510);
       label(g,'POWER   '+Math.round((manual&&!warning?input.hands.throttle:s.throttle)*100)+'%'+(onFinal?'    V/S  '+d.vertical.toFixed(1)+' m/s':Number.isFinite(cue?.throttle)?'    FD   '+Math.round(cue.throttle*100)+'%':''),244,80,24,ink);
-      label(g,(!xr.left?'L missing':active.gripL?'L throttle held':'L squeeze for power')+'    /    '+(!xr.right?'R missing':active.gripR?'R stick held':'R squeeze to fly'),244,123,20,mint,'left',500,511);
+      label(g,ctx.core.systems?'SYS   '+systemCondition12(ctx.core.systems)+'  ·  '+Math.round(ctx.core.systems.maxSkinK)+' K':(!xr.left?'L missing':active.gripL?'L throttle held':'L squeeze for power')+'    /    '+(!xr.right?'R missing':active.gripR?'R stick held':'R squeeze to fly'),244,123,20,mint,'left',500,511);
       g.strokeStyle='#89a9bc';g.lineWidth=2;g.strokeRect(824,20,120,120);
       g.beginPath();g.moveTo(824,80);g.lineTo(944,80);g.moveTo(884,20);g.lineTo(884,140);g.stroke();
       if(cue){

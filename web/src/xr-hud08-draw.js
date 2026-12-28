@@ -1,5 +1,6 @@
 // Seated WebXR glass. One texture per instrument, reused across both eyes. MIT.
 import { pct08, signed08, direction08, GATE08, liveIndicator10 } from './xr-hud08.js';
+import { systemsPanel12,gearLabel12 } from './xr-systems12.js';
 import { VR_MENU, PANEL, tile, tileEnabled } from './xr-seat.js';
 import { needle, stickXY } from './windshield-draw.js';
 
@@ -245,7 +246,7 @@ export function panel08(ctx,xr,waiting,owner,summary){
     if(id==='guide-watch' && d?.demo){name='DEMO PILOT';sub='Selected';}
     if(id==='guide-resume' && route && !d.demo){name='HAND FLIGHT';sub='Pilot selected';}
     if(id==='reset')sub=route?(d.initial==='transfer'?'Restart from orbit':'Restart from 17C'):'Reset current flight';
-    if(id==='gear')name=s.gear>.95?'GEAR DOWN':s.gear<.05?'GEAR UP':'GEAR MOVING';
+    if(id==='gear')name=ctx.core.systems?'GEAR '+gearLabel12(ctx.core.systems):s.gear>.95?'GEAR DOWN':s.gear<.05?'GEAR UP':'GEAR MOVING';
     if(id==='brake')name=ctx.input.hands.brake?'BRAKES ON':'BRAKES OFF';
     if(id==='crew' && s.auto){name='TAKE CONTROL';sub='Pilot flies';}
     if(id==='crew' && route)sub='Exit guide first';
@@ -262,7 +263,8 @@ export function panel08(ctx,xr,waiting,owner,summary){
   const top=route?'DFW → PAD 2  ·  '+(d.lead??.6).toFixed(1)+' s LEAD':'SEATED VR';
   const log=summary?'BLACK BOX   '+(summary.note && summary.note!=='Ready' ?
     maxLine(summary.note,30):Math.floor(summary.seconds||0)+' s    /    '+clips+' clips'):'';
-  return {state,top,note:maxLine(note,98),owner,entries,log,lock,route,demo:route&&d.demo,live:live.name};
+  const base={state,top,note:maxLine(note,98),owner,entries,log,lock,route,demo:route&&d.demo,live:live.name};
+  return xr.systemsPage?systemsPanel12(ctx,base):base;
 }
 
 export function drawPanel08(g,p,hover) {
@@ -272,7 +274,7 @@ export function drawPanel08(g,p,hover) {
   text(g,p.state,226,45,29,WHITE,353,'left');
   text(g,p.top,894,44,25,MINT,314,'right',mono);
   text(g,p.note,32,87,26,p.lock?GOLD:WHITE,864,'left',sans,600);
-  for(const [y,left,right] of [[226,'01    /    GUIDED FLIGHT','White controls   →   Blue targets'],[538,'02    /    CLASSIC FLIGHT','New starts replace this flight']]){
+  for(const [y,left,right] of p.systems?[[226,'01    /    EQUIPMENT','Commands apply on resume'],[538,'02    /    FLIGHTS & FAULTS','New starts replace this flight']]:[[226,'01    /    GUIDED FLIGHT','White controls   →   Blue targets'],[538,'02    /    CLASSIC FLIGHT','New starts replace this flight']]){
     text(g,left,32,y,23,MINT,350,'left',mono);
     text(g,right,1406,y,23,MUTED,396,'right');
     line(g,LINE,2,[389,y],[993,y]);
@@ -310,7 +312,7 @@ export function drawPanel08(g,p,hover) {
     text(g,sub,x+17,y+57,24,focus?DARK:enabled?'#c6e7f2':'#829fb4',w-34,'left',sans,600);
   }
   line(g,LINE,2,[32,839],[1406,839]);
-  const left=[
+  const left=p.telemetry||[
     ['LEFT GRIP','Slide for power   ·   Thumb steers jets'],
     ['RIGHT GRIP','Tilt to fly   ·   Thumb for yaw and vertical jets'],
     ['FINE','Trigger before grip   ·   Right trigger for yaw'],
@@ -324,6 +326,6 @@ export function drawPanel08(g,p,hover) {
   const a=p.demo?'A   Take over':p.route?'A   Arm mode 2, 3 or 6':'A   Pilot / crew';
   text(g,a+'      X   Gear      Y   Recenter',828,870,25,GOLD,575,'left');
   text(g,'Left stick click   Brakes      Right click   Idle',828,908,25,WHITE,575,'left');
-  text(g,'B   Pause / fly      Trigger   Select a switch',828,946,25,WHITE,575,'left');
-  text(g,p.log,828,984,24,MINT,570,'left',mono);
+  text(g,'B  Pause / fly',828,947,24,WHITE,225,'left');
+  text(g,p.log.replace('BLACK BOX   ',''),828,984,21,MINT,226,'left',mono);
 }

@@ -220,7 +220,7 @@ double wander(double seed, int channel, double t) {
     return sum * std::sqrt(2.0 / 3.0);
 }
 
-double massOf(const State& s) { return (M_DRY + s.prop) * (1 + s.ret.errMass); }   // the mass as the guidance knows it
+double massOf(const State& s) { return (flightMass(s)) * (1 + s.ret.errMass); }   // the mass as the guidance knows it
 double thrustOf(const State& s) { return T_MAX * (1 + s.ret.errThrust); }          // full thrust, as it knows it
 // The wind as the guidance has worked it out (senseWind), ECI.
 V3 windSeen(const State& s) { return fromEarth(V3{s.ret.windEst[0], s.ret.windEst[1], s.ret.windEst[2]}, timeOf(s)); }
@@ -919,7 +919,7 @@ Ground groundOf(const State& s) {
 
 double wheelHeight(const State& s, const Local& L) {   // m: the lowest wheel above the ground
     double low = 1e9;
-    for (int i = 0; i < 3; ++i) low = std::fmin(low, L.alt + dot(rot(s.q, GEAR[i]), L.up));
+    for (int i = 0; i < 3; ++i) if(!s.sys.enabled||legPresent(s,i)) low = std::fmin(low, L.alt + dot(rot(s.q, legPoint(s,i)), L.up));
     return low;
 }
 
@@ -1490,7 +1490,7 @@ void flyHome(State& s, const Local& L, double* throttle) {
 // After every step, whoever flies: what the air does to the craft, and the landing's numbers.
 void returnAfterStep(State& s) {
     ReturnState& R = s.ret;
-    const double rm = norm(s.r), mass = M_DRY + s.prop;
+    const double rm = norm(s.r), mass = flightMass(s);
     const V3 up = s.r * (1.0 / rm);
     const V3 vGround = s.v - cross(V3{0, 0, WE}, s.r);
     V3 vAir = vGround;   // the truth's own bookkeeping, not the guidance's: through the moving air
@@ -1502,7 +1502,7 @@ void returnAfterStep(State& s) {
     R.heatLoad += R.heat * OC_DT;
     if (R.heat > R.heatPeak) R.heatPeak = R.heat;
 
-    V3 f{s.prop > 0 ? s.thr * T_MAX : 0, 0, 0};   // the drive, the small thrusters and the air: what is felt
+    V3 f{s.prop > 0 ? s.thr * T_MAX * driveAvailable(s) : 0, 0, 0};   // the drive, the small thrusters and the air: what is felt
     f = f + s.rcs * mass;
     if (tas > 0.5 && qbar > 1e-6) {
         const V3 vb = irot(s.q, vAir);
@@ -1646,10 +1646,10 @@ double oc_return_model_g(void) {
     using namespace oc;
     const State& s = g;
     useModelOf(s);
-    const double mass = M_DRY + s.prop;
+    const double mass = flightMass(s);
     const Local L = localOf(s);
     const V3 air = airAccel(s.r, s.v, mass, L.alpha, bankOf(s));
-    const V3 drive = rot(s.q, V3{s.prop > 0 ? s.thr * T_MAX / mass : 0, 0, 0});
+    const V3 drive = rot(s.q, V3{s.prop > 0 ? s.thr * T_MAX * driveAvailable(s) / mass : 0, 0, 0});
     return norm(air + drive) / G0;
 }
 

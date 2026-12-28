@@ -1,7 +1,8 @@
 // Flight Film · the recorder, edit clock and cameras, independent of the page. MIT.
 // A recent, detailed rolling window and a progressively thinned history share a
 // fixed number of buffers. No copies of the core heap. No frame ever owns input.
-import { OUT, RING } from './core.js';
+import { DT, OUT, RING } from './core.js';
+import { gearWidth12, readGear12, writeGear12 } from './recorder12-systems.js';
 import { RE, add, bodyAxes, cross, dot, heightOf, length, scale, sub, unit } from './frames.js';
 import { placeOf, ringOf } from './replay.js';
 
@@ -25,8 +26,14 @@ export function layout(core) {
 export class Recorder {
   constructor(core, budget = LIMIT) {
     this.parts = layout(core);
-    this.width = this.parts.reduce((n, p) => n + p.names.length, 0);
-    this.capacity = Math.floor(budget / (8 * this.width));
+    this.budget = budget;
+    this.allocate(core.systems?.schema === 1);
+  }
+
+  allocate(gear) {
+    this.gear = gear;
+    this.width = this.parts.reduce((n, p) => n + p.names.length, 0) + (gear ? gearWidth12 : 0);
+    this.capacity = Math.floor(this.budget / (8 * this.width));
     this.window = Math.floor(0.625 * this.capacity);
     if (this.capacity < 16) throw new RangeError('Flight Film needs at least 16 marks');
     this.recent = new Array(this.window);
@@ -62,6 +69,7 @@ export class Recorder {
   keep(core, hands, { force = false, arrival = null, impact = false } = {}) {
     const t = core.s.t;
     if (!Number.isFinite(t)) return;
+    if (this.gear !== (core.systems?.schema === 1)) this.allocate(!this.gear);
     if (this.last && t < this.last.t) this.reset();
     if (this.impact) return;
     const last = this.last, elapsed = last ? t - last.t : 0;
@@ -92,6 +100,7 @@ export class Recorder {
       const src = p.key === 'pilot' ? hands : core[p.key];
       for (const name of p.names) m.data[i++] = src?.[name] ?? 0;
     }
+    if (this.gear) writeGear12(core.systems, m.data, i, Math.round(t / DT));
   }
 
   // No step or recording happens while playing. The edit only borrows buffers
@@ -110,12 +119,19 @@ export class Recorder {
       }
       return { at: clock, t: m.t, data: m.data };
     });
-    return new Film(this.parts, index, this.arrival, this.impact);
+    return new Film(this.parts, index, this.arrival, this.impact, this.gear ? filmGear : null);
   }
 }
 
+// Sparse Flight Film keeps the last physical mark. The black box supplies
+// its own denser 50 Hz reader, independent of the movie's 25 Hz cadence.
+function filmGear(tick, mark) {
+  return readGear12(mark.data, mark.data.length - gearWidth12, Math.round(mark.t / DT));
+}
+
 export class Film {
-  constructor(parts, marks, arrival, impact) {
+  constructor(parts, marks, arrival, impact, gear = null) {
+    this.gear = gear;
     this.parts = parts;
     this.marks = marks;
     this.first = marks[0].t;
@@ -167,6 +183,7 @@ export class Film {
       [s.ringAxE, s.ringAxN, s.ringAxU] = y;
       [s.ringRefE, s.ringRefN, s.ringRefU] = unit(sub(x, scale(y, dot(x, y))));
     }
+    if (this.gear) into.s.equipment12 = into.systems = this.gear(into.s.t / DT, f === 1 ? b : a);
     return into;
   }
 }

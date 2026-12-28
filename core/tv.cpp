@@ -56,7 +56,7 @@ const double CALM_ALT = 800, CALM_TAS = 160;   // m, m/s: with the wheels down, 
 double slew(double from, double to, double by) { return from + clampd(to - from, -by, by); }
 double eased(double x) { x = clampd(x, 0, 1); return x * x * (3 - 2 * x); }
 
-double thrustNow(const State& s) { return s.prop > 0 ? s.thr * T_MAX : 0; }
+double thrustNow(const State& s) { return s.prop > 0 ? s.thr * T_MAX * forecastDrive(s) : 0; }
 
 double gravity(const State& s) { const double r = norm(s.r); return MU / (r * r); }
 
@@ -70,7 +70,7 @@ Reach reachOf(const State& s, const Local& L) {
     Reach r;
     r.fins = {kq * SPAN * CL_CTRL * grip.x, kq * CHORD * CM_CTRL * grip.y, kq * SPAN * CN_CTRL * grip.z};
     r.bells = {BELL_OUT * T * fwd * k, BELL_AFT * T * fwd * k, BELL_AFT * T * std::hypot(fwd, dn) * k};
-    r.jets = {IXX * (RCS_ANG[0] + ROLL_POST_ANG * s.thr), IYY * (RCS_ANG[1] + LIFT_JET_ANG * s.thr * std::sin(s.nozzle)), IZZ * RCS_ANG[2]};
+    r.jets = {IXX * (RCS_ANG[0] + ROLL_POST_ANG * s.thr * forecastDrive(s)), IYY * (RCS_ANG[1] + LIFT_JET_ANG * s.thr * forecastDrive(s) * std::sin(s.nozzle)), IZZ * RCS_ANG[2]};
     r.all = r.fins + r.bells + r.jets;
     return r;
 }
@@ -564,7 +564,7 @@ void tvDrive(const State& s, double thrust, V3* push, V3* turn) {
     *turn = cross(V3{LIFT_AHEAD, 0, 0}, *push);
     for (int i = -1; i <= 1; i += 2) {   // the left bell, the right bell
         const double a = s.tv.up + i * s.tv.twist, c = std::cos(a), k = std::sin(a);
-        const V3 f = V3{(fwd * c + dn * k) * cs, -F * ss, (fwd * k - dn * c) * cs} * 0.5;
+        const V3 f = V3{(fwd * c + dn * k) * cs, -F * ss, (fwd * k - dn * c) * cs} * (s.sys.enabled ? .5*(1+i*s.sys.bias) : .5);
         *push = *push + f;
         *turn = *turn + cross(V3{-BELL_AFT, i * BELL_OUT, 0}, f);
     }

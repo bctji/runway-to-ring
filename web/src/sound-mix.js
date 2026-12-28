@@ -268,7 +268,7 @@ export function newInputs() {
     earAir: NaN,     // and at the ear, for a camera outside
     sound: C0,       // m/s
     tas: 0, mach: 0, qbar: 0, alpha: 0,   // m/s, -, Pa, degrees
-    onGround: 1, gear: 1, crashed: 0, docked: 0,
+    onGround: 1, gear: 1, gearExposure: NaN, gearMotor: 0, gearMotorHz: 0, crashed: 0, docked: 0,
     decel: 0,        // m/s2 lost along the runway: the brakes
     rcs: 0,          // 0..1, the small thrusters pushing
     rcsSide: 0,      // -1 left .. 1 right, where that is heard from
@@ -389,7 +389,8 @@ export function mix(i, out) {
   // vortices beat on it, faster the faster the air goes by
   const qn = Math.min(1.3, q / Q_REF), stall = grounded ? 0 : Math.max(smooth(14, 28, Math.abs(num(i.alpha))), sat(num(i.burst)));
   const transonic = num(i.barrier) > 0.5 ? Math.exp(-(((mach - 1) / 0.12) ** 2)) * Math.min(1, q / 15000) : 0;
-  const gearOut = !grounded && num(i.gear) > 0.5 ? Math.min(1, q / 6000) : 0;   // the legs in the stream
+  const exposure=Number.isFinite(i.gearExposure)?sat(i.gearExposure):Number(num(i.gear)>.5);
+  const gearOut = !grounded ? exposure*Math.min(1, q / 6000) : 0;   // the legs in the stream
   // (Down into the open Ring's air a craft comes out of a long silence at a walking pace of dynamic pressure, a thirtieth of the ascent's at most.
   // An ear that has had nothing to hear hears there what it would not notice elsewhere, so a little of it counts for ten times as much: still out of
   // nothing at the top, then a thread, and a rush by the time the wings carry. Ten, for a way down that is at its fix at 94 m/s: with that the wind is
@@ -451,8 +452,11 @@ export function mix(i, out) {
   // the actuators: the swivel's, slow and heavy, or the gimbal's, quick and higher; whichever works harder
   const turn = sat(Math.abs(num(i.nozzleRate)) / SWIVEL_DPS), flick = sat(Math.abs(num(i.gimbalRate)) / GIMBAL_DPS);
   const winch = num(i.drawing) > 0.5 ? 0.45 : 0;
-  out.actuator = LEVEL.actuator * Math.max(turn, Math.sqrt(flick), winch);
-  out.actuatorHz = flick > turn ? 560 + 640 * flick : winch > turn ? 96 : 150 + 90 * turn;
+  const motor=flight&&alive&&num(i.warp)>0&&num(i.warp)<=2&&!i.skipping?sat(num(i.gearMotor)):0;
+  const other=Math.max(turn, Math.sqrt(flick), winch);
+  out.actuator = LEVEL.actuator * Math.max(other,motor);
+  out.actuatorHz = motor>other ? clamp(num(i.gearMotorHz),70,250) :
+    flick > turn ? 560 + 640 * flick : winch > turn ? 96 : 150 + 90 * turn;
 
   // inside the Ring: the roofed band's air and its far sounds, the canal, the lifts; quieter in the hub's lobby, and
   // in a car its own sounds. Each place answers what is played in it with its own reverb (sound-rooms.js, ROOMS).
@@ -586,7 +590,26 @@ export function mix(i, out) {
 
 // ---- moments ------------------------------------------------------------------------------------
 
-export const EVENT_KEYS = ['ignition', 'shutdown', 'boom', 'gear', 'touchdown', 'screech', 'crash', 'capture', 'seated', 'release', 'contact', 'rcsOn', 'rcsOff'];
+// Feed the existing actuator voice with measured work. A stuck motor can
+// still draw power. Inhibition or a tripped circuit does not start a timer.
+export function gearInputs12(i,s,systems=s.equipment12){
+  i.gear=s.gear;i.gearMotor=i.gearMotorHz=0;i.gearExposure=NaN;
+  if(!systems)return;
+  let watts=0,strained=0,exposed=0,locks=0;
+  for(const g of systems.legs){
+    if(g.state===5)continue;
+    const power=Math.max(0,num(g.watts));
+    watts+=power;
+    if(g.state===2||g.state===4)strained+=power;
+    exposed+=sat(num(g.pos));
+    if(g.locked&&g.state!==6)locks++;
+  }
+  i.gear=Number(locks>0);
+  i.gearExposure=exposed/3;
+  i.gearMotor=Math.sqrt(sat(watts/12000));
+  if(watts>0)i.gearMotorHz=(systems.gear?172:148)-70*strained/watts;
+}
+export const EVENT_KEYS = ['ignition', 'shutdown', 'boom', 'gear', 'gearLatch', 'gearBreak', 'touchdown', 'screech', 'crash', 'capture', 'seated', 'release', 'contact', 'rcsOn', 'rcsOff'];
 
 export function newEvents() {
   const e = {};
@@ -596,7 +619,7 @@ export function newEvents() {
 
 // What the last frame is remembered by.
 export function newMemory() {
-  return { t: -1, thr: 0, lit: 0, burnt: 0, mach: 0, gear: 1, onGround: 1, crashed: 0, docked: 0, hard: 0, vs: 0, g: 0, rcs: 0, touched: -1e9, valid: 0 };
+  return { t: -1, thr: 0, lit: 0, burnt: 0, mach: 0, gear: 1, gearLocks:-1, gearLost:0, onGround: 1, crashed: 0, docked: 0, hard: 0, vs: 0, g: 0, rcs: 0, touched: -1e9, valid: 0 };
 }
 
 // The drive is lit from when its thrust passes 1 % until it falls under 0.3 %: so the approach's low throttle,
@@ -615,11 +638,25 @@ export function detect(mem, s, extra, out) {
   const thr = sat(num(s.throttle)), mach = num(s.mach), gear = num(s.gear) > 0.5 ? 1 : 0, onGround = num(s.onGround) > 0.5 ? 1 : 0;
   const crashed = num(s.crashed) > 0.5 ? 1 : 0, docked = num(extra.docked) > 0.5 ? 1 : 0, hard = num(extra.hard) > 0.5 ? 1 : 0, g = num(s.g), rcs = num(extra.rcs);
   const lit = thr >= LIGHT ? 1 : thr < OUT ? 0 : mem.lit;
+  const equipment=extra.systems??s.equipment12;
+  let locks=equipment?0:-1,lost=0;
+  if(equipment)for(let i=0;i<3;i++){
+    const g=equipment.legs[i];
+    if(g.state===5||g.state===6)lost|=1<<i;
+    else if(g.locked)locks|=1<<i;
+    if(g.doorLost)lost|=8<<i;
+  }
   if (mem.valid && dt > 0 && dt <= 1.0) {
     if (!mem.lit && lit) out.ignition = 0.7;
     if (mem.lit && !lit) out.shutdown = 0.12 + 0.6 * sat(mem.burnt / 0.5);
     if ((mem.mach - 1) * (mach - 1) < 0 && num(s.qbar) > 50) out.boom = mach > mem.mach ? 1 : -1;
-    if (gear !== mem.gear) out.gear = gear ? 1 : -1;
+    if(!equipment&&mem.gearLocks===-1&&gear!==mem.gear)out.gear=gear?1:-1;
+    if(equipment&&mem.gearLocks>=0&&!crashed){
+      // A mechanical click is independent of a lamp or an invalid sensor.
+      if(locks&~mem.gearLocks)out.gearLatch=locks===7?1:.4;
+      const damage=lost&~mem.gearLost;
+      if(damage)out.gearBreak=damage&7?1:.45;
+    }
     if (!mem.onGround && onGround && !crashed) {
       const again = t - mem.touched < 2;
       out.touchdown = (0.3 + 0.7 * sat(-mem.vs / 4)) * (again ? 0.5 : 1);
@@ -638,6 +675,7 @@ export function detect(mem, s, extra, out) {
   }
   mem.burnt = mem.valid && dt > 0 && dt <= 1.0 ? mem.burnt + (thr - mem.burnt) * (1 - Math.exp(-dt / 0.5)) : thr;
   mem.t = t; mem.thr = thr; mem.lit = lit; mem.mach = mach; mem.gear = gear; mem.onGround = onGround; mem.crashed = crashed;
+  mem.gearLocks=locks;mem.gearLost=lost;
   mem.docked = docked; mem.hard = hard; mem.vs = num(s.vs); mem.g = g; mem.rcs = rcs; mem.valid = 1;
   return out;
 }

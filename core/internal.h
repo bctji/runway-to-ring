@@ -146,6 +146,7 @@ struct Controls { double pitch, roll, yaw, throttle, tx, ty, tz; int gearDown; d
 
 }   // namespace oc
 
+#include "systems12/ship.h"
 #include "deck_state.h"     // oc::DeckState: deck.cpp's own, in the state so a run replays
 #include "dock_state.h"     // oc::DockState: dock.cpp's own
 #include "return_state.h"   // oc::ReturnState: return.cpp's own
@@ -227,7 +228,38 @@ struct State {
     NerveState nerve;
     JobState job;
     RdvState rdv;
+    ship12::Ship sys;   // zero means classic. Value-owned for every projection.
 };
+inline bool legPresent(const State& s,int i) {
+    if(!s.sys.enabled)return s.gear;
+    const auto& l=s.sys.skin.leg[i];
+    return !l.lost&&!l.collapsed&&l.position>0.18;
+}
+inline bool supports(const State& s,int i){
+    return s.sys.enabled ? ((s.sys.priorLock&(1u<<i)) && ship12::gearSupport(s.sys.skin,i)>0) : bool(s.gear);
+}
+inline bool supportedGear(const State& s){
+    return s.sys.enabled ? supports(s,0)&&supports(s,1)&&supports(s,2) : bool(s.gear);
+}
+inline bool hasLegs(const State& s){
+    return s.sys.enabled ? legPresent(s,0)||legPresent(s,1)||legPresent(s,2) : bool(s.gear);
+}
+inline V3 legPoint(const State& s,int i) {
+    if(!s.sys.enabled)return GEAR[i];
+    const auto pt=ship12::gearPoint(s.sys.skin,i);
+    return {pt.x,pt.y,pt.z};
+}
+inline double driveAvailable(const State& s) {return s.sys.enabled?s.sys.authority:1.;}
+inline double forecastDrive(const State& s){
+    if(!s.sys.enabled)return 1.;
+    const auto& b=s.sys;
+    const double l=(b.switches&ship12::LeftCut)||b.skin.feedLost[0]?0.:b.skin.authority[0];
+    const double r=(b.switches&ship12::RightCut)||b.skin.feedLost[1]?0.:b.skin.authority[1];
+    return std::fmin(b.authority,.5*(l+r)*b.control);
+}
+inline double flightMass(const State& s) {return M_DRY+s.prop-(s.sys.enabled?s.sys.loads.lostKg:0.);}
+void systemsAdvance(State& s);
+void systemsContact(State& s,bool deck,int i,double load);
 
 struct Site { double lat, lon, hdg; V3 e, n, u, p0; };   // the start point, Earth-fixed
 struct Ring { V3 normal, e1, axis, ref0; double radius, rate, tArr; int valid; };
@@ -270,7 +302,7 @@ V3 sitePos(V3 eci, double t);
 
 // ---- forces and the step ------------------------------------------------------------------------
 
-struct GearLoad { V3 force, moment; int contact; };   // force in ECI, moment in the body
+struct GearLoad { V3 force, moment; int contact; double normal[3]{}; };   // force in ECI, moment in the body
 GearLoad gearLoad(const State& s, V3 r, V3 v, Q q, V3 w, double hill = 0);   // hill: m, the ground under it over the sphere
 V3 thrustAxis(double nozzle);   // the drive's thrust, a unit vector in the body, with the swivel at nozzle
 void integrate(State& s);   // one RK4 step of OC_DT

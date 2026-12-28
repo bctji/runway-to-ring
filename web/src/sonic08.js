@@ -60,6 +60,7 @@ export const sonic08={
     if(!this.active)return false;
     if(id==='reset'){this.start(ctx);return true;}
     if(id==='guard')this.changedGuard=true;
+    if(id==='gear' && ctx.core.systems)return false; // keep the low pass while testing the gear
     if(id==='crew'){this.stop(ctx,'Your controls · Level assist off');return true;}
     if(id.startsWith('scene-')||id.startsWith('job-')||id.startsWith('tour')||id.startsWith('guide-')||
       id.startsWith('sas')||['menu','cruise','gear','hands','tv','deck','dock','walk','orbit','approach','autoland','return','hover','takeoff','pad-start'].includes(id))this.stop(ctx);
@@ -80,6 +81,7 @@ export const sonic08={
         this.stop(ctx,'Level assist off');c.controls(h);return city.step(c,h,n-k);
       }
       const demand=this.controller.command(c,h.throttle);
+      if(c.systems)demand.gear=!!h.gear;
       c.controls(demand);city.step(c,demand,1);
       if(city.hit||c.s.crashed){this.stop(ctx);break;}
     }

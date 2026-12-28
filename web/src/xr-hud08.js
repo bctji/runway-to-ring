@@ -1,4 +1,5 @@
 // Seated instrument model. All readouts are sampled, never sent back into the flight. MIT.
+import {gearLabel12} from './systems12.js';
 import { AUTO } from './core.js';
 import { dot } from './frames.js';
 import { motion, guidance, appliedHand } from './windshield-math.js';
@@ -145,7 +146,7 @@ export function read08(ctx,xr,lastRange,now=ctx.now) {
     heading:String(Math.round(numbers(m.heading))%360).padStart(3,'0'),
     height:m.height,vertical:m.vertical,speed:m.speed,
     range:vsiRange(m.vertical,m.frame==='RING' && m.height<40,lastRange),
-    gear:s.gear>.95?'DOWN':s.gear<.05?'UP':'MOVING',drive:s.throttle,prop:s.prop,
+    gear:ctx.core.systems?gearLabel12(ctx.core.systems):s.gear>.95?'DOWN':s.gear<.05?'UP':'MOVING',drive:s.throttle,prop:s.prop,
     action:action(ctx,xr,owner,command,h),urgent:!!command&&!!(d.j.pending||d.cue.rotate||d.cue.cutNow||command.stop),
     jets:jetRows08(h,command?.aim),left:grip('L'),right:grip('R'),lead:d.lead??.6,
     yawFine:!!xr.right?.trigger && manual,brake:manual ? !!h.brake : null };

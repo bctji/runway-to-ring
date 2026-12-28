@@ -185,6 +185,56 @@ footer{display:flex;justify-content:space-between;align-items:baseline;gap:12px;
  .readouts small{margin-left:2px;font-size:9px}.marker i{width:11px}.tools{gap:6px}.meta{flex-shrink:1}.readouts,.scales{grid-template-rows:25px repeat(5,46px) 20px}
 }
 @media(max-width:650px){.stats,.stats b{font-size:11px}.stats .facts{gap:6px 11px}.stats{gap:6px}.titleline{gap:3px 6px}}
+.sys-tools,.sys-tools label,.sys-tools .links,#systems .heading,.sys-row{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px}
+.sys-tools{padding:9px var(--pad);border-bottom:1px solid var(--line);background:#0a1928}
+.sys-tools label{color:#c9dcea;font-size:12px;margin-right:auto}
+.sys-tools button,.sys-tools select,#systems button{min-height:30px;padding:5px 9px}
+#inspectSystems{color:var(--mint);border-color:#305a5a}
+#systems{border-top:1px solid var(--line);padding:14px var(--pad);scroll-margin-top:6px}
+#systems .heading{margin-bottom:8px}
+#systems .heading h2{margin-right:auto}
+#systems .alert,#sysNote{overflow-wrap:anywhere}
+#sysNote{color:#c3d7e6;font-size:12px;line-height:1.5}
+#sysNote[data-warn=true]{color:var(--gold)}
+.sys-grid{display:grid;grid-template-columns:1fr 1.12fr 1fr;gap:14px 24px;margin-top:13px}
+.sys-grid section{min-width:0}
+.sys-grid h3{font-size:13px;font-weight:600;color:#c3dcf0;margin-bottom:6px}
+.sys-grid table{font-size:12px}
+.sys-grid td{font-size:12px;white-space:nowrap;padding:5px 0}
+.sys-grid th{overflow-wrap:anywhere}
+.sys-grid [data-bad=true],.sys-grid table td[data-bad=true]{color:var(--red)}
+.sys-grid tr[data-peak=true] th{color:var(--gold)}
+.sys-grid table td{color:#cfe9fb}
+.sys-power{display:grid;grid-template-columns:1fr 1fr;gap:5px 12px;margin-top:8px}
+.sys-power div{display:flex;flex-wrap:wrap;justify-content:space-between;gap:1px 6px;border-bottom:1px solid var(--soft);padding:3px 0}
+.sys-power dt,.sys-power dd,.sys-grid p{font-size:12px}
+.sys-power dt,.sys-grid p{color:#b7ccdc}
+.sys-row{padding-top:7px;justify-content:space-between}
+.sys-row b{font-size:12px;color:#cfe9fb;font-weight:600}
+.sys-row output{font-size:12px}
+.sys-leg{margin-top:6px;border-top:1px solid var(--soft)}
+.sys-leg i{display:block;height:4px;background:var(--soft);border-radius:2px;margin:5px 0}
+.sys-leg i:before{content:'';display:block;height:100%;border-radius:2px;width:var(--w,0);background:var(--mint)}
+.sys-leg[data-bad=true] i:before{background:var(--red)}
+.sys-leg p{font-size:11.5px;line-height:1.5}
+.sys-grid .alert{margin-top:8px}
+.sys-heat table{table-layout:fixed}
+.sys-heat table th:first-child{width:29%}
+.sys-heat table+table thead{display:none}
+#sysPlots{font-size:12px;gap:7px 12px;display:flex;align-items:center;flex-wrap:wrap;color:#c2d5e3;padding:6px var(--pad) 8px}
+@media(max-width:1160px){
+ .sys-grid{grid-template-columns:1fr 1fr}
+ .sys-grid .sys-thermal{grid-column:1/-1}
+ .sys-heat{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 22px}
+ .sys-heat table+table thead{display:table-header-group}
+}
+@media(max-width:720px){
+ .sys-grid,.sys-heat{display:block}
+ .sys-grid section+section{margin-top:15px}
+ .sys-heat table+table thead{display:none}
+ .sys-tools button,.sys-tools select,#systems button{font-size:11.5px;padding:5px 7px}
+ .sys-tools .links{gap:6px}
+}
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
 </style>
 </head>
@@ -192,7 +242,7 @@ footer{display:flex;justify-content:space-between;align-items:baseline;gap:12px;
 <main>
 <header>
  <div class="identity"><svg class="avatar" viewBox="0 0 48 48" aria-hidden="true"><rect x="1" y="1" width="46" height="46" rx="10" fill="#302b22" stroke="#84623a"/><path d="M6 24H14L18 15 23 33 28 11 33 24H42" fill="none" stroke="#ffc472" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/><path d="M11 39H37" stroke="#c49b5d" stroke-width="2" stroke-dasharray="2 3"/></svg>
- <div><div class="titleline"><div class="eyebrow">Flight recorder &nbsp; / &nbsp; Web 11</div><span id="cause"></span></div><h1 id="title">Flight data</h1></div></div>
+ <div><div class="titleline"><div class="eyebrow">Flight recorder &nbsp; / &nbsp; Web 12</div><span id="cause"></span></div><h1 id="title">Flight data</h1></div></div>
  <div class="meta"><div class="tag"><svg class="icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M5 9V6a5 5 0 0 1 10 0v3M4 9h12v8H4z"/></svg>Read-only recording</div><time id="date"></time></div>
 </header>
 <section class="workspace" aria-label="Recorded flight">
@@ -206,6 +256,10 @@ footer{display:flex;justify-content:space-between;align-items:baseline;gap:12px;
   </div>
   <div class="switch" role="group" aria-label="Visible time span"><button data-window="0" aria-pressed="true">Full clip</button><button data-window="30" aria-pressed="false">Last 30 s</button><button data-window="10" aria-pressed="false">10 s</button><button data-window="1" aria-pressed="false">1 s</button></div>
  </div>
+ <div class="sys-tools" id="sysTools" hidden>
+   <label>Chart <select id="sysChart"></select></label>
+   <div class="links"><button id="sysFirst">First fault</button><button id="sysDamage">First damage</button><button id="sysPeak">Peak heat</button><button id="inspectSystems">Inspect systems ↓</button></div>
+ </div>
  <div class="overview">
   <section class="recorder" aria-label="Synchronized flight data">
    <div class="selection">
@@ -216,12 +270,13 @@ footer{display:flex;justify-content:space-between;align-items:baseline;gap:12px;
     <div class="plot" id="plot" title="Speed and climb change reference at the recorded frame boundaries. Select a point to inspect the tick."><canvas id="traces" role="img" aria-label="Control history, drive, thrust, fuel, speed and vertical speed. Select a point or use the time slider."></canvas><canvas id="cursor" aria-hidden="true"></canvas></div>
     <div class="scales" id="scales" aria-hidden="true"><div class="lane"></div></div>
    </div>
-   <div class="legend">
+   <div class="legend" id="flightLegend">
     <span class="marker dash" style="--tone:var(--ice)"><i></i>Pilot lever <em id="lever"></em></span>
     <span class="marker" style="--tone:var(--gold)"><i></i>Drive request <em id="request"></em></span>
     <span class="marker" style="--tone:var(--mint)"><i></i>Delivered <em id="delivered"></em></span>
     <span class="marker band" title="Shading marks active guard samples"><i></i>Guard active</span>
    </div>
+   <div id="sysPlots" hidden></div>
    <div class="seek"><span id="first"></span><input type="range" id="scrub" min="0" step="1" aria-label="Selected recording tick"><span id="last"></span></div>
    <div class="note" id="note" title="Thrust is measured at the start of each recorded integration interval."></div>
   </section>
@@ -236,6 +291,20 @@ footer{display:flex;justify-content:space-between;align-items:baseline;gap:12px;
   <p><span class="smallcaps">In view</span><span id="evidence"></span></p>
   <div class="facts"><span>Peak thrust <b id="maxthrust"></b></span><span>Peak jets <b id="maxjets"></b></span><span>Peak load <b id="maxload"></b></span></div>
  </div>
+ <section id="systems" aria-label="Recorded aircraft systems" hidden>
+  <div class="heading"><h2>Aircraft systems</h2><span class="mono muted" id="sysStamp"></span><button id="backToChart">Back to chart ↑</button></div>
+  <p id="sysNote"></p>
+  <div class="sys-grid" id="sysGrid">
+    <section><h3>Power and control</h3>
+     <table><thead><tr><th>Feed</th><th>Volts</th><th>Amps</th><th>Reserve</th><th>Display</th><th>Sensor</th></tr></thead><tbody id="sysBus"></tbody></table>
+     <dl class="sys-power" id="sysPower"></dl><p id="sysFaults" class="alert"></p>
+     <p id="sysReceipt" class="alert"></p><p id="sysChanges" class="alert"></p>
+    </section>
+    <section><h3>Landing gear</h3><p id="sysCommand"></p><div id="sysLegs"></div></section>
+    <section class="sys-thermal"><h3>Heat and damage</h3><div class="sys-heat" id="sysHeat"></div><p class="alert" id="sysHot"></p></section>
+  </div>
+  <p class="explain">Each tick shows the physical state and sensor validity. Power and current are interval averages. Gear damage shows the reported reason. Inside temperatures come from the equipment beneath each zone. A dash means unavailable.</p>
+ </section>
  <section class="balance" id="balance" hidden>
   <div class="heading"><h2>What moved the ship</h2><span class="muted mono" id="upref"></span></div>
   <div id="vectors"></div>

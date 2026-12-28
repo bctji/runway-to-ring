@@ -24,7 +24,7 @@ function fitRange(spec){
    const value=get(i,spec.key);
    if(valid(value)){const y=value*spec.k;lower=Math.min(lower,y);upper=Math.max(upper,y);}
  }
- if(spec.key==='drive'){lower=0;upper=100;}
+ if(spec.key==='drive'||upper!==-Infinity&&spec.key.startsWith('sys')&&spec.unit==='%'){lower=0;upper=100;}
  if(upper===-Infinity){put(spec.lo,missing);put(spec.hi,'');return null;}
  if(spec.key==='vs'||spec.key==='thrust'){lower=Math.min(0,lower);upper=Math.max(0,upper);}
  const range=upper-lower,d=range>=8||!range?0:range>=.8?1:range>=.08?2:3;
@@ -90,13 +90,16 @@ function drawPlots(){
        // Airspeed, inertial speed and speed against the deck have
        // different references. Do not draw a false acceleration across them.
        const changesFrame=(name==='speed'||name==='vs')&&get(i,'frame')!==get(i-1,'frame');
-       if(linked&&!changesFrame&&t(i)===t(i-1)+1)g.lineTo(px,py);else g.moveTo(px,py);
+       if(linked&&!changesFrame&&t(i)===t(i-1)+1){
+         if(name==='sysGearDown')g.lineTo(px,y(get(i-1,name)*graph.k));
+         g.lineTo(px,py);
+       }else g.moveTo(px,py);
        linked=true;n++;
      }
      g.strokeStyle=color;g.lineWidth=width;g.setLineDash(dash);g.stroke();g.setLineDash([]);
      if(n===1)mark(g,px,py,color,2.6);
    };
-   if(k===0){
+   if(graph.key==='drive'){
      trace('demand',gold,3.3);
      trace('drive',mint,1.9);
      trace('pLever',ice,1.65,[4,5]);
@@ -104,7 +107,7 @@ function drawPlots(){
  }
  stroke(g,0,base,w,base,'#284054');
  for(const ev of inScope){
-   if(!['Takeover','Handback','Impact','Dry tank','Touchdown','Parked','Bookmark','Reference','Recovery'].includes(ev.type))continue;
+   if(!['Takeover','Handback','Impact','Dry tank','Touchdown','Parked','Bookmark','Reference','Recovery','Gear damage','Heat damage','Limit','Power'].includes(ev.type))continue;
    const a=x(tickIndex(ev.tick)),tone=eventTone(ev.type);
    stroke(g,a,lane,a,base,tone+'7d',1,[3,5]);
    g.fillStyle=tone;g.beginPath();g.moveTo(a-4,lane-2);g.lineTo(a+4,lane-2);g.lineTo(a,lane+4);g.fill();

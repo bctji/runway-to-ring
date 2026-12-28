@@ -16,6 +16,7 @@
 // could still pull out first, and meet as it takes the craft; a warm chord as it has it; two notes rising as it gives it back.
 
 import { ilsDeviation, ilsShown } from './fd-hud.js';
+import { gearLabel12 } from './systems12.js';
 
 const num = (v) => (Number.isFinite(v) ? v : 0);
 
@@ -55,7 +56,9 @@ export function newWatch() {
 // { deck, tv, dots: the glide path's needle in dots, + above it, or NaN with none to follow }. watch.held: whether the path
 // has been held.
 export function reasons(s, d, watch) {
-  const air = num(s.onGround) < 0.5, deck = d.deck || null, tv = d.tv || null, gearUp = num(s.gear) < 0.5;
+  const gear=gearLabel12(d.systems??s.equipment12);
+  const air = num(s.onGround) < 0.5, deck = d.deck || null, tv = d.tv || null;
+  const unconfirmed=gear?gear!=='LOCKED':num(s.gear)<0.5;
   const overDeck = deck && num(deck.height) > 0 && num(deck.height) < 45 && num(deck.vertical) < -0.2 && Math.abs(num(deck.sectorS)) < 900;
   const overField = num(s.alt) < 170 && num(s.vs) < -1 && num(s.tas) < 170;
   const dots = d.dots;
@@ -63,7 +66,7 @@ export function reasons(s, d, watch) {
   else if (Math.abs(dots) < HELD) watch.held = 1;
   const past = Math.max(Math.abs(num(s.alpha)), tv ? num(tv.attack) : 0) > ATTACK_DEG, free = tv && num(tv.free) > 0.5, meant = tv && (num(tv.on) > 0.5 || (free && num(tv.shake) < 0.2));   // free hands pull to more than that and have the wing still
   return {
-    gear: air && gearUp && (overDeck || overField) ? 1 : 0,
+    gear: air && unconfirmed && (overDeck || overField) ? 1 : 0,
     // an entry flies belly first at forty degrees, and in thin air there is nothing to stall
     attack: air && past && !meant && num(s.qbar) > 1200 && num(s.mach) < 2.5 ? 1 : 0,
     path: watch.held && Math.abs(dots) > DOTS ? Math.sign(dots) : 0,

@@ -152,7 +152,7 @@ V3 ringPush(const State& s, double t, V3 r, V3 v, Q q, double thrust, V3 wind) {
     const bool in = ringAirAt(s, t, r, a, &moves);
     if (s.ringAir.wind > 0) moves = moves - ringWind(s, t, r) + wind;   // the wind it is told, not the field's there and then
     if (in) airPush(irot(q, v - moves), Air{a[OC_AIR_RHO], a[OC_AIR_PRESSURE], a[OC_AIR_TEMP], a[OC_AIR_SOUND]}, V3{0, 0, 0}, 0, &f, &m);
-    return (rot(q, f) + ringSuck(s, t, r, q, thrust)) * (1.0 / (M_DRY + s.prop));
+    return (rot(q, f) + ringSuck(s, t, r, q, thrust)) * (1.0 / (flightMass(s)));
 }
 
 Local ringFloor(const State& s, Local L, V3* turn) {
@@ -206,7 +206,7 @@ void ringAirWriteOut(const State& s) {
     out[OC_RA_NOZZLE_SIGMA] = a[OC_AIR_SIGMA];
     out[OC_RA_NOZZLE_PRESSURE] = a[OC_AIR_PRESSURE];
     out[OC_RA_NOZZLE_HEIGHT] = placeOf(t, nozzle).h;
-    const double thrust = s.prop > 0 ? s.thr * T_MAX * (1 + s.deck.dThrust) : 0;
+    const double thrust = s.prop > 0 ? s.thr * T_MAX * driveAvailable(s) * (1 + s.deck.dThrust) : 0;
     out[OC_RA_SUCK] = norm(ringSuck(s, t, s.r, s.q, thrust)) * (1 + s.ringAir.suckOff);
     Strike k;
     if (!strikeOf(s, t, thrust, &k)) return;

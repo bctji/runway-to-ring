@@ -26,8 +26,9 @@ const old=all=>{
  const count={loss:0,manual:0,parked:0};
  return all.sort(order).filter(h=>++count[group(h)]>limits08[group(h)]);
 };
-const meta=({id,flight,created,title,cause,first,last,hz,samples,movie,motion})=>({
+const meta=({id,flight,created,title,cause,first,last,hz,samples,movie,motion,systems})=>({
  id,flight,created,title,cause,first,last,hz,
+ ...(systems?{systemsVersion:systems.version}:{}),
  bytes:samples.byteLength+(movie?.data.byteLength||0)+(motion?.data.byteLength||0),
  hasMotion:!!motion||(motion===undefined&&movie?.world===true)
 });
@@ -67,13 +68,7 @@ export class FlightStore08{
    if(!['off','30','300'].includes(mode))throw Error('Invalid recording mode');
    const prior=this.tape,seconds=mode==='300'?300:30;
    const tape=this.tape=new FlightTape08(this.ctx,clip=>this.add(clip),seconds);
-   if(prior&&prior.enabled&&mode!=='off'&&prior.count){
-     const b=prior.snapshot('Resize',seconds);
-     tape.buf=new Float64Array(tape.capacity*b.fields.length);tape.buf.set(b.samples);
-     tape.motion.resizeFrom(b.motion);
-     tape.count=b.last-b.first+1;tape.last=b.last;tape.next=tape.count%tape.capacity;
-     Object.assign(tape,{flight:prior.flight,label:prior.label,events:b.events,sealed:prior.sealed,parked:prior.parked,landing:prior.landing,submitted:prior.submitted,movie:prior.movie});
-   }
+   if(prior&&prior.enabled&&mode!=='off'&&prior.count)tape.resizeFrom(prior,seconds);
    if(mode==='off')this.pinned=null;
    tape.enabled=mode!=='off';this.mode=mode;this.ctx.core.recorder=tape.enabled?tape:null;
    this.note=tape.enabled?'Recording · '+(seconds===30?'30 seconds':'5 minutes'):'Recording off';
@@ -122,7 +117,7 @@ export class FlightStore08{
        motion:tape.motion.snapshot(tape.last-tape.count+1,tape.last)};
    }
    if(clip.flight!==tape.flight||(!fallback&&clip.cause!=='Parked'))return null;
-   const track=decodeArrival(clip);
+   const track=decodeArrival(clip,fallback?tape.arrivalGear(clip.motion):null);
    if(!track||track.touch===null||!track.read(track.duration).onDeck)return null;
    this.pinned={flight:tape.flight,track};
    return track;

@@ -35,7 +35,7 @@ function thumb(device,x,y){
   device.gamepad.axes=[0,0,a/n,b/n];
 }
 
-export async function run({plain=false,lead=.6,delay=lead,wait=0,trace=0,negative=false,limit=4380,hz=50,regrip=0,sample=null}={}){
+export async function run({systems=false,plain=false,lead=.6,delay=lead,wait=0,trace=0,negative=false,limit=4380,hz=50,regrip=0,sample=null}={}){
   assert(hz>=20 && hz<=144);
   const dt=1/hz;
   const releaseFrames=Math.max(1,Math.round(regrip*hz));
@@ -46,6 +46,7 @@ export async function run({plain=false,lead=.6,delay=lead,wait=0,trace=0,negativ
   ctx.blackbox=c.recorder=new FlightTape08(ctx,b=>{saved=b});
   d.lead=lead;
   select('guide-start');
+  if(systems)assert(c.equip());
   assert(d.active&&d.ready&&xr.menu&&!d.demo&&s.onGround&&h.brake&&s.t===0);
   select('resume');
   assert(!d.ready && !xr.menu && !d.demo);
@@ -158,8 +159,12 @@ export async function run({plain=false,lead=.6,delay=lead,wait=0,trace=0,negativ
     }
     assert(observed.read(300).onDeck);
   }
+  if(systems&&j.finished){
+    assert(c.systems&&c.systems.legs.every(g=>g.locked)&&saved?.systems);
+    assert.equal(c.systems.tick,Math.round(c.s.t*50));
+  }
   const summary={
-    plain,lead,delay,wait,negative,hz,frames,regrip,logged:c.recorder.count,clip:saved?.cause,finished:j.finished,fail:j.fail,stage:j.phase,t:rnd(s.t),phaseChanges:changes,
+    systems:systems?{fault:c.systems?.fault,source:c.systems?.source}:undefined,plain,lead,delay,wait,negative,hz,frames,regrip,logged:c.recorder.count,clip:saved?.cause,finished:j.finished,fail:j.fail,stage:j.phase,t:rnd(s.t),phaseChanges:changes,
     actions:commands.map(({id,pending})=>id==='guide-arm'?pending:id),
     gripCount:grabCount,fineSeconds:rnd(fineTime),railMetres:rnd(travel),maxStick:rnd(maxRadius),maxBank:rnd(highestBank),
     pilotOnly:!d.everDemo&&s.auto===AUTO.off,guard:c.guard.on,saves:c.guard.saves,takes:city.takes,

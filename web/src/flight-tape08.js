@@ -2,6 +2,7 @@
 import {DT,AUTO,RING} from './core.js';
 import {RecordedView08} from './recorded-view08.js';
 import {ArrivalHistory,arrivalChannels} from './arrival-track.js';
+import {systemsFields12,systemsHeader12,systemsEvents12,writeSystems12,gearTrack12,hasSystems12} from './recorder12-systems.js';
 const HZ=Math.round(1/DT), OWNERS=['Pilot','Crew','Demo','Flight guard','City guard','Airport guard','Cruise','Level assist'];
 const PHASES=['Flight','Ascent','Transfer','Intercept','Ring turn','Pad 2','Parked','Training','Cruise','Mach pass'];
 const FRAMES=['Earth','Orbit','Ring'];
@@ -18,7 +19,10 @@ export const fields08=[
   'goal','pad','gearRequest','brakeRequest','guardMargin','guardTime','sweepError','flightPhase','view',
   'upBasis','gravityUp','aeroUp','jetsUp','mainUp','wheelsUp','netUp','wantRollNm','wantPitchNm','wantYawNm','maxRollNm','maxPitchNm','maxYawNm','sound','localMach','crossings','inRingAir','airK','ringDensityRatio','ringPressurePa','dynamicPressurePa','ringAirSpeed'
 ];
-const width=fields08.length, index=Object.fromEntries(fields08.map((k,i)=>[k,i]));
+const fields12=[...fields08,...systemsFields12],index=Object.fromEntries(fields08.map((k,i)=>[k,i]));
+// Frequent equipment transitions must not displace a touchdown, handback
+// or a damage event. All underlying numerical rows survive marker rollover.
+const frequent12=new Set(['Power','Display','Sensor','Gear command','Gear limit','Gear travel','Gear lock','Limit','Switch']);
 const value=x=>Number.isFinite(x)?x:NaN;
 const stamp=()=>new Date().toISOString();
 let sequence=0;
@@ -35,12 +39,14 @@ export function expand08(bin){
   return {...clip,rows};
 }
 export function jsonLines08(clip){
-  const {rows,events,motion,movie,...header}=clip;
+  const {rows,events,motion,movie,systems,...header}=clip;
+  if(hasSystems12(clip))header.systems=systemsHeader12(systems.trimmedThrough);
   let line=0;
   const parts=[JSON.stringify({kind:'header',...header})+'\n'];
+  const tick=header.fields.indexOf('tick');
   for(const values of rows){
     parts.push(JSON.stringify({kind:'tick',values})+'\n');
-    while(line<events.length&&events[line].tick<=values[0])parts.push(JSON.stringify({kind:'event',...events[line++]})+'\n');
+    while(line<events.length&&events[line].tick<=values[tick])parts.push(JSON.stringify({kind:'event',...events[line++]})+'\n');
   }
   return parts.join('');
 }
@@ -53,6 +59,8 @@ export class FlightTape08{
  }
  restart(){
    this.count=this.next=0;this.sealed=false;this.last=-1;
+   this.fields=fields08;
+   this.trimmedThrough=-1;
    this.movie?.reset();this.motion.reset();
    this.events=[];this.eventStart=0;this.flight=id();this.submitted={};this.landing=false;this.parked=false;
    this.label='';
@@ -70,14 +78,20 @@ export class FlightTape08{
  event(type,detail){
    if(!this.count)return;
    this.events.push({tick:this.last,type,detail:String(detail).slice(0,170)});
-   if(this.events.length>4096){this.events=this.events.slice(-3072);this.eventStart=0;}
+   if(this.events.length<=4096)return;
+   if(this.fields===fields12){
+     let trim=this.events.length-this.eventStart-3072;
+     this.events=this.events.slice(this.eventStart).filter(e=>{
+       if(trim<=0||!frequent12.has(e.type))return true;
+       this.trimmedThrough=Math.max(this.trimmedThrough,e.tick);trim--;return false;
+     });
+     if(trim>0)this.trimmedThrough=Math.max(this.trimmedThrough,this.events[trim-1].tick);
+   }
+   this.events=this.events.slice(-3072);this.eventStart=0;
  }
  before(c){
-   if(this.count&&tickOf(c)!==this.last)this.restart();
-   if(!this.count){
-     this.buf??=new Float64Array(this.capacity*width);
-     this.write(c,true);
-   }
+   if(this.count&&(tickOf(c)!==this.last||(this.fields===fields12)!==(c.systems?.schema===1)))this.restart();
+   if(!this.count)this.write(c,true);
  }
  after(c){
    if(this.sealed||tickOf(c)===this.last)return;
@@ -86,6 +100,12 @@ export class FlightTape08{
    if(isImpact(c))this.impact();
  }
  write(c,initial){
+   if(initial){
+     this.fields=c.systems?.schema===1?fields12:fields08;
+     const size=this.capacity*this.fields.length;
+     if(this.buf?.length!==size)this.buf=new Float64Array(size);
+   }
+   const width=this.fields.length;
    const local=arrivalChannels(c),{deck:d,ringAir:air}=local;
    const {s,guard}=c,C=this.ctx,city=C.cityGuard,route=C.direct07;
    const ts=tickOf(c),frame=d&&s.ringRange<8000&&(air?.inside||d.onDeck||s.sas===5||Math.abs(d.c)<RING.width/2&&d.height>=0&&d.height<RING.floor-RING.hub)?2:s.alt>=58000?1:0;
@@ -136,13 +156,15 @@ export class FlightTape08{
    buf[k++]=localAir?value(c.boom?.temp):NaN;
    buf[k++]=air?.inside?air.sigma:NaN;buf[k++]=air?.inside?air.pressure:NaN;
    buf[k++]=s.qbar;buf[k++]=air?.inside?air.airspeed:NaN;
-   if(k!==n+width)throw Error('Flight data layout mismatch');
+   if(k!==n+fields08.length)throw Error('Flight data layout mismatch');
+   if(this.fields===fields12)writeSystems12(c.systems,buf,k,ts);
    this.last=ts;this.next=(this.next+1)%this.capacity;this.count=Math.min(this.capacity,this.count+1);
    if(initial){
      this.label=route?.active?(route.initial==='transfer'?'Orbit practice':'DFW to Pad 2'):C.cruise?.active?'Ring cruise':C.sonic?.active?'Mach 1 pass':!s.prop?'Dry tank':C.loopPractice?'Loop practice':C.padGuide?.active?'Pad 2 practice':rel?'Ring flight':frame===1?'Orbital flight':'Earth flight';
      this.event('Start',this.label+' · '+OWNERS[actor]);
    }else{
-     const change=key=>buf[old+index[key]]!==buf[n+index[key]];
+     // Missing on both ticks is unchanged, including unsubscribed blocks.
+     const change=key=>!Object.is(buf[old+index[key]],buf[n+index[key]]);
      if(change('owner')){
        const prev=buf[old+index.owner],was=buf[old+index.taken];
        const reason=front?modes[buf[n+index.action]]:city?.message?.replace(/^(City|Airport) guard · /,'');
@@ -155,8 +177,8 @@ export class FlightTape08{
      if(front&&!change('owner')&&change('action'))this.event('Response','Flight guard · '+(modes[buf[n+index.action]]||'change'));
      if(air?.inside&&buf[old+index.inRingAir]&&c.boom?.crossUp&&c.boom.crossings>buf[old+index.crossings])
        this.event('Mach 1','Ring air · '+c.boom.crossTas.toFixed(1)+' m/s · '+d.height.toFixed(1)+' m above floor');
-     if(change('gear'))this.event('Gear',s.gear?'Gear down':'Gear up');
-     if(change('phase')||change('form')||change('sas'))this.event('Mode',PHASES[stage]+' · '+(buf[n+index.form]===1?'relative velocity':buf[n+index.form]===2?'rolling frame':s.sas===5?'deck hold':'hold '+s.sas));
+     if(this.fields===fields08&&change('gear'))this.event('Gear',s.gear?'Gear down':'Gear up');
+     if(change('phase')||change('form')||change('sas'))this.event('Mode',PHASES[stage]+' · '+(buf[n+index.form]===1?'relative velocity':buf[n+index.form]===2?'rolling frame':s.sas===5?'deck hold':Number.isFinite(s.sas)?'hold '+s.sas:'hold unknown'));
      if(change('frame'))this.event('Reference',FRAMES[frame]);
      if(!s.onGround&&buf[old+index.ground])this.event('Liftoff','Wheels clear');
      if(!s.crashed&&((s.onGround&&!buf[old+index.ground])||(d?.onDeck&&!buf[old+index.onDeck]))){
@@ -165,6 +187,7 @@ export class FlightTape08{
      }
      if(!d?.onDeck&&!s.onGround)this.landing=false;
    }
+   if(this.fields===fields12)systemsEvents12(this,buf,k,initial?null:old+fields08.length);
    if(s.prop<=0&&(initial||buf[old+index.fuel]>0))this.event('Dry tank','No main propellant');
    if(!initial&&this.landing&&!this.parked&&!s.crashed&&s.throttle===0&&travel<.28&&(s.onGround||d?.onDeck)){
      this.parked=true;this.event('Parked','Drive stopped · '+(d?.onDeck?'Pad '+(d.tdPad+1):'Runway'));
@@ -174,24 +197,42 @@ export class FlightTape08{
  }
  impact(hit){
    if(this.sealed||!this.count||!this.enabled)return;
-   this.sealed=true;const row=(this.next+this.capacity-1)%this.capacity*width;
+   this.sealed=true;const row=(this.next+this.capacity-1)%this.capacity*this.fields.length;
    this.buf[row+index.crash]=1;
    const target=[hit?.object,hit?.id,hit?.zone].filter(Boolean).join(' · ');
    this.event('Impact',target||'Flight core reported a crash');
    this.store('Impact');
  }
+ arrivalGear(motion){
+   if(!motion||this.fields!==fields12)return null;
+   const origin=(this.next+this.capacity-this.count)%this.capacity;
+   return gearTrack12({fields:this.fields,samples:this.buf,systems:systemsHeader12(),
+     first:this.last-this.count+1,last:this.last},motion.first,motion.last,origin);
+ }
  snapshot(cause='Review',seconds=300){
    const count=Math.min(this.count,1+Math.round(seconds*HZ));if(!count)return null;
+   const width=this.fields.length;
    const first=this.last-count+1,from=(this.next+this.capacity-count)%this.capacity;
    const samples=new Float64Array(width*count);
    const end=Math.min(from+count,this.capacity);
    samples.set(this.buf.subarray(from*width,end*width));
    if(from+count>this.capacity)samples.set(this.buf.subarray(0,this.next*width),(end-from)*width);
    return {id:id(),flight:this.flight,version:1,title:this.label,cause,created:stamp(),hz:HZ,first,last:this.last,
-     frames:FRAMES,phases:PHASES,owners:OWNERS,fields:fields08,
+     frames:[...FRAMES],phases:[...PHASES],owners:[...OWNERS],fields:[...this.fields],
+     ...(this.fields===fields12?{systems:systemsHeader12(this.trimmedThrough>=first?this.trimmedThrough:null)}:{}),
      motion:this.motion.snapshot(first,this.last),
      movie:this.movie?.snapshot(this.ctx.core,this.ctx.input.hands,this.last),
-     samples,events:this.events.slice(this.eventStart).filter(e=>e.tick>=first)};
+     samples,events:this.events.slice(this.eventStart).filter(e=>e.tick>=first).map(e=>({...e}))};
+ }
+ resizeFrom(prior,seconds){
+   const b=prior.snapshot('Resize',seconds);
+   this.fields=b.systems?fields12:fields08;
+   this.trimmedThrough=b.systems?.trimmedThrough??-1;
+   this.buf=new Float64Array(this.capacity*this.fields.length);this.buf.set(b.samples);
+   this.motion.resizeFrom(b.motion);
+   this.count=b.last-b.first+1;this.last=b.last;this.next=this.count%this.capacity;
+   Object.assign(this,{flight:prior.flight,label:prior.label,events:b.events,sealed:prior.sealed,
+     parked:prior.parked,landing:prior.landing,submitted:prior.submitted,movie:prior.movie});
  }
  store(cause){
    if(!this.count||!this.enabled)return;

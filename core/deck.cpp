@@ -187,7 +187,7 @@ void vectored(State& s, const Local& L, V3 fs, V3 nose, V3 up, V3 spin, double t
 // drive 0.6 m/s2 behind, and the crew touched down at 0.59 m/s.) The force as asked in the roofed world.
 Asked lessAir(const State& s, V3 fs, V3 spin) {
     if (!ringOpen(s)) return {fs, fs};
-    const double t = timeOf(s), on = 0.1, turned = norm(spin) * on, thrust = s.prop > 0 ? s.thr * T_MAX : 0;
+    const double t = timeOf(s), on = 0.1, turned = norm(spin) * on, thrust = s.prop > 0 ? s.thr * T_MAX * driveAvailable(s) : 0;
     const DeckState& k = s.deck;
     const Frame f = frameAt(t);
     const V3 r = s.r + fromRing(f, V3{k.noise[0], k.noise[1], k.noise[2]}), v = s.v + fromRing(f, V3{k.noise[3], k.noise[4], k.noise[5]});   // as navOf
@@ -239,7 +239,7 @@ Jet allocate(const State& s, V3 fs, V3 nose, V3 up, double tilt) {
 // The swivel to delta; the throttle for as much of the drive's force as lies along it, and the small thrusters for the
 // rest of what is wanted now.
 void push(State& s, const Asked& a, double delta, double* throttle) {
-    const double mass = (M_DRY + s.prop) * (1 + s.deck.dMass) / (1 + s.deck.kT);   // the drive's thrust as learnt (estimate)
+    const double mass = (flightMass(s)) * (1 + s.deck.dMass) / (1 + s.deck.kT);   // the drive's thrust as learnt (estimate)
     const double fm = norm(a.drive);
     s.nozzleCmd = delta;
     // the drive along its axis as it will be over the step: the swivel moved at its rate, the attitude as it is
@@ -315,7 +315,7 @@ double spotAngle(double th) {
 // The least propellant the crew takes off from there with: what a climb out from beside a spoke takes, and the lift's
 // hover to the spot, holding the craft up at the floor's pull as it goes.
 double spotProp(const State& s, const Over& o) {
-    return OC_DECK_SPOT_PROP_MIN + std::fabs(arcTo(o, spotAngle(o.th))) / V_HOVER_MAX * (M_DRY + s.prop) * W * W * R / (ISP * G0);
+    return OC_DECK_SPOT_PROP_MIN + std::fabs(arcTo(o, spotAngle(o.th))) / V_HOVER_MAX * (flightMass(s)) * W * W * R / (ISP * G0);
 }
 
 // Whether the spot has a spoke close antispinward of it, SPOKE_NEAR of the floor's arc: shedding the floor's speed the
@@ -361,8 +361,8 @@ V3 steadyForce(V3 r, V3 v) { return {-W * W * r.x + 2 * W * v.z, 0, -W * W * r.z
 // The specific force of the drive at its nominal thrust for the throttle it is at, and the mass as the guidance takes
 // it, in the Ring's frame; and with what the crew has learnt of the thrust, and the small thrusters'.
 V3 driveNominal(const State& s, const Frame& f) {
-    const double mass = (M_DRY + s.prop) * (1 + s.deck.dMass);
-    return toRing(f, rot(s.q, thrustAxis(s.nozzle)) * (s.prop > 0 ? s.thr * T_MAX / mass : 0));
+    const double mass = (flightMass(s)) * (1 + s.deck.dMass);
+    return toRing(f, rot(s.q, thrustAxis(s.nozzle)) * (s.prop > 0 ? s.thr * T_MAX * driveAvailable(s) / mass : 0));
 }
 V3 forceNow(const State& s, const Frame& f) { return driveNominal(s, f) * (1 + s.deck.kT) + toRing(f, rot(s.q, s.rcs)); }
 
@@ -371,7 +371,7 @@ V3 forceNow(const State& s, const Frame& f) { return driveNominal(s, f) * (1 + s
 Start startNow(const State& s, double t) {
     const Frame f = frameAt(t);
     const Over o = navOf(s, f);
-    return {t, o.p, o.u, (M_DRY + s.prop) * (1 + s.deck.dMass), forceNow(s, f)};
+    return {t, o.p, o.u, (flightMass(s)) * (1 + s.deck.dMass), forceNow(s, f)};
 }
 
 // The plan from st, of length tf, for what the crew is doing: a landing on its pad (planKind 0), or a climb out
@@ -683,22 +683,28 @@ static V3 rollsAlong(const State& s, int leg, V3 xb, V3 up) {
 
 GearLoad deckGearLoad(const State& s, double t, V3 r, V3 v, Q q, V3 w) {
     GearLoad gl{{0, 0, 0}, {0, 0, 0}, 0};
-    if (!s.gear || !s.deck.near || !ring.valid) return gl;
+    if (!hasLegs(s) || !s.deck.near || !ring.valid) return gl;
     const DeckState& k = s.deck;
     const Frame f = frameAt(t);
     const V3 spin = f.y * W, xb = rot(q, {1, 0, 0});
     for (int i = 0; i < 3; ++i) {
-        const V3 pe = r + rot(q, GEAR[i]) - f.c;
+        if(!legPresent(s,i))continue;
+        const V3 pe = r + rot(q, legPoint(s,i)) - f.c;
         const V3 p = toRing(f, pe);
         const double rho = std::hypot(p.x, p.z), depth = rho - R;
         if (depth <= 0 || !overFloor(s, p)) continue;
         const V3 up = fromRing(f, V3{p.x, 0, p.z} * (-1.0 / rho));
-        const V3 vp = v + rot(q, cross(w, GEAR[i])) - f.vc - cross(spin, pe);
+        const V3 vp = v + rot(q, cross(w, legPoint(s,i))) - f.vc - cross(spin, pe);
         // A leg driven into the open floor faster than this folds, and pushes no more: its spring and damper would throw
         // the craft back out of a floor it is already through.
-        if (ringOpen(s) && dot(vp, up) < -LEG_FOLDS) continue;
+        if (ringOpen(s) && dot(vp, up) < -LEG_FOLDS) {
+            if(s.sys.enabled)gl.normal[i]=GEAR_K[i]*depth-GEAR_C[i]*dot(vp,up);
+            continue;
+        }
         const double nrm = GEAR_K[i] * depth - GEAR_C[i] * dot(vp, up);
         if (nrm <= 0) continue;
+        gl.normal[i]=nrm;
+        if(!supports(s,i)||(s.sys.enabled&&nrm>ship12::contactLimit(s.sys.skin,i,bool(s.sys.priorLock&(1u<<i)))))continue;
         gl.contact = 1;
         const V3 fwd = rollsAlong(s, i, xb, up), left = cross(up, fwd);
         const double vf = dot(vp, fwd), vl = dot(vp, left);
@@ -714,7 +720,7 @@ GearLoad deckGearLoad(const State& s, double t, V3 r, V3 v, Q q, V3 w) {
         }
         const V3 force = up * nrm - fwd * roll - left * side;
         gl.force = gl.force + force;
-        gl.moment = gl.moment + cross(GEAR[i], irot(q, force));
+        gl.moment = gl.moment + cross(legPoint(s,i), irot(q, force));
     }
     return gl;
 }
@@ -736,13 +742,13 @@ void tyres(State& s, const Frame& f) {
     DeckState& k = s.deck;
     const V3 spin = f.y * W, xb = rot(s.q, {1, 0, 0});
     for (int i = 0; i < 3; ++i) {
-        const V3 pe = s.r + rot(s.q, GEAR[i]) - f.c;
+        const V3 pe = s.r + rot(s.q, legPoint(s,i)) - f.c;
         const V3 p = toRing(f, pe);
         const double rho = std::hypot(p.x, p.z);
-        const bool on = s.gear && rho > R && overFloor(s, p);
+        const bool on = supports(s,i) && rho > R && overFloor(s, p);
         if (!on) { k.stuck[i] = 0; continue; }
         const V3 up = fromRing(f, V3{p.x, 0, p.z} * (-1.0 / rho));
-        const V3 vp = s.v + rot(s.q, cross(s.w, GEAR[i])) - f.vc - cross(spin, pe);
+        const V3 vp = s.v + rot(s.q, cross(s.w, legPoint(s,i))) - f.vc - cross(spin, pe);
         const V3 vt = vp - up * dot(vp, up);
         const V3 spot = p;   // where the tyre is, in the Ring's frame
         if (!k.stuck[i]) {
@@ -799,7 +805,7 @@ void learnDrive(State& s, const Frame& f) {
     const Over o = navOf(s, f);
     const V3 drive = driveNominal(s, f), rcs = toRing(f, rot(s.q, s.rcs)), tide = toRing(f, pull(s.r) - pull(f.c));
     V3 model = drive + rcs + tide + V3{W * W * o.p.x - 2 * W * o.u.z, 0, W * W * o.p.z + 2 * W * o.u.x};   // as deck_plan.cpp's motion
-    if (ringOpen(s)) model = model + toRing(f, ringPush(s, timeOf(s), f.c + fromRing(f, o.p), s.v + fromRing(f, V3{k.noise[3], k.noise[4], k.noise[5]}), s.q, s.prop > 0 ? s.thr * T_MAX : 0, ringWind(s, timeOf(s), s.r)));   // and the open Ring's air, which is no error of the drive's
+    if (ringOpen(s)) model = model + toRing(f, ringPush(s, timeOf(s), f.c + fromRing(f, o.p), s.v + fromRing(f, V3{k.noise[3], k.noise[4], k.noise[5]}), s.q, s.prop > 0 ? s.thr * T_MAX * driveAvailable(s) : 0, ringWind(s, timeOf(s), s.r)));   // and the open Ring's air, which is no error of the drive's
     if (k.estValid) {
         const V3 seen = (o.u - k.uPrev) * (1 / OC_DT), expect = (model + k.aPrev) * 0.5, d = (drive + k.dPrev) * 0.5;
         const double d2 = dot(d, d);
@@ -906,7 +912,7 @@ void deckEngage(State& s) {
     // chosen by where the craft was alone, a crew taking over high in the final went to the hold point on the
     // small thrusters, and the craft fell.)
     const bool riding = ridingWith(o);
-    const double descent = (std::fmax(o.h, 0.0) / V_HOVER_MAX + 30) * (M_DRY + s.prop) * W * W * o.rho / (ISP * G0);   // kg
+    const double descent = (std::fmax(o.h, 0.0) / V_HOVER_MAX + 30) * (flightMass(s)) * W * W * o.rho / (ISP * G0);   // kg
     if (no) {}
     else if (riding && (off >= BETA || std::fabs(o.c) >= W2 - 30 || o.h <= 0)) no = OC_DECK_NO_RIDING;
     else if (riding && o.us * o.us / (2 * A_HOVER_H) >= R * (BETA - std::copysign(1.0, o.us) * wrap(o.th - A0)) - 40) no = OC_DECK_NO_STOP;
@@ -1110,9 +1116,9 @@ static V3 heightFirst(const State& s, const Over& o, V3 fs, V3 nose, V3 up) {
     if (!ringOpen(s) || !(o.h < OC_AIR_TOP_M + 10)) return fs;
     const double t = timeOf(s);
     const Frame f = frameAt(t);
-    const V3 air = ringPush(s, t, f.c + fromRing(f, o.p), f.vc + fromRing(f, o.u) + cross(f.y * W, fromRing(f, o.p)), s.q, s.prop > 0 ? s.thr * T_MAX : 0, ringWind(s, t, s.r));
+    const V3 air = ringPush(s, t, f.c + fromRing(f, o.p), f.vc + fromRing(f, o.u) + cross(f.y * W, fromRing(f, o.p)), s.q, s.prop > 0 ? s.thr * T_MAX * driveAvailable(s) : 0, ringWind(s, t, s.r));
     const V3 need = fs - air, ahead = unit(nose - up * dot(nose, up)), side = cross(ahead, up);
-    const double most = HOLD_SHARE * T_MAX * (1 + s.deck.kT) / (M_DRY + s.prop), high = clampd(dot(need, up), 0, most), lean = std::tan(HOLD_LEAN) * high;
+    const double most = HOLD_SHARE * T_MAX * driveAvailable(s) * (1 + s.deck.kT) / (flightMass(s)), high = clampd(dot(need, up), 0, most), lean = std::tan(HOLD_LEAN) * high;
     double x = std::fmax(dot(need, ahead), -lean), y = clampd(dot(need, side), -lean, lean);
     // Leaning back or over it puts its tail or a wingtip down: low, no further than leaves them LEAN_CLEAR over the floor. The
     // lean's tangent stands for its sine, which is less. (Stopping from 10 m/s with the wheels 4 m up, a craft pitched 21
@@ -1258,8 +1264,8 @@ void deckAfterStep(State& s) {
     if (ring.valid && (crew || (s.autoMode == OC_AUTO_OFF && s.sas == OC_SAS_DECK)) && !s.crashed && !k.onDeck) learnDrive(s, frameAt(timeOf(s)));
     else k.estValid = 0;
     if (crew) {
-        const double mass = M_DRY + s.prop;
-        const V3 a = rot(s.q, thrustAxis(s.nozzle)) * (s.prop > 0 ? s.thr * T_MAX * (1 + k.dThrust) / mass : 0) + rot(s.q, s.rcs);
+        const double mass = flightMass(s);
+        const V3 a = rot(s.q, thrustAxis(s.nozzle)) * (s.prop > 0 ? s.thr * T_MAX * driveAvailable(s) * (1 + k.dThrust) / mass : 0) + rot(s.q, s.rcs);
         k.v1 += norm(a) * OC_DT;
     }
     if (!(s.autoMode == OC_AUTO_DECK || s.autoMode == OC_AUTO_TAKEOFF)) {
@@ -1286,8 +1292,9 @@ void deckAfterStep(State& s) {
     // what the next step's touchdown, if it comes, is judged from: this step's sink, its rate, the lowest leg's
     // height over the floor of the sector, the drift
     double low = 1e30;
-    for (int i = 0; i < 3 && s.gear; ++i) {
-        const V3 p = toRing(f, s.r + rot(s.q, GEAR[i]) - f.c);
+    for (int i = 0; i < 3; ++i) {
+        if(!legPresent(s,i))continue;
+        const V3 p = toRing(f, s.r + rot(s.q, legPoint(s,i)) - f.c);
         if (overFloor(s, p)) low = std::fmin(low, R - std::hypot(p.x, p.z));
     }
     const double sinkWas = k.sinkLast, rateWas = k.sinkRate, legWas = k.legLast, driftWas = k.driftLast;
@@ -1323,9 +1330,10 @@ void deckAfterStep(State& s) {
     }
     // the gear
     int legs = 0;
-    if (s.gear) {
+    if (hasLegs(s)) {
         for (int i = 0; i < 3; ++i) {
-            const V3 p = toRing(f, s.r + rot(s.q, GEAR[i]) - f.c);
+            if(!supports(s,i))continue;
+            const V3 p = toRing(f, s.r + rot(s.q, legPoint(s,i)) - f.c);
             if (std::hypot(p.x, p.z) > R && overFloor(s, p)) ++legs;
         }
     }
@@ -1428,7 +1436,7 @@ void deckWriteOut(const State& s) {
             if (t1 > t) dv += k.plan.sigma[i] * (t1 - std::fmax(t0, t));
         }
         out[OC_DECK_PLAN_DV] = dv;
-        out[OC_DECK_PLAN_PROP] = (M_DRY + s.prop) * (1 - std::exp(-dv / (ISP * G0)));
+        out[OC_DECK_PLAN_PROP] = (flightMass(s)) * (1 - std::exp(-dv / (ISP * G0)));
         V3 rr, vr, ur;
         flownAt(k.plan, t, &rr, &vr, &ur);
         out[OC_DECK_LOC_M] = o.c - rr.y;
