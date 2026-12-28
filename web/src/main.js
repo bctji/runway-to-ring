@@ -585,9 +585,11 @@ async function main() {
       const dialog = document.createElement('dialog');
       dialog.style.cssText = 'background:#0c1728;color:#f6f8ff;padding:28px;border:1px solid #47596f;border-radius:14px;font:16px system-ui';
       const title = document.createElement('strong');
-      title.textContent = (error || 'VR ended') + ' · Flight paused';
+      const onFoot=!!ctx.walk?.v.on;
+      title.textContent = (error || 'VR ended') + (onFoot?' · Walk paused':' · Flight paused');
       dialog.append(title, document.createElement('br'));
       for (const [label, target] of [['Continue on screen','resume'], ['Black box','review'], ['Main menu','home']]) {
+        if(onFoot&&target==='review')continue;
         const button = document.createElement('button');
         button.textContent = label;
         button.style.cssText = 'padding:10px;margin:18px 12px 0 0;color:white;background:#294660;border:1px solid #97b8d1;border-radius:6px;cursor:pointer';
@@ -645,6 +647,19 @@ async function main() {
     if(!immersive && ctx.cinema?.playing)return drawFrame(ctx.cinema.frame(ctx),now,false,true);
     // XR review never sends controls or advances the live recorder. Even
     // the list and the returned seat must leave the last flight tick intact.
+    if(immersive && xr.foot){
+      renderer.info.reset();
+      if(ahead&&state.whole)warmer.step(now);
+      else if(ahead)warmer.on=true;
+      ctx.dt=xr.menu?0:dt;
+      state.running=xr.menu?0:1;
+      ctx.walk.frame(ctx.dt);
+      s=core.s;
+      if(!state.whole && warmer.first(asides()))begin();
+      if(ctx.walk.v.on)return;
+      xr.endWalk(now);
+      return drawFrame(ctx,now,true,false);
+    }
     if(immersive && xr.review.player)return drawFrame(ctx.cinema.frame(ctx,xr.review.player),now,true,true);
     if(immersive && xr.menu){
       // An impact can also arrive between eye frames. Seal that last

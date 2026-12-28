@@ -1,3 +1,17 @@
+import { NO, PLACE } from './walk-core.js';
+
+// A parked-looking shot is insufficient. The same native gate that
+// protects desktop boarding must also admit a walker at the ladder.
+export function exitReason11(ctx) {
+  const c=ctx.core;
+  if(!ctx.walk||!c?.m?._oc_walk_refusal)return 'Station walk unavailable';
+  if(c.s.crashed||ctx.cityGuard?.hit)return 'Flight ended';
+  if(!c.ringAir?.open||!c.deck?.onDeck)return 'Land on a Ring pad';
+  if(c.s.auto||ctx.direct07?.active&&!ctx.direct07.j?.finished)return 'Wait for the landing to finish';
+  if(c.s.throttle>0||c.m._oc_walk_refusal(PLACE.craft)!==NO.none)return 'Stop the drive first';
+  return '';
+}
+
 // Seat space is in metres. Local -Z is forward. Head turns never change the hand basis.
 // Only pose acquisition and intentional recentring choose that basis. MIT.
 export const VR_MENU = [
@@ -17,6 +31,7 @@ export const VR_MENU = [
   ['sonic','MACH 1 PASS','Level assist · Ring'],
   ['black-box','BLACK BOX','3D replays'],
   ['live-view','LIVE VIEW','Hold Y while flying'],
+  ['step-out','EXIT AIRCRAFT','Walk to lookout'],
 ];
 // Larger angular targets while maintaining the same pixel boundaries for
 // pointerHit and an inset around all four edges in both seated eyes.
@@ -25,9 +40,9 @@ export function tile(i) {
   // The live camera has its own switch in the header. Existing ray targets,
   // including the replay button, keep their positions.
   if(i===29)return {x:922,y:15,w:488,h:88};
-  // The 08 command indices stay stable. Only the top row has a fifth
-  // button, directly beside Fly, within reach after an impact as well.
-  if(i<3||i===27||i===28)return {x:30+[0,28,27,1,2].indexOf(i)*278,y:116,w:268,h:85};
+  // Keep the original indices. The two exits are separated to prevent
+  // an accidental session exit when the player wants to step outside.
+  if(i<3||i===27||i===28||i===30)return {x:30+[0,30,28,27,1,2].indexOf(i)*232,y:116,w:220,h:85};
   const row = Math.floor((i-3)/4),col=(i-3)%4;
   return {x:30+col*348,y:248+row*89+(row>=3?45:0),w:336,h:79};
 }
@@ -36,6 +51,7 @@ export function tile(i) {
 export function tileEnabled(id,ctx,xr) {
   const d=ctx.direct07, route=!!d?.active, s=ctx.s||ctx.core.s, manual=s.auto===0;
   if (['leave','center','reset','guide-start','guide-orbit','sonic','black-box'].includes(id) || id.startsWith('scene-')) return true;
+  if (id==='step-out') return !!xr?.menu&&!xr.review?.active&&!exitReason11(ctx);
   if (id==='bookmark') return typeof ctx.blackbox?.bookmark==='function';
   if (id==='live-view') return !!xr?.menu && !xr?.review?.active;
   if (id==='guide-end') return route;

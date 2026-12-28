@@ -536,6 +536,8 @@ function needles(ctx) {
 // frames on its own clock (walk-view.js), so this runs beside them, from tick().
 function playWalk(ctx, walk) {
   const e = st.engine, v = walk.v, o = v.core.o, i = st.inputs;
+  const ear=ctx.xr?.foot?.listener;
+  const heading=ear?.heading??v.look.heading;
   const where = Math.round(o.where), scene = st.scene !== null ? st.scene : WHERE_SCENE[where] ?? 1;
   i.scene = scene;
   i.thr = 0; i.thrRate = 0; i.rho = 0; i.tas = 0; i.mach = 0; i.qbar = 0; i.onGround = 1; i.crashed = 0; i.docked = 1;
@@ -545,9 +547,9 @@ function playWalk(ctx, walk) {
   const ra = ctx.core.ringAir, open = scene === 1 && ra && ra.open > 0.5;
   i.open = open ? 1 : 0;
   i.earAir = open ? airAbove(ctx, o) : 1;
-  if (open) landFor(o.s, o.c, o.h + WALK.eye, walkersRight(v.look.heading), Number.isFinite(o.windS) ? Math.hypot(o.windS, o.windC) : breezeAt(ctx.s.t, o.s), i);
+  if (open) landFor(o.s, o.c, o.h + WALK.eye, walkersRight(heading), Number.isFinite(o.windS) ? Math.hypot(o.windS, o.windC) : breezeAt(ctx.s.t, o.s), i);
   if (open) lifeFor(ctx, o.s, o.c, o.h + WALK.eye, st.right, i);
-  canalHeard(o.s, o.c, v.look.heading, st.canal);
+  canalHeard(o.s, o.c, heading, st.canal);
   i.canal = where === 2 ? st.canal[0] : 0;
   i.canalPan = st.canal[1];
   i.draught = draughtAt(o);
@@ -572,7 +574,7 @@ function playWalk(ctx, walk) {
     e.step(t + ev.stepAt[k] * span, surface || ev.surface, ev.stepSide[k], surface ? ev.stepImpulse[k] : ev.stepWeight);
   }
   if (ev.land) e.land(t, ev.surface, ev.land);
-  const axes = viewAxes(o.upTheta, v.look.heading, v.look.pitch);
+  const axes = ear?.axes||viewAxes(o.upTheta, heading, v.look.pitch);
   if (ev.bounce) {
     const d = toListener(o.ballX - o.eyeX, o.ballY - o.eyeY, o.ballZ - o.eyeZ, axes, st.ear);
     const r = Math.hypot(o.ballX, o.ballZ);
@@ -595,7 +597,7 @@ function playWalk(ctx, walk) {
     if (!(st.breathAt > now)) { const one = 60 / w.breaths; e.breathe(t, true, w.hard, 0.42 * one); e.breathe(t + 0.48 * one, false, w.hard, 0.44 * one); st.breathAt = now + one; }
     if (!(st.heartAt > now)) { e.heart(t, w.hard); st.heartAt = now + 60 / w.beats; }
   }
-  if (open) { bells(ctx.s, o.s, o.c, walkersRight(v.look.heading), t); calls(t, span); } else st.struck = NaN;
+  if (open) { bells(ctx.s, o.s, o.c, walkersRight(heading), t); calls(t, span); } else st.struck = NaN;
   // the craft beside the walker, cooling
   const lived = st.simT >= 0 ? ctx.s.t - st.simT : 0, passed = lived > 0 && lived <= 1 ? lived : 0;
   st.simT = ctx.s.t;
@@ -626,7 +628,7 @@ function ballSurface(o) {
 function tick(nowMs) {
   if (!st.ac || st.ac.state === 'closed' || st.failed) return;
   requestAnimationFrame(tick);
-  safely(() => beside(nowMs));
+  if(!st.ctx?.xr?.active)safely(() => beside(nowMs));
 }
 function beside(nowMs) {
   const ctx = st.ctx, walk = ctx.walk, walking = Boolean(walk && walk.v && walk.v.on && walk.v.core);
@@ -667,6 +669,12 @@ function beside(nowMs) {
 // ctx.sound: what the rest of the page may ask of the sound.
 const api = {
   cues: Object.keys(CUES),
+  // Immersive browsers may suspend ordinary document frame callbacks.
+  // Clock the walk mixer once per XR frame. Live flight retains update().
+  headsetFrame(now) {
+    if(st.ac&&st.ac.state!=='closed'&&!st.failed&&(st.walking||st.ctx?.xr?.foot))
+      safely(()=>beside(now));
+  },
   // Play a moment by name, with what it takes (CUES, above; delay: seconds from now). False, and said once, for
   // a name that is not a cue. Muted or not yet started, a cue is taken and not played.
   cue(name, given = {}) {

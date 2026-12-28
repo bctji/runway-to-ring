@@ -90,7 +90,7 @@ export class WatchArrival {
   }
   refresh(){
     const c=this.clock;
-    this.panel.update({visible:this.visible,open:this.open,playing:c.playing,paused:c.paused,
+    this.panel.update({visible:this.visible&&!this.ctx.xr?.active,open:this.open,playing:c.playing,paused:c.paused,
       valid:this.ready,notice:this.notice,title:c.track?.title||'',id:c.track?.id??null,items:this.items,
       at:c.time,duration:c.duration,touch:c.touchdown,mode:c.mode,lead:c.lead,
       bearing:this.bearing??null,range:this.range??null});
@@ -101,7 +101,7 @@ export class WatchArrival {
     this.gap=distanceToStand(o);
     const blocked=!!(v.readingOn||v.reading>0||ctx.atlas?.box?.open||document.querySelector(
       '#help.shown,#scenes.shown,#sticks.shown,dialog[open]')||document.body.matches('.first,.clear'));
-    this.visible=!!(v.on&&open&&!v.down&&!blocked);
+    this.visible=!!(v.on&&open&&!v.down&&(!blocked||ctx.xr?.foot));
     // The landing gear and ladder still belong to the live vehicle.
     // Show the original before a person can run into its hidden solids.
     if(c.playing && (!open || this.gap<CLEAR || o.use===USE.board || v.down))this.stop();
@@ -111,12 +111,13 @@ export class WatchArrival {
       c.step(dt);
       this.pose=c.pose;
       if(this.pose){
-        const q=directionTo(view.eye,this.pose.at,o.upTheta,v.look.heading);
+        const heading=ctx.xr?.foot ? Math.atan2(view.fwd[1],view.fwd[0]*Math.cos(o.upTheta)-view.fwd[2]*Math.sin(o.upTheta)) : v.look.heading;
+        const q=directionTo(view.eye,this.pose.at,o.upTheta,heading);
         this.bearing=q.bearing;this.range=q.range;
       }else this.bearing=this.range=null;
       const at=local(o),inLobby=o.h<HALL.ceiling&&Math.abs(at.x)<HALL.x&&at.z>=HALL.front&&at.z<=HALL.back;
       this.audio.update({track:c.track,at:c.at,ear:view.eye,right:unit(cross(view.fwd,view.lean)),
-        paused:c.paused||document.hidden,dt,inside:!!(inLobby||inHall(o.s,o.c)||v.reading),seek:c.seek});
+        paused:c.paused||document.hidden||ctx.xr?.foot?.mode==='pause',dt,inside:!!(inLobby||inHall(o.s,o.c)||v.reading),seek:c.seek});
       c.seek=false;
       if(c.end && (!this.audio.pending||c.at-c.duration>95)){
         this.stop();this.lastNotice='Playback finished · Ship restored';

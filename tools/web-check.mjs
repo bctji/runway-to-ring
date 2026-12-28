@@ -15,6 +15,7 @@ const corePath = '../build-web-core/orbit_core.js';
 // Deliberately explicit. Several otherwise mathematical suites start a browser or look
 // up system packages on import. Export fixtures, all-job rehearsals and load tests stay out.
 const suites = `
+  xr-stride11 xr-walk-panel11 xr-walk-render11 xr-foot11
   arrival-playback arrival-panel arrival-sound arrival-track
   xr-chase10 xr-display10 xr-controls10
   camera09 loop-ready09 xr-review-ui09 xr-review09
@@ -44,9 +45,9 @@ async function baseline() {
   console.log('Playable HTML verified. SHA-256 '+createHash('sha256').update(posted).digest('hex'));
   for (const name of ['orbit_core.js', 'orbit_core_plain.js']) {
     const bytes = readFileSync(join(web, '..', 'build-web-core', name));
-    if (!bytes.includes('_oc_flight_sample')||!packed.includes(Buffer.concat([Buffer.from('<script>\n'), bytes, Buffer.from('\n</script>')]))) throw new Error(`${name} does not match Edition 10.1.`);
+    if (!bytes.includes('_oc_flight_sample')||!packed.includes(Buffer.concat([Buffer.from('<script>\n'), bytes, Buffer.from('\n</script>')]))) throw new Error(`${name} does not match Edition 11.`);
   }
-  console.log(`Both simulation scripts match Edition 10.1. Archived handover SHA-256 ${digest}.`);
+  console.log(`Both simulation scripts match Edition 11. Archived handover SHA-256 ${digest}.`);
   const make = createRequire(import.meta.url)(resolve(web, corePath));
   const core = new Core(await make());
   const s = core.reset();

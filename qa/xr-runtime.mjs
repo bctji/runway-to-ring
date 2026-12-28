@@ -63,7 +63,8 @@ export function rig(){
         const frame={session:this,getViewerPose:()=>data.see?pose:null,getPose:s=>s===data.loss?null:{transform:s}};
         // Fixed virtual frame spacing. Software GPU frame time is not a
         // controller dropout. A real tracking gap is injected separately.
-        data.clock=(data.clock??now)+40;fn(data.clock,frame);
+        data.before?.();
+        data.clock=(data.clock??now)+(data.stepMS||40);fn(data.clock,frame);
         if(data.grab&&window.orbitSketch.state.whole&&!window.orbitSketch.state.held&&orbitSketch.ctx.xr.drawn){
           this.layer.copy();data.grab=false;
         }

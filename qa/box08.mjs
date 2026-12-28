@@ -55,7 +55,7 @@ try{
  for(const ext of ['html','json']){
     const waiting=page.waitForEvent('download');await click('#rec-'+ext);
     const f=await waiting;
-    assert.match(f.suggestedFilename(),/^Runway-to-Ring-10\.1-Impact-/);
+    assert.match(f.suggestedFilename(),/^Runway-to-Ring-11-Impact-/);
     await f.saveAs(resolve(dir,'impact.'+(ext==='json'?'jsonl':'html')));
  }
  const lines=readFileSync(resolve(dir,'impact.jsonl'),'utf8').trim().split('\n').map(JSON.parse);

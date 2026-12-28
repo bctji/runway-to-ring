@@ -252,6 +252,7 @@ export function panel08(ctx,xr,waiting,owner,summary){
     if(id==='approach' && ctx.core.deck?.onDeck){name='TAKE OFF';sub='Crew departure';}
     if(id==='bookmark')sub=summary?clips+' clip'+(clips===1?'':'s')+'  ·  Save last '+Math.floor(summary.seconds||0)+' s':'Recorder unavailable';
     if(id==='black-box' && owner==='IMPACT')sub='Review recordings';
+    if(id==='step-out'&&!enabled)sub=owner==='IMPACT'?'Flight ended':ctx.core.deck?.onDeck?'Await shutdown':'Land on a pad';
     if(id==='live-view'){
       name='Switch to '+live.next;
       sub='In flight    Hold Y 0.55 s   ·   Tap Y to recenter';
@@ -286,6 +287,12 @@ export function drawPanel08(g,p,hover) {
       text(g,p.live.toUpperCase(),x+96,y+28,23,focus?GOLD:enabled?DARK:MUTED,148,'center',mono,700);
       text(g,name,x+200,y+27,28,focus?DARK:enabled?WHITE:MUTED,w-214,'left',sans,700);
       text(g,sub,x+16,y+65,23,focus?DARK:enabled?'#d8f1ff':MUTED,w-32,'left');
+      continue;
+    }
+    if(id==='step-out'&&enabled){
+      rect(g,x,y,w,h,focus?GOLD:MINT,12,focus?GOLD:'#d4fff7');
+      text(g,name,x+w/2,y+25,25,DARK,w-19,'center',sans,800);
+      text(g,sub,x+w/2,y+57,23,DARK,w-16,'center',sans,600);
       continue;
     }
     if(id==='black-box'){

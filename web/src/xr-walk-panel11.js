@@ -1,0 +1,397 @@
+// Web 11. The walk has its own surfaces in local seat metres. No DOM
+// overlay, flight commands, head-following menu, or playback state. MIT.
+import * as THREE from 'three';
+import {pointing,surfaceHit} from './xr-seat.js';
+import {WalkHands11,watchHit11} from './xr-walk-hands11.js';
+
+export {fingerTip11,wristPose11} from './xr-walk-hands11.js';
+
+const SHEET={width:1.62,height:1.08,x:0,y:-.045,z:-1.20,pixelsX:1440,pixelsY:960};
+const STRIP={width:1.302,height:.1848,x:0,y:-.665,z:-1.24,pixelsX:1240,pixelsY:176};
+const finite=Number.isFinite;
+const clamp=(x,min,max)=>Math.max(min,Math.min(max,x));
+const target=(id,x,y,w,h,enabled=true)=>({id,x,y,w,h,enabled:!!enabled});
+const seconds=[30,60,120,300];
+export function walkPanel11(model){
+  return model?.mode==='pause'||model?.mode==='watch'?SHEET:STRIP;
+}
+
+export function walkTargets11(model) {
+  const allow=!model?.lock;
+  if(model?.mode==='pause')return [
+    target('resume',42,186,662,131,allow),
+    target('watch',722,186,676,131,allow),
+    target('turn',42,394,440,122),target('nav',500,394,440,122),target('sound',958,394,440,122),
+    target('center',42,535,662,99),target('leave',722,535,676,99)
+  ];
+  if(model?.mode!=='watch')return [];
+  const a=model.arrival||{}, loaded=finite(a.duration)&&a.duration>0,valid=loaded&&!!a.valid&&allow;
+  const choices=allow&&a.items?.length>1;
+  const contact=finite(a.touch)&&a.touch>=0&&a.touch<=a.duration;
+  return [
+    target('pause',880,35,212,86),target('resume',1108,35,290,86,allow),
+    target('prev',42,183,170,111,choices),target('next',1228,183,170,111,choices),
+    target('full',42,378,254,104,valid),
+    ...seconds.map((n,i)=>target('lead-'+n,311+i*185,378,170,104,valid&&contact&&a.touch>=n-1e-6)),
+    target('pass',1051,378,347,104,valid),
+    target('seek',195,544,1050,89,valid),
+    target('play',42,715,583,111,allow&&(valid||!!a.playing)),
+    target('again',644,715,366,111,valid),target('stop',1029,715,369,111,!!a.playing)
+  ];
+}
+
+// During the walk, only the deliberate intersection with the left wrist is
+// interactive. The regular guide never steals the trigger from a lift or ship.
+export function walkHit11(hand,model,xr) {
+  const ray=hand?.ray;
+  if(ray?.pos?.length!==3 || ray?.quat?.length!==4 || !ray.quat.every(finite) ||
+    !ray.pos.every(finite) || Math.abs(Math.hypot(...ray.quat)-1)>.025)return null;
+  if(model?.mode==='walk'){
+    if(model.lock || !xr?.left || !(hand===xr.right || hand.source?.handedness==='right'))return null;
+    return watchHit11(ray,xr);
+  }
+  if(model?.mode!=='watch'&&model?.mode!=='pause')return null;
+  const p=surfaceHit(ray.pos,pointing(ray.quat),SHEET);
+  if(!p)return null;
+  for(const t of walkTargets11(model)){
+    const extra=t.id==='seek'?14:0;
+    if(!t.enabled || p.x<t.x-extra || p.x>=t.x+t.w+extra || p.y<t.y || p.y>=t.y+t.h)continue;
+    const hit={id:t.id,distance:p.distance};
+    if(t.id==='seek')hit.fraction=clamp((p.x-t.x)/t.w,0,1);
+    return hit;
+  }
+  return null;
+}
+
+const INK='#f7fbff',MINT='#7cf1d6',GOLD='#ffce7a',BLUE='#91d7ff',DIM='#b0cbd9';
+const NIGHT='#051421',LINE='#466575',GREY='#8197a6';
+const MONO='Consolas,"Roboto Mono",monospace',SANS='Arial,sans-serif';
+const clean=x=>String(x??'').replace(/[\x00-\x1f\x7f]+/g,' ').replace(/\s+/g,' ').trim().slice(0,150);
+const xrOnly=s=>clean(s).replace(/\s*W to walk\.?$/i,'').replace(/\s*Hold W to move\.?$/i,'');
+const clipOf=a=>a?.items?.find(t=>t.id===a.id);
+const indexOf=a=>a?.items?.findIndex(t=>t.id===a.id)??-1;
+const contact=a=>finite(a.touch)&&a.touch>=0&&a.touch<=a.duration;
+const hasTrack=a=>finite(a?.duration)&&a.duration>0;
+const ended=a=>a.playing&&a.at>=a.duration-1.1e-6;
+const state=a=>!a.playing?'READY':ended(a)?'ENDED':a.paused?'PAUSED':'REPLAY';
+const time=(v,fine=true)=>{
+  if(!finite(v))return '—';
+  const ticks=fine?Math.round(Math.max(0,v)*10):Math.ceil(Math.max(0,v))*10;
+  return Math.floor(ticks/600)+':'+String(Math.floor(ticks/10)%60).padStart(2,'0')+(fine?'.'+ticks%10:'');
+};
+function direction(bearing) {
+  if(!finite(bearing))return '';
+  const deg=Math.round(Math.min(180,Math.abs(bearing)));
+  return deg<2?'Ahead':deg===180?'Behind':deg+'° '+(bearing<0?'left':'right');
+}
+function distance(range) {
+  if(!finite(range)||range<0)return '';
+  return range>=1000?(range/1000).toFixed(range>=10000?1:2)+' km':range.toFixed(range<10?1:0)+' m';
+}
+const targetText=o=>[distance(o?.range),direction(o?.bearing)].filter(Boolean).join('   ·   ');
+const approach=a=>contact(a)?a.at<a.touch?'Touchdown in '+time(a.touch-a.at):'Touchdown +'+time(a.at-a.touch):
+  time(a.at)+'  /  '+time(a.duration);
+function unavailable(a) {
+  return xrOnly(a.notice)||(!hasTrack(a)?'No recorded Ring flight yet.':'Move farther from the parked aircraft to start.');
+}
+function text(g,value,x,y,size,col=INK,width=1000,align='left',font=SANS,weight=600) {
+  g.textAlign=align;g.textBaseline='middle';g.fillStyle=col;
+  g.font=weight+' '+size+'px '+font;
+  let s=String(value??'');
+  if(g.measureText&&g.measureText(s).width>width*1.18){
+    let lo=0,hi=s.length;
+    while(hi-lo>1){
+      const mid=(lo+hi)>>1;
+      if(g.measureText(s.slice(0,mid)+'…').width<width)lo=mid;
+      else hi=mid;
+    }
+    s=s.slice(0,lo).trimEnd()+'…';
+  }
+  g.fillText(s,x,y,width);
+}
+function rect(g,x,y,w,h,fill,r=12,edge=null,weight=2) {
+  g.beginPath();g.roundRect(x,y,w,h,r);
+  if(fill){g.fillStyle=fill;g.fill();}
+  if(edge){g.strokeStyle=edge;g.lineWidth=weight;g.stroke();}
+}
+function line(g,color,width,...pts){
+  g.beginPath();g.moveTo(...pts[0]);
+  for(let i=1;i<pts.length;i++)g.lineTo(...pts[i]);
+  g.strokeStyle=color;g.lineWidth=width;g.stroke();
+}
+function circle(g,x,y,r,color,n=0){
+  g.beginPath();g.arc(x,y,r,0,Math.PI*2);
+  if(n){g.strokeStyle=color;g.lineWidth=n;g.stroke();}
+  else{g.fillStyle=color;g.fill();}
+}
+function triangle(g,col,p,q,r) {
+  g.beginPath();g.moveTo(...p);g.lineTo(...q);g.lineTo(...r);g.closePath();g.fillStyle=col;g.fill();
+}
+function panelBack(g,w,h) {
+  g.lineCap=g.lineJoin='round';g.clearRect(0,0,w,h);
+  const bg=g.createLinearGradient(0,0,.75*w,h);
+  bg.addColorStop(0,'#163447');bg.addColorStop(.46,'#081b2a');bg.addColorStop(1,'#0a1e2b');
+  rect(g,2,2,w-4,h-4,bg,32,'#6d8997',3);
+  for(const x of [18,w-18])for(const y of [18,h-18])circle(g,x,y,3.5,'#839aa3');
+}
+function emblem(g,x,y,color) {
+  // The strip's three lights, seen through a circular window.
+  circle(g,x,y,33,color,4);
+  line(g,color,5,[x-25,y+7],[x-8,y+7],[x,y-9],[x+8,y+7],[x+25,y+7]);
+  for(const dx of [-10,0,10])circle(g,x+dx,y+18,2.1,color);
+}
+function arrow(g,x,y,bearing,color,r=47){
+  circle(g,x,y,r,'#061926');circle(g,x,y,r,LINE,3);
+  if(!finite(bearing)){circle(g,x,y,r*.23,color,4);return;}
+  const a=bearing*Math.PI/180,cs=Math.cos(a),sn=Math.sin(a);
+  const at=(f,s)=>[x+r*(f*sn+s*cs),y+r*(-f*cs+s*sn)];
+  triangle(g,color,at(.84,0),at(-.55,-.54),at(-.26,0));
+  triangle(g,color,at(.84,0),at(-.26,0),at(-.55,.54));
+}
+function header(g,title,subtitle,width,alert=false) {
+  panelBack(g,SHEET.pixelsX,SHEET.pixelsY);
+  emblem(g,78,64,MINT);
+  text(g,title,137,65,51,INK,width-110,'left',SANS,700);
+  text(g,subtitle,44,131,29,alert?GOLD:DIM,width);
+}
+function button(g,t,hover,name,sub='',key='',primary=false,chosen=false){
+  const hot=t.enabled&&hover.has(t.id),bright=hot||primary&&t.enabled;
+  const color=!t.enabled?GREY:bright?NIGHT:chosen?MINT:INK;
+  const edge=!t.enabled?'#233e4c':hot?GOLD:primary||chosen?MINT:'#567589';
+  const base=!t.enabled?'#102330':hot?GOLD:primary?MINT:chosen?'#153e44':'#193448';
+  rect(g,t.x,t.y,t.w,t.h,base,16,edge,hot?4:2);
+  const cy=t.y+t.h/2;
+  let pad=0;
+  if(key){
+    const x=t.x+46;
+    circle(g,x,cy,25,bright?NIGHT:'#0a1e2c');
+    text(g,key,x,cy+1,29,bright?base:color,42,'center',MONO,700);
+    pad=72;
+  }
+  const x=t.x+(t.w+pad)/2;
+  text(g,name,x,cy-(sub?17:0),sub?33:31,color,t.w-pad-30,'center',SANS,700);
+  if(sub)text(g,sub,x,cy+23,25,!t.enabled?GREY:bright?'#173344':DIM,t.w-pad-36,'center');
+}
+
+function pausePanel(g,m,targets,hot) {
+  const a=m.arrival||{},t=targets;
+  const lock=clean(m.lock);
+  const message=lock||xrOnly(m.note)||'Point at a control and press either index trigger.';
+  header(g,'On foot',message,1330,!!lock);
+  text(g,clean(m.title)||'GATEWAY',1398,64,29,MINT,780,'right',MONO);
+  button(g,t.resume,hot,lock?'Standby':'Resume walk',lock?'Check controllers':'Return to the Ring','B',true);
+  const sub=a.playing?state(a)+'  ·  '+time(a.at)+' / '+time(a.duration):
+    hasTrack(a)?clean(a.title||clipOf(a)?.title)||'Open recordings':'Check recorded flights';
+  button(g,t.watch,hot,'Watch my arrival',sub,'X',false,!!a.playing);
+  text(g,'WALK SETTINGS',44,358,24,MINT,350,'left',MONO);
+  lineRule(g,300,1398,359);
+  button(g,t.turn,hot,m.turn==='smooth'?'Smooth turn':'Snap turn  ·  30°',m.turn==='smooth'?'Switch to 30° steps':'Switch to smooth');
+  button(g,t.nav,hot,m.nav?'Guide on':'Guide off',m.nav?'Hide directions':'Show directions','',false,m.nav);
+  button(g,t.sound,hot,m.audio?'Sound on':'Sound off',m.audio?'Mute game audio':'Enable game audio','',false,m.audio);
+  button(g,t.center,hot,'Recenter','Look forward first','Y');
+  button(g,t.leave,hot,'Exit VR','Continue on screen');
+  text(g,'CONTROLLERS',44,690,24,MINT,350,'left',MONO);
+  lineRule(g,286,1398,690);
+  const inputs=[
+    ['Left stick','Move where you look'],['Left grip','Run'],['Left stick click','Jump'],
+    ['Right stick','Turn'],['A / right trigger','Use lift or ladder'],['Right stick click','Pause or resume aircraft'],
+  ];
+  for(const [i,[key,what]] of inputs.entries()){
+    const x=i<3?47:733,y=747+i%3*65;
+    text(g,key,x,y,28,BLUE,244);
+    text(g,what,x+265,y,28,INK,400);
+  }
+  line(g,LINE,2,[702,723],[702,906]);
+}
+function lineRule(g,x,x2,y){line(g,LINE,2,[x,y],[x2,y]);}
+
+function watchPanel(g,m,t,hot,seekAt){
+  const a=m.arrival||{},has=hasTrack(a),current=clipOf(a),i=indexOf(a);
+  const valid=has&&a.valid;
+  const message=clean(m.lock)||xrOnly(a.notice)||xrOnly(m.note)||(!valid?unavailable(a):'Select a starting point, then keep walking.');
+  header(g,'Watch my arrival',message,808,!valid||!!m.lock);
+  button(g,t.pause,hot,'Options');
+  button(g,t.resume,hot,'Back to walk','','B',true);
+  button(g,t.prev,hot,'‹  Prev');button(g,t.next,hot,'Next  ›');
+  rect(g,228,183,984,111,'#061725',15,LINE);
+  const title=has?clean(a.title||current?.title)||'Recorded flight':'No recorded arrival';
+  const number=i>=0?(i+1)+' of '+a.items.length:'';
+  const label=[number,current?.cause,has?time(a.duration)+' recorded':'',current?.legacy?'Legacy clip':''].filter(Boolean).join('   ·   ');
+  text(g,title,260,218,35,has?INK:GOLD,919);
+  text(g,label||'Your recorded flights will appear here.',260,264,26,DIM,915);
+  text(g,'START PLAYBACK',44,343,24,MINT,280,'left',MONO);
+  const status=has?(contact(a)?'Start this far before touchdown':'No touchdown in this recording'):'Waiting for a recording';
+  text(g,status,1396,342,26,DIM,665,'right');
+  lineRule(g,320,846,343);
+  button(g,t.full,hot,'Full clip','From start','',false,a.mode==='full');
+  for(const n of seconds){
+    const cur=t['lead-'+n];
+    button(g,cur,hot,n<60?n+' s':n/60+' min','','',false,a.mode==='arrival'&&a.lead===n);
+  }
+  button(g,t.pass,hot,'Closest pass','From where you stand','',false,a.mode==='pass');
+  const at=has?clamp(a.at||0,0,a.duration):0,p=has?at/a.duration:0;
+  const seek=t.seek,y=seek.y+seek.h/2,marker=seek.x+p*seek.w;
+  const aiming=finite(seekAt)&&seek.enabled;
+  if(aiming)rect(g,seek.x-18,seek.y+10,seek.w+36,seek.h-20,'#233e47');
+  line(g,LINE,13,[seek.x,y],[seek.x+seek.w,y]);
+  for(let i=1;i<20;i++){
+    const x=seek.x+i*seek.w/20;
+    line(g,i%5?LINE:DIM,3,[x,y+13],[x,y+(i%5?18:25)]);
+  }
+  if(p>0)line(g,seek.enabled?MINT:DIM,11,[seek.x,y],[marker,y]);
+  if(has&&contact(a)){
+    const x=seek.x+seek.w*a.touch/a.duration;
+    triangle(g,GOLD,[x-12,y-32],[x+12,y-32],[x,y-13]);
+  }
+  if(has){
+    circle(g,marker,y,17,NIGHT);circle(g,marker,y,13,INK);
+    if(aiming)circle(g,seek.x+seekAt*seek.w,y,12,GOLD);
+  }
+  text(g,has?time(aiming?seekAt*a.duration:at):'—',42,y,33,aiming?GOLD:INK,136,'left',MONO);
+  text(g,has?time(a.duration):'—',1396,y,33,DIM,136,'right',MONO);
+  text(g,!has?'NO HISTORY':!t.play.enabled?'STANDBY':state(a),45,664,27,valid?MINT:DIM,205,'left',MONO);
+  text(g,has?approach(a):'Playback unavailable',283,664,29,GOLD,535);
+  text(g,a.playing?targetText(a):'',1396,664,29,BLUE,550,'right');
+  const verb=!a.playing?'Play aircraft':ended(a)?'Replay aircraft':a.paused?'Resume aircraft':'Pause aircraft';
+  button(g,t.play,hot,verb,'','',!!t.play.enabled);
+  button(g,t.again,hot,'Again');button(g,t.stop,hot,'Stop');
+  lineRule(g,43,1396,861);
+  text(g,'A, B or X    Back to walk',45,908,28,INK,535);
+  text(g,'Right stick click    Pause or resume while walking',1396,908,26,DIM,810,'right');
+}
+
+// A heading-relative bearing on a fixed local instrument. The instrument
+// never follows or turns the viewer's head, and never changes their aim.
+function guideStrip(g,m,wristHot){
+  const a=m.arrival||{},guide=m.nav!==false&&m.guide;
+  const use=clean(m.action||guide?.action);
+  const note=xrOnly(m.note);
+  g.clearRect(0,0,1240,176);g.lineCap=g.lineJoin='round';
+  const showNav=m.nav!==false,showMiddle=showNav||!!use||!!note;
+  const playing=!!a.playing;
+  if(showNav){
+    rect(g,5,6,445,163,'rgba(7,26,40,.93)',23,LINE);
+    arrow(g,73,88,guide?.bearing,guide?GOLD:BLUE,49);
+    text(g,clean(guide?.label||m.title)||'Ring promenade',143,58,30,INK,285);
+    text(g,targetText(guide)||'On foot',143,113,27,guide?GOLD:DIM,284);
+  }
+  if(showMiddle){
+    rect(g,462,6,339,163,use?'#15374a':'rgba(7,26,40,.91)',23,use?BLUE:LINE);
+    text(g,wristHot?'RIGHT TRIGGER':use?'A  /  R TRIGGER':'B   MENU     Y   CENTER',632,40,22,wristHot?GOLD:use?BLUE:DIM,302,'center',MONO);
+    text(g,wristHot?'Open watch':use||(m.turn==='smooth'?'Smooth turn':'Snap turn  ·  30°'),632,86,30,INK,307,'center');
+    text(g,wristHot&&use?'A   '+use:use?'B   Menu':note||'Left grip to run',632,132,24,DIM,308,'center');
+  }
+  if(playing||showNav){
+    rect(g,813,6,422,163,'rgba(7,26,40,.93)',23,playing?MINT:LINE);
+    if(playing){
+      text(g,state(a),835,39,24,MINT,144,'left',MONO);
+      text(g,contact(a)&&a.at<a.touch?'T−'+time(a.touch-a.at,false):time(a.at),1213,39,29,INK,205,'right',MONO);
+      text(g,targetText(a)||xrOnly(a.notice)||'Recorded flight',835,84,30,INK,376);
+      const progress=hasTrack(a)?clamp(a.at/a.duration,0,1):0;
+      line(g,LINE,6,[837,115],[1210,115]);
+      if(progress>0)line(g,MINT,6,[837,115],[837+373*progress,115]);
+      text(g,'X   Watch    ·    R click   '+(a.paused?'Resume':'Pause'),835,144,22,DIM,378);
+    }else{
+      text(g,'X   WATCH MY ARRIVAL',835,44,27,MINT,378);
+      text(g,a.valid?'Point at your left wrist':unavailable(a),835,92,24,a.valid?INK:GOLD,373);
+      text(g,a.valid?'Use the right trigger or X':'B   Walk options',835,132,23,DIM,378);
+    }
+  }
+}
+
+function watchFace(g,m,hot) {
+  const a=m.arrival||{},active=!!a.playing;
+  g.lineCap=g.lineJoin='round';
+  g.fillStyle=hot?'#123c50':'#03131e';g.fillRect(0,0,512,320);
+  rect(g,6,6,500,308,null,25,hot?GOLD:LINE,6);
+  const color=hot?GOLD:MINT;
+  circle(g,62,65,33,color);
+  text(g,'X',62,67,42,NIGHT,54,'center',MONO,700);
+  text(g,active?state(a):'ARRIVAL',119,68,47,color,348,'left',SANS,700);
+  if(active){
+    const countdown=contact(a)&&a.at<a.touch;
+    const clock=countdown?'T−'+time(a.touch-a.at,false):time(a.at,false);
+    text(g,clock,256,171,83,INK,454,'center',MONO,700);
+    line(g,LINE,10,[41,239],[471,239]);
+    const f=hasTrack(a)?clamp(a.at/a.duration,0,1):0;
+    if(f>0)line(g,color,10,[41,239],[41+430*f,239]);
+    text(g,hot?'Open controls':targetText(a)||'Open controls',256,278,35,DIM,440,'center');
+  }else{
+    text(g,hot?'OPEN':hasTrack(a)?'WATCH':'CLIPS',256,170,78,INK,446,'center',SANS,700);
+    text(g,hot?'Press trigger':hasTrack(a)?time(a.duration)+' recorded':'Check history',256,263,40,DIM,440,'center',MONO);
+  }
+}
+
+function surface(scene,s,overlay){
+  const c=document.createElement('canvas');
+  c.width=s.pixelsX;c.height=s.pixelsY;
+  const map=new THREE.CanvasTexture(c);
+  map.colorSpace=THREE.SRGBColorSpace;
+  const material=new THREE.MeshBasicMaterial({map,transparent:true,depthTest:!overlay,depthWrite:false,toneMapped:false});
+  const mesh=new THREE.Mesh(new THREE.PlaneGeometry(s.width,s.height),material);
+  mesh.position.set(s.x,s.y,s.z);mesh.renderOrder=3;mesh.visible=false;scene.add(mesh);
+  return {mesh,map,g:c.getContext('2d')};
+}
+
+export class XRWalkPanel11 {
+  constructor(){
+    this.scene=new THREE.Scene();
+    this.hands=new WalkHands11(this.scene);
+    this.panel=surface(this.scene,SHEET,true);
+    this.strip=surface(this.scene,STRIP,false);
+    this.mode=null;
+    this.last=-Infinity;
+  }
+  draw(xr,model,now){
+    const walking=model.mode==='walk',a=model.arrival||{},w=this.hands;
+    const hits={left:walkHit11(xr.left,model,xr),right:walkHit11(xr.right,model,xr)};
+    const hot=new Set([hits.left?.id,hits.right?.id]);
+    if(!walking){
+      // The dot should still locate the pointer over a gap or a disabled
+      // control. This neutral position never enters the command path.
+      for(const key of ['left','right']){
+        const ray=xr[key]?.ray;
+        if(!hits[key]&&ray?.pos&&ray.quat)hits[key]=surfaceHit(ray.pos,pointing(ray.quat),SHEET);
+      }
+    }
+    this.hands.draw(xr,model.mode,hits);
+    this.panel.mesh.visible=!walking;
+    this.strip.mesh.visible=walking&&!!(model.nav!==false||model.action||model.note||a.playing);
+    const wristHot=walking&&hot.has('watch');
+    const wristKey=[wristHot,state(a),a.id,a.duration,a.touch].join('|');
+    const faceReading=[contact(a)&&a.at<a.touch?time(a.touch-a.at,false):time(a.at,false),targetText(a)].join('|');
+    if(w.left.group.visible && (this.wristKey!==wristKey ||
+      (a.playing && this.faceReading!==faceReading && now-this.faceAt>=85))){
+      watchFace(w.g,model,wristHot);w.map.needsUpdate=true;
+      this.wristKey=wristKey;this.faceReading=faceReading;this.faceAt=now;
+    }
+    // Paint once per change, shared by both eyes. Changes of mode, tracking,
+    // action availability and pointers never wait for the next scale update.
+    const seekAt=hits.right?.fraction??hits.left?.fraction;
+    const key=JSON.stringify([model.mode,model.title,model.note,model.lock,model.turn,model.nav,
+      model.guide?.label,model.action,model.audio,...hot,a.id,a.items?.length,a.title,a.notice,a.valid,
+      a.playing,a.paused,a.duration,a.touch,a.lead,a.mode]);
+    const reading=[Math.round(a.at*10),Math.round(a.range),Math.round(a.bearing),
+      Math.round(model.guide?.range*10),Math.round(model.guide?.bearing),Math.round(seekAt*500)].join('|');
+    if(key===this.key&&(this.reading===reading||now-this.last<(finite(seekAt)?35:95)))return;
+    this.mode=model.mode;this.key=key;this.reading=reading;this.last=now;
+    if(walking){
+      if(this.strip.mesh.visible){guideStrip(this.strip.g,model,wristHot);this.strip.map.needsUpdate=true;}
+      return;
+    }
+    const t=Object.fromEntries(walkTargets11(model).map(item=>[item.id,item]));
+    if(model.mode==='watch')watchPanel(this.panel.g,model,t,hot,seekAt);
+    else pausePanel(this.panel.g,model,t,hot);
+    this.panel.map.needsUpdate=true;
+  }
+  dispose(){
+    const unique=new Set();
+    this.scene.traverse(o=>{
+      if(o.geometry)unique.add(o.geometry);
+      if(o.material)unique.add(o.material);
+      if(o.material?.map)unique.add(o.material.map);
+    });
+    for(const obj of unique)obj.dispose();
+    this.scene.clear();
+  }
+}

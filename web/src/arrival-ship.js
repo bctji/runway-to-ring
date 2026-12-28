@@ -84,9 +84,9 @@ export class ArrivalShip {
     this.range=length(eye);
     craft.group.updateMatrixWorld(true);
   }
-  before(renderer,cam){
+  before(renderer,cam,viewport=null){
     if(!this.craft||!this.exhaust.mesh.visible)return;
     const target=renderer.getRenderTarget(),w=target?.width??renderer.domElement.width,h=target?.height??renderer.domElement.height;
-    this.depth.draw(renderer,this.craft,cam,w,h);
+    this.depth.draw(renderer,this.craft,cam,viewport?.width??w,viewport?.height??h,viewport);
   }
 }

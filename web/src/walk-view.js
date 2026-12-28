@@ -23,6 +23,7 @@ import {
   DOWN_S, RF, W, airWords, between, clamp, feltUp, inHall, ladderView, moving, outside, outward, ringDirToSite, ringFrame, ringToSite, siteDirToRing, skyWindow, spinward,
   readingFov, sunFor, surfaceAt, surfaceOn, throwSpeed, viewAxes, walkLines, FIRST_S, firstSteps, walkFew, walkLinesNarrow, walkStatus, wayOut,
 } from './walk-math.js';
+import { walkView11,drawWalk11 } from './xr-walk-render11.js';
 import { WatchArrival } from './arrival-view.js';
 import { OpenStage } from './walk-open.js';
 import { airAt } from './ring-air.js';
@@ -218,7 +219,7 @@ function start(ctx, place) {
   v.prev = { ...v.core.o };
   v.cur = { ...v.core.o };
   Object.assign(v, { on: true, debt: 0, warp: 1, lean: null, ballMark: null, began: place, wind: null, airSaid: '', readingOn: false, reading: 0, hall: -1, hub: -1 });
-  v.down = place === PLACE.craft && !stillness() ? { t: 0 } : null;
+  v.down = place === PLACE.craft && !ctx.xr?.active && !stillness() ? { t: 0 } : null;
   if (v.world.markAt) v.world.markAt(null);
   if (v.world.jump) v.world.jump();   // the eye is somewhere else at once: nothing it had settled to carries over
   if (!v.saved) {
@@ -463,6 +464,9 @@ function viewNow(ctx, o, f) {
   F.z = ctx.frames.cross(F.x, F.y);
   const ax = viewAxes(o.upTheta, v.look.heading, v.look.pitch);
   const up0 = outward(o.upTheta).map((x) => -x), felt = feltUp(o);
+  if(ctx.xr?.foot){
+    return walkView11(ctx.xr,{ F0, F, eye:[o.eyeX,o.eyeY,o.eyeZ], fwd:ax.fwd, lean:up0 });
+  }
   const want = [0, 1, 2].map((i) => up0[i] + LEAN * gait.scale * (felt[i] - up0[i]));
   v.lean = v.lean ? v.lean.map((x, i) => x + (want[i] - x) * Math.min(1, ctx.dt * 4)) : want;
   let look = { fwd: ax.fwd, up: [0, 1, 2].map((i) => ax.up[i] + (v.lean[i] - up0[i])) };
@@ -481,10 +485,11 @@ function viewNow(ctx, o, f) {
 }
 
 function draw(ctx, o, f) {
-  const renderer = ctx.renderer, canvas = renderer.domElement, aspect = canvas.width / Math.max(1, canvas.height);
+  const renderer = ctx.renderer, canvas = renderer.domElement;
   const s = ctx.core.s, view = viewNow(ctx, o, f), { F, eye, lean } = view;
+  const aspect = view.aspect || canvas.width / Math.max(1,canvas.height);
   const wide = Math.min(100, Math.max(60, (2 * Math.atan(Math.tan((37.5 * Math.PI) / 180) / aspect) * 180) / Math.PI));
-  const fov = v.reading > 0 ? wide + (readingFov(aspect) - wide) * v.reading : wide;
+  const fov = view.fov || (v.reading > 0 ? wide + (readingFov(aspect) - wide) * v.reading : wide);
   // the light: the Sun in the ring's frame, and whether the Earth hides it
   const fr = ctx.frames, eyeSite = ringToSite(F, eye), sunSite = [s.sunE, s.sunN, s.sunU];
   const sun = siteDirToRing(F, sunSite);
@@ -539,7 +544,7 @@ function draw(ctx, o, f) {
   }
   aimWalk(eye, view.fwd, lean, fov, aspect);
   if (open) v.play.seen(eye);
-  if(observed)v.stage.arrival?.before(renderer,v.cam);
+  if(observed&&!ctx.xr?.foot)v.stage.arrival?.before(renderer,v.cam);
   if (v.world.before) v.world.before(renderer, v.cam);   // what it draws for itself first: its shadows, its mirrors
   // an eye that opens in the dark: as the near world has it out of doors, and further in the hangar
   const indoors = open ? inHall(o.s, o.c) : 0;
@@ -554,6 +559,11 @@ function draw(ctx, o, f) {
   }
   // the passes, through the page's pipeline: at low straight to the canvas, above it into a multisampled
   // half-float picture that glows where it is brighter than white and is tone-mapped once (pipeline.js)
+  if(ctx.xr?.foot){
+    ctx.xr.foot.draw(ctx.now,view);
+    drawWalk11(ctx,v,view,{open,near,enclosed,observed,o,sunSite,alt,rel,now:ctx.now});
+    return;
+  }
   const passes = () => { drawPasses(ctx, { open, near, enclosed, camera, rel, alt, eye, sunSite, fov, aspect }); };
   if (ctx.pipeline) ctx.pipeline.render(passes);
   else {
@@ -748,7 +758,12 @@ export const walk = {
       v.world.setQuality(ctx.quality);
     }
     if (v.down && (v.down.t += dt) >= DOWN_S) v.down = null;
-    const c = hands(ctx, dt);
+    const foot=ctx.xr?.foot;
+    if(foot?.mode==='pause'){
+      draw(ctx,between(v.prev,v.cur,Math.min(1,v.debt/DT)),Math.min(1,v.debt/DT));
+      return;
+    }
+    const c = foot?foot.controls(dt):hands(ctx,dt);
     if(c.use && wc.o.use===USE.board)v.arrival?.stop();
     if(ctx.atlas?.box.open) Object.assign(c,{fwd:0,right:0,jump:false,use:false,drop:false,toss:0});
     // the hangar's screen: E leans in to it, E again leans out
@@ -797,7 +812,7 @@ export const walk = {
     if(arrival?.message)say(ctx,arrival.message);
     const drawn=ringLine.view(v,between(v.prev,v.cur,Math.min(1,v.debt/DT)),Math.min(1,v.debt/DT));
     draw(ctx, drawn, Math.min(1, v.debt / DT));
-    hud(ctx,ringLine.active?drawn:wc.o,now);
+    if(!foot)hud(ctx,ringLine.active?drawn:wc.o,now);
     if (v.sayUntil && now > v.sayUntil) {
       const el = document.getElementById('say');
       if (el) el.textContent = '';

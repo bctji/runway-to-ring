@@ -52,7 +52,7 @@ h1,h2,p,dl,dd{margin:0}header,.hstack,.tools,.nav,.group,.legend,.caption,.playb
 <main>
 <header>
  <div class="hstack"><svg class="brand" aria-hidden="true" viewBox="0 0 52 52"><g transform="rotate(-37 26 26)" fill="none"><circle cx="26" cy="26" r="16" stroke="#375472" stroke-width="1.2"/><ellipse cx="26" cy="26" rx="27" ry="9" stroke="#7696b9" stroke-width="1.5" stroke-dasharray="6 2"/><path d="M1 26 Q11 38 39 33" stroke="#6bf0d1" stroke-width="2.4" stroke-linecap="round"/><path d="M46 31l-8-2 2 7z" fill="#6bf0d1"/><circle cx="19" cy="17.3" r="2.6" fill="#ffca73"/></g></svg>
- <div><div class="kicker">Runway to Ring &nbsp; / &nbsp; Web 10.1</div><h1>DFW 17C <span>→</span> Pad 2</h1></div></div>
+ <div><div class="kicker">Runway to Ring &nbsp; / &nbsp; Web 11</div><h1>DFW 17C <span>→</span> Pad 2</h1></div></div>
  <div class="summary"><div class="owner" id="owner"></div><p id="ownership"></p></div>
 </header>
 <div class="workspace">
