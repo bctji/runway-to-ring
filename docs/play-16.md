@@ -8,7 +8,7 @@ Start with a short lift. You'll feel the difference between hovering over the st
 
 ## First flight
 
-1. Open [Web 16 in Quest Browser](https://bctji.github.io/runway-to-ring/?vr&edition=16), select **Enter VR** and tap **Y** to recenter. You start parked on Pad 2.
+1. Open [Web 16 in Quest Browser](https://bctji.github.io/runway-to-ring/web-16/?vr), select **Enter VR** and tap **Y** to recenter. You start parked on Pad 2.
 2. Point at **Exit aircraft** and squeeze the trigger. On the open deck, press **B → Pack flight → Arm pack**. Release both triggers and grips and center both sticks. Arming leaves your boots on the deck.
 3. Squeeze the **left trigger** gently. Release it a few metres up. In **Assisted** the pack spends propellant to hover near the deck. Look around independently of the controls. Hold the **left grip** to ease down, then let go.
 4. Open **B**. With **Launch terrace** selected, choose **Fly route** and release the trigger. Let the pack fly for about 24 seconds. You rise first to clear the gantries. Wait for both boots to settle.

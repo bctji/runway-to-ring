@@ -1,3 +1,8 @@
+import {LunarSound19} from './lunar-sound19.js';
+import {MoonOps19} from './lunar-ops19.js';
+import {LunarDesk19} from './lunar-desk19.js';
+import {LunarView19} from './lunar-view19.js';
+import {freightRails18} from './freight18.js';
 // The orbit sketch's page: the core stepped at its fixed 50 Hz, a round Earth, the Ring, the craft and
 // KDFW drawn round them. Two passes: the far one (sky, Earth, stars, anything past 300 km) and, over
 // it after the depth is cleared, the near one, so a centimetre at the wheels and the Earth's whole
@@ -30,6 +35,7 @@ import { DfwGuard } from './dfw-guard.js';
 import { Skyline15 } from './skyline15.js';
 import { createTrafficBoard15 } from './traffic-board15.js';
 import { spotPose15 } from './spot15.js';
+import { Port17 } from './port17.js';
 import { Traffic15 } from './traffic15.js';
 import { DISTRICTS } from './districts.js';
 import { RingGuide } from './ring-guide.js';
@@ -253,7 +259,7 @@ async function main() {
   };
   const city = ctx.cityGuard = new CityGuard();
   const traffic15=ctx.traffic15=city.traffic15=new Traffic15(params.get('traffic')!=='off');
-  city.world = makeAirspace({plain:!!core.note,traffic:traffic15.stationTracks});
+  city.world = makeAirspace({plain:!!core.note,traffic:traffic15.stationTracks,rails18:traffic15.enabled&&params.get('classic')!=='16'?freightRails18():[]});
   city.dfw = new DfwGuard(earth.standing,{plain:!!core.note,traffic:traffic15.enabled?traffic15.airportTracks:null});
   const skyline15=ctx.skyline15=new Skyline15(ctx);
   ctx.spot15=params.get('spot')||'';
@@ -431,6 +437,16 @@ async function main() {
   };
 
   function command(c, now) {
+    if(ctx.moon19?.m.owns)return;
+    if(c==='menu'||c==='reset'||c.startsWith('scene-')||c.startsWith('job-')||c.startsWith('tour'))ctx.moon19?.clear();
+    if(c==='slower'||c==='faster'||c==='crew'||c==='help'||c==='black-box')ctx.moon19?.interrupt();
+    if(c==='menu'||c==='reset'||c.startsWith('scene-')){
+      ctx.port17?.freight?.leave();ctx.port17?.toggle(false);
+    }
+    if(ctx.port17?.freight?.remote){
+      if(c==='view'||c==='spot15'){ctx.port17.freight.leave();restoreLens15();return;}
+      if(!['traffic15','black-box','quality','help','clear','sound','faster','slower','equipment'].includes(c))return;
+    }
     if(c==='traffic15'){board15.toggle();return;}
     if(c==='menu'||c==='reset'||c.startsWith('scene-'))board15.close();
     if(c==='spot15'){
@@ -597,9 +613,19 @@ async function main() {
     if (!xr.active && !raf) raf = requestAnimationFrame(frame);
   };
   const chaseXR = new XRChase10();
+  let lunarView=null,desk19=null,lunarSound=null;
+  function releaseLunar(){
+    if(!lunarView)return;
+    lunarView.dispose();lunarView=null;
+    lunarSound?.dispose();lunarSound=null;
+    input.commands.length=0;input.held.clear();state.debt=0;state.heading=null;
+    state.cut=true;state.skipping=false;
+    chaseXR.reset();
+  }
   const xr = ctx.xr = new XRFlight(ctx, {
     frame,planEarth14,EarthSession14,
     enter() {
+      releaseLunar();ctx.moon19?.interrupt();
       chaseXR.reset();
       ctx.spot15='';restoreLens15();
       sky.telescope=sky.narrowed=false;
@@ -610,6 +636,7 @@ async function main() {
       state.held = null;
     },
     exit(error) {
+      releaseLunar();ctx.moon19?.interrupt();
       camera.fov = 60;
       const saved = previousQuality;
       setQuality(saved.tier, saved.choice, saved.why);
@@ -631,6 +658,7 @@ async function main() {
       title.textContent = escaped?'Rescue cell · Session ended':(error || 'VR ended') + (onFoot?' · Walk paused':' · Flight paused');
       dialog.append(title, document.createElement('br'));
       for (const [label, target] of [['Continue on screen','resume'], ['Black box','review'], ['Main menu','home']]) {
+        if(ctx.moon19?.m.owns&&target!=='resume')continue;
         if((onFoot&&target==='review')||(escaped&&target==='resume'))continue;
         const button = document.createElement('button');
         button.textContent = label;
@@ -657,7 +685,12 @@ async function main() {
   });
   function frame(now, immersive = false) {
     if (xr.active !== immersive) return;
+    if(immersive)renderer.info.reset();
+    const moon=ctx.moon19;
+    if(!moon?.m.owns)releaseLunar();
+    desk19?.update(now,immersive);
     ctx.equipment?.update(now,immersive);
+    ctx.port17?.update(now,immersive);
     if(!immersive && (recorder.dialog.open||ctx.equipment?.dialog.open)){ctx.loopPractice?.suspend();raf=0;state.last=now;schedule();return;}
     if (!immersive) raf = 0;
     if (state.held) {
@@ -675,17 +708,40 @@ async function main() {
     // never back: a frame's time is when it was begun, and the first can have been begun while the page was still being made.
     // (It came out 1.4 s before the start; the approach's eye, gliding by the frame's time, began its way 900 km off.)
     const dt = Math.min(0.25, Math.max(0, (now - state.last) / 1000));
-    if (!immersive) govern(now - state.last);
+    if (!immersive&&!moon?.m.owns) govern(now - state.last);
     state.last = now;
     if (immersive) xr.poll(dt);
     else {
       gpuTime.begin();
-      if(ctx.cinema?.playing)input.commands.length=0;
+      if(moon?.m.owns||ctx.cinema?.playing)input.commands.length=0;
       else if (ctx.atlas?.box.open) { input.commands.length=0;input.held.clear(); }
       else for (const c of input.poll(dt)) command(c, now);
     }
+    ctx.port17?.freight?.park();
     ctx.now = now;
     ctx.dt = dt;
+    const spaceFrame=()=>{
+      if(!lunarView){
+        ctx.spot15=ctx.focus15='';restoreLens15();sky.telescope=sky.narrowed=false;
+        input.commands.length=0;input.held.clear();state.debt=0;
+        lunarView=new LunarView19(ctx);lunarSound=new LunarSound19(ctx);
+      }
+      renderer.info.reset();
+      ctx.dt=immersive&&xr.menu?0:dt;
+      const paused19=!(ctx.dt>0&&moon.m.running);
+      if(ctx.dt>0)moon.m.update(ctx.dt);
+      lunarSound?.update(moon.m,now/1000,paused19);
+      state.running=ctx.dt&&moon.m.running?moon.m.rateNow():0;
+      desk19.update(now,immersive);
+      lunarView.draw(moon.m,now/1000);
+      // Resuming in another display tier bypasses the native flight's
+      // drawFrame. Mark the lunar scenes ready from their own first draw.
+      if(!state.whole&&warmer.first())begin();
+      if(!immersive)gpuTime.end();
+      schedule();
+    };
+    if(moon?.m.owns)return spaceFrame();
+    releaseLunar();
     ctx.loopPractice?.poll(ctx);
     if(!immersive && ctx.cinema?.playing)return drawFrame(ctx.cinema.frame(ctx),now,false,true);
     // XR review never sends controls or advances the live recorder. Even
@@ -735,9 +791,13 @@ async function main() {
       return;
     }
     for (const f of FEATURES) if (f.steer) f.steer(ctx);   // a feature may have a hand on the controls for a while (game-log.js: the nose turned to a deck)
+    ctx.port17?.freight?.park();
     if (!ctx.cruise.active) core.controls(input.hands);
 
-    if (state.skipping) {
+    if(moon?.fast&&!help.classList.contains('shown')&&!ctx.front?.first&&!document.hidden){
+      const count=moon.batch(n=>{s=city.step(core,input.hands,n);},immersive);
+      state.debt=0;state.running=count*DT/Math.max(.001,dt);
+    }else if (state.skipping) {
       s = city.step(core,input.hands,1500);
       if (s.phase >= PH.orbit || s.crashed > 0 || s.auto !== AUTO.crew) {
         state.skipping = false;
@@ -772,6 +832,8 @@ async function main() {
       city.centred=false;
       say('City guard · Deck hold · Power centered',now);
     }
+    moon?.native();
+    if(moon?.m.owns)return spaceFrame();
     recorder.observe();
     cityStatus();
     const flier = Math.round(s.auto);
@@ -818,6 +880,9 @@ async function main() {
     }
     if (!film && !immersive && VIEWS[state.view] !== 'cockpit') {
       pose = city.hit ? city.impactPose(core,pose,P,axes) : city.camera(core, pose, P);
+    }
+    if(immersive&&!film&&!xr.foot&&!xr.escape.active&&ctx.port17?.freight?.remote){
+      pose=ctx.port17.freight.pose(s)||pose;
     }
     const spot=!film&&!immersive&&ctx.spot15&&spotPose15(ctx.spot15,ctx);
     if(spot){
@@ -1013,6 +1078,15 @@ async function main() {
   const chosen=DISTRICTS.find(d=>d.id===params.get('district'));
   if ((chosen || params.has('cruise') || params.has('screensaver')) && !['scene', 'lesson', 'guided', 'job', 'tour', 'walk', 'sticks', 'challenge', 'at'].some(k => params.has(k))) ctx.cruise.enter(chosen);
   ctx.equipment.startFromURL(params);
+  const port=ctx.port17=new Port17(ctx,params);
+  if(port.d){
+    const op=ctx.moon19=new MoonOps19(ctx);
+    desk19=new LunarDesk19(op,params);
+    const openPort=()=>port.start('stand');
+    const intro=document.getElementById('port-intro');
+    intro.hidden=false;intro.addEventListener('click',openPort);
+    if(params.has('port')&&!params.has('vr'))port.start(params.get('port'));
+  }
   window.orbitSketch = { core, renderer, earth, ring, craft, state, ctx, quality, pipeline, governor, gpuTime, warmer, hands, command: (c) => command(c, performance.now()) };   // for tests
   statusEl.textContent = core.note || '';
   schedule();

@@ -2,6 +2,7 @@
 // scripted walker uses the two gamepads and navigation labels exclusively.
 // The one time-saving batch during flight runs the actual 50 Hz approach.
 import {chromium} from 'playwright';
+import {lunarTile19} from '../web/src/xr-lunar19.js';
 import {graphicsArgs} from './graphics.mjs';
 import {rig} from './xr-runtime.mjs';
 import {equipmentTiles12} from '../web/src/xr-systems12.js';
@@ -15,6 +16,7 @@ import {resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import assert from 'node:assert/strict';
 
+const expedition=process.argv.includes('--expedition');
 const path=process.argv[3]||'build-web/index.html',live=path.startsWith('https://bctji.github.io/runway-to-ring/');
 const out=resolve('proof',process.argv[2]||'vr-walk');
 mkdirSync(out,{recursive:true});
@@ -202,6 +204,21 @@ try{
   const parked=await step(4);console.log('parked',JSON.stringify(parked));
   assert(parked.menu&&parked.deck&&parked.throttle===0&&parked.auto===0);
   await shot('02-exit-aircraft');
+  if(expedition){
+    // Time the accepted freight call while on foot. Do not replace flight state.
+    await p.evaluate(()=>{
+       const f=orbitSketch.ctx.port17.freight,call=f.step;
+       window.timing19={};
+       f.step=function(c){
+         const group=this.actors.length===0?'idle':this.actors.every(q=>q.visible&&!q.contact)?'air':this.actors.every(q=>q.contact)?'surface':'other';
+         const a=timing19[group]??={steps:0,totalMs:0,peakMs:0};
+         const begin=performance.now();
+         call.call(this,c);
+         const ms=performance.now()-begin;
+         a.steps++;a.totalMs+=ms;a.peakMs=Math.max(a.peakMs,ms);
+       }
+    });
+  }
   const left=await click('step-out');assert(left.walk&&!left.menu);
   await p.waitForFunction(()=>orbitSketch.state.whole&&orbitSketch.ctx.xr.foot?.snapshot?.arrival?.duration>0||rig.s.ended);
   await shot('03-ladder');
@@ -228,6 +245,39 @@ try{
     await p.evaluate(x=>rig.R.gamepad.axes[2]=x,Math.sign(a));await step();await p.evaluate(()=>rig.R.gamepad.axes[2]=0);await step();
   }
   await shot('06-lookout');
+  let called,delivered;
+  if(expedition){
+    const supply=async()=>p.evaluate(()=>{
+      const c=orbitSketch.core,f=c.depot17.freight;
+      return {actor:f.actors.map(q=>({name:q.callsign,phase:q.phase,height:q.h,air:q.airDensity,
+       gap:q.clearance,delivered:q.delivered,prop:q.prop,sink:q.contact?.sink})),stock:c.depot17.stock,cargo:c.depot17.cargo,
+        now:c.s.t,epoch:f.epoch,ship:c.s.prop,timing:timing19};
+    });
+    await press('R',5);await step();
+    await shot('freight-menu');await click('delivery');await step(3);
+    await click('delivery');await step(3);
+    called=await supply();console.log('called',JSON.stringify(called));assert.equal(called.actor.length,2);
+    await click('resume');
+    await p.evaluate(()=>{
+       const {ctx}=orbitSketch,v=ctx.walk.v,q=ctx.port17.freight.actor('tanker'),o=v.core.o;
+       const a=Math.atan2(q.c-o.c,q.s-o.s)-v.look.heading;
+       rig.heading=-Math.atan2(Math.sin(a),Math.cos(a));rig.pitch=.17;
+    });
+    const when=async a=>p.waitForFunction(t=>{
+       const f=orbitSketch.core.depot17.freight;return f.actors[0].clock-t.s>=t.delta||rig.s.ended;
+    },{s:called.now,delta:a});
+    for(const [at,file] of [[9,'incoming'],[16,'airborne'],[20,'final'],[24,'feet'],[32,'service']]){
+      await when(at);const v=await shot('t1-'+file);assert(v.walk&&v.visit);
+      console.log(file,JSON.stringify(await supply()));
+    }
+    await p.evaluate(()=>{rig.heading=0;rig.pitch=0;});
+    await step();const delivery=await supply();
+    assert.equal(parked.fuel,delivery.ship);assert(delivery.stock>called.stock&&delivery.cargo>0);
+    await p.waitForFunction(()=>orbitSketch.core.depot17.received>=15999.9&&orbitSketch.core.depot17.cargo>=5999.9||rig.s.ended);
+    delivered=await supply();console.log('delivered',JSON.stringify(delivered));assert(delivered.cargo>=5999);
+    writeFileSync(resolve(out,'observed.json'),JSON.stringify({called,delivery,delivered},null,2));
+    console.log('PASS immersive two delivered loads at Gateway');
+  }
   const sheet=await useWrist();assert.equal(sheet.phase,'watch');
   await shot('07-watch');
   const starting=await click('lead-30');assert(starting.playing&&starting.walk&&!starting.menu);
@@ -262,6 +312,41 @@ try{
   }
   const proof={parked,left,view,starting,paused,moving,seek,replay,restored,seat};
   writeFileSync(resolve(out,'walk.json'),JSON.stringify(proof,null,2));
+  if(expedition){
+    console.log('PASS one session, landed, walked, rode, two real deliveries and replay, reboarded');
+    const moon=async id=>{
+      if(!(await read()).menu)await press('R',5);
+      if(!await p.evaluate(()=>orbitSketch.ctx.xr.moonPage))await click('moon19');
+      const i=await p.evaluate(id=>orbitSketch.ctx.moon19.panel().keys.findIndex(k=>k.enabled&&k.id===id),id);
+      assert(i>=0,'Lunar tile unavailable: '+id);
+      const a=lunarTile19(i),x=PANEL.x+((a.x+a.w/2)/PANEL.pixelsX-.5)*PANEL.width,y=PANEL.y+(.5-(a.y+a.h/2)/PANEL.pixelsY)*PANEL.height;
+      await p.evaluate(({x,y})=>{rig.R.targetRaySpace={position:{x,y,z:-.3},orientation:{x:0,y:0,z:0,w:1}};},{x,y});await step(3);
+      await press('R',0);
+    };
+    await moon('land');await shot('full-plan');await moon('fuel');
+    await p.waitForFunction(()=>orbitSketch.core.s.prop===30000||rig.s.ended);
+    const ready=await shot('loaded');assert.equal(ready.fuel,30000);
+    console.log('PASS real reboard and refill from the observed supply');
+    await moon('depart');
+    await p.waitForFunction(()=>orbitSketch.ctx.moon19.m.owns||rig.s.ended);await step(4);
+    await shot('window');await press('R',5);
+    const stage=()=>p.evaluate(()=>{const m=orbitSketch.ctx.moon19.m;return {phase:m.result.phase,t:m.result.t,fuel:m.result.prop,done:m.result.done};});
+    for(let j=0;j<23;j++){
+      await press('R',4);const r=await stage();
+      if(r.phase==='surface')await shot('lunar');
+      if(r.done)break;
+    }
+    assert.equal((await stage()).phase,'entry');
+    await moon('entry');await step(4);await moon('fast');
+    await p.waitForFunction(()=>orbitSketch.core.ret.stopped||rig.s.ended,null,{timeout:90000});
+    const home19=await shot('runway');assert(home19.fuel>0&&home19.fuel<2000);
+    await moon('map');await shot('final-log');
+    const data=await p.evaluate(()=>{const {core:c,ctx:x}=orbitSketch,m=x.moon19.m;
+      return {singleSession:rig.startSession===rig.s,landing:c.ret,log:m.log,events:m.result.events,used:c.depot17.pumped};
+    });
+    writeFileSync(resolve(out,'full.json'),JSON.stringify({called,delivered,seat,home19,data},null,2));
+    console.log('PASS one immersive trip all the way through the Moon and back to 17C',home19.fuel);
+  }else{
   // Post-run fallback. Ending a session on foot must preserve the walk.
   assert((await click('step-out')).walk);
   await p.evaluate(()=>rig.s.end());
@@ -272,4 +357,5 @@ try{
   await p.waitForFunction(()=>!orbitSketch.ctx.walk.v.on);
   assert.deepEqual(errors,[]);
   console.log('PASS one session, landed, walked, rode, observed, reboarded');
+  }
 }finally{clearTimeout(deadline);await b.close();}

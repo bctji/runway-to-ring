@@ -137,7 +137,11 @@ export function circuit15(field, kind, radius, far, near) {
   // pattern are on opposite sides of 17L and 18L.
   const pattern=field.id==='17L'||field.id==='17C' ? -1 : 1;
   const stop=field.half+holdShort+AIRCRAFT15[kind].length/2+5;
-  const level=far*.083, ramp=5, intercept=crossing+slope*(near-.5*ramp*app);
+  // On the shared 17C final the waiting turn is tangent to the
+  // centreline. Carry it above the arriving spaceplane's glide path.
+  // Blend back to the normal slope over 6 km after a landing clearance.
+  const shelf=field.id==='17C'?180:0;
+  const level=far*.083, ramp=5, intercept=crossing+slope*(near-.5*ramp*app)+shelf;
   const parts=[];
   let time=0, current=point(touch,0,0,app,'rollout',0,4.5);
   function add({duration,pose}) {
@@ -209,8 +213,10 @@ export function circuit15(field, kind, radius, far, near) {
   const holding=airborneTurn(-near,0,0,pattern,Math.min(1700,radius),app,intercept,'holding',false);
   add({duration:near/app,pose(t) {
     const s=-near+app*t, start=Math.max(0,ramp-t);
-    const z=crossing-slope*(s+.5*app*start*start/ramp);
-    return point(s,0,0,app,'final',z,2,smooth((t-1)/7),0,-app*slope*(1-start/ramp));
+    const u=Math.min(1,t*app/6000);
+    const z=crossing-slope*(s+.5*app*start*start/ramp)+shelf*(1-smooth(u));
+    const vz=-app*slope*(1-start/ramp)-shelf*6*u*(1-u)*app/6000;
+    return point(s,0,0,app,'final',z,2,smooth((t-1)/7),0,vz);
   }});
   const threshold=time;
   add({duration:touch/app,pose(t) {

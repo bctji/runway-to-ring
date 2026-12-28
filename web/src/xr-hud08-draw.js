@@ -1,3 +1,4 @@
+import {panelPort17,portSlot17} from './port17.js';
 // Seated WebXR glass. One texture per instrument, reused across both eyes. MIT.
 import { pct08, signed08, direction08, GATE08, liveIndicator10 } from './xr-hud08.js';
 import { systemsPanel12,gearLabel12 } from './xr-systems12.js';
@@ -297,6 +298,7 @@ export function panel08(ctx,xr,waiting,owner,summary){
       ['RESERVE',Math.ceil(e.reserve)+' s'],['HULL',s.crashed?'Lost':'Separated']];
     return base;
   }
+  if(xr.portPage&&ctx.port17?.d)return panelPort17(ctx,base);
   return xr.systemsPage?systemsPanel12(ctx,base):base;
 }
 
@@ -334,13 +336,42 @@ export function drawPanel08(g,p,hover) {
     const tip=cell.action==='STEP OUT'?'Step out beside E-01. Use B to end the walk.':cell.terminal?'Black box shows the aircraft replay and E-01 bookmark.':'Press B to continue the descent.';
     text(g,tip,34,791,28,WHITE,1368,'left');
   }
-  for(const [y,left,right] of cell?[[226,'01    /    GUIDED FLIGHT','Choose a new flight or retry'],[538,'02    /    CLASSIC FLIGHT','New starts replace this flight']]:p.systems?[[226,'01    /    EQUIPMENT','Commands apply on resume'],[538,'02    /    FLIGHTS & FAULTS','New starts replace this flight']]:[[226,'01    /    GUIDED FLIGHT','White controls   →   Blue targets'],[538,'02    /    CLASSIC FLIGHT','New starts replace this flight']]){
+  if(p.port17){
+    p={...p,entries:[...p.entries]};
+    const port=p.port17;
+    text(g,'01   /   TARGET LOAD',32,225,23,MINT,460,'left',mono);
+    text(g,'Select target, then REFUEL. Press B to run the pump.',1400,225,23,MUTED,880,'right');
+    const fuelX=33,fuelY=515;
+    rect(g,fuelX,fuelY,1374,6,'#395468',7);
+    rect(g,fuelX,fuelY,Math.max(2,1374*port.ship/port.capacity),6,MINT,7);
+    const targetX=fuelX+1374*port.target/port.capacity;
+    line(g,GOLD,4,[targetX,510],[targetX,525]);
+    text(g,'02   /   NEW FLIGHTS',32,542,20,MINT,385,'left',mono);
+    text(g,'A new start replaces this aircraft',1405,542,20,MUTED,580,'right');
+    const q=port.flight;
+    const metrics=q&&q.h!=null?[[q.name,q.phase],['Foot clearance',value(q.h,1)+' m'],['Climb',value(q.v,1)+' m/s'],['Miss',value(q.range,1)+' m'],['Mode',q.mode],['Thrust',q.thrust],['Received',value(q.delivery/1000,2)+' t'],['Rocket fuel',value(q.prop/1000,2)+' t']]:[...port.heads,...port.loads.flatMap(([a,b,c,d])=>[[a,b],[c,d]])];
+    metrics.forEach(([label,n],i)=>{
+       const x=33+348*(i%4),y=686+129*Math.floor(i/4);
+       if(i>=8)return;
+       text(g,label.toUpperCase(),x,y-8,23,MUTED,320,'left',mono);
+       text(g,n,x,y+36,37,i===0?MINT:WHITE,315,'left',mono);
+    });
+    const m=port.loads;
+    text(g,q?q.status:'Peak wash '+m[2][1]+'   /   Wheel load '+m[2][3]+'   /   Tire work '+m[3][1],32,887,23,BLUE,1080,'left',mono);
+    text(g,port.armed?'B   RESUME PUMP':'B   RESUME FLIGHT',32,970,24,MINT,232,'left',mono);
+    text(g,'Sink '+m[4][3]+'   Roll '+m[4][1],284,970,23,WHITE,256,'left',mono);
+    for(let j=3;j<=26;j++)p.entries[j]=null;
+    port.keys.forEach((row,i)=>{p.entries[portSlot17(i)]=row;});
+  }
+  if(!p.port17)for(const [y,left,right] of cell?[[226,'01    /    GUIDED FLIGHT','Choose a new flight or retry'],[538,'02    /    CLASSIC FLIGHT','New starts replace this flight']]:p.systems?[[226,'01    /    EQUIPMENT','Commands apply on resume'],[538,'02    /    FLIGHTS & FAULTS','New starts replace this flight']]:[[226,'01    /    GUIDED FLIGHT','White controls   →   Blue targets'],[538,'02    /    CLASSIC FLIGHT','New starts replace this flight']]){
     text(g,left,32,y,23,MINT,350,'left',mono);
     text(g,right,1406,y,23,MUTED,396,'right');
     line(g,LINE,2,[389,y],[993,y]);
   }
-  for(const [i,{id,name,sub,enabled}] of p.entries.entries()){
-    if(cell&&(i===29||i===31||i>=7&&i<=14||i>=21&&i<=26))continue;
+  for(const [i,target] of p.entries.entries()){
+    if(!target)continue;
+    const {id,name,sub,enabled}=target;
+    if(cell&&(i>=31||i===29||i>=7&&i<=14||i>=21&&i<=26))continue;
     const {x,y,w,h}=tile(i);
     const focus=enabled&&hover.includes(i),start=id==='guide-start'||id==='guide-orbit',
       arm=id==='guide-arm'&&enabled,primary=id==='resume'&&enabled,leave=id==='leave';
@@ -352,7 +383,7 @@ export function drawPanel08(g,p,hover) {
       text(g,sub,x+16,y+65,23,focus?DARK:enabled?'#d8f1ff':MUTED,w-32,'left');
       continue;
     }
-    if(id==='step-out'&&enabled){
+    if((id==='step-out'||id==='start'||id==='port17'||id==='moon19'||id.startsWith('fill-')&&name.includes('✓'))&&enabled){
       rect(g,x,y,w,h,focus?GOLD:MINT,12,focus?GOLD:'#d4fff7');
       text(g,name,x+w/2,y+25,25,DARK,w-19,'center',sans,800);
       text(g,sub,x+w/2,y+57,23,DARK,w-16,'center',sans,600);
@@ -372,17 +403,18 @@ export function drawPanel08(g,p,hover) {
     text(g,name,x+17,y+25,28,col,w-34,'left',sans,700);
     text(g,sub,x+17,y+57,24,focus?DARK:enabled?'#c6e7f2':'#829fb4',w-34,'left',sans,600);
   }
+  if(p.port17)return;
   line(g,LINE,2,[32,839],[1406,839]);
   const left=p.telemetry||[
     ['LEFT GRIP','Slide for power   ·   Thumb steers jets'],
     ['RIGHT GRIP','Tilt to fly   ·   Thumb for yaw and vertical jets'],
-    ['FINE','Trigger before grip   ·   Right trigger for yaw'],
-    ['TRIM','Modes 2 and 3 hold stick trim on release'],
+    ['FINE','Trigger then grip · R for yaw'],
+    ['TRIM','Modes 2, 3 hold on release'],
   ];
   for(const [i,[key,what]] of left.entries()){
     const y=870+38*i;
     text(g,key,32,y,24,MINT,165,'left',mono);
-    text(g,what,213,y,25,WHITE,580,'left',sans,600);
+    text(g,what,213,y,25,WHITE,i>=2&&!cell?328:580,'left',sans,600);
   }
   if(cell){
     text(g,'Y   Recenter     ·     Trigger   Select',824,871,25,GOLD,554,'left');
@@ -392,7 +424,6 @@ export function drawPanel08(g,p,hover) {
   }
   const a=p.demo?'A   Take over':p.route?'A   Arm mode 2, 3 or 6':'A   Pilot / crew';
   text(g,a+'      X   Gear      Y   Recenter',828,870,25,GOLD,575,'left');
-  text(g,'Left stick click   Brakes      Right click   Idle',828,908,25,WHITE,575,'left');
-  text(g,'B  Pause / fly',828,947,24,WHITE,225,'left');
-  text(g,p.log.replace('BLACK BOX   ',''),828,984,21,MINT,226,'left',mono);
+  text(g,'B   Pause / fly     ·     Stick clicks   Brake / idle',828,908,25,WHITE,575,'left');
+
 }

@@ -35,6 +35,7 @@
 // Every number marked chosen is this sketch's; docs/provenance.md, 1h, names the methods. MIT.
 
 #include "internal.h"
+#include "touchdown17.h"
 
 #include <cmath>
 #include <cstdint>
@@ -1180,7 +1181,10 @@ void approach(State& s, const Local& L, double* throttle) {
     }
     const double thrust = s.thr * thrustOf(s);
     const double need = (G0 * std::cos(gamma) + lift) / std::cos(bank) - thrust * std::sin(L.alpha) / mass;
-    const double alpha = alphaForLift(need * mass / std::fmax(L.qbar * S_REF, 1.0), L.mach, -4 * D2R, (flare ? 9.5 : 18) * D2R);
+    // Include the same local change in wing lift and induced drag that the
+    // plant sees. The existing rate, attack and thrust limits still apply.
+    const auto ground=s.td17.enabled ? td17::now(s,L) : td17::Effects{};
+    const double alpha = alphaForLift((need * mass-ground.lift) / std::fmax(L.qbar * S_REF, 1.0), L.mach, -4 * D2R, (flare ? 9.5 : 18) * D2R);
     R.alphaCmd += clampd(alpha - R.alphaCmd, -4 * D2R * OC_DT, 4 * D2R * OC_DT);
     R.bankCmd = bank;
     flyWind(s, L, R.alphaCmd, bank, 2.0, 0.3, turnRates(L, bank, lift / std::fmax(L.tas, 30.0)));
@@ -1194,7 +1198,7 @@ void approach(State& s, const Local& L, double* throttle) {
     const double vRef = vApp + (V_PATTERN - vApp) * clampd((R.togo - 7000.0) / 4000.0, 0, 1);
     double cl, cd;
     modelCoef(L.alpha, L.mach, &cl, &cd);
-    const double drag = L.qbar * S_REF * cd;
+    const double drag = L.qbar * S_REF * cd-ground.saved;
     const double push = clampd(0.25 * (vRef - L.tas), -2.0, 2.5);
     R.thrust = clampd(R.thrust + 0.02 * (vRef - L.tas) * OC_DT, -0.05, 0.1);
     *throttle = flare && wheels < 7.0 ? 0 : clampd((drag + mass * (G0 * std::sin(gamma) + push)) / (thrustOf(s) * std::cos(L.alpha)) + R.thrust, 0, 0.6);
@@ -1298,6 +1302,19 @@ void commands(State& s, const State& seen) {
 }   // namespace
 
 // ---- the hooks ------------------------------------------------------------------------------------
+
+// Inbound corridor selection for the planar Moon leg. No control, state
+// or fuel update. Project with the same 3D law used by the live corrector.
+bool entryRange19(V3 r,V3 v,double t,double mass,double* path,double* off){
+    const auto restore=model;
+    model=NOMINAL;
+    const auto s=shoot({r,v,t},mass,BANK_PLAN,V_TOP,0,0,1);
+    model=restore;
+    *path=RE*std::acos(clampd(dot(unit(toEarth(r,t)),unit(toEarth(s.rGate,s.tGate))),-1.,1.))+S_GATE;
+    *off=s.off;
+    return s.ok && std::isfinite(*path) && std::isfinite(s.off)
+        && s.heatPeak<OC_RET_HEAT_LIMIT && s.loadPeak<OC_RET_LOAD_LIMIT;
+}
 
 void returnReset(State& s) {
     s.ret = ReturnState{};
@@ -1511,6 +1528,11 @@ void returnAfterStep(State& s) {
         liftDrag(alpha, tas / air.sound, &cl, &cd, qbar);
         const V3 vhat = vb * (1.0 / tas);
         f = f + (vhat * (-cd) + unit(cross(V3{0, 1, 0}, vhat)) * cl + V3{0, CY_BETA * beta, 0}) * (qbar * S_REF);
+    }
+    if(s.td17.enabled && rm<RE+12000.){
+        const double thrust=s.prop>0. ? s.thr*T_MAX*driveAvailable(s)*(1.+s.deck.dThrust) : 0.;
+        const auto near=td17::at(s,timeOf(s),s.r,s.q,irot(s.q,vAir),air,false,thrust);
+        f=f+near.force;
     }
     R.load = norm(f) / (mass * G0);
     if (!s.onGround) {

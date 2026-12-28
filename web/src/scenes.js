@@ -119,6 +119,7 @@ export const scenes = {
       try { ctx.command('reset'); } finally { this.placing = false; }
     }
     const there = core.m._oc_scene(scene) === 1;
+    if(core.surface17)core.enableSurface17();
     sky.begin(ctx, there ? nameOf(scene) : 'runway');   // each at the hour chosen for its light (hours.js)
     core.read();
     ctx.cut?.();

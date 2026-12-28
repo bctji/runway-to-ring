@@ -1,6 +1,7 @@
 // The core, from the page: the WebAssembly module (orbit_core.h) behind names. The readouts' order is
 // the header's enum, and a test reads the header to hold the two equal. MIT.
 
+import {surfaceRead17} from './surface17.js';
 import {systemsRead12,ACTION12} from './systems12.js';
 
 export const OUT = [
@@ -52,9 +53,17 @@ export class Core {
   }
 
   reset(start = START) {
+    this.depot17?.flightStart();
     this.recorder?.restart();
     this.m._oc_reset(start.lat, start.lon, start.hdg);
+    if(this.surface17)this.enableSurface17();
     return this.read();
+  }
+
+  enableSurface17(){
+    if(!this.surface17)return;
+    this.m._oc_touchdown17_enable(1);
+    this.read();
   }
 
   controls(c) {
@@ -69,7 +78,21 @@ export class Core {
   step(n,bankController=false) {
     // The browser can group many fixed steps into a single frame. Only emit
     // real pilot ticks, never the copies used by the predictors.
-    const tape=this.recorder;
+    const tape=this.recorder,d=this.depot17;
+    if(n>0&&this.surface17&&!this.ground17)this.enableSurface17();
+    if(d&&n>0){
+      const record=tape?.recording();
+      for(let i=0;i<n;i++){
+        if(record&&this.recorder&&!tape.sealed)try{tape.before(this);}catch(error){this.failRecorder(error);}
+        if(bankController&&n===1&&this.m._oc_bank_step)this.m._oc_bank_step();
+        else this.m._oc_step(1);
+        this.read();
+        d.after(this);
+        d.freight?.step(this);
+        if(record&&this.recorder&&!tape.sealed)try{tape.after(this);}catch(error){this.failRecorder(error);}
+      }
+      return this.s;
+    }
     if(n>0 && tape?.recording()){
       for(let i=0;i<n;i++){
         try{tape.before(this);}catch(error){this.failRecorder(error);}
@@ -119,6 +142,7 @@ export class Core {
   read() {
     const h = this.m.HEAPF64, p = this.m._oc_out() / 8;
     for (let i = 0; i < OUT.length; i++) this.s[OUT[i]] = h[p + i];
+    if(this.surface17)this.ground17=surfaceRead17(this.m);
     this.systems=systemsRead12(this.m);
     const pc=this.systems&&this.m._oc_cabin13?.()/8;
     this.cabin13=pc?{valid:!!h[pc+2],kpa:h[pc+2]?h[pc]:null,tempK:h[pc+2]?h[pc+1]:null}:null;

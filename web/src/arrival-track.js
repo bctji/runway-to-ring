@@ -1,3 +1,4 @@
+import {WashTrack17} from './surface-tape17.js';
 // A finite, read-only rendition of recorded motion for the open Ring.
 // Positions and velocities are in walk-math's turning frame. The observer
 // never owns a pilot command, game state, renderer or audio device. MIT.
@@ -58,7 +59,7 @@ export function arrivalChannels(c){
   if(!(c.s.ringRange<=75000)||c.deck&&c.ringAir&&c.craft&&c.boom)return c;
   const deck=c.deck||observedBlock(c.m,'deck',DECK_OUT);
   const ringAir=c.ringAir||observedBlock(c.m,'ring_air',RING_AIR_OUT);
-  return {s:c.s,deck,ringAir,craft:c.craft||observedBlock(c.m,'craft',CRAFT_OUT),
+  return {s:c.s,ground17:c.ground17,deck,ringAir,craft:c.craft||observedBlock(c.m,'craft',CRAFT_OUT),
     boom:c.boom||observedBlock(c.m,'boom',BOOM_OUT)};
 }
 
@@ -153,6 +154,8 @@ export class ArrivalHistory {
       this.count=0;
       observe(c,this.data,k,null,0);
     }
+    if(c.ground17&&!this.wash17)this.wash17=new WashTrack17(this.capacity);
+    this.wash17?.take(this.next,c.ground17);
     this.next=(this.next+1)%this.capacity;
     this.count=Math.min(this.capacity,this.count+1);this.last=tick;
   }
@@ -163,7 +166,9 @@ export class ArrivalHistory {
     const cut=Math.min(this.capacity-start,n),data=new Float32Array(n*FIELD_COUNT);
     data.set(this.data.subarray(start*FIELD_COUNT,(start+cut)*FIELD_COUNT));
     if(n>cut)data.set(this.data.subarray(0,(n-cut)*FIELD_COUNT),cut*FIELD_COUNT);
-    return stamp(data,this.last-n+1,this.last);
+    const snap=stamp(data,this.last-n+1,this.last);
+    if(this.wash17)snap.wash=this.wash17.slice(start,n);
+    return snap;
   }
   resizeFrom(motion){
     this.reset();
@@ -171,6 +176,9 @@ export class ArrivalHistory {
     this.count=motion.data.length/FIELD_COUNT;
     this.data=new Float32Array(this.capacity*FIELD_COUNT);
     this.data.set(motion.data);
+    if(motion.wash instanceof Int16Array&&motion.wash.length===this.count*12){
+      this.wash17=new WashTrack17(this.capacity);this.wash17.data.set(motion.wash);
+    }else this.wash17=null;
     this.last=motion.last;this.next=this.count%this.capacity;
   }
 }
@@ -211,7 +219,7 @@ function legacyMotion(clip){
   return last===clip.last?stamp(data,first,last):null;
 }
 
-function playback(meta,data,step,gear){
+function playback(meta,data,step,gear,wash){
   const {first,last}=meta;
   const duration=(last-first)*DT;
   function read(seconds){
@@ -252,6 +260,7 @@ function playback(meta,data,step,gear){
     for(let i=0;i<6;i++)sample[AERO[i]]=mix(14+i);
     // ArrivalClock leaves the playhead one microsecond short on End so
     // the final pose remains visible. Include the last discrete gear state.
+    if(wash)sample.wash17=WashTrack17.unpack(wash,Math.round(tick));
     if(gear)sample.systems=gear(seconds===duration-1e-6?last:first+tick);
     return sample;
   }
@@ -296,7 +305,8 @@ function decode(clip,pinnedGear){
   const {id,title,cause,created}=clip;
   if(![title,cause,created].every(x=>typeof x==='string'))return null;
   return playback({id,title,cause,created,first,last,touch,legacy},legacy?data:data.slice(),step,
-    pinnedGear??gearTrack12(clip,first,last));
+    pinnedGear??gearTrack12(clip,first,last),
+    motion.wash instanceof Int16Array&&motion.wash.length===12*(last-first+1)?motion.wash.slice():null);
 }
 
 export function decodeArrival(clip,pinnedGear=null){

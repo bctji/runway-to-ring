@@ -211,9 +211,9 @@ export class Suit16 {
    this.previous=o;
    if(o.h<130&&Math.abs(o.c)<510)v.land?.round(o.s,o.c);
    let b=pack.step(cmd);
+   if(ctx.traffic15)ctx.traffic15.walker16=deckBody16(b);
    core.step(1);
    if(ctx.traffic15){
-     ctx.traffic15.walker16=deckBody16(b);
      ctx.traffic15.stationStep(core);
    }
    if(b.h<900&&Math.abs(b.c)<1200)world.senseCell(core,b.p);

@@ -3,6 +3,7 @@
 // orbit_core.cpp's and does not know this mode is there. Every number is chosen unless it says otherwise. MIT.
 
 #include "tv_internal.h"
+#include "touchdown17.h"
 
 #include <cmath>
 #include <cstring>
@@ -130,7 +131,8 @@ void shareOut(State& s, const Reach& r, V3 need) {
 // Rates in. The moment is what gives the wanted angular acceleration, less what the air and the spin already give, as
 // rateLoop has it.
 void vectorLoop(State& s, const Local& L, const Reach& r, V3 wc) {
-    const V3 air = L.tas > 0.5 && L.qbar > 1e-6 ? airMoment(L.qbar, L.tas, L.alpha, L.beta, L.mach, s.w - L.airTurn) : V3{0, 0, 0};
+    V3 air = L.tas > 0.5 && L.qbar > 1e-6 ? airMoment(L.qbar, L.tas, L.alpha, L.beta, L.mach, s.w - L.airTurn) : V3{0, 0, 0};
+    if(s.td17.enabled)air=air+td17::now(s,L).moment;
     const V3 gyro = cross(s.w, V3{IXX * s.w.x, IYY * s.w.y, IZZ * s.w.z});
     shareOut(s, r, V3{IXX * GAIN * (wc.x - s.w.x), IYY * GAIN * (wc.y - s.w.y), IZZ * GAIN * (wc.z - s.w.z)} + gyro - air);
 }
@@ -142,6 +144,7 @@ Pulls pullsOn(const State& s, const Local& L) {
     const double mass = M_DRY + s.prop;
     Pulls p;
     p.air = L.tas > 1 ? airForce(L.alpha, L.beta, L.mach, L.vAirBody * (1 / L.tas)) * (L.qbar * S_REF / mass) : V3{0, 0, 0};
+    if(s.td17.enabled)p.air=p.air+td17::now(s,L).force*(1./mass);
     V3 push, turn;
     tvDrive(s, thrustNow(s), &push, &turn);
     p.all = p.air + push * (1 / mass);
@@ -234,6 +237,11 @@ V3 bounded(const State& s, const Local& L, const Reach& r, const Pulls& a, V3 wc
 double wingsGive(const State& s, const Local& L, double alpha) {   // m/s2 of lift at this attack
     double cl, cd;
     liftDrag(alpha, L.mach, &cl, &cd);
+    if(s.td17.enabled && (L.inRing || L.alt<12000.)){
+        const V3 through=V3{std::cos(alpha),0,std::sin(alpha)}*L.tas;
+        const auto e=td17::at(s,timeOf(s),s.r,s.q,through,L.air,L.inRing,0.,true);
+        return (cl*L.qbar*S_REF+e.lift)/flightMass(s);
+    }
     return cl * L.qbar * S_REF / (M_DRY + s.prop);
 }
 

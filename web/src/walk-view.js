@@ -218,7 +218,7 @@ function start(ctx, place, rescue=null) {
     if (!v.play) v.play = new BallPlay();
     if (!v.terminal) v.terminal = new Terminal();
     v.play.clear();
-    v.land = new LandTeller(v.core, withVisit(withDeck(v.world.plan)) || null);
+    v.land = new LandTeller(v.core, withVisit(withDeck(v.world.plan,()=>ctx.port17?.freight)) || null);
     if(site){
       const seat=besideCell14(v,site);
       if(!seat)return false;
@@ -732,7 +732,7 @@ export const walk = {
     window.addEventListener('blur',()=>gait.reset());
     ctx.walk = { v, gait, visit, ringLine, stepOut14:cell=>start(ctx,PLACE.floor,cell), start: (place) => start(ctx, place), stop: (text) => stop(ctx, text), frame: (dt) => walk.frame(ctx, dt) };
     const place = urlPlace();
-    if (place === PLACE.craft && ctx.core.m._oc_scene) { ctx.core.m._oc_scene(SCENE_DECK); ctx.core.read(); }   // the craft is set down on the deck first
+    if (place === PLACE.craft && ctx.core.m._oc_scene) { ctx.core.m._oc_scene(SCENE_DECK); ctx.core.enableSurface17?.(); ctx.core.read(); }   // the craft is set down on the deck first
     if (place !== null) start(ctx, place);
   },
 
@@ -837,15 +837,17 @@ export const walk = {
     if (n > 0) {
       const before = { ...wc.o };
       // out in the open a long run of steps is cut, so that the land is told ahead of whoever walks through it at speed
-      const most = v.land ? 100 : n;
+      const coupled=!!(ctx.port17?.freight?.enabled&&wc.o.open&&!v.rescue14);
+      const most = coupled?1:v.land ? 100 : n;
       let o = before;
       for (let left = n; left > 0; left -= most) {
         o = visit.step(wc,v.land,Math.min(left, most));
-        if (left > most && outside(o)) v.land.round(o.s, o.c);
+        if(coupled)ctx.core.step(1);
+        if (left > most && outside(o)&&(!coupled||(left%30===0)))v.land.round(o.s,o.c);
       }
       // A rescue walk explores the landing outcome. The aircraft branch
       // and its final recorder frame stay sealed, even after a hull loss.
-      if(!v.rescue14){ctx.core.step(n);ctx.traffic15?.stationStep(ctx.core);}
+      if(!v.rescue14){if(!coupled)ctx.core.step(n);ctx.traffic15?.stationStep(ctx.core);}
       v.prev = n > 1 ? between(before, o, (n - 1) / n) : before;
       v.cur = { ...o };
       if (v.play && outside(o)) v.play.watch(o, (text) => say(ctx, text));

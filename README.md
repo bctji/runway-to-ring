@@ -1,14 +1,38 @@
 # Runway to Ring
 
-**[Play Web Edition 16](https://bctji.github.io/runway-to-ring/)** · **[Open on Quest 3](https://bctji.github.io/runway-to-ring/?vr&edition=16)** · [Downloads and source](https://github.com/bctji/runway-to-ring/releases/tag/web-16) · [Play Edition 15](https://bctji.github.io/runway-to-ring/web-15/)
+**[Play Web Edition 19](https://bctji.github.io/runway-to-ring/)** · **[Open on Quest 3](https://bctji.github.io/runway-to-ring/?vr&edition=19)** · [Flight desk](https://bctji.github.io/runway-to-ring/lunar/) · [Lunar supplement (PDF)](https://bctji.github.io/runway-to-ring/lunar/Runway-to-Ring-Quest-3-Lunar-Flight-Supplement-19.pdf) · [Downloads and source](https://github.com/bctji/runway-to-ring/releases/tag/web-19)
 
-Fly Zero-One from runway 17C at Dallas Fort Worth to a rotating city in orbit. Step out at Pad 2, arm a powered EVA suit and fly through vacuum to the other side of the Ring.
+Fly Zero-One from Dallas Fort Worth to the Ring. Walk to the Gateway Lookout, watch a tanker deliver fuel, then board your ship for a lunar flight and return to runway 17C.
 
-[![The view from both eyes of the suit, halfway across the Ring](docs/pictures/web-16-crossing.png)](https://bctji.github.io/runway-to-ring/briefing/)
+[![Zero-One lifting off from the lunar surface](https://bctji.github.io/runway-to-ring/lunar/images/liftoff.png)](https://bctji.github.io/runway-to-ring/lunar/)
+
+## The Moon and back
+
+On Quest 3, open the game in the headset browser, select **Enter VR**, then **Lunar** on the flight panel. Press **B** to reopen the panel. On desktop choose **Lunar flight**. Start with **Free return → Load fuel → Depart**. At the departure hold select **Play** or advance one event at a time.
+
+| Desktop start | Target fuel | Flight plan |
+| --- | ---: | --- |
+| [Free return](https://bctji.github.io/runway-to-ring/?moon=free) | 14 t | Swing around the Moon. Keep Earth braking enabled for reentry. |
+| [Lunar orbit](https://bctji.github.io/runway-to-ring/?moon=orbit) | 18 t | Call for a delivery and make a full circuit before heading home. |
+| [Land and return](https://bctji.github.io/runway-to-ring/?moon=land) | 30 t | Select a landing site, descend, spend half an hour on the surface and lift off again. |
+
+The crew flies the lunar leg. In space, **A** advances to the next event, **X** cycles the views and a right stick click toggles playback. At Earth, choose **Return to 17C**. The transfer uses a moving Moon in one orbital plane and a projected entry corridor to Dallas. Station deliveries and ship equipment pause for the long coast.
+
+[Mission controls and model limits](docs/play-19.md) · [Build and tests](docs/build-19.md) · [Quest pilot’s handbook](https://github.com/bctji/runway-to-ring/releases/download/web-16/Runway-to-Ring-Quest-3-Pilots-Handbook-16.pdf)
+
+## Gateway freight and landing physics
+
+Use **B → Spaceport** in the headset or **Spaceport → Deliveries** on desktop to [watch or steer a cargo rocket](docs/play-18.md). Brine 18 carries 16 tonnes of propellant. Freight 22 brings dry cargo. Each spends its own fuel to land and depart. At the lookout you can call both from the pause panel.
+
+[Compare two landings](docs/play-17.md) with **17C final**, **Ring final** and the **Forces** display. Wheel slip leaves rubber and smoke on Earth. On Pad 2 the three jet strikes drive the deck wash, suction and fountain lift.
+
+[Play Edition 16](https://bctji.github.io/runway-to-ring/web-16/) · [Edition 16 on Quest 3](https://bctji.github.io/runway-to-ring/web-16/?vr) · [Edition 16 release](https://github.com/bctji/runway-to-ring/releases/tag/web-16) · [Play Edition 15](https://bctji.github.io/runway-to-ring/web-15/)
+
+[![The view from both eyes of the suit, halfway across the Ring](docs/pictures/web-16-crossing.png)](https://bctji.github.io/runway-to-ring/web-16/briefing/)
 
 ## First flight in the suit
 
-**On Quest 3** open [the VR page](https://bctji.github.io/runway-to-ring/?vr&edition=16) in the headset browser. Select **Enter VR**, face forward and tap **Y**. Choose **Exit aircraft**. On the deck press **B → Pack flight → Arm pack** and release both triggers and grips.
+**On Quest 3** open [the VR page](https://bctji.github.io/runway-to-ring/?vr&edition=19) in the headset browser. Select **Enter VR**, face forward and tap **Y**. Choose **Exit aircraft**. On the deck press **B → Pack flight → Arm pack** and release both triggers and grips.
 
 - Choose **B → Fly route** for the short hop to Launch terrace. Wait for your boots to settle.
 - Choose **Across · Scenic** for the view past the hub. For a round trip on one tank, fly **Across · Economy** both ways and walk the last stretch.
@@ -17,7 +41,7 @@ Fly Zero-One from runway 17C at Dallas Fort Worth to a rotating city in orbit. S
 
 **On desktop** start [at the ladder](https://bctji.github.io/runway-to-ring/?walk=craft&world=open). Press **P** to arm, **V** to fly a route and **[** or **]** to change destinations.
 
-[Interactive briefing and video](https://bctji.github.io/runway-to-ring/briefing/) · [Suit controls](docs/play-16.md) · [Build and test](docs/build-16.md) · [Edition 15 on Quest](https://bctji.github.io/runway-to-ring/web-15/?vr)
+[Interactive briefing and video](https://bctji.github.io/runway-to-ring/web-16/briefing/) · [Suit controls](docs/play-16.md) · [Build and test](docs/build-19.md) · [Edition 15 on Quest](https://bctji.github.io/runway-to-ring/web-15/?vr)
 
 The stereo images were rendered in a browser with simulated headset and controller poses. Physical headset testing is still needed.
 
@@ -162,7 +186,7 @@ The full recorder retains up to five minutes. The shorter setting and older comp
 | [The tank dry](https://bctji.github.io/runway-to-ring/?scene=glide&hands=calm&guard=on) | Try an engine-out glide toward runway 17C. |
 | [Continuous loops](https://bctji.github.io/runway-to-ring/?scene=loops&hands=free&guard=on&path=on) | Hold **S** or pull back on a mapped stick. Release on cue to leave the loop. |
 
-For offline play, download [Runway-to-Ring-16.html](https://github.com/bctji/runway-to-ring/releases/download/web-16/Runway-to-Ring-16.html) and open it in Chrome. The whole game fits in that one file. Click or press a key to enable sound.
+For offline play, download [Runway-to-Ring-19.html](https://github.com/bctji/runway-to-ring/releases/download/web-19/Runway-to-Ring-19.html) and open it in Chrome. The whole game fits in that one file. Click or press a key to enable sound.
 
 ## The full route
 
@@ -215,7 +239,7 @@ npm run build
 node tools/web-check.mjs baseline
 ```
 
-Open `build-web/index.html`. The baseline check compares it byte for byte with [the published game](play/runway-to-ring.html), then flies the reference ascent. See [rebuilding the C++ modules and running the test suite](docs/build-16.md) for the full checks. The [flight review](https://github.com/bctji/runway-to-ring/releases/download/web-14/Flight-Review-14.html) lets you explore a recorded approach offline.
+Open `build-web/index.html`. The baseline check compares it byte for byte with [the published game](play/runway-to-ring.html), then flies the reference ascent. See [rebuilding the C++ modules and running the test suite](docs/build-19.md) for the full checks. The [flight review](https://github.com/bctji/runway-to-ring/releases/download/web-14/Flight-Review-14.html) lets you explore a recorded approach offline.
 
 ## Earlier work and credits
 

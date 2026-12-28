@@ -30,7 +30,8 @@ const meta=({id,flight,created,title,cause,first,last,hz,samples,movie,motion,sy
  ...(escape13?{rescue13:true}:{}),
  id,flight,created,title,cause,first,last,hz,
  ...(systems?{systemsVersion:systems.version}:{}),
- bytes:samples.byteLength+(movie?.data.byteLength||0)+(motion?.data.byteLength||0),
+ bytes:samples.byteLength+(movie?.data.byteLength||0)+(motion?.data.byteLength||0)
+   +(movie?.ground17?.byteLength||0)+(motion?.wash?.byteLength||0),
  hasMotion:!!motion||(motion===undefined&&movie?.world===true)
 });
 function put(db,clip){

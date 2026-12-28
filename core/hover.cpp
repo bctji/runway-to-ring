@@ -20,6 +20,7 @@
 #include "orbit_hover.h"
 
 #include "internal.h"
+#include "touchdown17.h"
 #include "orbit_core.h"
 #include "orbit_tv.h"
 #include "sea.h"
@@ -75,6 +76,8 @@ struct Here {
     double over;                // m of that over the ground
     V3 through;                 // m/s, ECI: its way through the air
     double weight, mass, most;  // m/s2 down, kg, and the drive's push, m/s2
+    bool surfaceModel;
+    td17::Plume plume;
 };
 
 const V3 POINTS[] = {{10, 0, 3}, {-3, -3.5, 3}, {-3, 3.5, 3}, {-17.8, -1.3, 1.05}, {-17.8, 1.3, 1.05}, {18, 0, 0}, {15.5, 0, 0.5}, {-14, -9, 0.6}, {-14, 9, 0.6}, {-14.6, -3.9, -5.1}, {-14.6, 3.9, -5.1}};   // the wheels, the bells, the nose, the wingtips, the fins (deck.cpp)
@@ -119,6 +122,8 @@ Here hereOf(const State& s, const Local& L) {
     h.mass = flightMass(s);
     h.weight = MU / dot(s.r, s.r) - (dot(s.v, s.v) - L.vs * L.vs) / norm(s.r);
     h.most = availableThrust(s) / h.mass;
+    h.surfaceModel=s.td17.enabled && L.alt-h.ground<200. && !L.inRing;
+    h.plume=td17::drive(s,s.prop>0 ? s.thr*h.most*h.mass : 0.);
     return h;
 }
 
@@ -137,9 +142,14 @@ struct Given { double cost, thrust; V3 lacks; };   // m/s2 of the drive; and wha
 // The air's push on it at that attitude, m/s2.
 V3 airOn(const Here& h, const Local& L, const Stance& a) {
     const double tas = norm(h.through);
-    if (tas <= 0.3 || L.qbar <= 0) return {0, 0, 0};
+    if (!h.surfaceModel && (tas <= 0.3 || L.qbar <= 0)) return {0, 0, 0};
     const V3 b{dot(h.through, a.x), dot(h.through, a.y), dot(h.through, a.z)};
-    const V3 f = airForce(std::atan2(b.z, b.x), std::asin(clampd(b.y / tas, -1, 1)), L.mach, b * (1 / tas)) * (0.5 * L.air.rho * tas * tas * S_REF / h.mass);
+    V3 f{};
+    if(tas>.3 && L.qbar>0)f = airForce(std::atan2(b.z, b.x), std::asin(clampd(b.y / tas, -1, 1)), L.mach, b * (1 / tas)) * (0.5 * L.air.rho * tas * tas * S_REF / h.mass);
+    if(h.surfaceModel){
+        const V3 up{dot(a.x,L.up),dot(a.y,L.up),dot(a.z,L.up)};
+        f=f+td17::nearSurface({up,L.alt-h.ground,{},0,false},b,L.air.rho,L.air.sound,h.plume).force*(1./h.mass);
+    }
     return a.x * f.x + a.y * f.y + a.z * f.z;
 }
 

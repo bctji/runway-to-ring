@@ -15,6 +15,9 @@ const corePath = '../build-web-core/orbit_core.js';
 // Deliberately explicit. Several otherwise mathematical suites start a browser or look
 // up system packages on import. Export fixtures, all-job rehearsals and load tests stay out.
 const suites = `
+  lunar-log19 rubber-handoff19 deck-strike19 xr-suit19 arrival-slot19 lunar-sound19 lunar19 lunar-entry19 lunar-window19 lunar-correction19 selenography19 trajectory-chart19 xr-lunar19 expedition19
+  booster18 booster-view18 booster-native18 booster-return18 freight-host18
+  surface17 surface-replay17
   eva-core16 eva-audio16 eva-host16 eva-route16 eva-route16-native xr-eva16 xr-eva16-body
   airport-traffic15 fleet-view15 fleet-view15-projection skyline15 spot15 station-traffic15 traffic-audio15 traffic-board15 traffic-kernel15
   xr-recovery14 xr-earth14 xr-movement14 xr-warning14
@@ -50,9 +53,9 @@ async function baseline() {
   console.log('Playable HTML verified. SHA-256 '+createHash('sha256').update(posted).digest('hex'));
   for (const name of ['orbit_core.js', 'orbit_core_plain.js']) {
     const bytes = readFileSync(join(web, '..', 'build-web-core', name));
-    if (!['_oc_eva_arm','_oc_eva_block','_oc_step_out14','_oc_step_target14','_oc_surface14','_oc_escape_path14','_oc_escape13'].every(x=>bytes.includes(x))||!bytes.includes('_oc_systems_action')||!bytes.includes('_oc_flight_sample')||!packed.includes(Buffer.concat([Buffer.from('<script>\n'), bytes, Buffer.from('\n</script>')]))) throw new Error(`${name} does not match Edition 16.`);
+    if (!['_oc_lunar19_begin','_oc_lunar19_return','_oc_lunar19_forfeit','_oc_service17','_oc_touchdown17_out','_oc_eva_arm','_oc_eva_block','_oc_step_out14','_oc_step_target14','_oc_surface14','_oc_escape_path14','_oc_escape13'].every(x=>bytes.includes(x))||!bytes.includes('_oc_systems_action')||!bytes.includes('_oc_flight_sample')||!packed.includes(Buffer.concat([Buffer.from('<script>\n'), bytes, Buffer.from('\n</script>')]))) throw new Error(`${name} does not match Edition 19.`);
   }
-  console.log(`Both simulation scripts match Edition 16. Archived handover SHA-256 ${digest}.`);
+  console.log(`Both simulation scripts match Edition 19. Archived handover SHA-256 ${digest}.`);
   const make = createRequire(import.meta.url)(resolve(web, corePath));
   const core = new Core(await make());
   const s = core.reset();

@@ -187,6 +187,7 @@ export class FlightTape08{
      }
      if(!d?.onDeck&&!s.onGround)this.landing=false;
    }
+   c.depot17?.observe(this,ts);
    if(this.fields===fields12)systemsEvents12(this,buf,k,initial?null:old+fields08.length);
    if(s.prop<=0&&(initial||buf[old+index.fuel]>0))this.event('Dry tank','No main propellant');
    if(!initial&&this.landing&&!this.parked&&!s.crashed&&s.throttle===0&&travel<.28&&(s.onGround||d?.onDeck)){

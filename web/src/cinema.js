@@ -1,3 +1,4 @@
+import {STRIDE17,packSurface17,unpackSurface17} from './surface-tape17.js';
 // Flight Film · the recorder, edit clock and cameras, independent of the page. MIT.
 // A recent, detailed rolling window and a progressively thinned history share a
 // fixed number of buffers. No copies of the core heap. No frame ever owns input.
@@ -105,6 +106,8 @@ export class Recorder {
       const src = p.key === 'pilot' ? hands : core[p.key];
       for (const name of p.names) m.data[i++] = src?.[name] ?? 0;
     }
+    if(core.ground17?.zone&&core.ground17.h<110)m.surface=packSurface17(core.ground17,m.surface);
+    else m.surface=undefined;
     if (this.gear) writeGear12(core.systems, m.data, i, Math.round(t / DT));
   }
 
@@ -122,7 +125,7 @@ export class Recorder {
         const prev = marks[i-1], step = m.at - prev.at;
         clock += m.t - prev.t > CUT ? Math.min(step, .2) : step;
       }
-      return { at: clock, t: m.t, data: m.data };
+      return { at: clock, t: m.t, data: m.data, surface:m.surface };
     });
     const film=new Film(this.parts, index, this.arrival, this.impact, this.gear ? filmGear : null);
     film.separatedAt13=this.separatedAt13;
@@ -190,6 +193,9 @@ export class Film {
       [s.ringAxE, s.ringAxN, s.ringAxU] = y;
       [s.ringRefE, s.ringRefN, s.ringRefU] = unit(sub(x, scale(y, dot(x, y))));
     }
+    const g=(f===1?b:a).surface;
+    if(g)into.ground17=unpackSurface17(g);
+    else if(into.ground17)into.ground17=null;
     if(this.separatedAt13!=null)into.separated13=into.s.t+1e-7>=this.separatedAt13;
     if (this.gear) into.s.equipment12 = into.systems = this.gear(into.s.t / DT, f === 1 ? b : a);
     return into;
@@ -211,8 +217,11 @@ export class Player {
     this.seek(this.start);
   }
 
-  seek(at) {
-    if (Number.isFinite(at)) this.at = clamp(at, 0, this.film.duration);
+  seek(at, advancing=false) {
+    if (Number.isFinite(at)){
+      if(!advancing)this.core.surfaceSeek17=(this.core.surfaceSeek17||0)+1;
+      this.at = clamp(at, 0, this.film.duration);
+    }
     this.film.read(this.at, this.core);
     if (this.at === this.film.duration) this.paused = true;
   }
@@ -223,7 +232,7 @@ export class Player {
   }
 
   advance(dt) {
-    if (!this.paused) this.seek(this.at + clamp(dt, 0, 0.25) * this.rate);
+    if (!this.paused) this.seek(this.at + clamp(dt, 0, 0.25) * this.rate,true);
   }
 
   // A replay is deterministic even when the player drags backwards. Fly-by

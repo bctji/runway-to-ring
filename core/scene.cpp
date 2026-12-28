@@ -350,6 +350,7 @@ void entry() {   // the crew flying it home
 // See orbit_scene.h. What is asked for is tried, and what cannot be is put back as it was.
 extern "C" int oc_begin(double lat_deg, double lon_deg, double heading_deg, double height_m, double speed, double prop_kg) {
     using namespace oc;
+    if(transferred19(g))return 0;
     for (double x : {lat_deg, lon_deg, heading_deg, height_m, speed, prop_kg}) if (!std::isfinite(x)) return 0;
     if (std::fabs(lat_deg) > 90 || speed < 0 || prop_kg < 0 || prop_kg > M_PROP0) return 0;
     const State was = g;
@@ -400,6 +401,7 @@ extern "C" int oc_begin(double lat_deg, double lon_deg, double heading_deg, doub
 
 extern "C" int oc_scene(int scene) {
     using namespace oc;
+    if(transferred19(g))return 0;
     if (scene < 0 || scene >= OC_SCENE_COUNT) return 0;   // no such scene
     if (!ring.valid) return 0;   // no flight has been started: there is no runway to start from (oc_reset)
     const State was = g;

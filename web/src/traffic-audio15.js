@@ -1,3 +1,4 @@
+import {freightRows18} from './freight18.js';
 // Live aircraft other than the player, heard from the current listener.
 // Small subsonic ambient layer only. No explosions, radio, shock events,
 // new audio context, future routes or calls into traffic control. MIT.
@@ -14,13 +15,13 @@ const difference=(a,b,ring)=>[ring?arcTo(b[0],a[0]):a[0]-b[0],a[1]-b[1],a[2]-b[2
 const valid=p=>p?.length===3&&p.every(finite);
 const mix=(a,b,k)=>a+(b-a)*k;
 const MAX=3,REACH=1400,HISTORY=5.5,MAX_OBSERVATIONS=292;
-const TYPES={jet:1,regional:1.15,heavy:.74,transfer:.84,cargo:.63};
+const TYPES={jet:1,regional:1.15,heavy:.74,transfer:.84,cargo:.63,tanker:.56};
 
 // The traffic model supplies actual station thrust. Airport aircraft have
 // a phase and an observed speed, from which we estimate engine load.
 function emission(a,ring,t,table){
   if(!a||!Number.isSafeInteger(a.id)||a.id<=0||a.own||a.ownship||a.player||
-    !Object.hasOwn(TYPES,a.kind)||ring!==['transfer','cargo'].includes(a.kind))return null;
+    !Object.hasOwn(TYPES,a.kind)||ring!==['transfer','cargo','tanker'].includes(a.kind))return null;
   const p=ring?[a.s,a.c,a.h]:[a.e,a.n,a.h];
   if(!valid(p))return null;
   const v=clamp((a.speed||0)/85,0,1);
@@ -216,7 +217,7 @@ export class TrafficAudio15 {
     if(this.failed||!fleet?.enabled||!engine?.around||engine.ac?.state!=='running'||i.muted||!(i.volume>0)||
       !(i.warp>0&&i.warp<=2)||i.skipping||ctx.state?.held||ctx.state?.whole===false||
       ctx.cinema?.playing||ctx.replay?.playing||ctx.autoland?.film?.on||ctx.cityGuard?.hit||s?.crashed||
-      xr?.menu||xr?.review?.active||xr?.review?.player||xr?.escape?.active||xr?.exiting||xr?.foot?.mode==='pause'||
+      (xr&&xr.active!==false&&(xr.menu||xr.review?.active||xr.review?.player||xr.escape?.active||xr.exiting||xr.foot?.mode==='pause'))||
       (xr?.active&&xr.session?.visibilityState&&xr.session.visibilityState!=='visible')||
       globalThis.document?.hidden||!finite(s?.t)||s.t<0)return this.stop();
     const ring=!!walk||s.ringRange<9000;
@@ -231,7 +232,7 @@ export class TrafficAudio15 {
       const ear=listener(ctx,i,walk,table);
       if(!ear)return this.stop();
       ear.walk=!!walk;
-      const voices=this.field.frame(s.t,ring?fleet.ships:fleet.air,ear,table,ring?C_OPEN:i.sound);
+      const voices=this.field.frame(s.t,ring?fleet.ships.concat(freightRows18(fleet.freight)):fleet.air,ear,table,ring?C_OPEN:i.sound);
       for(const [id,ch] of this.live)if(!voices.some(v=>v.id===id)){ch.close();this.live.delete(id);}
       for(const v of voices){
         if(!this.live.has(v.id))this.live.set(v.id,channel(engine,v));

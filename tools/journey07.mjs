@@ -1,3 +1,4 @@
+import {mountSurface17} from '../web/src/surface17.js';
 // End-to-end simulated pilot. Follow the public director values and send
 // ordinary controls. No simulator state writes, alternate clock or midflight start.
 import {ready} from './launch07.mjs';
@@ -15,8 +16,9 @@ import {fileURLToPath} from 'node:url';
 const rnd=n=>Math.round(n*1e5)/1e5;
 const clip=(a,b,c)=>Math.max(b,Math.min(a,c));
 const move=(v,t,z)=>v+clip(t-v,-z,z);
-export async function run({lead=.6,delay=lead,step=.01,wait=0,wind=1,plain=false,cadence=5,wrong=0,keys=false,negative=false}={}){
- const {core:c,city,hands:h}=await ready({plain,wind});
+export async function run({lead=.6,delay=lead,step=.01,wait=0,wind=1,plain=false,cadence=5,wrong=0,keys=false,negative=false,surface=false,rig=null}={}){
+ const {core:c,city,hands:h}=rig??await ready({plain,wind});
+ if(surface)assert(c.depot17??mountSurface17(c),'Surface model missing');
  const previousWindow=globalThis.window;globalThis.window=new EventTarget();
  const kb=new Input(new EventTarget());if(previousWindow)globalThis.window=previousWindow;else delete globalThis.window;
  const shaping=new Pilot07();kb.hands={...h};let keySet=[],changes=0,throttleLock=0;
@@ -96,7 +98,7 @@ export async function run({lead=.6,delay=lead,step=.01,wait=0,wind=1,plain=false
    c.controls(h);city.step(c,h,1);
    elapsed=s.t;
  }
- const summary={negative,lead,delay,step,wait,wind,plain,wrong,keys,phase:stage,fail:j.fail,finished:j.finished,interventions:guardTicks,changes,elapsed,
+ const summary={surface,negative,lead,delay,step,wait,wind,plain,wrong,keys,phase:stage,fail:j.fail,finished:j.finished,interventions:guardTicks,changes,elapsed,
    minSpeed:rnd(min),slow,peak:rnd(peak),maxSpin:rnd(maxSpin),fuel:rnd(s.prop),armed:c.guard.on,saves:c.guard.saves,takes:city.takes,
    crash:s.crashed,risk:city.avoid?.id,hit:city.hit?.id,deck:d.onDeck,pad:d.tdPad+1,sink:rnd(d.tdSink),drift:rnd(d.tdDrift),offset:rnd(d.tdOff),verdict:d.tdVerdict,touch:d.tdT,hash:c.hash(),transitions:j.transitions};
  console.log(JSON.stringify(summary));return {summary,rows,joins};

@@ -1,3 +1,4 @@
+import {freightRows18} from './freight18.js';
 // Web 15 · desktop traffic board. A reader of accepted observations. MIT.
 // Simulation time only. Closing, filtering and changing the view have no
 // authority to release a runway, move a vehicle or consume a clearance.
@@ -47,7 +48,8 @@ export function trafficBoardData15(ctx) {
   const ring=Number.isFinite(s?.ringRange)&&s.ringRange<18000;
   const enabled=!!traffic&&traffic.enabled!==false;
   const flights=enabled?(ring?traffic.ships:traffic.air)??[]:[];
-  const rows=flights.map(a=>row15(a,ring,t,traffic.airport));
+  const list=ring&&enabled?[...flights,...freightRows18(traffic.freight)]:flights;
+  const rows=list.map(a=>row15(a,ring,t,traffic.airport));
   const latest=!ring&&enabled?traffic.airport?.events?.(1)?.at(-1):null;
   const note=ring?rows.find(r=>r.attention&&r.note):null;
   return {ring,enabled,rows,time:clock(t),

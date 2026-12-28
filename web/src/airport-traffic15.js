@@ -1,7 +1,7 @@
 // Web 15 · KDFW local traffic. Flight time is the only clock. A flight's
 // progress is analytic between decisions, including a whole waiting turn.
 // No models are allocated or retired because the camera moved. MIT.
-import { DT } from './core.js';
+import { AUTO, DT } from './core.js';
 import { field15, circuit15, climb15, brake15, restart15, projected15, toSite15 } from './airport-traffic15-route.js';
 import { report15, messages15, statement15, reply15, clearance15, eventTick15 } from './airport-traffic15-radio.js';
 export { AIRCRAFT15 } from './airport-traffic15-route.js';
@@ -80,7 +80,7 @@ function resume(a,t,where,next) {
 }
 
 function waitingFor(lane,t) {
-  return lane.occupied||lane.stopped!=null||t<lane.wakeUntil||t<lane.busyUntil;
+  return lane.arrivalSlot||lane.occupied||lane.stopped!=null||t<lane.wakeUntil||t<lane.busyUntil;
 }
 
 function brakingCheck(lane,a,t) {
@@ -104,7 +104,7 @@ function permitted(lane,a) {
   // The exit must have somewhere to go. Protect the single taxi lane even
   // if the occupant at the holding line has stopped indefinitely.
   const arrival=t+p.duration-p.entrance;
-  return !lane.occupied&&lane.stopped==null&&t>=lane.wakeUntil&&arrival>=lane.busyUntil&&
+  return !lane.arrivalSlot&&!lane.occupied&&lane.stopped==null&&t>=lane.wakeUntil&&arrival>=lane.busyUntil&&
     lane.landing===Infinity&&!lane.aircraft.some(b=>b!==a&&b.next==='release'&&
       (b.mode==='waiting'||b.at+p.airborne-p.release+wake>arrival));
 }
@@ -174,6 +174,13 @@ function decision(lane,a,t) {
         a.mode='stopped';
       }
       if(lane.occupied||t<lane.wakeUntil){a.at=t+2;break;}
+      // Rejected takeoffs cannot start a new roll into a protected final.
+      // Try the normal ground exit. If there is no route to safety the
+      // stopped aircraft remains a collision obstacle until release.
+      if(lane.arrivalSlot&&a.branch.departing){
+        if(!restart15(p,{...a.branch,departing:false})){a.at=t+2;break;}
+        a.branch={...a.branch,departing:false};
+      }
       const departure=restart15(p,a.branch);
       if(!departure){
         report15(lane,a,t,'hold','operations','Ground recovery required · '+id);
@@ -206,7 +213,7 @@ function incursion(lane,t) {
   for(const a of lane.aircraft) {
     if(a.next!=='duration'||t>a.base+a.path.threshold)continue;
     a.branch=climb15(a.path,position(a,t),true);
-    report15(lane,a,t,'go-around','pilot','Going around · '+lane.field.id+' occupied');
+    report15(lane,a,t,'go-around','pilot','Going around · '+lane.field.id+(lane.arrivalSlot&&!lane.occupied?' reserved':' occupied'));
     schedule(a,'missed',t,t+a.branch.duration,'outbound');
     lane.landing=Infinity;
     lane.busyUntil=Math.max(lane.busyUntil,t+wake);
@@ -222,7 +229,7 @@ function laneFor(path,index) {
     if(a.next==='release')busyUntil=Math.max(busyUntil,a.base+path.clear);
   }
   const lane={field:path.field,aircraft,busyUntil,landing,wakeUntil:-Infinity,occupied:false,
-    player:null,stopped:null,messages:[],sequence:0};
+    player:null,arrivalSlot:false,stopped:null,messages:[],sequence:0};
   for(const a of aircraft){
     const phase=position(a,0).phase;
     if(phase==='roll'||phase==='final')report15(lane,a,0,'opening','operations',
@@ -234,7 +241,19 @@ function laneFor(path,index) {
 // A jump in the host clock still visits each clearance, in time and stable
 // aircraft order. The latest observed player pose is held up to the next
 // observation, never projected backwards over an intervening clearance.
-function advance(lane,t,player,first) {
+// A returning crew requests the 17C approach well before its swept
+// volume touches the runway. Reserve only this pavement and its final,
+// including the reciprocal end. A committed jet may still roll clear.
+// Keep the request after manual takeover while in the terminal area.
+function slot19(lane,own,p){
+  if(lane.field.id!=='17C'||!p||p.height>27000||p.height< -60)return false;
+  const range=Math.hypot(p.right,p.along);
+  if(own?.crashed||own?.onGround)return false;
+  if(own?.auto===AUTO.return&&range<95000)return true;
+  if(lane.arrivalSlot&&range<50000&&p.along<1800)return true;
+  return own?.tas>40&&p.along<0&&p.along> -18500&&Math.abs(p.right)<220&&p.height<1400;
+}
+function advance(lane,t,player,first,slot) {
   const inUse=protects(lane.field,player);
   if(first) {
     lane.player=player;
@@ -257,6 +276,11 @@ function advance(lane,t,player,first) {
     }
   }
   lane.player=player;
+  if(slot!==lane.arrivalSlot){
+    lane.arrivalSlot=slot;
+    if(slot&&!inUse)incursion(lane,t);
+    lane.due=undefined;
+  }
   if(inUse!==lane.occupied) {
     lane.occupied=inUse;
     if(inUse)incursion(lane,t);
@@ -287,7 +311,8 @@ export class AirportTraffic15 {
     const out=[];
     for(const lane of this.lanes) {
       const player=own===undefined&&this.t>=0?lane.player:projected15(lane.field,own);
-      advance(lane,t,player,this.t<0);
+      const slot=own===undefined&&this.t>=0?lane.arrivalSlot:slot19(lane,own,player);
+      advance(lane,t,player,this.t<0,slot);
       for(const a of lane.aircraft){
         const row=toSite15(lane.field,a,position(a,t));
         row.clearance=clearance15(a,row.phase);
@@ -319,7 +344,7 @@ export class AirportTraffic15 {
       return Math.abs(p.x)<field.half+75&&p.z<20&&p.s> -50&&p.s<field.length+50;
     });
     return {runway:field.id+'/'+field.back,occupied:occupied||!!traffic,
-      player:occupied,traffic:traffic?.id??null,stopped:lane.stopped,
+      player:occupied,arrivalSlot:lane.arrivalSlot,traffic:traffic?.id??null,stopped:lane.stopped,
       blocked:waitingFor(lane,this.t)||!!inbound||!!traffic,
       wakeUntil:Math.max(0,wakeUntil),reservedUntil:Math.max(0,busyUntil),
       approach:inbound?.id??null,touchdown:inbound?eventTick15(landing)*DT:null};

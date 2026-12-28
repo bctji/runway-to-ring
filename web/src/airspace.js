@@ -22,7 +22,7 @@ const rad=Math.PI/180;
 const treeKey=1000000;
 const sky=2*Math.PI*RING.floor;
 let binary=null;
-export function makeAirspace({sites=OBSTACLES,landscape=true,plain=false,flat=false,traffic=landscape&&!flat?nearbyShuttles:null}={}){
+export function makeAirspace({rails18=[],sites=OBSTACLES,landscape=true,plain=false,flat=false,traffic=landscape&&!flat?nearbyShuttles:null}={}){
   if(typeof WebAssembly!=='object')plain=true;
   let lastMesh=-1,triCount=0;
   const lots=[],trees=new Set();
@@ -75,6 +75,7 @@ export function makeAirspace({sites=OBSTACLES,landscape=true,plain=false,flat=fa
   }
   if(flat)world.addSite=b=>register(b,b.tree?2:0);
   for(const b of sites)register(b,b.tree?2:b.kind==='wheel'||b.id==='gateway-lookout'||b.proxy?0:1);
+  if(landscape)for(const b of rails18)register(b);
   if(landscape)for(const b of standing()){
     if(b.h1<=b.h0)continue;
     register({id:'ramp-'+lots.length,zone:'gateway',kind:b.what,s:DECK_S+(b.s0+b.s1)/2,c:(b.c0+b.c1)/2,l:Math.max(.2,b.s1-b.s0),w:Math.max(.2,b.c1-b.c0),bottom:b.h0,h:b.h1});

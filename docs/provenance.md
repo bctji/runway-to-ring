@@ -739,3 +739,7 @@ The trainer's own behaviour is held by 182 tests. That is the evidence that matt
 ## Web 15 · Traffic and landmarks
 
 See [the skyline study](skyline15.md) for the landmark facts, artist-authored profiles and new buildings. The airport uses the existing Web runway and taxiway data. The approach-control project informed [the traffic design](airport-traffic15.md). Neither its desktop host nor its renderer ships here. The route profiles, callsigns, guest airframes, paint schemes, local operating rules and flight board are original to this edition.
+
+## Web 18 · Gateway freight
+
+Brine 18 and Freight 22 are fictional terminal vehicles designed for this project. The powered descent exercise takes inspiration from the owner's [booster landing simulator](https://github.com/bochen2029-pixel/booster-lander-simulator). The code, assets, guidance and numbers for this rotating habitat are original. No outside models or trained weights were imported.

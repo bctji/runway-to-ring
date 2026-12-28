@@ -17,6 +17,7 @@
 // second squared at 5 km. The crew's plans are the same motion in Cartesian form (deck_plan.h).
 
 #include "deck_internal.h"
+#include "touchdown17.h"
 #include "formation07.h"
 
 #include <cmath>
@@ -681,7 +682,7 @@ static V3 rollsAlong(const State& s, int leg, V3 xb, V3 up) {
     return leg == 0 && s.steer != 0 && ringOpen(s) && s.autoMode == OC_AUTO_OFF ? rotateAbout(fwd, up, -s.steer) : fwd;
 }
 
-GearLoad deckGearLoad(const State& s, double t, V3 r, V3 v, Q q, V3 w) {
+GearLoad deckGearLoad(const State& s, double t, V3 r, V3 v, Q q, V3 w, td17::Stage* stage) {
     GearLoad gl{{0, 0, 0}, {0, 0, 0}, 0};
     if (!hasLegs(s) || !s.deck.near || !ring.valid) return gl;
     const DeckState& k = s.deck;
@@ -711,7 +712,20 @@ GearLoad deckGearLoad(const State& s, double t, V3 r, V3 v, Q q, V3 w) {
         const bool braked = i != 0 && s.brake >= 0.5;
         double roll = (0.02 + 0.5 * s.brake * (i == 0 ? 0 : 1)) * nrm * std::tanh(vf / 0.5);
         double side = clampd(4.0e5 * vl, -0.8 * nrm, 0.8 * nrm);
-        if (k.stuck[i]) {   // held to its spot, as far as friction holds
+        const bool parked=k.stuck[i] && (!s.td17.enabled ||
+            (std::hypot(vf,vl)<.3 && std::fabs(stage?stage->wheel[i].rim:s.td17.wheel[i].rim)<.3));
+        if(s.td17.enabled){
+            // A parked tyre stores shear in its anchor rather than turning
+            // that static reaction into an inexhaustible source of slip heat.
+            if(parked){
+                if(stage){stage->wheel[i].load=nrm;stage->wheel[i].speed=vf;}
+            }else{
+                double reaction;
+                roll=td17::tyre(s,stage,i,nrm,vf,vl,side,reaction);
+                gl.moment=gl.moment-irot(q,left)*reaction;
+            }
+        }
+        if (parked) {   // held to its spot, as far as friction holds
             const V3 e = fromRing(f, p - k.anchor[i]);
             side = K_TYRE * dot(e, left) + C_TYRE * vl;
             if (braked) roll = K_TYRE * dot(e, fwd) + C_TYRE * vf;
@@ -1145,6 +1159,7 @@ static double holdsAttitudeTo(const State& s, const Over& o, V3 wind) {
     const V3 vb = irot(s.q, fromRing(f, o.u) - wind);
     V3 push{0, 0, 0}, turn{0, 0, 0};
     airPush(vb, Air{a[OC_AIR_RHO], a[OC_AIR_PRESSURE], a[OC_AIR_TEMP], a[OC_AIR_SOUND]}, V3{0, 0, 0}, 0, &push, &turn);
+    if(s.td17.enabled)turn=turn+td17::now(s,localOf(s)).moment;
     const double jet = s.thr * std::sin(s.nozzle);
     const double share = std::fmax(std::fabs(turn.x) / (IXX * (RCS_ANG[0] + ROLL_POST_ANG * jet)),
                                    std::fmax(std::fabs(turn.y) / (IYY * (RCS_ANG[1] + TVC_ANG * s.thr + LIFT_JET_ANG * jet)), std::fabs(turn.z) / (IZZ * (RCS_ANG[2] + TVC_ANG * s.thr))));

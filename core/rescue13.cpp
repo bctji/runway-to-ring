@@ -174,6 +174,7 @@ void cellHash13(const State& s,unsigned& h){
 } // namespace oc
 
 extern "C" int oc_escape13(){
+    if(oc::absent19(oc::g))return 0;
     if(!oc::begin(oc::g))return 0;
     oc::writeOut();return 1;
 }

@@ -4,6 +4,7 @@
 // least height (test/test_guard.cpp holds what they came to). MIT.
 
 #include "tv_internal.h"
+#include "touchdown17.h"
 #include "skyline.h"
 #include "orbit_hover.h"
 
@@ -211,6 +212,7 @@ struct Sky {             // what stays the same while it looks
     double weight;       // m/s2 down: gravity, less what the way round the Earth takes off it
     double mass;         // kg
     bool canLower=true;
+    bool surfaceModel=false;
     int plan, gear;      // what the recovery is after (OUT, LAND, GLIDE), and 1 with the wheels down
     int way;             // of WAYS
     int round;           // the way round it rolls when the lift is more than a right angle off upright: 1 right, -1 left, 0 not chosen yet
@@ -260,7 +262,8 @@ double sineFor(double cn, double mach, double most) {   // and the other way abo
     return s;
 }
 
-Feel feel(const Ride& b, const Sky& a) {
+double groundUnder(const Ride& b, const Sky& a, double later);
+Feel feel(const Ride& b, const Sky& a, double later=0.) {
     Feel f;
     const double h = clampd(b.at.z * 0.01, 0, AirTable::N - 1.001);
     const int i = (int)h;
@@ -296,6 +299,16 @@ Feel feel(const Ride& b, const Sky& a) {
     const double su = b.bells.y * SWING, ss = b.bells.z * SWING, sa = b.bells.x * SWING;
     const double ca = std::sqrt(1 - sa * sa), cu = std::sqrt(1 - su * su) * ca, cs = std::sqrt(1 - ss * ss);
     f.push = V3{(fwd * cu + dn * su * ca) * cs, -both * ss, (fwd * su * ca - dn * cu) * cs + dn - down} * T;
+    // This reduced look-ahead uses a level frame. Include the same bounded
+    // air loads, sampled at the predicted height and delivered drive.
+    if(a.surfaceModel && b.at.z<a.most+a.level+200.){
+        const auto angle=[](double u){return std::asin(clampd(u,-1.,1.));};
+        const td17::Plume jets{T,b.nozzle,b.bias,{angle(sa),angle(su),angle(ss)}};
+        const td17::Surface surface{f.up,b.at.z-groundUnder(b,a,later),{},0,false};
+        const auto e=td17::nearSurface(surface,vb,rho,sound,jets);
+        f.force=f.force+e.force;
+        air=air+e.moment;
+    }
     f.bells = {tv::BELL_OUT * reach * fwd, tv::BELL_AFT * reach * fwd, tv::BELL_AFT * reach * both};
     const double giving = b.thr * b.authority;
     f.can = {f.qS * SPAN * CL_CTRL * grip.x + IXX * (RCS_ANG[0] + ROLL_POST_ANG * giving), f.qS * CHORD * CM_CTRL * grip.y + IYY * (RCS_ANG[1] + LIFT_JET_ANG * giving * down),
@@ -807,7 +820,7 @@ Look lookAhead(Ride b, Sky a) {
         // Bound the last partial interval by its own remaining inventory.
         if (m.limited && m.authority > 0)
             m.thr = std::fmin(m.thr, std::fmax(0.,m.left) / (dt*m.authority));
-        const Feel f = feel(m, a);
+        const Feel f = feel(m, a,when+half);
         k = recovery(m, a, f, over, dt);
         acc = speedsUp(m, a, f);
         swift = f.tas;
@@ -877,6 +890,7 @@ Sky skyOf(const State& s, const Local& L) {
     const double r = norm(s.r);
     a.weight = MU / (r * r) - (dot(s.v, s.v) - L.vs * L.vs) / r;
     a.mass = flightMass(s);
+    a.surfaceModel=s.td17.enabled;
     // The accelerated predictor has no motor integration. Only the full
     // flight copies can earn a future lock by spending actual electrical work.
     if (s.sys.enabled) a.canLower = supportedGear(s);

@@ -1,3 +1,4 @@
+import {packSurface17,unpackSurface17} from './surface-tape17.js';
 // autoland-replay.js — the landing seen again, without a browser: a tape of the readouts, and of the ways the autoland solved, kept
 // from the fix until a few seconds after the touch and read back at any moment of it; and the film cut from it, five cameras one after another, each
 // with where it stands, what it is pointed at and how fast the flight runs while it is on. The core stands still meanwhile:
@@ -44,7 +45,9 @@ export class Tape {
     else if (last && t - last[this.t] < EVERY_S - 1e-6) return;
     const n = Math.round(core.autoland.solveN || 0), solved = this.ways[this.ways.length - 1];
     if (n > 0 && !(solved && solved.n === n)) this.ways.push({ n, t, rows: readWay(core) });
-    this.rows.push(Float64Array.from(this.fields, ({ key, name }) => (key === 's' ? core.s : core[key])[name]));
+    const row=Float64Array.from(this.fields, ({ key, name }) => (key === 's' ? core.s : core[key])[name]);
+    if(core.ground17)row.surface17=packSurface17(core.ground17);
+    this.rows.push(row);
     if (this.length > KEEP_S) this.rows.shift();
     if (this.ways.length > 1 && this.ways[1].t <= this.from) this.ways.shift();
   }
@@ -79,6 +82,7 @@ export class Tape {
     Object.assign(core.s, { ringAxE: y[0], ringAxN: y[1], ringAxU: y[2], ringRefE: x[0], ringRefN: x[1], ringRefU: x[2] });
     [core.s.siteE, core.s.siteN, core.s.siteU] = ringFrame(core.s).point(p.map((v, j) => v + (to[j] - v) * f));
     core.s.t = a[this.t] + (b[this.t] - a[this.t]) * f;
+    if(a.surface17||b.surface17||core.ground17)core.ground17=unpackSurface17((f===1?b:a).surface17);
   }
 
   // When the craft was first this near the pad on the path, m of floor; or first under this height over it. Null if never.

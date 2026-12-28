@@ -1,3 +1,4 @@
+import {WashPlay17} from './wash17.js';
 // One visual airframe. Borrow the existing walk model, animate the skin
 // with the observation and return the parked pose when viewing ends.
 // No second flight object, colliders, passengers, controls or commands.
@@ -17,7 +18,7 @@ const n=x=>Number.isFinite(x)?x:0;
 
 export class ArrivalShip {
   constructor(scene){
-    this.scene=scene;
+    this.scene=scene;this.wash17=new WashPlay17(scene);
     this.depth=new CraftDepth();
     this.exhaust=new Plumes(8,this.depth);
     this.ports=new Ports();
@@ -38,12 +39,12 @@ export class ArrivalShip {
     this.craft.move(this.savedPose);
     this.craft.contact.visible=false;
     this.ladder.visible=true;
-    this.effects.visible=false;
+    this.effects.visible=false;this.wash17.reset();
     this.craft=this.savedPose=null;
   }
   dispose(){
     this.restore();
-    this.effects.removeFromParent();
+    this.effects.removeFromParent();this.wash17.dispose();
     this.exhaust.dispose();this.ports.dispose();this.depth.dispose();
   }
   pose(craft,ladder,q,clock,view,pr,sun,lit,seek){
@@ -53,7 +54,7 @@ export class ArrivalShip {
       this.motion=new Motion();
       this.ports.opened.fill(-1e9);this.ports.shut.fill(-1e9);this.ports.was.fill(0);
     }
-    this.time=t;
+    this.time=t;this.wash17.advance(clock,q,sun,lit,seek);
     const at=q.at,height=RING.floor-Math.hypot(at[0],at[2]);
     const vertical=unit([-at[0],0,-at[2]]),up=local(vertical,q);
     const throttle=Math.max(0,Math.min(1,n(q.throttle)));

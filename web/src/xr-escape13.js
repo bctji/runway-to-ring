@@ -57,7 +57,7 @@ export class Escape13 {
  }
  launch(xr,now){
   const ctx=this.ctx,{core:c,input,cityGuard:city}=ctx;
-  if(this.active||!xr.active||xr.menu||xr.foot||xr.review?.active||xr.liveView!=='cockpit'||
+  if(this.active||!xr.active||xr.menu||xr.foot||xr.review?.active||ctx.moon19?.m?.owns||xr.liveView!=='cockpit'||
     c.s.crashed||city?.hit||ctx.state.held||ctx.state.whole===false)return false;
   const tape=ctx.blackbox?.tape;
   if(tape?.recording?.())tape.before(c);

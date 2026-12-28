@@ -1,8 +1,9 @@
 // In-world controls for seated WebXR. Nothing on these displays needs a DOM overlay.
-import {Body13} from './xr-body13.js';
+import {SeatPilot19} from './xr-suit19.js';
 import {Switches13} from './xr-switches13.js';
 import {CellView13} from './xr-cell-view13.js';
 import {SeatFeel13} from './xr-feel13.js';
+import {drawLunarPanel19,drawLunarStrip19,lunarPanel19,lunarHit19} from './xr-lunar19.js';
 import { gearLabel12 } from './xr-systems12.js';
 import {systemCondition12} from './systems12.js';
 import * as THREE from 'three';
@@ -110,14 +111,25 @@ export class XRConsole {
     }
     if(this.transport)this.transport.mesh.visible=film;
     const paused=review||xr.menu||!!waiting;
-    const guided=!review&&!!ctx.direct07?.active;
+    const op=!review&&ctx.moon19,lunar=!!op?.m?.owns;
+    const lunarMenu=paused&&op?.m&&(lunar||xr.moonPage);
+    const chart=lunar&&!paused&&op.m.camera==='chart';
+    const moonSeat=lunar&&!paused&&op.m.camera==='cockpit'&&!xr.foot&&!xr.escape?.active;
+    const guided=!review&&!lunar&&!!ctx.direct07?.active;
     this.hud.mesh.visible=!paused&&!guided;
+    // A raised gauntlet lies nearer than the strip. Restore the ordinary
+    // flight display's original compositing as soon as we leave this seat.
+    this.hud.mesh.material.depthTest=moonSeat;
     this.guide.mesh.visible=this.sight.visible=!paused&&guided;
-    this.menu.mesh.visible=paused&&!film;
-    const seated=!!xr.touch&&!paused&&!xr.foot&&(xr.liveView==='cockpit'||xr.escape?.active);
+    this.menu.mesh.visible=chart||paused&&!film;
+    const seated=!!xr.touch&&!paused&&!lunar&&!xr.foot&&!ctx.port17?.freight?.remote&&(xr.liveView==='cockpit'||xr.escape?.active);
     this.feel13.update(ctx,xr,now,seated);
-    if(seated){
-      this.pilot13??=new Body13(this.scene);
+    if(moonSeat){
+      this.controls13?.hide();this.cell13?.hide();
+      this.pilot13??=new SeatPilot19(this.scene);
+      this.pilot13.drawMoon(op.m,xr,now);
+    }else if(seated){
+      this.pilot13??=new SeatPilot19(this.scene);
       this.controls13??=new Switches13(this.scene);
       this.cell13??=new CellView13(this.scene);
       const f=xr.touch.presentation(ctx,xr);
@@ -134,7 +146,7 @@ export class XRConsole {
     let focus=null;
     for(const k of ['left','right']){
       const {shell,beam,point,mat}=this.models[k],hand=xr[k];
-      shell.visible=!!hand&&!film&&!seated;point.visible=beam.visible=false;
+      shell.visible=!!hand&&!film&&!seated&&(!lunar||paused);point.visible=beam.visible=false;
       if(!hand)continue;
       shell.position.fromArray(hand.pos);shell.quaternion.fromArray(hand.quat);
       mat.color.setHex(hand.squeeze?0xffbb55:0x79e5d6);
@@ -143,7 +155,8 @@ export class XRConsole {
       // Re-test the current plane after a trigger changes screens. A hit
       // on the previous surface must never mark a different control here.
       const hit=review?reviewHit(ray.pos,pointing(ray.quat),view):
-        hand.hit && 'id' in hand.hit?pointerHit(ray.pos,pointing(ray.quat)):hand.hit;
+        lunarMenu?lunarHit19(ray.pos,pointing(ray.quat)):
+        hand.hit && ('id' in hand.hit||hand.hit.lunar)?pointerHit(ray.pos,pointing(ray.quat)):hand.hit;
       if(film&&!hit?.id)continue;
       beam.visible=true;beam.position.fromArray(ray.pos);beam.quaternion.fromArray(ray.quat);
       beam.scale.z=hit?hit.distance:.72;
@@ -157,6 +170,31 @@ export class XRConsole {
     }
     if(seated&&xr.escape?.active)return;
     if(review){this.reviewDraw(view,now,focus,waiting);return;}
+    if(lunarMenu){
+      this.snapshot=null;
+      const data=lunarPanel19(op,xr,waiting),stamp=JSON.stringify([data,hover,op.review]);
+      if(this.mode==='lunar-menu'&&this.key===stamp)return;
+      this.mode='lunar-menu';this.key=stamp;
+      drawLunarPanel19(this.menu.g,data,hover,op);
+      this.menu.map.needsUpdate=true;
+      return;
+    }
+    if(lunar){
+      this.snapshot=null;
+      this.hud.mesh.position.y=chart?-.69:op.m.camera==='cockpit'?-.124:-.705;
+      this.hud.mesh.scale.setScalar(1.2);this.hud.mesh.renderOrder=6;
+      const m=op.m,r=m.result,mode=chart?'lunar-chart':'lunar';
+      const key=[m.camera,m.map,m.running,m.rate,m.lost,r?.phase,r?.done,xr.note].join('|');
+      const stamp=[r?.t,m.wait].join('|');
+      if(this.mode===mode&&this.key===key&&(this.tick===stamp||now-this.last<(chart?120:65)))return;
+      this.mode=mode;this.key=key;this.tick=stamp;this.last=now;
+      drawLunarStrip19(this.hud.g,m,xr.note);this.hud.map.needsUpdate=true;
+      if(chart){
+        op.chart(this.menu.g,PANEL.pixelsX,PANEL.pixelsY);
+        this.menu.map.needsUpdate=true;
+      }
+      return;
+    }
     const {s,input}=ctx,manual=Math.round(s.auto)===ctx.AUTO.off;
     const active=xr.user||{}, parked=ctx.core.deck?.onDeck>.5;
     if(paused){
@@ -172,6 +210,20 @@ export class XRConsole {
       drawPanel08(this.menu.g,data,hover);
       this.menu.map.needsUpdate=true;
       return;
+    }
+    if(ctx.port17?.freight?.remote){
+      this.hud.mesh.position.y=-.58;
+      this.hud.mesh.scale.setScalar(1.13);this.hud.mesh.renderOrder=6;
+      if(this.mode==='freight'&&now-this.last<66)return;
+      this.mode='freight';this.last=now;
+      const q=ctx.port17.freight.info(),{g,map}=this.hud;
+      g.clearRect(0,0,1060,162);box(g,0,0,1060,162,'rgba(4,19,31,.9)',18);
+      label(g,q.name+'  /  '+q.mode,25,34,26,mint,'left',650,357);
+      label(g,q.phase,420,34,26,amber,'left',650,276);
+      label(g,q.stand||'FREIGHT',1030,34,24,ink,'right',600,180);
+      if(q.h!=null)label(g,'HEIGHT  '+q.h.toFixed(1)+' m      V/S  '+q.v.toFixed(1)+' m/s      MISS  '+q.range.toFixed(1)+' m      THR  '+q.thrust,25,80,25,ink,'left',550,1000);
+      label(g,q.status,25,128,23,mint,'left',600,629);label(g,'A  Auto   ·   B  Controls',1030,128,21,ink,'right',500,334);
+      map.needsUpdate=true;return;
     }
     if(guided){
       const v=this.snapshot=read08(ctx,xr,this.snapshot?.range,now);
@@ -224,7 +276,12 @@ export class XRConsole {
       const phase=onDeck?'PARKED   /   Pad '+(Math.round(d.pad)+1):onFinal?phaseOfApproach(al.phase)+'   '+Math.max(0,al.height-3).toFixed(0)+' m   ·   '+al.speed.toFixed(0)+' m/s':
         push?'RCS   '+(push.ahead>0?'FWD  ':'BACK  ')+Math.abs(push.ahead).toFixed(2)+' m/s':cue?(fdLabel(s.fdPhase)||'DIRECTOR'):'FREE FLIGHT';
       const sonic=ctx.sonic?.active?(ctx.sonic.ready?'LEFT GRIP  /  Full power to start':'LEVEL ASSIST  /  MACH '+s.mach.toFixed(2)+'  ·  '+Math.round(d.height)+' m'):'';
-      const text=ctx.cityGuard?.hit?'COLLISION   /   B   New flight':s.crashed>0?'B   Choose a fresh start':warning?'GUARD   /   Recovering':sonic||xr.note||ctx.fdAssist?.text||phase;
+      const service=onDeck&&ctx.core.depot17?.open?'REFUEL   /   '+(s.prop/1000).toFixed(2)+' t  →  '+(ctx.core.depot17.target/1000).toFixed(0)+' t':'';
+      const mission=xr.moonPage&&op?.m;
+      const transit=mission&&(mission.staging||mission.fueling)?
+        op.panel().title+'   ·   '+(op.fast?'FAST':'1×')+'   ·   B   Lunar':
+        mission?.message?mission.message+'   ·   B   Lunar':'';
+      const text=ctx.cityGuard?.hit?'COLLISION   /   B   New flight':s.crashed>0?'B   Choose a fresh start':warning?'GUARD   /   Recovering':service||transit||sonic||xr.note||ctx.fdAssist?.text||phase;
       label(g,text,244,34,26,amber,'left',600,510);
       label(g,'POWER   '+Math.round((manual&&!warning?input.hands.throttle:s.throttle)*100)+'%'+(onFinal?'    V/S  '+d.vertical.toFixed(1)+' m/s':Number.isFinite(cue?.throttle)?'    FD   '+Math.round(cue.throttle*100)+'%':''),244,80,24,ink);
       label(g,ctx.core.systems?'SYS   '+systemCondition12(ctx.core.systems)+'  ·  '+Math.round(ctx.core.systems.maxSkinK)+' K':(!xr.left?'L missing':active.gripL?'L throttle held':'L squeeze for power')+'    /    '+(!xr.right?'R missing':active.gripR?'R stick held':'R squeeze to fly'),244,123,20,mint,'left',500,511);

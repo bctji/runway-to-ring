@@ -671,6 +671,7 @@ function tick(nowMs) {
   if(!st.ctx?.xr?.active)safely(() => beside(nowMs));
 }
 function beside(nowMs) {
+  if(st.ctx?.moon19?.m?.owns){stopListeners();return;}
   const ctx = st.ctx, walk = ctx.walk, walking = Boolean(walk && walk.v && walk.v.on && walk.v.core);
   if (walking !== st.walking) {   // through the hatch: into the hub, or back aboard
     if (audible() && st.ticked) {   // seen happen, not found so when the sound began
@@ -712,7 +713,7 @@ const api = {
   // Immersive browsers may suspend ordinary document frame callbacks.
   // Clock the walk mixer once per XR frame. Live flight retains update().
   headsetFrame(now) {
-    if (st.ctx?.xr?.menu || st.ctx?.xr?.review?.active) stopListeners();
+    if (st.ctx?.moon19?.m?.owns || st.ctx?.xr?.menu || st.ctx?.xr?.review?.active) stopListeners();
     if(st.ac&&st.ac.state!=='closed'&&!st.failed&&(st.walking||st.ctx?.xr?.foot))
       safely(()=>beside(now));
   },
@@ -833,6 +834,7 @@ export const sound = {
   },
 
   update(ctx) {
+    if(ctx.moon19?.m?.owns){stopListeners();return;}
     if (ctx.walk && ctx.walk.v && ctx.walk.v.on) return;   // the walk draws the frame: it is heard from tick()
     st.updatedAt = ctx.now;
     if (audible()) safely(() => play(ctx, false));

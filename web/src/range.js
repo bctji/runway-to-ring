@@ -174,6 +174,7 @@ export const range = {
 // The start point, for the address (?scene=range) and whoever else asks: as any start is taken, the flight and the eye afresh.
 function enter() {
   if (ctx.core.m._oc_scene(START_AT) !== 1) return false;
+  ctx.core.enableSurface17?.();
   sky.begin(ctx, 'range');
   const s = ctx.core.read(), hands = ctx.input.hands;
   Object.assign(hands, { throttle: s.throttle, gear: false, brake: 0, pitch: 0, roll: 0, yaw: 0 });

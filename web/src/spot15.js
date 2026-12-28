@@ -44,6 +44,7 @@ function shipView(ctx,id){
 }
 export function spotPose15(name,ctx){
   switch(name){
+    case 'freight':return ctx?.port17?.freight?.pose(ctx.s)??null;
     case 'gateway':return shipView(ctx,31);
     case 'atlas':return shipView(ctx,8);
     case 'dallas':return pose(from(reunion,-248,-25,121),from(reunion,240,180,78));

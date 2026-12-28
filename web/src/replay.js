@@ -1,3 +1,4 @@
+import {packSurface17,unpackSurface17} from './surface-tape17.js';
 // replay.js — the last landing kept and shown again, without a browser: a tape of everything the core reads out, thirty
 // times a second over the last while; what is cut from it round a touchdown; and the shots, each a camera a person might
 // have stood behind: on the grass by the runway, riding by the wheels, on the deck, at the hub's face. A replay is only
@@ -30,6 +31,7 @@ export class Tape {
     else if (last && t - last.t < EVERY - 1e-6) return;
     const m = this.marks.length >= MARKS ? this.marks.shift() : this.spare.pop() || { t: 0, v: new Float64Array(this.size) };
     m.t = t;
+    m.surface17=core.ground17?packSurface17(core.ground17,m.surface17):undefined;
     let i = 0;
     for (const p of this.parts) { const from = p.key ? core[p.key] : core.s; for (const n of p.names) m.v[i++] = from[n]; }
     this.marks.push(m);
@@ -45,7 +47,7 @@ export class Tape {
 
   // The marks between two times, copied, so that what is kept meanwhile does not wear them away: a clip.
   cut(from, to) {
-    const marks = this.marks.filter((m) => m.t >= from && m.t <= to).map((m) => ({ t: m.t, v: m.v.slice() }));
+    const marks = this.marks.filter((m) => m.t >= from && m.t <= to).map((m) => ({ t: m.t, v: m.v.slice(),surface17:m.surface17?.slice() }));
     return marks.length > 1 ? new Clip(this.parts, marks) : null;
   }
 }
@@ -73,6 +75,7 @@ export class Clip {
     const m = A.map((v, k) => v + (way * B[k] - v) * f), one = Math.hypot(...m) || 1;
     [s.qw, s.qx, s.qy, s.qz] = Array.from(m, (v) => v / one);
     s.t = a.t + (b.t - a.t) * f;
+    if(a.surface17||b.surface17||into.ground17)into.ground17=unpackSurface17((f===1?b:a).surface17);
     return into;
   }
 

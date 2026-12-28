@@ -1,3 +1,4 @@
+import {boosterWalkSolids18} from './booster18.js';
 // walk-land.js — the open land told to the walk's core (orbit_walk.h, oc_walk_tile), a tile at a time, ahead of whoever
 // walks through it. The land is not this file's: it asks a plan, the same one the near world is drawn from, so that what
 // stops a walker is what they see. What a tile holds is a matter of its place alone, never of when it was told or by which
@@ -72,7 +73,20 @@ export function deckSolids(s0, s1) {
 }
 // A plan with the deck's things among its solids, and nothing else of its own over the deck, where none of the land is drawn.
 const offDeck = (q) => Math.abs(wrapPi(q.s / RF - DECK_ANGLE)) * RF > HALF_S;
-export const withDeck = (plan) => plan && { groundAt: (s, c) => plan.groundAt(s, c), wetAt: (s, c) => plan.wetAt(s, c), solids: (s0, s1) => plan.solids(s0, s1).filter(offDeck).concat(deckSolids(s0, s1)) };
+export const withDeck = (plan,source=true) => plan && {
+ groundAt:(s,c)=>plan.groundAt(s,c),wetAt:(s,c)=>plan.wetAt(s,c),
+ solids:(s0,s1)=>{
+   const p=plan.solids(s0,s1).filter(offDeck).concat(deckSolids(s0,s1));
+   const service=typeof source==='function'?source():source;
+   if(!service||service.enabled===false)return p;
+   p.push(...boosterWalkSolids18(s0,s1));
+   for(const q of service.actors||[]){
+     if(!q.contact||!(q.damage||q.divert||q.distance>7)||q.s<s0-7||q.s>s1+7)continue;
+     p.push({kind:'freight',s:q.s,c:q.c,r:6.4,h0:0,h1:Math.max(1,q.h+9)});
+   }
+   return p;
+ }
+};
 
 export class LandTeller {
   // walk: a WalkCore; plan: as above, or null: then nothing is told, and off the deck the land is bare floor
@@ -89,6 +103,7 @@ export class LandTeller {
 
   // Tell what is missing round (s, c), nearest first: the walker's own tile and those that touch it at once, and up to
   // `more` of the rest. Returns how many were told.
+  invalidate18(){this.slots.fill(-1);this.column.i=-1;}
   round(s, c, more = 1) {
     if (!this.plan) return 0;
     const [i0, j0] = tileOf(s, c), R = this.reach;

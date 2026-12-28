@@ -22,6 +22,7 @@ namespace {
 
 // chosen
 const int EARTH_STEPS = 1500;   // steps a crew's flight is followed for at the most over the Earth: half a minute, which a flare, a touch and a lift-off are well within
+const int ROLLOUT_STEPS = 2750; // 55 s from first runway contact, including three seconds at rest
 const int RING_STEPS = 6000;    // and at the Ring: two minutes, for the deck crew's way down from its burn and the carrier's from its capture take a minute and a half
 const int REST = 150;           // steps on the ground or the deck, unwrecked, after which it is down: three seconds
 const int EARTH_EVERY = 10, EARTH_LATER = 25;   // steps between the moments it asks whether the recovery clears again over the Earth, where that is a quick look: so often for the first two seconds
@@ -37,20 +38,41 @@ bool asksAt(bool ring, int j) {
 
 bool safeAt(const State& s) { return ringGuardHas(s) ? ringGuardLook(s, nullptr, nullptr, nullptr) != 0 : guardSafe(s); }
 
+// A return may roll on just the mains for three seconds and still wreck.
+// The return recorder latches its first stop. Require current support,
+// speed relative to the runway and position throughout the rest as well.
+bool stoppedOnRunway(const State& s) {
+    if (!s.ret.stopped || !supportedGear(s) || s.thr != 0 || s.brake < .5) return false;
+    for (const auto& leg : s.sys.skin.leg) if (!(leg.contactN > 0)) return false;
+    if (!(norm(s.v - cross({0, 0, WE}, s.r)) < .3)) return false;
+    const V3 p = sitePos(s.r, timeOf(s));
+    const double sn = std::sin(site.hdg), cs = std::cos(site.hdg);
+    const double along = p.x * sn + p.y * cs, off = p.x * cs - p.y * sn;
+    return along >= 0 && along <= OC_RET_RUNWAY_M && std::fabs(off) <= OC_RET_RUNWAY_HALF_M;
+}
+
 }   // namespace
 
 int guardCrewThrough(State c, int most) {
     c.guard.on = 0;   // the crew's own flight, as it flies it with nobody under it
     c.fd.on = 0;      // and nobody to show it to
-    if (most <= 0) most = ringGuardHas(c) ? RING_STEPS : EARTH_STEPS;
-    int rests = 0;
+    const bool automatic = most <= 0;
+    if (automatic) most = ringGuardHas(c) ? RING_STEPS : EARTH_STEPS;
+    int rests = 0, firstContact = 0;
     for (int j = 1; j <= most; ++j) {
         stepOnce(c);
         if (c.crashed) return 0;
         if (c.dock.held) return j;
         const bool down = c.onGround || c.deck.onDeck;
-        rests = down ? rests + 1 : 0;
-        if (rests >= REST) return j - REST + 1;
+        const bool runway = c.onGround && c.sys.enabled && c.autoMode == OC_AUTO_RETURN;
+        if (runway && !firstContact) {
+            // A normal 17C rollout alone takes longer than EARTH_STEPS.
+            // Extend once. A bounce cannot reset the deadline or the guard's wakeup.
+            firstContact = j;
+            if (automatic) most = j + ROLLOUT_STEPS;
+        }
+        rests = down && (!runway || stoppedOnRunway(c)) ? rests + 1 : 0;
+        if (rests >= REST) return runway ? firstContact : j - REST + 1;
         if (down) continue;
         if (c.autoMode == OC_AUTO_OFF) return safeAt(c) ? j : 0;   // it gives the craft to a person there, who is watched from there
         if (asksAt(ringGuardHas(c), j) && safeAt(c)) return j;

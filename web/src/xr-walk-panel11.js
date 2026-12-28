@@ -49,6 +49,7 @@ export function walkTargets11(model) {
     // Keep End walk in place when a stored clip finishes loading.
     if(model.watch!==false||model.archive)actions.push('watch');
     if(model.rescue)actions.push('finish');
+    if(model.delivery)actions.push('delivery');
     const row=(names,y,h)=>names.map((id,i)=>{
       const width=(1356+18)/names.length;
       const enabled=id==='resume'?allow:id==='watch'?allow&&model.watch!==false:true;
@@ -220,6 +221,7 @@ function pausePanel(g,m,targets,hot) {
       /checking/i.test(a.notice)?'Checking recordings…':'No saved arrivals';
   if(t.watch)button(g,t.watch,hot,m.watch===false?'Recordings':'Watch my arrival',sub,
     m.watch===false?'':'X',false,!!a.playing);
+  if(t.delivery)button(g,t.delivery,hot,m.delivery.label,m.delivery.detail,'',false,!!m.delivery.next);
   if(t.finish)button(g,t.finish,hot,'End walk','Back to rescue panel');
   text(g,'WALK SETTINGS',44,358,24,MINT,350,'left',MONO);
   lineRule(g,300,1398,359);
@@ -584,7 +586,12 @@ export class XRWalkPanel11 {
     if(!flying&&!model.rescue&&!a.playing&&xr.ctx?.traffic15?.enabled){
       const list=xr.ctx.traffic15.ships||[];
       const ship=list.find(s=>s.phase==='go-around')||list.find(s=>s.eta!=null)||list.find(s=>s.phase==='climb')||list[0];
-      if(ship)watch.traffic={name:ship.callsign+' · P'+ship.pad,
+      const visitor=xr.ctx.traffic15.freight?.actors.find(q=>q.visible&&['inbound','braking','final','go-around','transfer','climb','ignition','coast'].includes(q.phase));
+      if(visitor)watch.traffic={name:visitor.callsign+' · '+visitor.stand,
+        status:visitor.phase==='transfer'?'TRANSFER · '+(visitor.delivered/1000).toFixed(1)+' t':visitor.phase.toUpperCase()+'  '+Math.round(visitor.clearance)+' m'};
+      else if(model.delivery?.when!=null&&(ship?.eta==null||ship.eta>model.delivery.when))watch.traffic={
+        name:model.delivery.name+' · '+model.delivery.stand,status:'DUE '+time(model.delivery.when,false)};
+      else if(ship)watch.traffic={name:ship.callsign+' · P'+ship.pad,
         status:ship.eta!=null?'IN '+time(Math.ceil(ship.eta),false):ship.phase.toUpperCase()};
     }
     const rescueDial=model.watch===false||model.rescue&&!hasTrack(a);
@@ -608,7 +615,7 @@ export class XRWalkPanel11 {
     const seekAt=hits.right?.fraction??hits.left?.fraction;
     const key=JSON.stringify([model.mode,model.title,model.note,model.lock,model.turn,model.nav,
       pack,flying,model.rolling,model.waiting,model.pending,e?.available,e?.canArm,e?.canStow,e?.canTarget,
-      model.grab,model.stickRoll,model.grabbing,model.rollWait,pack&&e.planNote,pack&&e.planBlocked,e?.snag,
+      model.delivery?.detail,model.grab,model.stickRoll,model.grabbing,model.rollWait,pack&&e.planNote,pack&&e.planBlocked,e?.snag,
       e?.law,e?.assist,e?.guided,e?.protect,e?.guard,e?.route,e?.failed,e?.grounded,e?.line>0,
       flying&&packAlarm(e),pack&&e.estimate?.arrivalKg,pack&&e.estimate?.reserveKg,(pack||flying)&&e.note,
       model.basis,model.teleport,model.rescue,model.earth,model.watch,model.archive,model.hop?.label,

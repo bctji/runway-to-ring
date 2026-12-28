@@ -12,7 +12,7 @@ int cause(const ship12::DamageLeg& g){
 }
 
 bool serviceEligible12(const State& s){
-    if(!s.sys.enabled || s.crashed || s.thr>=.001 || s.brake<=.5 || !supportedGear(s))return false;
+    if(absent19(s) || !s.sys.enabled || s.crashed || s.thr>=.001 || s.brake<=.5 || !supportedGear(s))return false;
     if(s.deck.onDeck){
         const double t=timeOf(s);
         return norm(s.v-ringVel(t)-cross(ring.axis*RING_SPIN,s.r-ringPos(t)))<.15;
@@ -109,7 +109,7 @@ extern "C" unsigned oc_systems_hash(){
 }
 extern "C" int oc_systems_enable(int profile){
     using namespace oc;
-    if(g.sys.enabled||g.crashed||profile<1||profile>5)return 0;
+    if(absent19(g)||g.sys.enabled||g.crashed||profile<1||profile>5)return 0;
     if(profile==2){
         // Matched initial motion, changed attitude. No heat or damage injection.
         if(g.autoMode!=OC_AUTO_RETURN||localOf(g).alt<100000)return 0;
@@ -134,7 +134,7 @@ extern "C" int oc_systems_enable(int profile){
 }
 extern "C" int oc_systems_action(unsigned command,unsigned serial){
     using namespace oc;
-    if(g.crashed || !g.sys.enabled)return 0;
+    if(absent19(g) || g.crashed || !g.sys.enabled)return 0;
     const auto previous=g.sys.serial;
     const bool ok=ship12::request(g.sys,command,serial);
     if(g.sys.serial!=previous)g.guard.next=0;

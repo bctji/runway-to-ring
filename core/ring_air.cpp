@@ -4,6 +4,7 @@
 // sections 2 and 3, has the reasons and the numbers. MIT.
 
 #include "internal.h"
+#include "touchdown17.h"
 
 #include <cmath>
 #include <cstring>
@@ -152,6 +153,12 @@ V3 ringPush(const State& s, double t, V3 r, V3 v, Q q, double thrust, V3 wind) {
     const bool in = ringAirAt(s, t, r, a, &moves);
     if (s.ringAir.wind > 0) moves = moves - ringWind(s, t, r) + wind;   // the wind it is told, not the field's there and then
     if (in) airPush(irot(q, v - moves), Air{a[OC_AIR_RHO], a[OC_AIR_PRESSURE], a[OC_AIR_TEMP], a[OC_AIR_SOUND]}, V3{0, 0, 0}, 0, &f, &m);
+    if(s.td17.enabled){
+        if(!in)return {};
+        const Air air{a[OC_AIR_RHO],a[OC_AIR_PRESSURE],a[OC_AIR_TEMP],a[OC_AIR_SOUND]};
+        const auto e=td17::at(s,t,r,q,irot(q,v-moves),air,true,thrust,true);
+        return rot(q,f+e.force)*(1./flightMass(s));
+    }
     return (rot(q, f) + ringSuck(s, t, r, q, thrust)) * (1.0 / (flightMass(s)));
 }
 
@@ -207,7 +214,8 @@ void ringAirWriteOut(const State& s) {
     out[OC_RA_NOZZLE_PRESSURE] = a[OC_AIR_PRESSURE];
     out[OC_RA_NOZZLE_HEIGHT] = placeOf(t, nozzle).h;
     const double thrust = s.prop > 0 ? s.thr * T_MAX * driveAvailable(s) * (1 + s.deck.dThrust) : 0;
-    out[OC_RA_SUCK] = norm(ringSuck(s, t, s.r, s.q, thrust)) * (1 + s.ringAir.suckOff);
+    out[OC_RA_SUCK] = s.td17.enabled ? (out[OC_RA_INSIDE]?td17::now(s,localOf(s),false).suction:0.)
+        : norm(ringSuck(s, t, s.r, s.q, thrust)) * (1 + s.ringAir.suckOff);
     Strike k;
     if (!strikeOf(s, t, thrust, &k)) return;
     out[OC_RA_JET_ON] = 1;

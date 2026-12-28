@@ -1,3 +1,5 @@
+import {pressPort17} from './port17.js';
+import {interruptLunar19,lunarHit19,lunarLock19,pressLunar19,resumeLunar19} from './xr-lunar19.js';
 // Browser edition. Keep the same 50 Hz flight, with a single pose and input sample
 // per headset frame. A native layer lets us keep all the game's separate depth
 // ranges. Three's automatic XR camera would replace their projections. MIT.
@@ -91,9 +93,14 @@ export class XRFlight {
       this.outcome=this.manual=this.trim=undefined;
       this.hooks.enter();
       this.ctx.front.leave();
-      this.ctx.command('world-open');
-      this.ctx.command('scene-deck');
-      this.reset('B to fly · Free hand near a switch, then trigger. Grip anywhere to steer.');
+      if(resumeLunar19(this.ctx.moon19)){
+        this.moonPage=true;
+        this.reset('Mission paused · B to return to the view.');
+      }else{
+        this.ctx.command('world-open');
+        this.ctx.command('scene-deck');
+        this.reset('B to fly · Free hand near a switch, then trigger. Grip anywhere to steer.');
+      }
       ref.addEventListener('reset',()=>{if(this.session===session){this.origin=null;this.reset('Tracking reset. Look ahead and press Y.');}});
       session.addEventListener('visibilitychange',()=>{
         if(this.session===session && session.visibilityState!=='visible')this.reset('Paused. Choose Fly to continue.');
@@ -169,6 +176,7 @@ export class XRFlight {
     resetWarning14(this);
     this.touch?.cancel(this);
     this.wasAirborne=false;
+    this.moonOwned=this.moonPage=false;
     this.liveView='cockpit';
     this.viewAxes=null;
     this.viewChangedAt=-Infinity;
@@ -207,10 +215,14 @@ export class XRFlight {
     return false;
   }
 
-  reset(note){
+  reset(note,interrupted=true){
+    if(interrupted)interruptLunar19(this.ctx.moon19);
     resetWarning14(this);
     this.touch.cancel(this);
-    this.systemsPage=false;
+    this.systemsPage=false;this.portPage=!!this.ctx?.port17?.freight?.remote;
+    this.moonOwned=!!this.ctx.moon19?.m?.owns;
+    this.moonPage=this.moonOwned||!!(this.moonPage&&!this.portPage&&!this.foot&&!this.escape.active&&
+      !this.ctx.core.s.crashed&&!this.ctx.cityGuard?.hit&&!this.ctx.direct07?.active);
     if(this.foot)this.foot.interrupt(note.includes('Fly')?'Tracking paused · Resume walk when ready.':note);
     this.cancelViewPress();
     this.review.interrupt();
@@ -219,12 +231,13 @@ export class XRFlight {
     this.blocked=new Set(['left','right']);
     this.lastRead=undefined;
     this.menu=true;
-    this.note=note;
+    this.note=this.moonPage&&note.includes('Fly')?'Paused · Check tracking, then press B to return to the view.':note;
     this.until=Infinity;
     Object.assign(this.ctx.state,{warp:0,skipping:false,debt:0,view:this.liveView==='chase'?0:1,last:performance.now()});
   }
 
   holdReason() {
+    if(this.ctx.moon19?.m?.owns)return lunarLock19(this);
     if(this.escape.terminal)return this.escape.current.status+' · Choose Retry, Black box or a new flight.';
     if(!this.escape.active&&(this.ctx.core.s.crashed || this.ctx.cityGuard?.hit))return 'Flight ended. Select Retry or a new flight.';
     return heldReason(this.left,this.right,this.ctx.direct07?.active);
@@ -322,6 +335,8 @@ export class XRFlight {
     const say=text=>this.message(text,now);
     if(id==='leave'){this.end();return;}
     if(this.foot)return;
+    const lunar=ctx.moon19?.m?.owns;
+    if(lunar&&!['panel','center','resume'].includes(id))return;
     let equipAgain=false;
     if(this.escape.active){
       if(id==='step-out'){this.stepOut14(now);return;}
@@ -334,12 +349,28 @@ export class XRFlight {
         this.escape.save();this.escape.clear();this.liveView='cockpit';
       }
     }
-    if(id==='systems12'){if(tileEnabled(id,ctx,this))this.systemsPage=!this.systemsPage;return;}
+    const op=ctx.port17?.freight;
+    if(op?.remote){
+      if(id==='step-out')return;
+      if(['port17','black-box','systems12','live-view','sonic','guide-start','guide-orbit'].includes(id))op.leave();
+    }
+    if(id==='moon19'){
+      if(tileEnabled(id,ctx,this)){
+        this.systemsPage=this.portPage=false;
+        this.moonPage=true;this.note='';
+      }
+      return;
+    }
+    if(id==='port17'){
+      if(tileEnabled(id,ctx,this)){this.systemsPage=false;this.portPage=!this.portPage;}
+      return;
+    }
+    if(id==='systems12'){this.portPage=false;if(tileEnabled(id,ctx,this))this.systemsPage=!this.systemsPage;return;}
     if(id==='step-out'){this.disembark(now);return;}
-    if(id==='panel'){this.reset('Paused. Aim and press an index trigger.');return;}
+    if(id==='panel'){this.reset(this.moonPage||lunar?'':'Paused. Aim and press an index trigger.',false);this.portPage=!!op?.remote;return;}
     if(id==='center'){
       this.origin=seatOrigin(this.pose.transform);
-      this.reset('Seat centered. Release the grips, then choose Fly.');
+      this.reset(lunar?'Seat centered. Press B to return to the view.':'Seat centered. Release the grips, then choose Fly.',false);this.portPage=!!op?.remote;
       return;
     }
     if(id==='live-view'){
@@ -361,11 +392,11 @@ export class XRFlight {
     if(id==='resume' || id==='guide-go'){
       const reason=this.holdReason();
       if(reason){say(reason);return;}
-      if(d?.active && d.ready)ctx.command('guide-go');
-      if(d?.active && d.ready){say('Flight still on standby. Choose Retry.');return;}
+      if(!lunar&&d?.active && d.ready)ctx.command('guide-go');
+      if(!lunar&&d?.active && d.ready){say('Flight still on standby. Choose Retry.');return;}
       this.cancelViewPress();
       this.neutral();
-      this.menu=false;this.systemsPage=false;
+      this.menu=false;this.systemsPage=false;this.portPage=false;
       Object.assign(ctx.state,{debt:0,warp:1,last:now});
       say(d?.demo?'Demo pilot flying · A to take over':'');
       return;
@@ -420,6 +451,15 @@ export class XRFlight {
   read(frame,now) {
     const d=this.ctx.direct07, c=this.ctx.core;
     this.readCount++;
+    const lunar=!!this.ctx.moon19?.m?.owns;
+    if(lunar&&!this.moonOwned){
+      this.wasAirborne=false;this.outcome=null;
+      this.reset('');return;
+    }
+    if(this.moonOwned&&!lunar){
+      this.moonOwned=false;this.moonPage=!!this.ctx.moon19?.m?.staging;
+      this.cancelViewPress();this.touch.cancel(this);this.neutral();
+    }
     const review=this.review, elapsed=(now-this.lastRead)/1000;
     if((!this.menu || review.active || this.foot) && Number.isFinite(this.lastRead) && (now<this.lastRead || now-this.lastRead>500)){
       this.reset('Tracking gap. Check controllers, then choose Fly.');return;
@@ -427,10 +467,10 @@ export class XRFlight {
     this.lastRead=now;
     const result=d?.everDemo?'Demo used':d?.initial==='transfer'?'Orbit practice':'Hand flown';
     const offset=d?.j?.finished && Number.isFinite(c.deck?.tdOff)?' · '+c.deck.tdOff.toFixed(1)+' m from center':'';
-    const outcome=this.escape.active?(this.escape.terminal?this.escape.current.status+' · Black box or choose a flight':null):c.s.crashed || this.ctx.cityGuard?.hit ? 'Flight ended · Black box to replay, or choose Retry' :
+    const outcome=lunar?null:this.escape.active?(this.escape.terminal?this.escape.current.status+' · Black box or choose a flight':null):c.s.crashed || this.ctx.cityGuard?.hit ? 'Flight ended · Black box to replay, or choose Retry' :
       d?.active && d.j.finished ? 'Parked on Pad 2 · '+result+offset+' · Bookmark or choose a flight' :
       d?.active && d.j.fail ? d.j.fail+' · Retry or exit guide' : null;
-    if(!this.escape.active&&!this.foot&&!review.active&&c.deck&&!c.deck.onDeck)this.wasAirborne=true;
+    if(!lunar&&!this.escape.active&&!this.foot&&!review.active&&c.deck&&!c.deck.onDeck)this.wasAirborne=true;
     if(!this.escape.active&&!this.foot&&!review.active&&this.wasAirborne&&c.deck?.onDeck&&!exitReason11(this.ctx)){
       this.wasAirborne=false;
       this.outcome=outcome;
@@ -457,8 +497,9 @@ export class XRFlight {
       if(!buttons.axes.every(Number.isFinite))continue;
       const t=source.targetRaySpace && frame.getPose(source.targetRaySpace,this.space);
       const ray=tracked(t?.transform) && !t.emulatedPosition && inSeat(t.transform,this.origin);
+      const pointer=this.moonPage&&this.menu?lunarHit19:pointerHit;
       const sample=this[k]={...inSeat(grip.transform,this.origin),...buttons,rawSqueeze:buttons.squeeze,
-                            source,ray,hit:this.foot?null:ray && (v?reviewHit(ray.pos,pointing(ray.quat),v):pointerHit(ray.pos,pointing(ray.quat)))};
+                            source,ray,hit:this.foot?null:ray && (v?reviewHit(ray.pos,pointing(ray.quat),v):pointer(ray.pos,pointing(ray.quat)))};
       if(this.lastSource[k]!==source)this.blocked.add(k);
       this.lastSource[k]=source;
       if(!sample.squeeze)this.blocked.delete(k);
@@ -466,13 +507,20 @@ export class XRFlight {
     }
     const changed=(a,b)=>a?.source!==b?.source;
     if(!this.menu && (changed(oldL,this.left)||changed(oldR,this.right)||
-        ((d?.active||this.foot) && (!this.left||!this.right)))){
+        ((d?.active||this.foot||lunar) && (!this.left||!this.right)))){
       this.reset('Controller tracking changed. Release grips, then choose Fly.');
       return;
     }
     const delta=(a,b)=>pressEdges(changed(a,b)?null:a,b);
     const L=delta(oldL,this.left),R=delta(oldR,this.right);
     if(now>this.until)this.note='';
+    if(lunar||(this.menu&&this.moonPage&&this.ctx.moon19?.m)){
+      if((oldL&&(changed(oldL,this.left)||oldL.ray&&!this.left?.ray))||
+         (oldR&&(changed(oldR,this.right)||oldR.ray&&!this.right?.ray))){
+        this.reset('Tracking changed · Check both controllers.');return;
+      }
+      pressLunar19(this,L,R,now);return;
+    }
     if(this.foot){
       if((oldL&&changed(oldL,this.left))||(oldR&&changed(oldR,this.right))){
         this.reset('Tracking changed · Center the sticks before walking.');return;
@@ -500,8 +548,14 @@ export class XRFlight {
     if(this.menu){
       if(L.secondary){this.dispatch('center',now);return;}
       const tile=(R.trigger?this.right:L.trigger?this.left:null)?.hit?.index;
-      if(this.systemsPage && tile>=3 && tile<=26)pressSystem12(this.ctx,this,tile,now);
+      if(this.portPage && tile>=3 && tile<=26)pressPort17(this.ctx,this,tile,now);
+      else if(this.systemsPage && tile>=3 && tile<=26)pressSystem12(this.ctx,this,tile,now);
       else if(tile>=0)this.dispatch(VR_MENU[tile][0],now);
+      return;
+    }
+    if(this.ctx.port17?.freight?.remote){
+      if(L.secondary)this.dispatch('center',now);
+      if(R.primary)this.ctx.port17.freight.select('auto');
       return;
     }
     if(this.escape.active){
@@ -532,7 +586,12 @@ export class XRFlight {
     if(this.menu)state.debt=0;
     input.commands.length=0;
     input.held.clear();
-    if(this.review.active||this.foot||this.escape.active)return;
+    if(ctx.moon19?.m?.owns||this.review.active||this.foot||this.escape.active)return;
+    if(ctx.port17?.freight?.remote){
+      state.view=0;
+      if(this.menu)ctx.port17.freight.neutral();else ctx.port17.freight.hands(this);
+      return;
+    }
     const manual=pilotOwns(ctx),trim=hasTrim(core);
     if(manual!==this.manual||trim!==this.trim){
       // A rate stick is never carried into velocity trim or back into
@@ -613,6 +672,8 @@ export class XRFlight {
   finish(session){
     if(this.session!==session)return;
     this.session=null;
+    interruptLunar19(this.ctx.moon19);
+    this.ctx.port17?.freight?.leave();
     this.finishRecovery14(performance.now(),true);
     this.foot?.dispose();
     this.foot=this.footUI=null;

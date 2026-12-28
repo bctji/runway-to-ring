@@ -7,6 +7,7 @@
 
 #include "orbit_hover.h"
 #include "internal.h"
+#include "touchdown17.h"
 #include "rig.h"
 #include "shore.h"
 #include "sea.h"
@@ -374,7 +375,7 @@ double hillAt(V3 r, double t, bool wheels) {
     return wheels && groundWater(place, t) ? shoreHeight(place) : groundHeight(place, t);   // wheels stand on the sea's floor, if anywhere; or on the platform's deck
 }
 
-GearLoad gearLoad(const State& s, V3 r, V3 v, Q q, V3 w, double hill) {
+GearLoad gearLoad(const State& s, V3 r, V3 v, Q q, V3 w, double hill, td17::Stage* stage) {
     GearLoad out{{0, 0, 0}, {0, 0, 0}, 0};
     if (!hasLegs(s)) return out;
     const V3 xb = rot(q, {1, 0, 0});
@@ -402,8 +403,13 @@ GearLoad gearLoad(const State& s, V3 r, V3 v, Q q, V3 w, double hill) {
         if (i == 0) fwd = rotateAbout(fwd, up, -s.steer);   // the nose wheel turns with the pedals
         const V3 left = cross(up, fwd);
         const double vf = dot(vp, fwd), vl = dot(vp, left);
-        const double roll = (0.02 + 0.5 * s.brake * (i == 0 ? 0 : 1)) * nrm * std::tanh(vf / 0.5);
-        const double side = clampd(4.0e5 * vl, -0.8 * nrm, 0.8 * nrm);
+        double roll = (0.02 + 0.5 * s.brake * (i == 0 ? 0 : 1)) * nrm * std::tanh(vf / 0.5);
+        double side = clampd(4.0e5 * vl, -0.8 * nrm, 0.8 * nrm);
+        if(s.td17.enabled){
+            double reaction;
+            roll=td17::tyre(s,stage,i,nrm,vf,vl,side,reaction);
+            out.moment=out.moment-irot(q,left)*reaction;
+        }
         const V3 f = up * nrm - fwd * roll - left * side;
         out.force = out.force + f;
         out.moment = out.moment + cross(pt, irot(q, f));
@@ -412,7 +418,7 @@ GearLoad gearLoad(const State& s, V3 r, V3 v, Q q, V3 w, double hill) {
 }
 
 // t: the time of the stage, for what moves with the ring (the deck).
-Deriv deriv(const State& s, double t, V3 r, V3 v, Q q, V3 w, double prop, bool endBurn=false) {
+Deriv deriv(const State& s, double t, V3 r, V3 v, Q q, V3 w, double prop, bool endBurn=false, td17::Stage* stage=nullptr) {
     Deriv d;
     const double rm = norm(r), mass = M_DRY + prop - (s.sys.enabled?s.sys.loads.lostKg:0.) - cellMass13(s);
     V3 acc = r * (-MU / (rm * rm * rm));
@@ -425,7 +431,16 @@ Deriv deriv(const State& s, double t, V3 r, V3 v, Q q, V3 w, double prop, bool e
     V3 turn{0, 0, 0};
     const bool inRing = inRingAir(s, t, r, v, &there, &vAir, &turn);   // the open Ring's instead, in it (ring_air.cpp)
     V3 fBody{0, 0, 0};
-    airPush(irot(q, vAir), inRing ? there : atmosphere(rm - RE), inRing ? w - irot(q, turn) : w, inRing ? 0 : STILL, &fBody, &mom);
+    const auto air=inRing ? there : atmosphere(rm - RE);
+    const auto through=irot(q,vAir);
+    airPush(through, air, inRing ? w - irot(q, turn) : w, inRing ? 0 : STILL, &fBody, &mom);
+    const double thrust = endBurn ? s.thr*T_MAX*(1+s.deck.dThrust)*driveAvailable(s) : driveForce08(s, prop);
+    if(s.td17.enabled && (inRing || rm<=RE+12000.)){
+        const auto effect=td17::at(s,t,r,q,through,air,inRing,thrust);
+        fBody=fBody+effect.force;
+        mom=mom+effect.moment;
+        if(stage)stage->washN=effect.normal;
+    }
     // Split the actual forces at the first live RK4 sample. These are inertial
     // projections on local up, without fictitious rotating-frame acceleration.
     const bool log08 = &s==&g && measured08[0]==s.n+1 && t==timeOf(s);
@@ -444,7 +459,6 @@ Deriv deriv(const State& s, double t, V3 r, V3 v, Q q, V3 w, double prop, bool e
         measured08[20]=dot(rot(q,s.rcs),up08);
     }
     // the drive and the small thrusters
-    const double thrust = endBurn ? s.thr*T_MAX*(1+s.deck.dThrust)*driveAvailable(s) : driveForce08(s, prop);   // the drive as it is, not as asked (oc_deck_disturb; 0 unless a test says)
     if (s.tv.flying) {   // thrust vectoring: the drive pushes where its bells point, on their arm (tv.cpp)
         V3 push, twist;
         tvDrive(s, thrust, &push, &twist);
@@ -469,12 +483,12 @@ Deriv deriv(const State& s, double t, V3 r, V3 v, Q q, V3 w, double prop, bool e
         }
     }
     acc = acc + rot(q, fBody) * (1.0 / mass);
-    if (ringOpen(s)) acc = acc + ringSuck(s, t, r, q, thrust) * ((1 + s.ringAir.suckOff) / mass);   // the jets near the open Ring's floor (ring_air.cpp)
+    if (!s.td17.enabled && ringOpen(s)) acc = acc + ringSuck(s, t, r, q, thrust) * ((1 + s.ringAir.suckOff) / mass);   // legacy single nozzle
 
-    const GearLoad gl = gearLoad(s, r, v, q, w, hillAt(r, t, true));
+    const GearLoad gl = gearLoad(s, r, v, q, w, hillAt(r, t, true),stage);
     acc = acc + gl.force * (1.0 / mass);
     mom = mom + gl.moment;
-    const GearLoad dl = deckGearLoad(s, t, r, v, q, w);   // the gear on the ring's deck (deck.cpp)
+    const GearLoad dl = deckGearLoad(s, t, r, v, q, w,stage);   // the gear on the ring's deck (deck.cpp)
     acc = acc + dl.force * (1.0 / mass);
     mom = mom + dl.moment;
 
@@ -524,10 +538,17 @@ static void deliveredLimits12(State& s){
 // One RK4 step of h from time t.
 static void rk4(State& s, double h, double t, bool endBurn=false) {
     auto qadd = [](Q a, Q b, double k) { return Q{a.w + b.w * k, a.x + b.x * k, a.y + b.y * k, a.z + b.z * k}; };
-    const Deriv k1 = deriv(s, t, s.r, s.v, s.q, s.w, s.prop);
-    const Deriv k2 = deriv(s, t + h / 2, s.r + k1.rd * (h / 2), s.v + k1.vd * (h / 2), qadd(s.q, k1.qd, h / 2), s.w + k1.wd * (h / 2), s.prop + k1.propd * h / 2);
-    const Deriv k3 = deriv(s, t + h / 2, s.r + k2.rd * (h / 2), s.v + k2.vd * (h / 2), qadd(s.q, k2.qd, h / 2), s.w + k2.wd * (h / 2), s.prop + k2.propd * h / 2);
-    const Deriv k4 = deriv(s, t + h, s.r + k3.rd * h, s.v + k3.vd * h, qadd(s.q, k3.qd, h), s.w + k3.wd * h, endBurn ? 0 : s.prop + k3.propd * h, endBurn);
+    td17::Stage stages[4];
+    const auto stage=[&](int i)->td17::Stage*{
+        if(!s.td17.enabled)return nullptr;
+        td17::sample(s,stages[i],i?&stages[i-1]:nullptr,i==3?h:h/2.);
+        return &stages[i];
+    };
+    const Deriv k1 = deriv(s, t, s.r, s.v, s.q, s.w, s.prop,false,stage(0));
+    const Deriv k2 = deriv(s, t + h / 2, s.r + k1.rd * (h / 2), s.v + k1.vd * (h / 2), qadd(s.q, k1.qd, h / 2), s.w + k1.wd * (h / 2), s.prop + k1.propd * h / 2,false,stage(1));
+    const Deriv k3 = deriv(s, t + h / 2, s.r + k2.rd * (h / 2), s.v + k2.vd * (h / 2), qadd(s.q, k2.qd, h / 2), s.w + k2.wd * (h / 2), s.prop + k2.propd * h / 2,false,stage(2));
+    const Deriv k4 = deriv(s, t + h, s.r + k3.rd * h, s.v + k3.vd * h, qadd(s.q, k3.qd, h), s.w + k3.wd * h, endBurn ? 0 : s.prop + k3.propd * h, endBurn,stage(3));
+    if(s.td17.enabled)td17::accept(s,stages,h);
     const double c = h / 6;
     s.r = s.r + (k1.rd + k2.rd * 2 + k3.rd * 2 + k4.rd) * c;
     s.v = s.v + (k1.vd + k2.vd * 2 + k3.vd * 2 + k4.vd) * c;
@@ -543,11 +564,13 @@ static void rk4(State& s, double h, double t, bool endBurn=false) {
 // the step: the controls and the commands are held across it, and the deck's spots are fixed through it.
 // (Found by the audit of 599e051. The owner's booster lander sub-steps its contact the same way.)
 void integrate(State& s) {
-    const int pieces = hasLegs(s) && (s.deck.near || (s.sys.enabled && norm(s.r)<RE+100+hillAt(s.r,timeOf(s),true))) ? 10 : 1;
+    // Guard, manual and rescue forecasts can call integrate directly.
+    if(s.td17.enabled)td17::beginTick(s);
+    const int pieces = hasLegs(s) && (s.deck.near || ((s.sys.enabled || s.td17.enabled) && norm(s.r)<RE+100+hillAt(s.r,timeOf(s),true))) ? 10 : 1;
     const double t = timeOf(s);
     for (int i = 0; i < pieces; ++i) {
         const double h=OC_DT/pieces, start=t+i*h;
-        const double flow=s.sys.enabled?driveForce08(s,s.prop)/(ISP*G0):0;
+        const double flow=s.sys.enabled || s.td17.enabled ? driveForce08(s,s.prop)/(ISP*G0):0;
         if(flow>0 && s.prop<=h*flow){
             // The accepted part of the stage ends exactly at depletion. RK4's
             // fourth sample on the powered side uses the left-hand limit.
@@ -555,7 +578,7 @@ void integrate(State& s) {
             rk4(s,burn,start,true);
             s.prop=0;
             s.thr=0;
-            deliveredLimits12(s);
+            if(s.sys.enabled)deliveredLimits12(s);
             if(h>burn)rk4(s,h-burn,start+burn);
         } else rk4(s,h,start);
         if(s.sys.enabled && pieces>1){
@@ -605,7 +628,8 @@ void rateLoop(State& s, const Local& L, V3 wc) {
     // Dynamic inversion: the torque that gives the wanted angular acceleration, less what the air and
     // the spin already give. The law knows the craft exactly; a real one would not.
     const double gain = 4.0;
-    const V3 air = L.tas > 0.5 && L.qbar > 1e-6 ? airMoment(L.qbar, L.tas, L.alpha, L.beta, L.mach, s.w - L.airTurn) : V3{0, 0, 0};
+    V3 air = L.tas > 0.5 && L.qbar > 1e-6 ? airMoment(L.qbar, L.tas, L.alpha, L.beta, L.mach, s.w - L.airTurn) : V3{0, 0, 0};
+    if(s.td17.enabled && (L.inRing || L.alt<12000.))air=air+td17::now(s,L).moment;
     const V3 gyro = cross(s.w, V3{IXX * s.w.x, IYY * s.w.y, IZZ * s.w.z});
     const V3 need = V3{IXX * gain * (wc.x - s.w.x), IYY * gain * (wc.y - s.w.y), IZZ * gain * (wc.z - s.w.z)} + gyro - air;
     s.torqueRequest08=need;
@@ -1025,6 +1049,7 @@ void lieStill(State& s) {
 }
 
 static void flightStep(State& s) {
+    if(s.td17.enabled && (s.crashed || s.dock.held))td17::beginTick(s);
     s.ringRoll=0;
     if (s.autoMode!=OC_AUTO_OFF || s.guard.flying || s.crashed || s.bankController) s.ringPitch=0;
     if (dockRide(s)) { if(s.sys.enabled)systemsAdvance(s); ++s.n; stonesAfterStep(s); nerveAfterStep(s); jobAfterStep(s); return; }   // docked, or wrecked on the ring: the ring carries the craft (dock.cpp)
@@ -1253,6 +1278,8 @@ unsigned flightHash() {
     unsigned h = 2166136261u;
     hashDoubles(h, v, sizeof v / sizeof v[0]);
     if(g.cell.phase)cellHash13(g,h);
+    if(g.td17.enabled)td17::hash(g.td17,h);
+    if(g.lunar19[OC_L19_STATUS])hashDoubles(h,g.lunar19,OC_L19_COUNT);
     if(g.sys.enabled){
         const double air13[]={g.cabinKg13,g.cabinK13};
         hashDoubles(h,air13,2);
@@ -1293,6 +1320,7 @@ using namespace oc;
 extern "C" {
 
 void oc_reset(double lat_deg, double lon_deg, double heading_deg) {
+    if(transferred19(g))return;
     if (!std::isfinite(lat_deg) || !std::isfinite(lon_deg) || !std::isfinite(heading_deg)) return;   // refused: no such place
     const double la = lat_deg * D2R, lo = lon_deg * D2R;
     site.lat = la; site.lon = lo; site.hdg = heading_deg * D2R;
@@ -1307,6 +1335,7 @@ void oc_reset(double lat_deg, double lon_deg, double heading_deg) {
 }
 
 void oc_controls(double pitch, double roll, double yaw, double throttle, double tx, double ty, double tz, int gear_down, double brake) {
+    if(absent19(g))return;
     if (std::isnan(pitch) || std::isnan(roll) || std::isnan(yaw) || std::isnan(throttle) || std::isnan(tx) || std::isnan(ty) || std::isnan(tz) ||
         std::isnan(brake))
         return;   // refused, not clamped: a value that is not a number has no nearest legal one
@@ -1314,6 +1343,7 @@ void oc_controls(double pitch, double roll, double yaw, double throttle, double 
 }
 
 void oc_auto(int mode) {
+    if(absent19(g))return;
     if (mode == g.autoMode) return;
     // The approach steers on the plain difference from the Ring's velocity, which is off the relative motion
     // of two orbits d apart by about n d: far out, cancelling it drops the periapsis into the air (from 380
@@ -1362,6 +1392,7 @@ void oc_auto(int mode) {
 }
 
 void oc_sas(int mode) {
+    if(absent19(g))return;
     // A live transfer changes the pilot's reference, never the vehicle state.
     const bool joining = g.formation==2 && mode==OC_SAS_DECK && !g.guard.flying;
     const V3 a=g.formAcceleration;
@@ -1377,11 +1408,13 @@ void oc_sas(int mode) {
 const double* oc_flight_sample(void) { return measured08; }
 
 void oc_step(int n) {
+    if(absent19(g))return;
     for (int i = 0; i < n; ++i) { measured08[0]=-1; stepOnce(g); }
     writeOut();
 }
 
 void oc_bank_step(void) {
+    if(absent19(g))return;
     measured08[0]=-1;
     g.bankController=1;
     stepOnce(g);

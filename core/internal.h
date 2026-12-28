@@ -22,6 +22,8 @@
 #include "orbit_sea.h"
 #include "orbit_show.h"
 #include "orbit_tv.h"
+#include "orbit_touchdown17.h"
+#include "orbit_lunar19.h"
 
 #include <cmath>
 
@@ -178,6 +180,20 @@ struct Rescue13 {
     double chute, density, q, speed, height, vertical, load, reserve, impact, heat;
 };
 constexpr double CELL_MASS13=195.;
+
+// The rim velocities are genuine integration states. Observations accumulate
+// only on accepted substeps, privately in each live or forecast branch.
+namespace td17 {
+struct Wheel {
+    double rim, angle, load, speed, slipJ, brakeJ, totalSlipJ, totalBrakeJ;
+};
+struct Ledger {
+    int enabled;
+    Wheel wheel[3];
+    double serviced, washNs;
+};
+struct Stage;
+}
 struct State {
     Rescue13 cell;
     // Sealed cockpit, separate from the gas at the outer surface.
@@ -241,7 +257,11 @@ struct State {
     JobState job;
     RdvState rdv;
     ship12::Ship sys;   // zero means classic. Value-owned for every projection.
+    td17::Ledger td17;
+    double lunar19[OC_L19_COUNT];  // zero except for a paid mission, in each copy
 };
+inline bool transferred19(const State& s){return s.lunar19[OC_L19_STATUS]==OC_L19_OUTBOUND;}
+inline bool absent19(const State& s){return transferred19(s) || s.lunar19[OC_L19_STATUS]==OC_L19_LOST;}
 inline bool legPresent(const State& s,int i) {
     if(!s.sys.enabled)return s.gear;
     const auto& l=s.sys.skin.leg[i];
@@ -318,7 +338,7 @@ V3 sitePos(V3 eci, double t);
 // ---- forces and the step ------------------------------------------------------------------------
 
 struct GearLoad { V3 force, moment; int contact; double normal[3]{}; };   // force in ECI, moment in the body
-GearLoad gearLoad(const State& s, V3 r, V3 v, Q q, V3 w, double hill = 0);   // hill: m, the ground under it over the sphere
+GearLoad gearLoad(const State& s, V3 r, V3 v, Q q, V3 w, double hill = 0, td17::Stage* stage = nullptr);   // hill: m, the ground under it over the sphere
 V3 thrustAxis(double nozzle);   // the drive's thrust, a unit vector in the body, with the swivel at nozzle
 void integrate(State& s);   // one RK4 step of OC_DT
 void whoFlies(State& s, const Local& L, double* throttle);   // a step's commands, the pilot's or the crew's that has been called
@@ -393,7 +413,7 @@ bool deckPilot(State& s, const Local& L, double* throttle);    // OC_SAS_DECK: t
 void deckAfterStep(State& s);                                  // the hard points against the deck, the touchdown
 void deckWriteOut(const State& s);
 void deckHash(const State& s, unsigned& h);
-GearLoad deckGearLoad(const State& s, double t, V3 r, V3 v, Q q, V3 w);   // the gear on the deck, at time t
+GearLoad deckGearLoad(const State& s, double t, V3 r, V3 v, Q q, V3 w, td17::Stage* stage = nullptr);   // the gear on the deck, at time t
 int deckBand(V3 p, double r);   // the band round the open sector, for a sphere at p in the ring's frame: OC_DOCK_HIT_*, or -1 away from it
 
 // fd.cpp: the flight director (orbit_fd.h). Before the step's law, the crew's guidance runs on a copy of the

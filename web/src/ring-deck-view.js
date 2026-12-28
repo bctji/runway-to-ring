@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { AUTO, SAS } from './core.js';
 import { DECK_PH, WITHIN_M } from './deck-hud.js';
+import { deckStrike19 } from './deck-strike19.js';
 import { RE } from './frames.js';
 import { crewClock, dayCrew, longest, padCrew } from './ring-deck-crew.js';
 import { POOL } from './ring-deck-light.js';
@@ -39,7 +40,8 @@ export const deckView = {
     this.t = null;
     this.floods = PADS.map(() => 0.3);
     this.out = false;                           // the pads' floods put out, by whoever has a reason (game-log.js: a job flown by the craft's own lights)
-    this.hot = [0, 0];
+    this.hot = this.legacyHot = [0, 0];
+    this.grates = [null, null];                // live heat and film heat have independent clocks
     this.pad = -1;
     this.looked = 0;
     this.down = 0;
@@ -71,12 +73,20 @@ export const deckView = {
     this.down = toward(this.down, mine.down, lived, 1.6);
     for (let k = 0; k < PADS.length; k++) this.floods[k] = toward(this.floods[k], this.out ? 0 : k === mine.pad ? 1 : 0.24, lived, 1.8);
 
-    // the drive's fire: two lights along the plumes, where the swivel has them, and what comes back off the plating
+    // The flight and its films share the same three strike coordinates.
+    // Older tapes have only the swivel and the two aft lights.
     const [sc, cc, h] = onDeck(c.at.toArray()), thrust = s.throttle, nz = d.nozzle * D2R, fire = [];
-    let strike = 0, along = 0;
-    if (near && h < 260 && thrust > 0.01) {
-      const wing = c.wing, roof = into(up, new THREE.Vector3()), mouth = c.at.clone().addScaledVector(c.nose, DUCT[0]).addScaledVector(roof, DUCT[1]), way = c.nose.clone().multiplyScalar(-Math.cos(nz)).addScaledVector(roof, -Math.sin(nz));
-      const flicker = 1 + 0.05 * Math.sin(s.t * 61) + 0.04 * Math.sin(s.t * 97 + 1), P = FIRE_M2 * thrust * flicker, reach = 3 + 5 * thrust;
+    const pad = mine.pad >= 0 ? PADS[mine.pad] : 0, g = ctx.core.ground17;
+    const close = near && h < 260, roof = close ? into(up, new THREE.Vector3()) : null;
+    const burning = s.crashed || s.prop === 0 ? 0 : thrust;
+    const measured = close && g ? deckStrike19(g, c, roof, pad, nz, ctx.core.tv, burning, ctx.core.systems?.bias) : null;
+    let [along, across, strike] = measured?.strike || [0, cc, 0];
+    const flicker = 1 + 0.05 * Math.sin(s.t * 61) + 0.04 * Math.sin(s.t * 97 + 1);
+    if (measured) {
+      for (const { at, share } of measured.lights) fire.push({ at, size: 1.6, light: FIRE.map(x => x * FIRE_M2 * share * flicker) });
+    } else if (close && thrust > 0.01) {
+      const wing = c.wing, mouth = c.at.clone().addScaledVector(c.nose, DUCT[0]).addScaledVector(roof, DUCT[1]), way = c.nose.clone().multiplyScalar(-Math.cos(nz)).addScaledVector(roof, -Math.sin(nz));
+      const P = FIRE_M2 * thrust * flicker, reach = 3 + 5 * thrust;
       for (const e of [-1, 1]) { const at = mouth.clone().addScaledVector(wing, e * DUCT[2]).addScaledVector(way, reach); const q = onDeck(at.toArray()); if (q[2] < 0.7) at.addScaledVector(new THREE.Vector3(-at.x, 0, -at.z).normalize(), 0.7 - q[2]); fire.push({ at, size: 1.6, light: FIRE.map((x) => x * P * 0.5) }); }
       const m = onDeck(mouth.toArray()), down = Math.max(0, way.dot(new THREE.Vector3(-mouth.x, 0, -mouth.z).normalize()) * -1);
       strike = thrust * down * smooth(75, 6, m[2]);
@@ -84,15 +94,25 @@ export const deckView = {
     }
 
     // the masts, shaken: each pair in its own time, harder the nearer the blast
-    const shake = 0.75 * strike * (mine.pad >= 0 ? 1 : 0), w = s.t * 2 * Math.PI, sway = [shake * Math.sin(w * 0.62) + 0.4 * shake * Math.sin(w * 1.71), 0.8 * shake * Math.sin(w * 0.55 + 1.1), shake * Math.sin(w * 0.58 + 2.0) + 0.35 * shake * Math.sin(w * 1.83 + 0.7), 0.8 * shake * Math.sin(w * 0.66 + 0.4)];
+    const shake = i => mine.pad >= 0 ? 0.75 * (measured ? measured.blast[i] : strike) : 0;
+    const a = shake(0), b = shake(1), w = s.t * 2 * Math.PI;
+    const sway = [a * Math.sin(w * 0.62) + 0.4 * a * Math.sin(w * 1.71), 0.8 * a * Math.sin(w * 0.55 + 1.1),
+      b * Math.sin(w * 0.58 + 2.0) + 0.35 * b * Math.sin(w * 1.83 + 0.7), 0.8 * b * Math.sin(w * 0.66 + 0.4)];
 
     // the gratings of the pad the craft is over: hot while the jets are on them
-    const pad = mine.pad >= 0 ? PADS[mine.pad] : 0;
+    let elapsed = dt;
+    if (measured) {
+      const slot = g.film ? 1 : 0, last = this.grates[slot], generation = ctx.core.depot17?.generation;
+      const same = last && last.core === ctx.core && last.generation === generation && last.pad === this.pad && s.t >= last.t;
+      elapsed = same ? s.t - last.t : 0;
+      this.hot = same ? last.hot : [0, 0];
+      this.grates[slot] = { core: ctx.core, generation, pad: this.pad, t: s.t, hot: this.hot };
+    } else this.hot = this.legacyHot;
     for (const i of [0, 1]) {
-      const on = mine.pad >= 0 ? strike * Math.exp(-(((along - pad - (i ? -17.6 : 17.6)) / 9) ** 2)) * Math.exp(-((cc / 9) ** 2)) : 0;
-      if (jumped) this.hot[i] = mine.down && s.t - d.tdT < 200 ? Math.exp(-(s.t - d.tdT) / COOL_S) * (Math.sign(-c.nose.dot(new THREE.Vector3(Math.cos(Math.PI / 6), 0, -Math.sin(Math.PI / 6)))) === (i ? -1 : 1) ? 1 : 0) : on;
-      else this.hot[i] = Math.max(on, this.hot[i] * Math.exp(-dt / COOL_S));
-      if (on > 0.05) this.hot[i] = Math.min(1, Math.max(this.hot[i], toward(this.hot[i], Math.min(1, on * 1.5), dt, 2.5)));
+      const on = mine.pad < 0 ? 0 : measured ? measured.heat[i] : strike * Math.exp(-(((along - pad - (i ? -17.6 : 17.6)) / 9) ** 2)) * Math.exp(-((cc / 9) ** 2));
+      if (!measured && jumped) this.hot[i] = mine.down && s.t - d.tdT < 200 ? Math.exp(-(s.t - d.tdT) / COOL_S) * (Math.sign(-c.nose.dot(new THREE.Vector3(Math.cos(Math.PI / 6), 0, -Math.sin(Math.PI / 6)))) === (i ? -1 : 1) ? 1 : 0) : on;
+      else this.hot[i] = Math.max(on, this.hot[i] * Math.exp(-elapsed / COOL_S));
+      if (on > 0.05) this.hot[i] = Math.min(1, Math.max(this.hot[i], toward(this.hot[i], Math.min(1, on * 1.5), elapsed, 2.5)));
     }
     // the pad's crew: in when the drive is out, clear when it is lit
     const lit = thrust > 0.03, stood = mine.down ? s.t - d.tdT : 0;
@@ -107,8 +127,9 @@ export const deckView = {
       else {trucks.push(w.trucks[0],w.trucks[1]);people.push(w.people[1],w.people[2],w.people[7]);}
     }
 
-    const grate = this.hot[0] > this.hot[1] ? 0 : 1, steam = [pad + (grate ? -17.6 : 17.6), 0, mine.pad >= 0 ? Math.max(this.hot[0], this.hot[1]) * (1 - Math.min(1, 4 * strike)) : 0];
-    deck.setFlight({ strike: [along, cc, strike], steam, crew: { people, trucks }, t: s.t, craft: near && h < 3000 && ctx.craft.group.visible !== false ? c : near ? c : null, yours: [this.pad, this.looked, this.down, mine.down ? s.t - d.tdT : 0], floods: this.floods, fire, hot: this.hot, sway });
+    const vapor = this.hot.map((heat, i) => heat * (1 - Math.min(1, 4 * (measured ? measured.heat[i] : strike))));
+    const grate = vapor[0] > vapor[1] ? 0 : 1, steam = [pad + (grate ? -17.6 : 17.6), 0, mine.pad >= 0 ? vapor[grate] : 0];
+    deck.setFlight({ strike: [along, across, strike], steam, crew: { people, trucks }, t: s.t, craft: near && h < 3000 && ctx.craft.group.visible !== false ? c : near ? c : null, yours: [this.pad, this.looked, this.down, mine.down ? s.t - d.tdT : 0], floods: this.floods, fire, hot: this.hot, sway });
     if (deck.mirror && ctx.craft.mesh?.layers.isEnabled(MIRROR_LAYER) === false) deck.mirror.mark(ctx.craft.group, [ctx.craft.contact]);   // the craft as it now is: a tier changed makes it anew
     deck.before(ctx.renderer, ctx.ready);
     this.lightCraft(ctx, { near, h, sc, cc, c, A, open: deck.open, thrust, floods: this.floods, daylight: ctx.ring.daylight });

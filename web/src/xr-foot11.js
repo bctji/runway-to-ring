@@ -135,9 +135,17 @@ export class FootSession11 {
         bearing:wrapPi(Math.atan2(across,along)-v.look.heading-yaw)*180/Math.PI,
         range:Math.hypot(along,across,o.h-(target.h||0))};
     }
+    const freight=ctx.port17?.freight;
+    const delivery=(!v.rescue14&&!v.earth14&&!eva?.active&&o.open&&o.craft)?freight?.visitor():null;
+    if(delivery&&this.followFreight&&this.atRail&&!c?.playing){
+      const a=RF*wrapPi((delivery.s-o.s)/RF),z=delivery.c-o.c;
+      guide={...guide,label:delivery.stand+' · '+delivery.name,
+        bearing:wrapPi(Math.atan2(z,a)-v.look.heading-yaw)*180/Math.PI,
+        range:Math.hypot(a,z,o.h-delivery.h)};
+    }
     const tip=this.note&&now<this.until?this.note:'';
     const action=eva?.active||v.earth14||this.aim?.busy?'':o.use===USE.screen?'Screen only':guide?.action||'';
-    return {mode:this.mode,turn:this.turn,nav:this.nav,guide,action,
+    return {mode:this.mode,turn:this.turn,nav:this.nav,guide,action,delivery,
       eva,pack,pending,panelYaw:this.panelYaw,rolling:this.suit.rolling,waiting:!!eva?.active&&this.suit.neutral,
       grab:this.suit.layout.grab,stickRoll:this.suit.layout.stickRoll,
       grabbing:!!this.suit.origin,rollWait:this.suit.waitHorizontal,
@@ -220,6 +228,13 @@ export class FootSession11 {
       if(['law','guard','next','prev','target'].includes(id)){
         this.message(v.eva.action(id),now);
       }
+      return;
+    }
+    if(id==='delivery'&&this.mode==='pause'&&!v.eva?.active){
+      const f=ctx.port17?.freight,a=f?.visitor();
+      if(!a)return;
+      if(a.next&&!f.offer(a.next,ctx.core.s.t))this.message('Waiting for a stand',now);
+      else {this.followFreight=true;this.message((a.next?'Requested · ':'Track · ')+a.detail+' · B resumes',now);}
       return;
     }
     if(id==='pause'||id==='resume'||id==='watch'){

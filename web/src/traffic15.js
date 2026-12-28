@@ -78,6 +78,7 @@ export class Traffic15 {
   stationTracks=(s,c,h,t,reach,send,core)=>{
     nearbyShuttles(s,c,h,t,reach,(...args)=>send(...args,'shuttle'));
     if(!this.enabled)return;
+    this.freight?.fleet.tracks(s,c,h,reach,send);
     const list=core?this.stationStep(core):this.ships;
     for(const a of list){
       const diff=a.s-s,da=Math.min(Math.abs(diff),Math.abs(Math.abs(diff)-2*Math.PI*RF));
@@ -88,6 +89,7 @@ export class Traffic15 {
   draw(ctx,daylight,film){
     const {s,airport,cam,near,ring}=ctx,t=s.t;
     this.earthView.root.visible=this.ringView.root.visible=false;
+    this.freight?.view?.hide();
     if(!this.enabled||film||!valid(t))return;
     if(airport.group.visible&&Math.hypot(...cam)<36000){
       this.earthView.start(near);
@@ -112,6 +114,7 @@ export class Traffic15 {
     const t=ctx.core.s.t;
     const ships=this.rt===t?this.ships:this.station.preview(t,ctx.core.deck,ctx.core.s);
     if(this.rt<0)this.ships=ships;
+    this.freight?.draw(ctx,scene,eye);
     this.ringView.start(scene);
     for(const a of ships){
       const r=RF-a.h,u=a.s/RF;

@@ -1,3 +1,4 @@
+import { Rubber17 } from './rubber17.js';
 // fx.js — what the flight does to the air and the light about the craft, and to the craft itself: its parts moving as
 // they are told, the exhaust and what it lights, mist off a wing pulled hard, a trail in the cold, smoke and dust, the
 // small thrusters, the fire of an entry and the skin that glows from it. Everything shown comes from the core's
@@ -156,7 +157,7 @@ export const fx = {
       plumes: new Plumes(steps, this.depth), sheath: new Sheath(steps, this.depth), ports: new Ports(), pool: new Pool(),
       ribbons: new Ribbons(), smoke: new Puffs(q.detail > 1 ? 320 : 200, q.detail === 0), spray: new Puffs(q.detail > 1 ? 320 : 200, q.detail === 0), haze: new Haze(), beam: q.detail > 0 ? new Beam() : null, flood: q.detail > 0 ? new Beam(...FLOOD_SHAFT) : null,   // a phone does without the landing lights' shaft
       mist: new Mist(Math.round(steps * 1.6), this.depth),
-      wake13: new Wake13(this.depth),
+      wake13: new Wake13(this.depth), rubber17: new Rubber17(ctx),
     };
     const p = this.parts;
     this.group.add(p.plumes.mesh, p.sheath.mesh, p.ports.mesh);
@@ -204,6 +205,8 @@ export const fx = {
       speed: floor ? floor.speed : 0, throttle: s.throttle, swivel, turnX: core.craft.turnX, turnY: core.craft.turnY, turnZ: core.craft.turnZ,
       gimbalPitch: gimballed ? tv.gimbalPitch * D2R : null, gimbalYaw: gimballed ? tv.gimbalYaw * D2R : null, gimbalRoll: gimballed ? (tv.gimbalRoll || 0) * D2R : null, brake: core.craft.brake, steer: core.craft.steer * D2R, probe: spaceborne ? 1 : 0,
     });
+    if(core.ground17?.wheels)pose.spin=core.ground17.wheels.map(w=>-w.spin);
+    p.rubber17.display(ctx);
     craft.move(pose);
     this.group.position.copy(craft.group.position);
     this.group.quaternion.copy(craft.group.quaternion);
@@ -476,7 +479,8 @@ export const fx = {
     const breathes = pressure > 4000 && !this.crash;
     if (dt > 0 && dt < 0.6 && breathes) {
       const tint = onDeck ? [0.66, 0.69, 0.73] : [0.60, 0.55, 0.47], thrust = s.throttle * THRUST;
-      jets.forEach((j, i) => {   // a jet that strikes the floor blows outward along it, all round
+      if(core.ground17)p.rubber17.update(ctx,this.frameOf(ctx,onDeck),dt,onDeck,puff,foot,side,U,fwd,pose,tint);
+      else jets.forEach((j, i) => {   // a jet that strikes the floor blows outward along it, all round
         const down = -turned(j.d)[1], c = onFloor(j.p);
         if (down < 0.5 || j.size < 0.3) return;
         const way = c[1] / down, power = splash(exhaust(s.throttle, pressure), thrust * 0.5 * j.size, way, pressure) * Math.min(1, j.power);
@@ -495,9 +499,9 @@ export const fx = {
         }
       }
       for (const k of [1, 2]) {   // a wheel spun up from rest
-        if (pose.compress[k] > 0 && !(was[k] > 0) && floor.speed > 20) { this.last.shed = t + 0.5; this.sink = Math.max(0.2, -s.vs); }
+        if (!core.ground17 && pose.compress[k] > 0 && !(was[k] > 0) && floor.speed > 20) { this.last.shed = t + 0.5; this.sink = Math.max(0.2, -s.vs); }
         if (pose.compress[k] > 0 && !(was[k] > 0) && dt > 0 && t - (this.jolts.at(-1)?.t ?? -9) > 0.3) this.jolts.push({ t, g: jolt(onDeck ? Math.abs(core.deck.vertical || 0) : -s.vs) });
-        if (pose.compress[k] > 0 && t < this.last.shed) {
+        if (!core.ground17 && pose.compress[k] > 0 && t < this.last.shed) {
           const strong = tyreSmoke(floor.speed, this.sink || 0.5), many = Math.max(1, Math.round(dt * 70));
           for (let m = 0; m < many; m++) {
             const n = ++this.count, x = -3 - floor.speed * dt * seeded(n, 7);
