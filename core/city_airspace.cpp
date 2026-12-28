@@ -27,7 +27,7 @@ struct V{
   V cross(V b)const{return {y*b.z-z*b.y,z*b.x-x*b.z,x*b.y-y*b.x};}
   double len2()const{return dot(*this);}
 };
-static V point(double s,double c,double height){return {(R-height)*sin(s/R),c,(R-height)*cos(s/R)};}
+static V point(double s,double c,double height){if(flat)return {s,c,height};return {(R-height)*sin(s/R),c,(R-height)*cos(s/R)};}
 static double arc(V p){return flat?p.x:R*atan2(p.x,p.z);}
 static double height(V p){return R-root(p.x*p.x+p.z*p.z);}
 
@@ -252,6 +252,20 @@ static V normalToWorld(const Probe& q){
 }
 static V read3(const float* p){return {p[0],p[1],p[2]};}
 #include "traffic.h"
+
+// Seconds from the last observation. A and B share the same interval as the
+// moving subject. A negative start denotes a past sweep through the last tick.
+API int trackCast(double x,double y,double z,double X,double Y,double Z,double r,double t0,double t1){
+  V a{x,y,z},b{X,Y,Z}; double best=2.;int id=-1;
+  for(int i=0;i<tracked;i++){
+    const auto &tr=traffic[i];
+    const V from=t0<0?tr.last:t0==0?tr.now:tr.at(t0);
+    const V to=t1==0?tr.now:tr.at(t1);
+    const double hit=entryTime(a-from,b-to,r+tr.r,false);
+    if(hit<best&&hit<=1.) {best=hit;id=tr.id;}
+  }
+  out[0]=best;return id;
+}
 
 // Rescue cell. The camera ray deliberately uses conservative lot bounds.
 // Here the cell must fit through the open space between paired towers and

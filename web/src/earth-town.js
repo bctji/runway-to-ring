@@ -94,7 +94,7 @@ const TOWER_VERTEX = /* glsl */ `
 // far scene, before the near depth buffer is cleared. Let that picture
 // through the facades only where the same layer lies in front of them.
 // Use the shared weather and grain in Earth coordinates for each eye.
-const TOWER_CLOUD = /* glsl */ `
+export const TOWER_CLOUD = /* glsl */ `
   const float PI = 3.14159265;
   uniform vec3 uEarthC;
   uniform mat3 uToEcef;

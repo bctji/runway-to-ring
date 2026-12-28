@@ -18,14 +18,18 @@ export function cell13(core){
  a.status=a.cause?CAUSE[a.cause]:a.phase===2&&a.region===2?'Orbital coast':ESCAPE13[a.phase];
  return a;
 }
-export function cellClip13(ctx,a,b){
+export function cellClip13(ctx,a,b,seconds=null){
  // Sweep the pilot's own route through city geometry using two poses
  // expressed in the appropriate fixed frame at their original times.
  if(!a||!b||a.region!==b.region)return null;
  const city=ctx.cityGuard;
- const sweep=(w,p,q)=>w?.cellSweep?w.cellSweep(p,q,.71):w?.sweep?.(p,q,.71)??null;
+ const sweep=(w,p,q)=>{
+   if(seconds===null)w?.senseCell?.(ctx.core,q);
+   const end=seconds??0;
+   return w?.cellSweep?w.cellSweep(p,q,.71,end-DT,end):w?.sweep?.(p,q,.71)??null;
+ };
  if(b.region===1)return sweep(city?.world,a.local,b.local);
- if(b.region===0&&Math.min(a.height,b.height)<260){
+ if(b.region===0&&Math.min(a.height,b.height)<1600){
    const [e,n,z]=b.eye,dfw=city?.dfw;
    if(!dfw?.near?.({siteE:e,siteN:n,siteU:z,alt:b.height,tas:b.speed},1))return null;
    const world=dfw.ready();

@@ -207,7 +207,15 @@ export function towers(place, seed = 1974) {
     const a = 6.2832 * r(i, 0, 1), far = place.wide * r(i, 0, 2) ** 0.75, gx = Math.round((Math.cos(a) * far) / 95), gy = Math.round((Math.sin(a) * far) / 95), key = `${gx},${gy}`;
     if (taken.has(key)) continue;
     taken.add(key);
-    const d = Math.hypot(gx, gy) * 95 / place.wide, u = gx * 95, v = gy * 95, c = Math.cos(turn), s = Math.sin(turn);
+    // Match skyline.cpp. Keep the original allocation and dimensions stable
+    // while reserving the surveyed Dallas sites for Edition 15.
+    let bx = gx, by = gy;
+    if (place.lat === DOWNTOWNS[0].lat && place.lon === DOWNTOWNS[0].lon && seed === 1974) {
+      if (gx === -1 && (gy === -1 || gy === 7)) bx = -2;
+      if (gx === 1 && gy === -1) { bx = 2; by = 0; }
+      if (gx === 0 && gy === -1) { bx = -1; by = 0; }
+    }
+    const d = Math.hypot(gx, gy) * 95 / place.wide, u = bx * 95, v = by * 95, c = Math.cos(turn), s = Math.sin(turn);
     const h = Math.max(22, place.tall * (1 - 0.72 * d) * (0.24 + 0.76 * r(i, 0, 3) ** 1.6));
     out.push({ x: X + u * c - v * s, y: Y + u * s + v * c, w: 26 + 30 * r(i, 0, 4), d: 26 + 30 * r(i, 0, 5), h, turn, seed: r(i, 0, 6) });
   }

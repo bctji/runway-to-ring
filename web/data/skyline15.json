@@ -1,0 +1,22 @@
+{
+  "source": "Owner-supplied Dallas skyline survey. Approximate coordinates, widths and tip heights in metres. See docs/skyline15.md.",
+  "dallas": [
+    ["Reunion Tower",32.7755,-96.8089,171,38,38,"reunion"],
+    ["Bank of America Plaza",32.7787,-96.8019,281,46,46,"outline"],
+    ["Renaissance Tower",32.7804,-96.8006,270,48,34,"cross",216],
+    ["Comerica Bank Tower",32.7812,-96.7982,240,48,48,"gable"],
+    ["JPMorgan Chase Tower",32.7854,-96.7984,225,44,44,"keyhole"],
+    ["Fountain Place",32.7841,-96.8031,219,52,52,"prism"],
+    ["Trammell Crow Center",32.7875,-96.8015,209,44,44,"crown"],
+    ["KPMG Plaza",32.7815,-96.7962,210,42,42,"crown"],
+    ["Thanksgiving Tower",32.7834,-96.8009,197,40,40,"glass"],
+    ["Ross Tower",32.7868,-96.7998,154,38,30,"bronze"],
+    ["Magnolia Hotel",32.7806,-96.7994,120,26,26,"pegasus"],
+    ["Hyatt Regency",32.7762,-96.8077,98,90,28,"gold"],
+    ["Omni Dallas Hotel",32.7752,-96.8029,98,72,34,"omni"]
+  ],
+  "districts": [
+    ["Fort Worth",32.7555,-97.331,600,16,60,175],
+    ["Las Colinas",32.882,-96.94,900,12,50,120]
+  ]
+}

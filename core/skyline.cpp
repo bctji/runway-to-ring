@@ -122,7 +122,16 @@ void skylineReset(const Site& at) {
             if (had) continue;
             taken[n][0] = gx;
             taken[n++][1] = gy;
-            const double u = gx * BLOCK, v = gy * BLOCK, off = std::hypot((double)gx, (double)gy) * BLOCK / d.wide;
+            // Reserve four Dallas landmark plots. Move only the final position
+            // of these existing towers. Their identity, height and the seeded
+            // list of other blocks stay unchanged (earth-lights.js).
+            int bx = gx, by = gy;
+            if (&d == &DOWNTOWNS[0]) {
+                if (gx == -1 && (gy == -1 || gy == 7)) bx = -2;
+                if (gx == 1 && gy == -1) { bx = 2; by = 0; }
+                if (gx == 0 && gy == -1) { bx = -1; by = 0; }
+            }
+            const double u = bx * BLOCK, v = by * BLOCK, off = std::hypot((double)gx, (double)gy) * BLOCK / d.wide;
             const double tall = std::fmax(22, d.tall * (1 - 0.72 * off) * (0.24 + 0.76 * std::pow(chance(seed, i, 0, 3), 1.6)));
             const double x = X + u * c - v * s, y = Y + u * s + v * c, w = 26 + 30 * chance(seed, i, 0, 4), deep = 26 + 30 * chance(seed, i, 0, 5);
             const double told[OC_TOWER_FIELDS] = {x, y, w, deep, tall, turn, chance(seed, i, 0, 6)};

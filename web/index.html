@@ -548,6 +548,8 @@
       <button type="button" id="btn-goal" data-cmd="goal" aria-pressed="false">GOAL</button>
     </div>
     <div class="group" role="group" data-group="view" data-name="VIEW AND TIME">
+      <button type="button" id="btn-traffic15" data-cmd="traffic15" title="Arrivals, departures and the latest radio call" aria-expanded="false">TRAFFIC</button>
+      <button type="button" id="btn-spot15" data-cmd="spot15" title="Watch airport or Ring traffic. V returns to your flight.">SPOTTING</button>
       <button type="button" id="btn-view" class="quick" data-cmd="view">VIEW</button>
       <button type="button" id="btn-slower" data-cmd="slower">TIME −</button>
       <button type="button" id="btn-faster" class="quick" data-cmd="faster">TIME +</button>
@@ -572,7 +574,7 @@
         <path d="M11 22a14 14 0 1 1 5 8M8 29l32-17M3 30l11-6" stroke-width="2"/>
         <path d="M10 29 44 9 25 29l-1-7Z" fill="currentColor" stroke="none"/>
       </svg>
-      <span>Web &nbsp;/&nbsp; 14</span><span>KDFW &nbsp;17C</span>
+      <span>Web &nbsp;/&nbsp; 15</span><span>KDFW &nbsp;17C</span>
     </div>
     <div class="tools">
       <button type="button" id="welcome-sound" aria-pressed="false" disabled>
@@ -659,7 +661,7 @@
   // link leaves this same menu in the document for Home and for the optional VR entry.
   (function () {
     var first = document.getElementById('first');
-    if (/[?&](at|scene|challenge|job|tour|walk|sticks|bare|cruise|screensaver|lesson|guided|sonic)\b/.test(location.search)) return;
+    if (/[?&](spot|at|scene|challenge|job|tour|walk|sticks|bare|cruise|screensaver|lesson|guided|sonic)\b/.test(location.search)) return;
     document.body.classList.add('first');
     function ask(way) {
       if (!way || first.dataset.ready) return;

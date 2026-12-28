@@ -190,6 +190,7 @@ export class CityGuard {
   reset() {
     this.world?.reset?.();
     this.dfw?.reset();
+    this.traffic15?.reset();
     this.hit = this.closest = this.prev = this.avoid = null;
     this.message = '';
     this.active = false;
@@ -279,6 +280,7 @@ export class CityGuard {
   observe(core) {
     if (this.hit) return this.hit;
     const { s, deck: d } = core;
+    if(s.ringRange<10500 && core.ringAir?.open>.5)this.traffic15?.stationStep(core);
     this.clearance = Infinity;
     if (!open(core) || d.height > this.roof + HULL + RANGE || Math.abs(d.c) > RING.width / 2 + HULL + RANGE) {
       this.prev = null;

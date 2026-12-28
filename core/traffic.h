@@ -2,7 +2,7 @@
 // Ephemeral moving volumes in rotating station coordinates. No route scripts,
 // image inputs, prediction of future commands or writes to the flight core. MIT.
 // This header is private to city_airspace.cpp and uses its point and sweep types.
-static constexpr int movingKey=4000000, maxMoving=1024;
+static constexpr int movingKey=4000000, maxMoving=4096;
 struct TrafficTrack {
   int id;
   double s,c,h,vs,vc,vh,r;

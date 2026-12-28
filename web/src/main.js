@@ -27,6 +27,10 @@ import {
 import { DFWDetail } from './dfw-detail.js';
 import { makeAirspace } from './airspace.js';
 import { DfwGuard } from './dfw-guard.js';
+import { Skyline15 } from './skyline15.js';
+import { createTrafficBoard15 } from './traffic-board15.js';
+import { spotPose15 } from './spot15.js';
+import { Traffic15 } from './traffic15.js';
 import { DISTRICTS } from './districts.js';
 import { RingGuide } from './ring-guide.js';
 import { guard as nativeGuard } from './guard-view.js';
@@ -248,8 +252,20 @@ async function main() {
     ready: (material) => !ahead || !warmer.parallel || warmer.ready(material), warmer, ahead,   // (before the first picture too: what it waits for is asked for then)
   };
   const city = ctx.cityGuard = new CityGuard();
-  city.world = makeAirspace({plain:!!core.note});
-  city.dfw = new DfwGuard(earth.standing,{plain:!!core.note});
+  const traffic15=ctx.traffic15=city.traffic15=new Traffic15(params.get('traffic')!=='off');
+  city.world = makeAirspace({plain:!!core.note,traffic:traffic15.stationTracks});
+  city.dfw = new DfwGuard(earth.standing,{plain:!!core.note,traffic:traffic15.enabled?traffic15.airportTracks:null});
+  const skyline15=ctx.skyline15=new Skyline15(ctx);
+  ctx.spot15=params.get('spot')||'';
+  ctx.focus15=ctx.spot15;
+  let previousLens15=null;
+  function restoreLens15(){
+    if(previousLens15!=null){
+      camera.fov=previousLens15;camera.updateProjectionMatrix();
+      previousLens15=null;
+    }
+  }
+  const board15=ctx.board15=createTrafficBoard15(ctx);
   const alert = document.createElement('aside');
   alert.id='city-alert';alert.className='city-alert';alert.hidden=true;
   document.body.append(alert);
@@ -415,6 +431,20 @@ async function main() {
   };
 
   function command(c, now) {
+    if(c==='traffic15'){board15.toggle();return;}
+    if(c==='menu'||c==='reset'||c.startsWith('scene-'))board15.close();
+    if(c==='spot15'){
+      const options=ctx.s.ringRange<18000?['','atlas','gateway']:['','17c','apron','dallas','fort-worth'];
+      ctx.focus15=options[(options.indexOf(ctx.focus15)+1)%options.length];
+      ctx.spot15=ctx.focus15;
+      if(!ctx.spot15)restoreLens15();
+      say(ctx.spot15?'Observer · '+ctx.spot15.toUpperCase()+' · V to return':'Flight view',now);
+      return;
+    }
+    if(ctx.spot15 && (c==='view'||c==='menu'||c==='reset'||c.startsWith('scene-')||c==='crew')){
+      ctx.spot15='';restoreLens15();
+      if(c==='view')return;
+    }
     if(ctx.equipment?.command(c))return;
     if(c==='black-box'){recorder.open();return;}
     if(ctx.cinema?.command(c,ctx))return;
@@ -571,6 +601,7 @@ async function main() {
     frame,planEarth14,EarthSession14,
     enter() {
       chaseXR.reset();
+      ctx.spot15='';restoreLens15();
       sky.telescope=sky.narrowed=false;
       cancelAnimationFrame(raf);
       raf = 0;
@@ -747,6 +778,9 @@ async function main() {
       state.debt = 0;
     }
     state.flier = flier;
+    // A batch above the local contact zone still advances the airport
+    // timetable. Spotting and flight-board filters only read accepted data.
+    if(traffic15.enabled && s.t>=0 && s.ringRange>18000)traffic15.airportStep(s.t,s);
     return drawFrame(ctx,now,immersive,false);
   }
 
@@ -783,6 +817,14 @@ async function main() {
     if (!film && !immersive && VIEWS[state.view] !== 'cockpit') {
       pose = city.hit ? city.impactPose(core,pose,P,axes) : city.camera(core, pose, P);
     }
+    const spot=!film&&!immersive&&ctx.spot15&&spotPose15(ctx.spot15,ctx);
+    if(spot){
+      previousLens15??=camera.fov;
+      pose=spot;
+      camera.fov=ctx.spot15==='apron'?31:['atlas','gateway','17c'].includes(ctx.spot15)?40:48;
+      camera.updateProjectionMatrix();
+    }
+    if(!spot&&!immersive&&!film)restoreLens15();
     if(!film)state.cut = false;   // set by a start at another place (scenes.js): its first picture is its own, with no going over from the last
     const cam = pose.eye;
     const rel = (p) => three(sub(p, cam));
@@ -808,7 +850,7 @@ async function main() {
 
     const craftRel = rel(P);
     craft.update(craftRel, three(axes.fwd), three(scale(axes.down, -1)), three(axes.right), s, now / 1000, renderer.getPixelRatio(), three(up));
-    craft.group.visible = VIEWS[state.view] !== 'cockpit';
+    craft.group.visible = !!spot || VIEWS[state.view] !== 'cockpit';
     const craftNear = length(craftRel) < NEAR;
     (craftNear ? near : far).add(craft.group);
     const R = [s.ringE, s.ringN, s.ringU];
@@ -897,6 +939,9 @@ async function main() {
     camera.far = 1e8;
     camera.updateProjectionMatrix();
     earth.update(camera, renderer.domElement.height, rel([0, 0, -RE]), alt, sun, toEcef);
+    skyline15.update(ctx);
+    traffic15.draw(ctx,daylight,film);
+    if(!film)board15.update(ctx);
     if (state.whole === false) {
       if (!warmer.first(asides())) { schedule(); return; }
       begin();

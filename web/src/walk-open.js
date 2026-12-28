@@ -76,6 +76,7 @@ export class OpenStage {
       ctx.ring.group.visible = true;
     }
     this.sinkRing(ctx);
+    ctx.traffic15?.drawStation(ctx,this.scene,view.eye);
     ctx.ring?.deck?.onFoot(true);
     // the hangar and the rest, and the light on them
     const light = lightOn(world, this.hallAt, { sun, lit, litPart, earth });

@@ -20,6 +20,7 @@ const out=resolve('proof',process.argv[2]||'vr-walk');
 mkdirSync(out,{recursive:true});
 const address=live?path:pathToFileURL(resolve(path)).href;
 const b=await chromium.launch({headless:true,channel:process.env.CHANNEL||'chrome',args:graphicsArgs(true)});
+const deadline=process.env.RING_QA_WINDOW_MS?setTimeout(()=>b.close(),Number(process.env.RING_QA_WINDOW_MS)):null;
 try{
   const p=await b.newPage({viewport:{width:960,height:600}}),errors=[];
   p.setDefaultTimeout(220000);
@@ -271,4 +272,4 @@ try{
   await p.waitForFunction(()=>!orbitSketch.ctx.walk.v.on);
   assert.deepEqual(errors,[]);
   console.log('PASS one session, landed, walked, rode, observed, reboarded');
-}finally{await b.close();}
+}finally{clearTimeout(deadline);await b.close();}

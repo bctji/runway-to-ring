@@ -735,3 +735,7 @@ our own words and carry no references into its code.
 
 The trainer's own behaviour is held by 182 tests. That is the evidence that matters day to day:
 `npm run test:all`.
+
+## Web 15 · Traffic and landmarks
+
+See [the skyline study](skyline15.md) for the landmark facts, artist-authored profiles and new buildings. The airport uses the existing Web runway and taxiway data. The approach-control project informed [the traffic design](airport-traffic15.md). Neither its desktop host nor its renderer ships here. The route profiles, callsigns, guest airframes, paint schemes, local operating rules and flight board are original to this edition.

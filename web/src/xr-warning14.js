@@ -64,7 +64,7 @@ function readPath(ctx,tick){
     if(prev&&prev.region!==b.region)changedFrame=true;
     // Live E-01 also tests the final segment when the native step itself
     // ended in contact. An intervening tree or building takes precedence.
-    const hit=prev&&cellClip13(clip,prev,b);
+    const hit=prev&&cellClip13(clip,prev,b,seconds);
     if(hit){
       const kind=String(hit.object||'obstacle').toUpperCase();
       const title=/^[A-Z ]{1,11}$/.test(kind)?kind:'OBSTACLE';

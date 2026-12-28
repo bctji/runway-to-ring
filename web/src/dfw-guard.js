@@ -2,6 +2,7 @@
 // north and up. The visual belt, low suburbs and flight/web airport are imported here. Downtown
 // towers, Earth, mountains and the rest of the aircraft's envelope remain v6's. MIT.
 import * as THREE from 'three';
+import {skylineSites15} from './skyline15-plan.js';
 import KDFW from '../../vendor/flight-web/data/kdfw.json' with { type: 'json' };
 import { layoutBuildings, validateAirport } from '../../vendor/flight-web/src/airport-layout.js';
 import { origin } from '../../vendor/flight-web/src/scene-math.js';
@@ -14,7 +15,7 @@ import { TOWNS_REACH, Tracts } from './dfw-recovery-tracts.js';
 const zone = 'DFW';
 const ground = (x, y) => -(x * x + y * y) / (2 * RE);
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
-const BASE = 9700;   // the standing belt has 9 km to tract centres, plus the half-tract diagonal
+const BASE = 45000;   // includes the distant skyline on all visual tiers
 const position = (s) => [s.siteE, s.siteN, s.siteU];
 const current = (standing, name) => standing.group.children.find((o) => o.name === name)?.geometry;
 
@@ -58,7 +59,7 @@ export function airportSites() {
 // Read the renderer's packed layout once, including the same noise block and tree count. No
 // camera-dependent visibility or billboard orientation, and no second procedural town generator.
 export function dfwSites(standing) {
-  const sites = [...airportSites()];
+  const sites = [...airportSites(), ...skylineSites15()];
   const belt = current(standing, 'belt'), sheds = current(standing, 'sheds');
   const tree = belt?.attributes.tree.array;
   for (let j = 0; tree && j < tree.length; j += 4) {
@@ -95,7 +96,12 @@ export function dfwThreat(world, p, v, a, onGround, s, braking, pilot) {
     for (let i = 0; i < count && (!first || i * dt < first.seconds); i++) {
       const t = dt * (i + 1), bend = branch ? (t < 2 ? 0.5 * t * t : 2 * (t - 1)) : 0;
       const q = [p[0] + v[0] * t + a[0] * bend, p[1] + v[1] * t + a[1] * bend, p[2] + up + v[2] * t + a[2] * bend];
-      const hit = world.sweep(prev, q, 11);
+      // The long-range traffic layer also runs above the local ground
+      // guard. Preserve the existing low-level control handoff for sheds
+      // and trees, with separate protection for the high city approaches.
+      const fixed = s?.alt>=210 && Math.hypot(p[0],p[1])<18000 ? null : world.sweep(prev, q, 11);
+      const live = world.trafficSweep?.(prev, q, 11, t-dt, t);
+      const hit = live && (!fixed || live.fraction<fixed.fraction) ? live : fixed;
       if (hit) {
         const seconds = (i + hit.fraction) * dt;
         if (!first || seconds < first.seconds) first = { ...hit, seconds, curved: !!branch };
@@ -114,7 +120,7 @@ function climb(core, pilot, risk) {
   h.roll = clamp(-s.roll / 27, -1, 1);
   // In slow flight much of the original 14° target is already used just to
   // stay level. Ask for more lift at the same intervention time.
-  const slow = risk?.object === 'tower' ? clamp((180 - s.tas) / 40, 0, 1) : 0;
+  const slow = ['tower','landmark'].includes(risk?.object) ? clamp((180 - s.tas) / 40, 0, 1) : 0;
   h.pitch = clamp((14 + 10 * slow - s.pitch) / 15 - s.vs / 80, -0.25, Math.abs(s.roll) > 60 ? 0.12 : 0.65 + 0.35 * slow);
   h.throttle = Math.max(0.85, pilot.throttle);
   h.brake = 0;
@@ -122,7 +128,8 @@ function climb(core, pilot, risk) {
 }
 
 export class DfwGuard {
-  constructor(standing, { plain = false } = {}) {
+  constructor(standing, { plain = false, traffic = null } = {}) {
+    this.traffic = traffic;
     this.standing = standing;
     this.plain = plain;
     this.reset();
@@ -130,6 +137,7 @@ export class DfwGuard {
 
   reset() {
     this.last = this.risk = null;
+    this.followed=false;
     this.braking = false;
     this.rotation = 0;
     this.departure = false;
@@ -149,7 +157,7 @@ export class DfwGuard {
   }
 
   rebuild() {
-    this.world = makeAirspace({ flat: true, sites: this.sites, landscape: false, plain: this.plain });
+    this.world = makeAirspace({ flat: true, traffic:this.traffic, sites: this.sites, landscape: false, plain: this.plain });
     this.tracts = new Tracts(this.standing, this.world);
     // The contact engine keeps the previous hull offsets. Recreate them at
     // a quality change or a cache rollover without moving the aircraft.
@@ -159,7 +167,8 @@ export class DfwGuard {
   near(s, n = 0) {
     const time = n * DT, travel = time * (s.tas + 100 + 40 * time);
     const reach = this.standing.homes > 0 && this.standing.share > 0 ? TOWNS_REACH : BASE;
-    return s.alt < 210 + travel && Math.abs(s.siteU - ground(s.siteE, s.siteN)) < 250 + travel &&
+    const h = Math.hypot(s.siteE,s.siteN)<25000+travel && this.traffic?1600:420;
+    return s.alt < h + travel && Math.abs(s.siteU - ground(s.siteE, s.siteN)) < h+50 + travel &&
       Math.hypot(s.siteE, s.siteN) < reach + travel;
   }
 
@@ -210,10 +219,12 @@ export class DfwGuard {
       if (!enabled || s.alt > 6) this.departure = false;
       else if (ground) this.departure = takeoff(s, this.risk, this.rotation >= 0.16, this.departure);
       const assist = ground && this.departure && !pull;
+      if(this.followed && !this.risk)this.braking=false;
+      this.followed=this.risk?.zone==='traffic';
       const brake = enabled && ground && !this.departure ? brakeFor(pilot, this.risk, this.braking, rolling) : null;
       this.braking = !!brake;
       if (!enabled || ground) this.until = -1;
-      else if (this.risk) this.until = s.t + (pilot.pitch < -0.05 || this.risk.object === 'tower' ? 0.7 : 0.25);
+      else if (this.risk) this.until = s.t + (pilot.pitch < -0.05 || ['tower','landmark'].includes(this.risk.object) ? 0.7 : 0.25);
       else if (pilot.pitch > 0.4 && s.vs > 0 && Math.abs(s.roll) < 30) this.until = -1;
       const flying = this.until > s.t || this.braking || assist;
       if (flying && !city.active) city.takes++;
@@ -222,6 +233,7 @@ export class DfwGuard {
         rolling ? 'Airport guard · braking' : 'Airport guard · release throttle';
       core.controls(brake ?? (flying ? climb(core, pilot, this.risk) : pilot));
       core.step(1);
+      if(city.active && this.followed) city.message='Traffic · '+(this.braking?'holding short':'climbing clear');
       this.observe(city, core);
     }
     return s;

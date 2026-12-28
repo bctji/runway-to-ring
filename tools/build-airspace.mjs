@@ -11,7 +11,7 @@ const dst=join(out,'city-airspace.wasm');
 execFileSync(cc,['--target=wasm32-unknown-unknown','-nostdlib','-ffreestanding','-fno-exceptions','-fno-rtti','-std=c++17','-O3','-Wl,--no-entry','-Wl,--export-dynamic','-Wl,--allow-undefined','-Wl,--strip-all','-o',dst,source],{stdio:'inherit'});
 const bytes=readFileSync(dst),module=new WebAssembly.Module(bytes);
 for(const f of WebAssembly.Module.imports(module))if(!['sin','cos','tan','atan2','exp','triangles'].includes(f.name)) throw Error('Unexpected runtime import '+f.name);
-for(const name of ['output','detail','contact','addForm','ray','cellCast','nearSite','predict','steer','clearTraffic','insertTraffic','evasive','rollPath','scanRoll'])if(!WebAssembly.Module.exports(module).some(f=>f.name===name))throw Error('Missing export '+name);
+for(const name of ['output','detail','contact','addForm','ray','cellCast','nearSite','predict','steer','clearTraffic','insertTraffic','trackCast','evasive','rollPath','scanRoll'])if(!WebAssembly.Module.exports(module).some(f=>f.name===name))throw Error('Missing export '+name);
 const hash=createHash('sha256').update(bytes).digest('hex');
 writeFileSync(join(base,'web','src','airspace-module.js'),'// Compiled from core/city_airspace.cpp + city_steer.h + traffic.h. SHA-256 '+hash+'\nexport const AIRSPACE_B64 = '+JSON.stringify(bytes.toString('base64'))+';\n');
 console.log(cc,bytes.length+' B',hash);

@@ -114,25 +114,25 @@ export function makeAirspace({sites=OBSTACLES,landscape=true,plain=false,flat=fa
   // and velocities use station metres. No camera or future route is exposed.
   const movingKey=4_000_000;
   let moving=new Map(),atTime=NaN,scanReach=0,atS,atC,atH;
-  function sense(d,t,reach){
+  function sense(d,t,reach,core){
     if(!traffic||!d||!Number.isFinite(t))return;
-    const s=DECK_S+d.sectorS,c=d.c,h=d.height;
+    const s=flat?d.siteE:DECK_S+d.sectorS,c=flat?d.siteN:d.c,h=flat?d.siteU:d.height;
     if(t===atTime&&s===atS&&c===atC&&h===atH&&scanReach>=reach)return;
     const previousFrame=t-atTime>0&&Math.abs(t-atTime-.02)<1e-6;
     const old=moving;moving=new Map();engine.clearTraffic();
     const again=t===atTime;
     atTime=t;atS=s;atC=c;atH=h;scanReach=reach;
-    traffic(s,c,h,t,reach,(id,u,v,z,vs,vc,vh,r)=>{
+    traffic(s,c,h,t,reach,(id,u,v,z,vs,vc,vh,r,kind)=>{
       if(!Number.isInteger(id)||id<0||id>=1e6||!(r>0)||
          ![u,v,z,vs,vc,vh,r].every(Number.isFinite)||moving.has(id))throw Error('Invalid traffic observation');
       const before=old.get(id);
       const prev=before&&(previousFrame?before:again?before.previous:null);
-      const track={id:'traffic-'+id,zone:'traffic',kind:traffic===nearbyShuttles?'shuttle':'vehicle',moving:true,
+      const track={id:'traffic-'+id,zone:'traffic',kind:kind??(traffic===nearbyShuttles?'shuttle':'vehicle'),moving:true,
         s:u,c:v,centre:z,bottom:z-r,h:z+r,w:2*r,l:2*r,angle:0,vs,vc,vh,
         previous:prev&&{s:prev.s,c:prev.c,centre:prev.centre}};
       if(!engine.insertTraffic(id,u,v,z,vs,vc,vh,r,prev?.s??u,prev?.c??v,prev?.centre??z))throw Error('Traffic observation capacity exceeded');
       moving.set(id,track);
-    });
+    },core);
     world.tracked=moving.size;
   }
   function describe(id){
@@ -155,10 +155,22 @@ export function makeAirspace({sites=OBSTACLES,landscape=true,plain=false,flat=fa
     const b=describe(id);
     return {id:b.id,zone:b.zone,object:b.kind,fraction:out[0],bottom:b.bottom??-4};
   }
-  function cellSweep(p,q,r){
+  function cellSweep(p,q,r,t0=0,t1=0){
     const u=at(p),v=at(q),ds=Math.min(Math.abs(u-v),sky-Math.abs(u-v));
     prepare(u,ds+Math.max(40,r));
-    return result(engine.cellCast(...p,...q,r));
+    const fixed=result(engine.cellCast(...p,...q,r));
+    const live=trafficSweep(p,q,r,t0,t1);
+    return live&&(!fixed||live.fraction<fixed.fraction)?live:fixed;
+  }
+  function senseCell(core,p){
+    if(!traffic||!core?.s)return;
+    const t=core.s.t;
+    const d=flat?{siteE:p[0],siteN:p[1],siteU:p[2]}:
+      {sectorS:at(p)-DECK_S,c:p[1],height:RF-Math.hypot(p[0],p[2])};
+    sense(d,t,1000,core);
+  }
+  function trafficSweep(p,q,r,t0,t1){
+    return moving.size?result(engine.trackCast(...p,...q,r,t0,t1)):null;
   }
   function nearest(p,range=250){
     prepare(at(p),range+32);
@@ -173,7 +185,8 @@ export function makeAirspace({sites=OBSTACLES,landscape=true,plain=false,flat=fa
       const hop=prior?Math.hypot(p[0]-prior[0],p[1]-prior[1],p[2]-prior[2]):0;
       // The highest road is under four metres. Skip route queries far above
       // the road, but retain static hull checks and all other traffic sources.
-      if(traffic!==nearbyShuttles||core.deck?.height<=32+hop||moving.size)sense(core.deck,core.s.t,26+hop);
+      if(flat) sense(core.s,core.s.t,Math.max(1500,hop+50,4*(core.s.tas||0)+500),core);
+      else if(traffic!==nearbyShuttles||core.deck?.height<=32+hop||moving.size)sense(core.deck,core.s.t,26+hop,core);
     }
     const {s}=core,axes=bodyAxes([s.qw,s.qx,s.qy,s.qz]);
     const X=flat?[1,0,0]:[s.ringRefE,s.ringRefN,s.ringRefU],Y=flat?[0,1,0]:[s.ringAxE,s.ringAxN,s.ringAxU],Z=cross(X,Y);
@@ -327,5 +340,5 @@ export function makeAirspace({sites=OBSTACLES,landscape=true,plain=false,flat=fa
     if(previous?.deck)remember(o,(d.heading||0)*rad);
     return o;
   }
-  return Object.assign(world,{sweep,cellSweep,nearest,contact,threat,steer,reset,prepare});
+  return Object.assign(world,{sweep,cellSweep,senseCell,trafficSweep,nearest,contact,threat,steer,reset,prepare});
 }

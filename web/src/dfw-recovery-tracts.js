@@ -64,6 +64,10 @@ export class Tracts {
 
   // Reserve the remaining capacity for contact on an exceptionally long
   // prediction. Swept contact itself always loads all intersected plots.
+  trafficSweep(p,q,r,t0,t1) {
+    return this.world.trafficSweep(p,q,r,t0,t1);
+  }
+
   sweep(p, q, r) {
     if (this.world.forms < 94000 && this.loaded.size < 520) this.prepare(p, q, r);
     return this.world.sweep(p, q, r);

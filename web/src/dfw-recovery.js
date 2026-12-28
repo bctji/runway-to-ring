@@ -44,7 +44,16 @@ export function rollThreat(world, p, v, a, s, braking = false) {
       const d = (i + 1) * reach / count, side = bend * d;
       const x = p[0] + d * ux + side * uy, y = p[1] + d * uy - side * ux;
       const next = [x, y, floor(x, y) + 3];
-      const hit = world.sweep(prev, next, 11);
+      const fixed = world.sweep(prev, next, 11);
+      const t0 = reach * i / count / speed, t1=d/speed;
+      let moving=null;
+      if(t0<8&&world.trafficSweep){
+        const part=Math.min(1,(8-t0)/(t1-t0));
+        const last=part===1?next:next.map((x,j)=>prev[j]+part*(x-prev[j]));
+        moving=world.trafficSweep(prev,last,11,t0,Math.min(8,t1));
+        if(moving&&part!==1)moving={...moving,fraction:moving.fraction*part};
+      }
+      const hit = moving && (!fixed || moving.fraction<fixed.fraction) ? moving : fixed;
       if (hit) {
         const metres = (i + hit.fraction) * reach / count;
         if (!first || metres < first.metres) first = { ...hit, metres, seconds: metres / speed, curved: !!bend };

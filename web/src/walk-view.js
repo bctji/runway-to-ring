@@ -805,7 +805,7 @@ export const walk = {
       }
       // A rescue walk explores the landing outcome. The aircraft branch
       // and its final recorder frame stay sealed, even after a hull loss.
-      if(!v.rescue14)ctx.core.step(n);
+      if(!v.rescue14){ctx.core.step(n);ctx.traffic15?.stationStep(ctx.core);}
       v.prev = n > 1 ? between(before, o, (n - 1) / n) : before;
       v.cur = { ...o };
       if (v.play && outside(o)) v.play.watch(o, (text) => say(ctx, text));

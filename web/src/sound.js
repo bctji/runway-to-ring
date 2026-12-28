@@ -28,6 +28,7 @@ import { BELLS, BELL_C, GIVES_BACK, arcTo, bellArc, bellsStruck, breezeAt, inRin
 import { canalHeard, detectWalk, draughtAt, liftHeard, newWalkEvents, newWalkMemory, toListener, underfoot, winded } from './sound-walk.js';
 import { WALK } from './walk-core.js';
 import { viewAxes } from './walk-math.js';
+import { TrafficAudio15 } from './traffic-audio15.js';
 
 export { CUES, Engine, REF_LUFS, TRIM } from './sound-engine.js';   // for the tests
 
@@ -41,6 +42,7 @@ const WHERE_SCENE = [2, 3, 1];   // the walk's WHERE (hub, lift, floor) as a sce
 // ---- the page's part ----------------------------------------------------------------------------
 
 const st = {
+  guests: new TrafficAudio15(),
   ctx: null, ac: null, engine: null, button: null,
   wanted: true,        // the pilot has not muted it
   failed: '',          // why there is no sound, if there is none
@@ -123,7 +125,10 @@ function start() {
     st.ac = new AC({ latencyHint: 'interactive' });
     st.engine = new Engine(st.ac, { wait: !st.atOnce, fine: !(st.ctx.quality && st.ctx.quality.name === 'low') });
     for (const v of joined()) seat(v);
-    st.ac.onstatechange = showState;
+    st.ac.onstatechange = () => {
+      if (st.ac?.state !== 'running') st.guests.stop();
+      showState();
+    };
     requestAnimationFrame(tick);
   } catch (e) {
     st.failed = e.message || String(e);
@@ -164,6 +169,7 @@ function wake() {
 // Sound on or off, as the pilot wants it.
 function want(on) {
   st.wanted = on;
+  if (!on) st.guests.stop();
   if (st.engine) st.engine.forget();
   if (on) {
     if (!st.ac) start();
@@ -204,6 +210,7 @@ function toggle() {
 
 function setVolume(v) {
   st.volume = Math.min(1, Math.max(0, Number(v) || 0));
+  if (!st.volume) st.guests.stop();
   remember();
   return st.volume;
 }
@@ -452,6 +459,8 @@ function play(ctx, owned) {
   bakeSoon();
   const now = st.ac.currentTime;   // read when whatever had to be built is built: a moment is for now, not for before it
   e.apply(mix(i, st.mix), now);
+  if (owned) st.guests.stop();
+  else st.guests.update(ctx, e, i, null, st.table);
   others(ctx, true);
   const ev = detect(st.memory, ctx.s, st.extra, st.events);
   const dv = detectDeck(st.deckMemory, ctx.core.deck || null, ctx.s, st.work[0], st.work[1], st.deckEvents);
@@ -571,6 +580,7 @@ function playWalk(ctx, walk) {
   bakeSoon();
   const now = st.ac.currentTime;
   e.apply(mix(i, st.mix), now);
+  st.guests.update(ctx, e, i, walk, st.table);
   others(ctx, true);
   const ev = detectWalk(st.walkMemory, o, st.walkEvents, v.place || null, walk.gait?.consume());
   if (!(v.warp > 0 && v.warp <= 2)) return;   // moments are for a clock near real time
@@ -678,6 +688,7 @@ const api = {
   // Immersive browsers may suspend ordinary document frame callbacks.
   // Clock the walk mixer once per XR frame. Live flight retains update().
   headsetFrame(now) {
+    if (st.ctx?.xr?.menu || st.ctx?.xr?.review?.active) st.guests.stop();
     if(st.ac&&st.ac.state!=='closed'&&!st.failed&&(st.walking||st.ctx?.xr?.foot))
       safely(()=>beside(now));
   },
@@ -785,7 +796,7 @@ export const sound = {
     });
     document.addEventListener('visibilitychange', () => {   // a hidden page is a silent one
       if (!st.ac || st.ac.state === 'closed') return;
-      if (document.hidden) st.ac.suspend().catch(() => {});
+      if (document.hidden) { st.guests.stop(); st.ac.suspend().catch(() => {}); }
       else if (st.wanted) wake();
     });
     showState();

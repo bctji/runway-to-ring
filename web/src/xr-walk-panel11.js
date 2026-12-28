@@ -368,6 +368,9 @@ function watchFace(g,m,hot,watch) {
     const f=hasTrack(a)?clamp(a.at/a.duration,0,1):0;
     if(f>0)line(g,color,9,[38,245],[38+436*f,245]);
     text(g,hot?'Open controls':targetText(a)||'Open controls',256,279,33,DIM,446,'center');
+  }else if(watch.traffic && !hot && !m.rescue && !watch.alarm){
+    text(g,watch.traffic.name,256,202,44,INK,444,'center',SANS,700);
+    text(g,watch.traffic.status,256,268,35,MINT,439,'center',MONO);
   }else{
     text(g,hot?'OPEN':hasTrack(a)?'WATCH':/checking/i.test(a.notice)?'LOADING':'NO CLIPS',256,205,67,INK,445,'center',SANS,700);
     text(g,hot?'Press trigger':hasTrack(a)?time(a.duration)+' recorded':'X for history',256,273,36,DIM,443,'center',MONO);
@@ -412,9 +415,15 @@ export class XRWalkPanel11 {
     this.strip.mesh.position.y=model.hop?-.13:STRIP.y;
     const wristHot=walking&&hot.has('watch');
     const watch=watchRead13(xr.ctx,{walk:xr.foot?.v?.core?.o||xr.ctx?.walk?.v?.core?.o||{}});
+    if(!model.rescue&&!a.playing&&xr.ctx?.traffic15?.enabled){
+      const list=xr.ctx.traffic15.ships||[];
+      const ship=list.find(s=>s.phase==='go-around')||list.find(s=>s.eta!=null)||list.find(s=>s.phase==='climb')||list[0];
+      if(ship)watch.traffic={name:ship.callsign+' · P'+ship.pad,
+        status:ship.eta!=null?'IN '+time(Math.ceil(ship.eta),false):ship.phase.toUpperCase()};
+    }
     const rescueDial=model.watch===false||model.rescue&&!hasTrack(a);
     const wristKey=[wristHot,model.watch,rescueDial&&model.guide?.label,model.hop?.label,/checking/i.test(a.notice),
-      state(a),a.id,a.duration,a.touch,watch.time,watch.alarm,
+      state(a),a.id,a.duration,a.touch,watch.time,watch.alarm,watch.traffic?.name,watch.traffic?.status,
       watch.pressure==null?null:Math.round(watch.pressure/1000)].join('|');
     const faceReading=model.hop?distance(model.hop.range):rescueDial?targetText(model.guide):
       [contact(a)&&a.at<a.touch?time(a.touch-a.at,false):time(a.at,false),targetText(a)].join('|');

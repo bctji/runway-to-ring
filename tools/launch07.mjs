@@ -44,8 +44,10 @@ export async function ready({core,plain=false,wind=1,law=0}={}) {
   core.auto(AUTO.off);
   core.sas(SAS.hold);
   const city = new CityGuard();
-  city.dfw = new DfwGuard(field,{plain});
-  city.world = makeAirspace({plain});
+  const {Traffic15}=await import('../web/src/traffic15.js');
+  const traffic=city.traffic15=new Traffic15();
+  city.dfw = new DfwGuard(field,{plain,traffic:traffic.airportTracks});
+  city.world = makeAirspace({plain,traffic:traffic.stationTracks});
   city.dfw.ready();
   assert.equal(city.dfw.world.native,!plain);
   assert.equal(city.world.native,!plain);

@@ -135,6 +135,12 @@ export const HELP_TOUCH_PAGES = [
     ['RETURN', 'flies home to KDFW; again, skips the wait for a pass'],
     ['WALK', 'docked: go aboard the Ring and walk; on a pad of the open Ring: down the ladder'],
   ] },
+  { name: 'Airport and station traffic', rows: [
+    ['TRAFFIC', 'open the flight board with arrivals, departures and current movement'],
+    ['SPOTTING', 'follow a scheduled flight or look at the skyline'],
+    ['Spot next', 'cycle through views at this location'],
+    ['VIEW', 'leave the observer camera and return to your ship'],
+  ] },
   { name: 'Looking about, and this page', rows: [
     ['drag', 'look round the craft'],
     ['VIEW', 'from behind, from the cockpit, from the Ring'],
