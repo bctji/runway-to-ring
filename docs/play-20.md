@@ -10,6 +10,8 @@
 
 **In Quest Browser** choose **Enter VR** and grant the requested permission. In flight, **B** opens the panel. Aim either controller at **Language · 语言 · Idioma**, squeeze the index trigger, then release it between choices. **Back** or **B** returns to the panel. Select **17C TO PAD 2** for a new guided flight. To continue the current one, release the grips, center both sticks and choose **Fly**.
 
+**Quick cards** opens four pages in the headset. Point at Previous or Next to review the controls, the guide, the suit and the Moon flight. Use Back to return. The matching Web 19 PDF is also available on the screen after you leave VR.
+
 | VR labels | What you see |
 | --- | --- |
 | Aviation | Standard abbreviations with guidance in your language |
@@ -28,6 +30,8 @@ The PDFs cover Web 19. Simulated VR checks cannot confirm clarity, comfort or pe
 
 **在 Quest 浏览器中**选择**进入 VR**，按提示授予权限。飞行中按 **B** 打开面板。用任一手柄指向 **Language · 语言 · Idioma**，扣动食指扳机，每次选择后先松开。选择**返回**或按 **B** 回到面板。选择 **17C 至 2 号坪**会开始新的指引飞行。若要继续当前飞行，请松开两侧握把，让两个摇杆回中，再选择**飞行**。
 
+选择 **速查卡**，可在头显内翻阅四页说明，了解驾驶、飞行指引、舱外服和月球任务。用上一页和下一页翻页，按返回退出速查卡。离开 VR 后，可在屏幕上下载对应语言的第 19 版 PDF 手册。
+
 | VR 驾驶舱标记 | 显示方式 |
 | --- | --- |
 | 航空标记 | 保留标准缩写，指引使用所选语言 |
@@ -45,6 +49,8 @@ PDF 手册适用于 Web 19。模拟 VR 测试无法确认真实头显中的清�
 **En la computadora**, usa el globo del menú o de la barra de vuelo, o pulsa **Alt+L**. Elige un idioma y abre **Manual del piloto** para leer el PDF en ese idioma. Pulsa **Listo** para volver. El vuelo en curso continúa con el panel abierto. Para practicar el despegue, elige **De DFW a Pad 2 → Volar a mano**. Lleva el punto blanco al círculo azul y cambia de modo cuando se indique. Elige **Ver demo** para observar cómo se pilota la nave.
 
 **En el navegador de Quest**, elige **Entrar en VR** y concede el permiso solicitado. Durante el vuelo, pulsa **B** para abrir el panel. Apunta con cualquiera de los mandos a **Language · 语言 · Idioma** y pulsa el gatillo del índice. Suéltalo entre selecciones. **Volver** o **B** te devuelve al panel. **17C A PAD 2** inicia un nuevo vuelo guiado. Para continuar el vuelo actual, suelta los agarres, centra ambas palancas y elige **Volar**.
+
+En **Fichas** puedes consultar cuatro páginas dentro del visor. Usa Anterior y Siguiente para repasar los mandos, la guía, el traje y la misión lunar. Pulsa Volver al terminar. Al salir de VR encontrarás en pantalla el PDF de la edición 19 en tu idioma.
 
 | Rótulos en VR | Qué verás |
 | --- | --- |

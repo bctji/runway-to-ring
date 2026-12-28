@@ -612,9 +612,9 @@ export class XRWalkPanel11 {
     // Paint once per change, shared by both eyes. Changes of mode, tracking,
     // action availability and pointers never wait for the next scale update.
     if(!walking&&xr.languagePage){
-      const key='language|'+[...hot].join('|');
+      const key='language|'+xr.languagePage+'|'+[...hot].join('|');
       if(this.key!==key){
-        drawLanguage20(this.panel.g,[...hot],SHEET.pixelsY);
+        drawLanguage20(this.panel.g,[...hot],SHEET.pixelsY,xr.languagePage);
         this.panel.map.needsUpdate=true;
         this.key=key;
       }

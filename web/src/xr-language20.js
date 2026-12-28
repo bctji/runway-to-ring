@@ -3,6 +3,7 @@
 import {locale,style,setLocale,setStyle,useBrowserLanguage} from './i18n/index.js';
 import {ink20} from './xr-text20.js';
 
+import {sheets20,caption20,local20} from './i18n/kneeboard20.js';
 const target=(id,x,y,w,h)=>Object.freeze({id,x,y,w,h});
 const button=(x,y,w,h)=>target('language-open',x,y,w,h);
 // All coordinates use the host texture, including the yawed EVA panel.
@@ -17,12 +18,15 @@ const styles=[['aviation','Aviation','Standard legends'],['native','Native label
 export const options20=Object.freeze([
   ...langs.map(([code],i)=>target('lang-'+code,90+432*i,184,396,160)),
   ...styles.map(([name],i)=>target('style-'+name,90+432*i,456,396,160)),
-  target('browser',90,718,580,132),target('back',770,718,580,132)
+  target('browser',90,718,423,132),target('back',966,718,384,132),target('reference',531,718,417,132)
+]);
+export const pageButtons20=Object.freeze([
+  target('previous',90,732,396,120),target('back',522,732,396,120),target('next',954,732,396,120)
 ]);
 const inside=(p,b)=>p&&b&&p.x>=b.x&&p.x<b.x+b.w&&p.y>=b.y&&p.y<b.y+b.h;
 export function languageHit20(p,page,opening){
   if(!p)return null;
-  if(page)return options20.find(b=>inside(p,b))?.id??null;
+  if(page)return (Number.isInteger(page)?pageButtons20:options20).find(b=>inside(p,b))?.id??null;
   return inside(p,entry20[opening])?'language-open':null;
 }
 export function replayEntry20(view){
@@ -47,6 +51,14 @@ export function readLanguage20(xr,L,R,left,right){
       xr.review.stickReady=false;
     }
     if(xr.foot)xr.foot.drag=null;
+  }else if(Number.isInteger(xr.languagePage)){
+    if(R.secondary||id==='back')xr.languagePage=true;
+    else if(id==='next'||id==='previous'){
+      const total=sheets20.length;
+      xr.languagePage=(xr.languagePage-1+total+(id==='next'?1:-1))%total+1;
+    }else return true;
+  }else if(id==='reference'){
+    xr.languagePage=1;
   }else if(R.secondary||id==='back'){
     xr.languagePage=false;
   }else if(id==='browser'){
@@ -78,9 +90,27 @@ export function drawEntry20(g,opening,hot){
   box(g,b,hot?gold:'#11384a',hot?gold:mint);
   label(g,title,b.x+b.w/2,b.y+b.h/2,24,b.w-22,hot?dark:mint,true);
 }
-export function drawLanguage20(g,hot,height=1024){
+export function drawLanguage20(g,hot,height=1024,page=true){
   g.clearRect(0,0,1440,height);
   box(g,{x:2,y:2,w:1436,h:height-4},'#0a1d2e','#608298');
+  if(Number.isInteger(page)){
+    const guide=sheets20[page-1];
+    label(g,local20(guide[0]),90,101,51,1080,white,true,'left');
+    label(g,page+' / '+sheets20.length,1260,101,38,200,gold,true);
+    for(let i=0;i<5;i++){
+      const y=147+110*i;
+      box(g,{x:90,y,w:1260,h:96},i%2?'#0d2435':'#142f44');
+      label(g,local20(guide[2*i+1]),115,y+48,32,298,mint,true,'left');
+      label(g,local20(guide[2*i+2]),440,y+48,34,878,white,true,'left');
+    }
+    pageButtons20.forEach((b,i)=>{
+      const over=hot.includes(b.id);
+      box(g,b,over?gold:'#13344a',over?gold:'#598097');
+      label(g,[caption20(2),'B  ·  '+caption20(4),caption20(3)][i],b.x+b.w/2,b.y+60,35,b.w-42,over?dark:white,true);
+    });
+    label(g,caption20(5),720,908,27,1260,blue,true);
+    return;
+  }
   label(g,title,90,93,46,990,white,true,'left');
   label(g,'B  ·  Back',1208,93,29,278,blue);
   const button=(b,main,sub,selected,plain)=>{
@@ -100,5 +130,6 @@ export function drawLanguage20(g,hot,height=1024){
   styles.forEach(([id,name,sub],i)=>button(options20[3+i],name,sub,style()===id,false));
   button(options20[6],'Use browser language');
   button(options20[7],'Back');
+  button(options20[8],caption20(1),'',false,true);
   label(g,'Release the trigger before the next selection.',720,908,26,1230,blue);
 }

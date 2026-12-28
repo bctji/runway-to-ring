@@ -179,10 +179,10 @@ export class XRConsole {
       }
     }
     if(language){
-      const key=hover.join('|');
+      const key=language+'|'+hover.join('|');
       if(this.mode==='language'&&this.key===key)return;
       this.mode='language';this.key=key;
-      drawLanguage20(this.menu.g,hover);
+      drawLanguage20(this.menu.g,hover,1024,language);
       this.menu.map.needsUpdate=true;
       return;
     }

@@ -8,7 +8,8 @@ import {pathToFileURL} from 'node:url';
 import {graphicsArgs} from './graphics.mjs';
 import {rig} from './xr-runtime.mjs';
 import {tile,PANEL,VR_MENU} from '../web/src/xr-seat.js';
-import {options20,entry20} from '../web/src/xr-language20.js';
+import {bookURL} from '../web/src/i18n/registry.js';
+import {options20,entry20,pageButtons20} from '../web/src/xr-language20.js';
 const out=resolve('proof',process.argv[2]||'languages20');
 mkdirSync(out,{recursive:true});
 const arg=process.argv[3]||'build-web/index.html';
@@ -51,6 +52,15 @@ const setting=async(lang,style)=>{
  await click(option('lang-'+lang),'R',0,4);assert.equal((await info()).locale,lang);
  await click(option('style-'+style),'L');
  await visit(lang+'-'+style);
+ await click(option('reference'));
+ assert.equal(await page.evaluate(()=>orbitSketch.ctx.xr.languagePage),1);
+ await visit('card-'+lang);
+ await click(pageButtons20[2],'L');
+ assert.equal(await page.evaluate(()=>orbitSketch.ctx.xr.languagePage),2);
+ await click(pageButtons20[0]);
+ assert.equal(await page.evaluate(()=>orbitSketch.ctx.xr.languagePage),1);
+ await click(pageButtons20[1]);
+ assert.equal(await page.evaluate(()=>orbitSketch.ctx.xr.languagePage),true);
  await click(option('back'));const after=await info();assert(!after.language&&after.menu);still(s,after);
  await visit('menu-'+lang);
 };
@@ -77,6 +87,9 @@ try{
  await setting('en','aviation');
  const ok=await info();
  assert(ok.active&&ok.menu&&ok.flight);assert.deepEqual(errors,[]);
+ await page.evaluate(()=>rig.s.end());
+ await page.waitForSelector('#exit-handbook20');
+ assert.equal(await page.getAttribute('#exit-handbook20','href'),bookURL('en'));
  writeFileSync(resolve(out,'receipt.json'),JSON.stringify({immersive:true,simulated:true,ok,errors},null,2));
 }finally{
  try{writeFileSync(resolve(out,'unmatched.json'),JSON.stringify(await page.evaluate(()=>Array.from(missed)),null,2))}catch{}

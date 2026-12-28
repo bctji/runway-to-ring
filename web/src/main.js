@@ -1,3 +1,4 @@
+import { offerBook20 } from './i18n/kneeboard20.js';
 import { install20 } from './i18n/dom20.js';
 import {LunarSound19} from './lunar-sound19.js';
 import {MoonOps19} from './lunar-ops19.js';
@@ -667,6 +668,7 @@ async function main() {
         button.onclick = () => dialog.close(target);
         dialog.append(button);
       }
+      offerBook20(dialog);
       dialog.addEventListener('close', () => {
         dialog.remove();
         input.commands.length = 0;

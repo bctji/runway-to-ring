@@ -11,7 +11,7 @@ npm run build
 node tools/web-check.mjs baseline
 ```
 
-Open `build-web/index.html` on a desktop. Compare it byte for byte with `play/runway-to-ring.html`. Its release size is 10,763,585 bytes and its SHA-256 is `4018277c7720fce5df5c3e2166cdff79260f025420085084fd3cdaf63ab34857`. Both embedded flight providers are unchanged from Edition 19. The reference ascent produces `03b21c18`. The original Handover 6 artifact remains separately checked. See [Edition 19 build notes](build-19.md) for the C++ and Emscripten toolchain.
+Open `build-web/index.html` on a desktop. Compare it byte for byte with `play/runway-to-ring.html`. Its release size is 10,771,139 bytes and its SHA-256 is `04ebdfcf12028c9eb66cd92b8f0e0337c842ff2174269d9027cf11a430113ade`. Both embedded flight providers are unchanged from Edition 19. The reference ascent produces `03b21c18`. The original Handover 6 artifact remains separately checked. See [Edition 19 build notes](build-19.md) for the C++ and Emscripten toolchain.
 
 ## Check flight behavior
 
