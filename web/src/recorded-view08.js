@@ -12,8 +12,8 @@ export class RecordedView08 {
    this.reset();
  }
  reset(){this.next=this.count=0;this.last=NaN;}
- take(c,h,tick){
-   if(!this.count||tick-this.last>=2){
+ take(c,h,tick,terminal=false){
+   if(!this.count||tick-this.last>=2||(terminal&&tick>this.last)){
      this.store(c,h,this.buf,this.next*this.width);
      this.next=(this.next+1)%capacity;this.count=Math.min(capacity,this.count+1);this.last=tick;
    }
@@ -52,6 +52,9 @@ export function recordedFilm08(clip,core){
  }
  if(Math.round(marks.at(-1).t/DT)!==clip.last)return null;
  const arrival=clip.events.findLast(e=>e.type==='Touchdown'&&e.tick*DT>=t0);
- return new Film(parts,marks,arrival?{kind:'land',t:arrival.tick*DT}:null,clip.cause==='Impact'?{t:marks.at(-1).t}:null,
+ const film=new Film(parts,marks,arrival?{kind:'land',t:arrival.tick*DT}:null,clip.cause==='Impact'?{t:marks.at(-1).t}:null,
    gearTrack12(clip,Math.round(t0/DT),clip.last));
+ const separation=clip.separatedAt13??clip.events.find(e=>e.type==='Separation')?.tick;
+ if(Number.isSafeInteger(separation))film.separatedAt13=separation*DT;
+ return film;
 }

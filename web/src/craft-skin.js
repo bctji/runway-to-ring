@@ -307,8 +307,8 @@ const RELIEF = /* glsl */ `
 
 const CABIN = /* glsl */ `
     if (vZone == 9 || vZone == 8) {
-      // under the canopy: the Sun only where its ray comes in by a window (the windscreen's sloping plane, or a side's), and
-      // of the sky what the windows let in
+      // Let the light enter through the swept windscreen, side lights and
+      // the clear crown aft of the bow. Use local metres for both eyes.
       vec3 s = uSunAt;
       float t = (1.05 + (12.4 - vAt.x) * 0.45 - vAt.y) / max(s.y + 0.45 * s.x, 1e-3);
       vec3 w = vAt + s * t;
@@ -316,11 +316,25 @@ const CABIN = /* glsl */ `
       if (abs(s.z) > 0.05) {
         vec3 e = vAt + s * ((sign(s.z) * 0.98 - vAt.z) / s.z);
         in_ = max(in_, smoothstep(1.06, 1.14, e.y) * (1.0 - smoothstep(1.40, 1.50, e.y)) * smoothstep(9.45, 9.55, e.x) * (1.0 - smoothstep(11.85, 12.0, e.x)));
+        float sill = 0.43 + 0.58 * smoothstep(9.16, 10.25, e.x);
+        float side = smoothstep(8.12, 8.30, e.x) * (1.0 - smoothstep(10.45, 10.56, e.x));
+        in_ = max(in_, side * smoothstep(sill, sill + 0.12, e.y) * (1.0 - smoothstep(1.52, 1.72, e.y)));
+      }
+      if (s.y > 0.03) {
+        vec3 roof = vAt + s * (max(0.0, 1.72 - vAt.y) / s.y);
+        float pane = smoothstep(8.10, 8.26, roof.x) * (1.0 - smoothstep(10.47, 10.56, roof.x));
+        in_ = max(in_, pane * (1.0 - smoothstep(0.76, 1.03, abs(roof.z))));
       }
       reflectedLight.directDiffuse *= in_;
       reflectedLight.directSpecular *= in_;
-      reflectedLight.indirectDiffuse *= 0.30 + 0.35 * smoothstep(0.7, 1.4, vAt.y);
-      reflectedLight.indirectSpecular *= 0.25;
+      float aft = smoothstep(7.91, 8.22, vAt.x) * (1.0 - smoothstep(9.18, 10.40, vAt.x));
+      float high = smoothstep(0.25, 1.26, vAt.y);
+      reflectedLight.indirectDiffuse *= 0.30 + 0.35 * smoothstep(0.7, 1.4, vAt.y) + 0.28 * aft;
+      reflectedLight.indirectSpecular *= 0.25 + 0.32 * aft;
+      // Sky and bounce from the pale sill on the second row. Leave the
+      // night exposure and the luminous displays in front alone.
+      reflectedLight.indirectDiffuse += diffuseColor.rgb * RECIPROCAL_PI * vec3(0.30, 0.35, 0.42)
+        * aft * (0.35 + 0.65 * high) * (0.74 + 0.26 * vUp.y) * (1.0 - uNight) * uSunIn;
     }
 `;
 

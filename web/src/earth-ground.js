@@ -5,6 +5,8 @@
 // shallow it is, and the Sun's glint on it by its waves' slopes (Cox and Munk, 1954), rougher in some patches than in
 // others as wind and currents make it, which is what gives the glint its swirls from orbit. MIT.
 
+export const GRAIN_TURN_GLSL = /* glsl */ `const mat3 TURN = mat3(0.36, 0.48, -0.8, -0.8, 0.6, 0.0, 0.48, 0.64, 0.6);`;
+
 export const GROUND_GLSL = /* glsl */ `
   uniform sampler2D uGround;   // the bare ground's tone; how much snow or ice lies
   uniform sampler2D uGrowth;   // what grows on it; how much of the ground it hides
@@ -24,7 +26,7 @@ export const GROUND_GLSL = /* glsl */ `
   uniform vec2 uIceEdge;       // the sine of the latitude where the sea's ice begins, north and south
 
   // each band's place in the block is turned and shifted from the last, so the blocks' own grid never shows
-  const mat3 TURN = mat3(0.36, 0.48, -0.8, -0.8, 0.6, 0.0, 0.48, 0.64, 0.6);
+  ${GRAIN_TURN_GLSL}
 
   struct Ground {
     vec3 albedo;

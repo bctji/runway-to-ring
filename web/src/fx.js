@@ -18,8 +18,10 @@ import { Crash } from './fx-crash.js';
 import { Sheath } from './fx-entry.js';
 import { Haze } from './fx-haze.js';
 import { Pool } from './fx-light.js';
+import { load13, station13 } from './fx-load13.js';
+import { SAMPLES13, Wake13 } from './fx-load13-wake.js';
 import {
-  brakeTemp, condensed, contrail, exhaust, follow, hotLight, humidity, leeMist, plumeLamp, portsFor, RING_MIST, ringDamp, seeded, sheath, splash, stopDown, tipPull, transonic, tyreSmoke, valve, veil, wingLoad,
+  brakeTemp, contrail, exhaust, follow, hotLight, humidity, leeMist, plumeLamp, portsFor, RING_MIST, ringDamp, seeded, sheath, splash, stopDown, transonic, tyreSmoke, valve,
   KEEP, keepMuch, mistSeen, waterLight,
 } from './fx-math.js';
 import { Mist } from './fx-mist.js';
@@ -47,8 +49,8 @@ export const fx = {
     this.group.name = 'fx';
     this.skin = [300, 300, 300];         // K: the nose's carbon, the edges', the belly's tiles
     this.trails = [new Track({ every: 0.3, apart: 70, life: 75, most: 260 }), new Track({ every: 0.3, apart: 70, life: 75, most: 260 })];
-    this.tips = [0, 1].map(() => new Track({ every: 0.04, apart: 4, life: 1.6, most: 70 }));
-    this.ropes = [0, 1].map(() => new Track({ every: 0.04, apart: 4, life: 1.4, most: 70 }));
+    this.tips = [0, 1].map(() => new Track({ every: 0.04, apart: 4, life: 1.6, most: SAMPLES13 }));
+    this.ropes = [0, 1].map(() => new Track({ every: 0.04, apart: 4, life: 1.4, most: SAMPLES13 }));
     this.fire = new Track({ every: 0.4, apart: 700, life: 42, most: 120 });
     this.exposure = ctx.renderer.toneMappingExposure;   // the page's own, which an entry's fire closes down
     this.airAt = this.airReader(ctx.core);
@@ -153,14 +155,15 @@ export const fx = {
     this.parts = {
       plumes: new Plumes(steps, this.depth), sheath: new Sheath(steps, this.depth), ports: new Ports(), pool: new Pool(),
       ribbons: new Ribbons(), smoke: new Puffs(q.detail > 1 ? 320 : 200, q.detail === 0), spray: new Puffs(q.detail > 1 ? 320 : 200, q.detail === 0), haze: new Haze(), beam: q.detail > 0 ? new Beam() : null, flood: q.detail > 0 ? new Beam(...FLOOD_SHAFT) : null,   // a phone does without the landing lights' shaft
-      mist: q.detail > 0 ? new Mist(Math.round(steps * 1.6), this.depth) : null,
+      mist: new Mist(Math.round(steps * 1.6), this.depth),
+      wake13: new Wake13(this.depth),
     };
     const p = this.parts;
     this.group.add(p.plumes.mesh, p.sheath.mesh, p.ports.mesh);
     if (p.beam) this.group.add(p.beam.mesh);
     if (p.flood) this.group.add(p.flood.mesh);
-    if (p.mist) this.group.add(p.mist.mesh);
-    ctx.near.add(this.group, p.pool.mesh, p.ribbons.mesh, p.smoke.mesh);
+    this.group.add(p.mist.mesh);
+    ctx.near.add(this.group, p.pool.mesh, p.ribbons.mesh, p.smoke.mesh, p.wake13.mesh);
     ctx.ring.spin.add(p.spray.mesh);
     ctx.pipeline.bend.add(p.haze.mesh);
   },
@@ -210,7 +213,9 @@ export const fx = {
     const inside = ctx.VIEWS[ctx.state.view] === 'cockpit', drawn = !inside || ((s.crashed < 0.5 || this.crash) && (ctx.xr?.active || (!ctx.windshield?.mode && ctx.camera.fov > 30)));
     if (inside && drawn) craft.group.visible = true;
     const pilot = Math.round(s.auto) === ctx.AUTO.off, h = ctx.input.hands;
-    craft.move({ aboard: inside ? 1 : 0, lever: s.throttle, stick: pilot ? [h.pitch, h.roll] : [core.craft.turnY, core.craft.turnX] });
+    const separated = core.separated13 || (ctx.xr?.escape?.active && !ctx.cinema?.playing && (!ctx.xr?.review?.active || ctx.core===ctx.xr.ctx?.core));
+    craft.move({ aboard: inside || separated ? 1 : 0, lever: s.throttle, stick: pilot ? [h.pitch, h.roll] : [core.craft.turnY, core.craft.turnX] });
+    craft.glass.visible = !separated;
     this.depth.uniforms.uClear.value = inside ? 2.6 : 0;
     const eye = this.group.worldToLocal(new THREE.Vector3(0, 0, 0)).toArray();
     const slab = floor ? { up: upCraft, w: -floor.height } : null, near = s.ringRange < 12000 ? 24 : 1.5;   // by the Ring the picture starts further off (slices.js)
@@ -221,7 +226,7 @@ export const fx = {
     // windshield or telescope cannot hide the sibling automatically.
     const hasHull = drawn && craft.group.visible && craft.body.visible && craft.mesh.visible && craft.mesh.material.visible;
     const outsideJets = !inside && hasHull ? jets : [];
-    const gas = p.plumes.update(outsideJets, s.throttle, pressure, t, eye, slab, near);
+    p.plumes.update(outsideJets, s.throttle, pressure, t, eye, slab, near);
     const lamp = plumeLamp(exhaust(s.throttle, pressure)), flicker = 1 + 0.07 * (seeded(Math.floor(t * 50), 3) - 0.5);
     for (let i = 0; i < 2; i++) {
       const j = jets[i], l = craft.lamps[i];
@@ -250,17 +255,19 @@ export const fx = {
     // mist over the wing, and what of it streams on behind; threads off the tips
     const sunT = three(sunSite), day = this.daylight(ctx), burst = tv && tv.burst > 0 ? tv.burst : null;
     const moist = { T: inRing ? 288.15 : air.T, p: wind.p, damp };
-    const mach = inRing || !core.boom ? 0 : core.boom.mach, sonic = transonic(mach), flash = this.flash;
-    const mist = wind.q > 60 && wind.p > 500 ? leeMist(s.alpha, wind.q, moist, burst, mach) : { core: 0, sheet: 0, wake: 0, burst: 0 };
+    const mach = inRing ? 0 : core.boom?.mach ?? s.mach ?? 0, sonic = transonic(mach), flash = this.flash;
+    const mist = !this.crash && wind.q > 60 && wind.p > 500 ? leeMist(s.alpha, wind.q, moist, burst, mach) : { core: 0, sheet: 0, wake: 0, burst: 0 };
     if (inRing) for (const k of ['core', 'sheet', 'wake']) mist[k] *= RING_MIST;
     this.mistNow = mist;
+    const load = this.load13 = load13(s, wind, moist, mist, sonic, inRing);
     // what flashes at Mach 1 (boom-view.js sets it, for one frame): on the craft, in the mist, and on the floor (floorWork)
     this.flash = null;
     if (flash || this.flashed) { const l = craft.lamps[3]; l.colour.set(...(flash ? flash.colour : [0, 0, 0])); if (flash) { l.p.set(...flash.p); l.size = flash.size; } }
     this.flashed = Boolean(flash);
     const sunCraft = this.group.worldToLocal(new THREE.Vector3(...sunT).add(this.group.position)).normalize().toArray();
     const seen = mistSeen(Math.hypot(...eye));   // an eye on the wing looks along the whole of it
-    p.mist?.update(mist, seen, flow, wind.v, t, eye, sunCraft, waterLight(day.sun.map((v) => v * 0.31)), waterLight(day.sky.map((v) => v * 0.31)), slab, near, { barrier: [sonic.shock, sonic.formed, sonic.on], flash });
+    p.mist.update(mist, seen, flow, wind.v, t, eye, sunCraft, waterLight(day.sun.map((v) => v * 0.31)), waterLight(day.sky.map((v) => v * 0.31)), slab, near, { barrier: [sonic.shock, sonic.formed, sonic.on], flash, load });
+    if (!hasHull || !load.air) p.mist.mesh.visible = false;
 
     // the small thrusters, valve by valve; in thick air the surfaces have the work
     const free = s.qbar < 900 && s.onGround < 0.5 && !(core.dock && core.dock.docked > 0.5) && s.crashed < 0.5, c = core.craft;
@@ -273,23 +280,25 @@ export const fx = {
     if (!hasHull) p.ports.mesh.visible = false;
 
     this.ride(ctx, { t, floor, dense, strength: glow.strength });
+    this.strands(ctx, { t, air, moist, wind, mist, glow, day, inRing, hasHull });
 
     // Clip hot gas against the opaque skin. Even the lowest tier needs
     // depth when the lift jet or either wing post is firing underneath.
-    const through = p.plumes.mesh.visible || p.sheath.mesh.visible || p.mist?.mesh.visible;
+    const water = p.mist.mesh.visible || p.wake13.mesh.visible;
+    const through = p.plumes.mesh.visible || p.sheath.mesh.visible || water;
     const lifting = p.plumes.mesh.visible && p.plumes.geometry.instanceCount>2;
     this.eyeDepth = !!(ctx.xr?.active && hasHull && (through || ctx.boom?.vapour?.mesh?.visible));
     this.depth.uniforms.uCraftOn.value=0;
-    if(!ctx.xr?.active && through && hasHull && (this.tier.craft.detail>0 || lifting || p.sheath.mesh.visible)){
+    if(!ctx.xr?.active && through && hasHull && (this.tier.craft.detail>0 || lifting || p.sheath.mesh.visible || water)){
       if(ctx.ready(this.depth.material)){
         this.depth.draw(ctx.renderer,craft,ctx.camera,ctx.renderer.domElement.width,ctx.renderer.domElement.height);
-      }else if(lifting){
-        // Both aft ducts remain visible while the skin pass warms up.
-        p.plumes.geometry.instanceCount=2;
+      }else{
+        // Don't show a sheet through the skin while its depth pass warms.
+        if (lifting) p.plumes.geometry.instanceCount=2;
+        p.mist.mesh.visible = p.wake13.mesh.visible = false;
       }
     }
 
-    this.strands(ctx, { t, air, moist, wind, gas, mist, glow, day, inRing, lived, sonic });
     this.floorWork(ctx, { flash, t, dt: lived, floor, onDeck, inRing, jets, pressure, pose, lamp, day, night, flicker, swivel });
 
     // the glows, and the pipeline's bent light
@@ -336,13 +345,21 @@ export const fx = {
   },
 
   // What is left in the sky: the trail in cold air, the wing's vortices streaming on, the tips' threads, an entry's fire.
-  strands(ctx, { t, air, moist, wind, gas, mist, glow, day, inRing, lived, sonic }) {
+  strands(ctx, { t, air, moist, wind, mist, glow, day, inRing, hasHull }) {
     const s = ctx.core.s, P = ctx.P, axes = ctx.axes, R = this.parts.ribbons, white = waterLight([0, 1, 2].map((k) => 0.27 * day.sun[k] + 0.32 * day.sky[k]));
-    const cold = inRing ? { forms: 0, lasts: 0 } : contrail(air.T, air.p, moist.damp), pull = s.onGround > 0.5 ? 0 : Math.min(0.8, tipPull(inRing ? wingLoad(s.alpha, wind.q, s.mass) : s.g, s.mass, wind.rho, wind.v, wind.p) * sonic.grown), thread = veil(condensed(moist.T, wind.p, moist.damp, 1 - pull)) * (inRing ? RING_MIST : 1);
+    const cold = inRing ? { forms: 0, lasts: 0 } : contrail(air.T, air.p, moist.damp), thread = this.load13.thread * (inRing ? RING_MIST : 1);
     const flow = flowPast(s.alpha, s.beta), away = add(add(scale(axes.fwd, flow[0]), scale(axes.down, -flow[1])), scale(axes.right, flow[2]));
     // the air they lie in keeps still with the Earth, or turns with the Ring
     const ring = inRing ? this.frameOf(ctx, true) : null, g = ctx.craft.group, v = new THREE.Vector3();
-    if (this.inRing !== inRing) { for (const k of [...this.tips, ...this.ropes]) k.clear(); this.inRing = inRing; }
+    const load = this.load13, wake = this.parts.wake13, prior = this.shed13;
+    const dt = prior ? t - prior.t : 0;
+    // The flight, not the camera, owns the track. A seek, a reset or a
+    // change of air frame must not connect two flights with a long tube.
+    if (!load.air || !prior || prior.inRing !== inRing || prior.core !== ctx.core || dt < 0 || dt > 0.28
+      || length(sub(P, prior.P)) > 10 + dt * (Math.max(wind.v, prior.v) + (inRing ? 9000 : 80))) {
+      for (const k of [...this.tips, ...this.ropes]) k.clear();
+    }
+    this.shed13 = { core: ctx.core, P: [...P], t, v: wind.v, inRing };
     const at = ring ? (p) => ring.place(v.set(...p).applyQuaternion(g.quaternion).add(g.position)) : (p) => atCraft(P, axes, p), far = ring ? (q) => ring.out(q.p) : (q) => ctx.rel(q.p);
     // lay each strand's newest point and take its points to draw; `make` turns one, by its age, into what is drawn
     const strand = (track, p, strength, extra, how, make) => {
@@ -350,21 +367,42 @@ export const fx = {
       const q = track.live(t, p, strength, extra);
       if (q.length > 1) R.strand(q.map((x) => ({ p: far(x), along: q[0].along - x.along, ...make(x, t - x.t) })), how);
     };
+    const upAt = inRing ? ring.way(new THREE.Vector3(0, 1, 0).applyQuaternion(g.quaternion)) : scale(axes.down, -1);
+    const toScene = inRing ? (u) => ring.back(new THREE.Vector3(...u)).toArray() : three;
+    const stream = (track, side, outer, old, power) => {
+      if (!load.air) return;
+      const angle = ctx.craft.state.elevon[side < 0 ? 0 : 3];
+      const p = at(station13(side, outer, angle)), strength = Math.max(old, power);
+      const extra = { up: upAt, power, old, blend: load.blend };
+      if (strength > 0.004 && t - track.points[0]?.t > 0.28) track.clear();
+      track.add(t, p, strength, extra);
+      if (!hasHull || !track.points.length || t - track.points[0].t > track.life) return;
+      const q = track.live(t, p, strength, extra);
+      const points = q.map((x) => ({ p: far(x), age: t - x.t, up: toScene(x.extra.up), power: x.extra.power, along: x.along }));
+      if (points.some((x) => x.power > 0.005)) wake.strand(points, side, outer);
+      // Retain the older fine threads at light loads. Under a heavy pull
+      // they give way to the volume, with just a little fray as it decays.
+      R.strand(points.map(({p, age}, j) => {
+        const f = Math.max(0, 1 - age / (outer ? 1.5 : 1.3)), x = q[j];
+        const carry = x.extra.old * (1 - x.extra.blend * (1 - 0.12 * clamp01((age - 0.55) / 0.5)));
+        return {
+          p, along: q[0].along - x.along, tint: white,
+          wide: outer ? 0.16 + 0.95 * (1 - f) : 0.45 + 1.3 * age,
+          a: outer ? 0.42 * carry * f * f * Math.min(1, 0.2 + age * 9) : 0.8 * carry * f * Math.min(1, 0.25 + age * 14),
+        };
+      }), { ragged: 0.8 });
+    };
     R.begin();
+    wake.begin(white);
     for (const [i, side] of [[0, -1], [1, 1]]) {
       if (!inRing) strand(this.trails[i], at([-46, 0, 1.35 * side]), cold.forms * Math.min(1, s.throttle * 1.5), cold.lasts, { ragged: 1 }, (q, age) => {
         const f = Math.max(0, 1 - age / Math.max(q.extra || 0, 2));
         return { wide: 1.2 + 3.4 * Math.sqrt(age) + 0.35 * age, tint: white, a: (0.62 * q.strength * Math.pow(f, 0.8) * Math.min(1, age * 5)) / (1 + age * 0.03) };   // faint at first, then swelling and thinning
       });
-      strand(this.tips[i], at([-14.4, -0.62, 9 * side]), Math.min(1, thread * 0.5), null, { ragged: 0.8 }, (q, age) => {
-        const f = Math.max(0, 1 - age / 1.5);
-        return { wide: 0.16 + 0.95 * (1 - f), tint: white, a: 0.42 * q.strength * f * f * Math.min(1, 0.2 + age * 9) };
-      });
-      strand(this.ropes[i], at([-16, 0.35, 6.7 * side]), Math.min(1, mist.core * 0.35) * (1 - mist.burst), null, { ragged: 0.8 }, (q, age) => {
-        const f = Math.max(0, 1 - age / 1.3);
-        return { wide: 0.45 + 1.3 * age, tint: white, a: 0.8 * q.strength * f * Math.min(1, 0.25 + age * 14) };
-      });
+      stream(this.tips[i], side, true, Math.min(1, thread * 0.5), load.vortex);
+      stream(this.ropes[i], side, false, Math.min(1, mist.core * 0.35) * (1 - mist.burst), load.cloud);
     }
+    wake.end();
     if (!inRing) strand(this.fire, add(P, scale(away, 34)), glow.strength, glow, { light: 1, ragged: 0.7 }, (q, age) => {
       const f = Math.max(0, 1 - age / 42), g = q.extra, cool = Math.min(1, age / 9), clear = Math.min(1, Math.max(0, (length(sub(q.p, ctx.cam)) - 60) / 240));
       return { wide: 5 + 5.5 * Math.sqrt(age), tint: [0, 1, 2].map((k) => 1.5 * (g.core[k] * (1 - cool) + g.edge[k] * cool)), a: 0.85 * q.strength * Math.pow(f, 1.8) * clear * Math.min(1, age * 6) };

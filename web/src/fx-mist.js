@@ -6,6 +6,7 @@
 
 import * as THREE from 'three';
 import { RAY, Volume, noiseBlock } from './fx-volume.js';
+import { CLOUD13 } from './fx-load13-cloud.js';
 
 const VERT = /* glsl */ `
   uniform vec3 uLow, uHigh;
@@ -93,13 +94,13 @@ const FRAG = /* glsl */ `
     vec3 a = (low - o) * inv, b = (high - o) * inv, lo = min(a, b), hi = max(a, b);
     return vec2(max(lo.x, max(lo.y, lo.z)), min(hi.x, min(hi.y, hi.z)));
   }
+  ${CLOUD13}
 
-  void main() {
-    vec3 o = vEye, d = normalize(vHere - o), inv = 1.0 / (d + vec3(1e-7));
+  vec4 ordinaryMist(vec3 o, vec3 d, vec3 inv, float stop) {
     up_ = clamp(uFlow.y * 2.2, 0.15, 1.0);
     run_ = uClock * uSpeed;
     burstFrom = mix(-60.0, 11.0, uMist.w);
-    float start = speck(), stop = min(toCraft(), toFloor(o, d, uFloor)), thick = 0.0, lit = 0.0, flash = 0.0;   // how much is hidden in all; and that, weighed by how lit it is
+    float start = speck(), thick = 0.0, lit = 0.0, flash = 0.0;
     float glance = dot(d, uSun);
 
     // each vortex a chain of straight lengths, each a bright rope down its middle, a sheet wound round it, and where it has
@@ -156,12 +157,27 @@ const FRAG = /* glsl */ `
         }
       }
     }
-    if (thick < 0.006) discard;
     float hides = 1.0 - exp(-0.42 * thick);
-    vec3 light = uSunLight * (0.46 + 0.45 * pow(0.5 + 0.5 * glance, 6.0)) * lit / thick + uSkyLight + uFlashLight * 0.08 * flash / thick;   // bright toward the Sun, as mist is
-    gl_FragColor = vec4(light * hides, hides);
+    vec3 light = uSunLight * (0.46 + 0.45 * pow(max(0.0, 0.5 + 0.5 * glance), 6.0)) * lit / max(thick, 1e-6)
+      + uSkyLight + uFlashLight * 0.08 * flash / max(thick, 1e-6);
+    return vec4(light * hides, hides);
+  }
+
+  void main() {
+    vec3 o = vEye, d = normalize(vHere - o);
+    vec3 inv = mix(vec3(-1.0), vec3(1.0), step(vec3(0.0), d)) / max(abs(d), vec3(1e-7));
+    float stop = min(toCraft(), toFloor(o, d, uFloor));
+    if (stop <= uClear) discard;
+    vec4 pulled = vec4(0.0);
+    if (uLoad13.w > 0.0) pulled = cloud13(o, d, inv, stop);
+    if (uLoad13.w < 1.0) pulled = mix(ordinaryMist(o, d, inv, stop), pulled, uLoad13.w);
+    if (pulled.a < 0.0025) discard;
+    // At Low and in XR there is no linear HDR composite. Tone-map straight
+    // colour first so a transparent fringe cannot turn into a bright border.
+    gl_FragColor = vec4(pulled.rgb / pulled.a, pulled.a);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
+    gl_FragColor.rgb *= gl_FragColor.a;
   }`;
 
 export class Mist {
@@ -171,8 +187,11 @@ export class Mist {
       uMist: { value: new THREE.Vector4() }, uFlow: { value: new THREE.Vector3(-1, 0, 0) }, uSpeed: { value: 0 }, uFloor: { value: new THREE.Vector4(0, 1, 0, -1e6) },
       uSun: { value: new THREE.Vector3(0, 1, 0) }, uSunLight: { value: new THREE.Vector3() }, uSkyLight: { value: new THREE.Vector3() },
       uNear: { value: new THREE.Vector3(-99, 0, 0) }, uFlash: { value: new THREE.Vector4(0, 0, 0, 1) }, uFlashLight: { value: new THREE.Vector3() },
+      uLoad13: { value: new THREE.Vector4() },
     };
-    this.volume = new Volume(new THREE.BoxGeometry(1, 1, 1), { vertexShader: VERT, fragmentShader: FRAG, uniforms: this.uniforms, defines: { HAZE: Math.max(6, Math.round(steps * 0.55)), WAKE: Math.max(8, Math.round(steps * 0.8)) }, blending: THREE.CustomBlending, order: 4 });
+    this.volume = new Volume(new THREE.BoxGeometry(1, 1, 1), { vertexShader: VERT, fragmentShader: FRAG, uniforms: this.uniforms, defines: {
+      HAZE: Math.max(6, Math.round(steps * 0.55)), WAKE: Math.max(8, Math.round(steps * 0.8)), CLOUD_STEPS: 14 + Math.round(steps * 0.25),
+    }, blending: THREE.CustomBlending, order: 4 });
     for (const m of [this.volume.outside, this.volume.inside]) Object.assign(m, { blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor });
     this.mesh = this.volume.mesh;
   }
@@ -181,12 +200,18 @@ export class Mist {
 
   // m: leeMist's; seen: how much of it this eye sees, 0 to 1 (fx-math.js, mistSeen); flow: the air's way past the craft, its frame; speed m/s; sun: the way to it, the craft's frame; barrier: near
   // Mach 1, [where the shock stands, m, how much it is there, how near]; flash: { p, size, colour } or null.
-  update(m, seen, flow, speed, clock, eye, sun, sunLight, skyLight, floor, near = 1, { barrier = [-99, 0, 0], flash = null } = {}) {
+  update(m, seen, flow, speed, clock, eye, sun, sunLight, skyLight, floor, near = 1, { barrier = [-99, 0, 0], flash = null, load = null } = {}) {
     this.mesh.visible = Mist.shows(m);
+    this.uniforms.uLoad13.value.set(load?.cloud ?? 0, load?.vortex ?? 0, load?.phase ?? 0, load?.blend ?? 0);
     if (!this.mesh.visible) return;
     const u = this.uniforms, steep = Math.max(0, flow[1]), top = 3.5 + 30 * steep, tail = -17 - 30 * Math.max(0, -flow[0]);
-    u.uLow.value.set(tail, -1.6, -11.5);
-    u.uHigh.value.set(10.5, top, 11.5);
+    if (load?.blend === 1) {
+      u.uLow.value.set(-15.55, -1.01, -9.91);
+      u.uHigh.value.set(8.6, 2.98, 9.91);
+    } else {
+      u.uLow.value.set(tail, -1.6, -11.5);
+      u.uHigh.value.set(10.5, top, 11.5);
+    }
     u.uMist.value.set(Math.min(m.core, 4) * seen, Math.min(m.sheet, 3) * seen, Math.min(m.wake, 2.2) * seen, m.burst);   // seen: of what there is at the most; in the Ring's deep air a share of what there might be is still all of it
     u.uFlow.value.set(...flow);
     u.uSpeed.value = Math.min(speed, 260);

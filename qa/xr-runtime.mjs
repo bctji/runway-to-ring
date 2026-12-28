@@ -53,11 +53,12 @@ export function rig(){
     requestAnimationFrame(fn){
       return requestAnimationFrame(now=>{
         if(this.ended)return;
-        const h=data.heading,head=t(data.lean,0,0);
-        head.orientation={x:0,y:Math.sin(h/2),z:0,w:Math.cos(h/2)};
+        const h=data.heading,head=t(data.lean,data.rise||0,data.back||0);
+        const p=(data.pitch||0)*.5,c=Math.cos(h/2),s=Math.sin(h/2);
+        head.orientation={x:c*Math.sin(p),y:s*Math.cos(p),z:-s*Math.sin(p),w:c*Math.cos(p)};
         const pose={transform:head,views:[-.032,.032].map(dx=>({
           eye:dx<0?'left':'right',
-          transform:{position:{x:data.lean+dx*Math.cos(h),y:0,z:-dx*Math.sin(h)},orientation:head.orientation},
+          transform:{position:{x:data.lean+dx*Math.cos(h),y:data.rise||0,z:(data.back||0)-dx*Math.sin(h)},orientation:head.orientation},
           projectionMatrix:[1.1,0,0,0,0,1.1,0,0,dx*.45,0,-1,-1,0,0,-.08,0]
         }))};
         const frame={session:this,getViewerPose:()=>data.see?pose:null,getPose:s=>s===data.loss?null:{transform:s}};

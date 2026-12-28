@@ -33,7 +33,15 @@ export function reviewHTML(clip) {
     .filter(e=>e && Number.isSafeInteger(e.tick))
     .map(e=>({tick:e.tick,type:str(e.type),detail:str(e.detail)})) : [];
   const systems=hasSystems12(clip)?systemsHeader12(clip.systems.trimmedThrough):undefined;
-  const data = literal({version,hz,fields,rows,events,systems,title:str(clip.title),cause:str(clip.cause),
+  // A hull recorder may have stopped before the pilot landed. These are
+  // discrete seat events only, never extra samples added to the hull trace.
+  const cell=clip.escape13;
+  const rescue=cell?.version===1&&Array.isArray(cell.events)?cell.events.slice(0,32)
+    .filter(e=>e&&Number.isSafeInteger(e.tick)).map(e=>({
+     tick:e.tick,type:str(e.type).slice(0,40),detail:str(e.detail).slice(0,170),
+     height:Number.isFinite(e.height)?e.height:null,vertical:Number.isFinite(e.vertical)?e.vertical:null
+    })):undefined;
+  const data = literal({version,hz,fields,rows,events,systems,rescue,title:str(clip.title),cause:str(clip.cause),
     created:str(clip.created),owners:names(clip.owners),phases:names(clip.phases),frames:names(clip.frames)});
   const close = '</'+'script>';
   return boxLayout08 + '<script type="application/json" id="recording">' + data + close +

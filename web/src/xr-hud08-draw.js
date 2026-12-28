@@ -264,6 +264,19 @@ export function panel08(ctx,xr,waiting,owner,summary){
   const log=summary?'BLACK BOX   '+(summary.note && summary.note!=='Ready' ?
     maxLine(summary.note,30):Math.floor(summary.seconds||0)+' s    /    '+clips+' clips'):'';
   const base={state,top,note:maxLine(note,98),owner,entries,log,lock,route,demo:route&&d.demo,live:live.name};
+  if(xr.escape?.active){
+    const e=xr.escape.current;
+    base.state=e.status.toUpperCase();
+    base.top='RESCUE CELL  /  E-01';
+    base.owner='CELL';base.demo=false;
+    base.note=lock||'Hull '+(s.crashed?'lost':Math.round(e.range)+' m away')+'  ·  '+Math.ceil(e.reserve)+' s reserve';
+    base.entries[0]={id:'resume',name:e.terminal?'END OF FLIGHT':'CONTINUE',sub:e.terminal?'Choose a new flight':'B  ·  Follow cell',enabled:!e.terminal};
+    Object.assign(base.entries[29],{name:'Rescue cell',sub:'Independent view · head tracking on',enabled:false});
+    Object.assign(base.entries[30],{name:'SEPARATED',sub:'Pilot aboard E-01',enabled:false});
+    base.telemetry=[['CELL','E-01   ·   Pilot 1'],['HEIGHT',Math.round(e.height)+' m'],
+      ['RESERVE',Math.ceil(e.reserve)+' s'],['HULL',s.crashed?'Lost':'Separated']];
+    return base;
+  }
   return xr.systemsPage?systemsPanel12(ctx,base):base;
 }
 

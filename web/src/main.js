@@ -588,11 +588,16 @@ async function main() {
       const dialog = document.createElement('dialog');
       dialog.style.cssText = 'background:#0c1728;color:#f6f8ff;padding:28px;border:1px solid #47596f;border-radius:14px;font:16px system-ui';
       const title = document.createElement('strong');
-      const onFoot=!!ctx.walk?.v.on;
-      title.textContent = (error || 'VR ended') + (onFoot?' · Walk paused':' · Flight paused');
+      const onFoot=!!ctx.walk?.v.on,escaped=xr.escape.active;
+      if(escaped){
+        xr.escape.clear();
+        ctx.command('menu');
+        state.warp=0;
+      }
+      title.textContent = escaped?'Rescue cell · Session ended':(error || 'VR ended') + (onFoot?' · Walk paused':' · Flight paused');
       dialog.append(title, document.createElement('br'));
       for (const [label, target] of [['Continue on screen','resume'], ['Black box','review'], ['Main menu','home']]) {
-        if(onFoot&&target==='review')continue;
+        if((onFoot&&target==='review')||(escaped&&target==='resume'))continue;
         const button = document.createElement('button');
         button.textContent = label;
         button.style.cssText = 'padding:10px;margin:18px 12px 0 0;color:white;background:#294660;border:1px solid #97b8d1;border-radius:6px;cursor:pointer';
@@ -669,8 +674,13 @@ async function main() {
       // An impact can also arrive between eye frames. Seal that last
       // observation once, even when the menu has already caught the crash.
       if(city.hit && !ctx.blackbox.tape.sealed)recorder.observe();
-      cityStatus();
+      if(!xr.escape.active)cityStatus();
       ctx.dt=state.running=0;
+      return drawFrame(ctx,now,true,false);
+    }
+    if(immersive && xr.escape.active){
+      xr.escape.step(xr,dt,now);
+      s=core.s;
       return drawFrame(ctx,now,true,false);
     }
     const owner = !immersive && FEATURES.find((f) => f.owns && f.owns(ctx));
@@ -745,14 +755,15 @@ async function main() {
     let pose = player ? xr.review.mount(player,ctx.groundUnder) : film ? ctx.cinema.pose(ctx) : cameraPose(s, axes, P, up);
     // The desktop pose hooks also calculate the reference frame for
     // flight and navigation. Only the headset mount controls the XR view.
-    if(!film)for (const f of visual) if (f!==ctx.cinema && f.pose) pose = f.pose(ctx, pose, { axes, P, up }) || pose;
+    if(!film&&!xr.escape.active)for (const f of visual) if (f!==ctx.cinema && f.pose) pose = f.pose(ctx, pose, { axes, P, up }) || pose;
     if (immersive) {
       if(!film){
         // Track the same moving horizon even from the cockpit, so a switch
         // made mid-loop or during the Ring turn starts with a settled camera.
         if(state.cut)chaseXR.reset();
         const outside=chaseXR.pose(ctx,axes,P,up,dt);
-        if(xr.liveView==='chase')pose=outside;
+        if(xr.escape.active)pose=xr.escape.pose();
+        else if(xr.liveView==='chase')pose=outside;
         else {
           const bodyUp=scale(axes.down,-1);
           const eye=add(add(P,scale(axes.fwd,EYE[0])),scale(bodyUp,EYE[1]));

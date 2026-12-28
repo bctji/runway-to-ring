@@ -43,6 +43,7 @@ export class Recorder {
   }
 
   reset() {
+    this.separatedAt13=null;
     this.recent.fill(null);
     this.free.length = this.old.length = this.head = this.size = this.serial = 0;
     this.stride = 2;
@@ -69,7 +70,11 @@ export class Recorder {
   keep(core, hands, { force = false, arrival = null, impact = false } = {}) {
     const t = core.s.t;
     if (!Number.isFinite(t)) return;
-    if (this.gear !== (core.systems?.schema === 1)) this.allocate(!this.gear);
+    if (this.gear !== (core.systems?.schema === 1)) {
+      const at=this.separatedAt13;
+      this.allocate(!this.gear);
+      if(at!=null&&at<=t)this.separatedAt13=at;
+    }
     if (this.last && t < this.last.t) this.reset();
     if (this.impact) return;
     const last = this.last, elapsed = last ? t - last.t : 0;
@@ -119,7 +124,9 @@ export class Recorder {
       }
       return { at: clock, t: m.t, data: m.data };
     });
-    return new Film(this.parts, index, this.arrival, this.impact, this.gear ? filmGear : null);
+    const film=new Film(this.parts, index, this.arrival, this.impact, this.gear ? filmGear : null);
+    film.separatedAt13=this.separatedAt13;
+    return film;
   }
 }
 
@@ -183,6 +190,7 @@ export class Film {
       [s.ringAxE, s.ringAxN, s.ringAxU] = y;
       [s.ringRefE, s.ringRefN, s.ringRefU] = unit(sub(x, scale(y, dot(x, y))));
     }
+    if(this.separatedAt13!=null)into.separated13=into.s.t+1e-7>=this.separatedAt13;
     if (this.gear) into.s.equipment12 = into.systems = this.gear(into.s.t / DT, f === 1 ? b : a);
     return into;
   }

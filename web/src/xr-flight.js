@@ -2,6 +2,8 @@
 // per headset frame. A native layer lets us keep all the game's separate depth
 // ranges. Three's automatic XR camera would replace their projections. MIT.
 import * as THREE from 'three';
+import {Touch13} from './xr-touch13.js';
+import {Escape13} from './xr-escape13.js';
 import { pressSystem12 } from './xr-systems12.js';
 import { FootSession11 } from './xr-foot11.js';
 import { XRPilot08, heldReason, hasTrim, pilotOwns, tracked } from './xr-pilot08.js';
@@ -21,6 +23,8 @@ export class XRFlight {
     this.hands=new XRPilot08();
     this.foot=this.footUI=null;
     this.review=new XRReview09(ctx);
+    this.touch=new Touch13();
+    this.escape=new Escape13(ctx);
     this.newSeat();
     this.menu=true;
     this.readCount=this.consumed=0;
@@ -87,7 +91,7 @@ export class XRFlight {
       this.ctx.front.leave();
       this.ctx.command('world-open');
       this.ctx.command('scene-deck');
-      this.reset('Pad 2  /  Walk now or choose Strip Landing to record an arrival.');
+      this.reset('B to fly · Free hand near a switch, then trigger. Grip anywhere to steer.');
       ref.addEventListener('reset',()=>{if(this.session===session){this.origin=null;this.reset('Tracking reset. Look ahead and press Y.');}});
       session.addEventListener('visibilitychange',()=>{
         if(this.session===session && session.visibilityState!=='visible')this.reset('Paused. Choose Fly to continue.');
@@ -160,6 +164,7 @@ export class XRFlight {
   // Live camera preference belongs to one headset session. Menus, retry,
   // recentering and the independent black box player do not replace it.
   newSeat(){
+    this.touch?.cancel(this);
     this.wasAirborne=false;
     this.liveView='cockpit';
     this.viewAxes=null;
@@ -173,6 +178,8 @@ export class XRFlight {
   }
 
   changeView(now){
+    if(this.escape.active)return;
+    this.touch.cancel(this);
     this.cancelViewPress();
     this.liveView=this.liveView==='cockpit'?'chase':'cockpit';
     this.ctx.state.view=this.liveView==='chase'?0:1;
@@ -197,6 +204,7 @@ export class XRFlight {
   }
 
   reset(note){
+    this.touch.cancel(this);
     this.systemsPage=false;
     if(this.foot)this.foot.interrupt(note.includes('Fly')?'Tracking paused · Resume walk when ready.':note);
     this.cancelViewPress();
@@ -212,7 +220,8 @@ export class XRFlight {
   }
 
   holdReason() {
-    if(this.ctx.core.s.crashed || this.ctx.cityGuard?.hit)return 'Flight ended. Select Retry or a new flight.';
+    if(this.escape.terminal)return this.escape.current.status+' · Choose Retry, Black box or a new flight.';
+    if(!this.escape.active&&(this.ctx.core.s.crashed || this.ctx.cityGuard?.hit))return 'Flight ended. Select Retry or a new flight.';
     return heldReason(this.left,this.right,this.ctx.direct07?.active);
   }
   canFly(){return !this.holdReason();}
@@ -232,6 +241,8 @@ export class XRFlight {
     if(!ctx.walk.v.on){this.message('Wait for the aircraft to come to rest.',now);return;}
     this.outcome=null;
     this.wasAirborne=false;
+    this.touch.cancel(this);
+    this.panel?.feel13?.update(ctx,this,now,false);
     this.foot=new FootSession11(this,now);
     this.footUI=this.foot.ui;
     this.menu=false;
@@ -253,6 +264,17 @@ export class XRFlight {
     const say=text=>this.message(text,now);
     if(id==='leave'){this.end();return;}
     if(this.foot)return;
+    let equipAgain=false;
+    if(this.escape.active){
+      if(!['panel','center','resume','black-box','reset','guide-start','guide-orbit','sonic'].includes(id)&&!id.startsWith('scene-'))return;
+      if(id==='reset'||id==='guide-start'||id==='guide-orbit'||id==='sonic'||id.startsWith('scene-')){
+        if(id==='reset'){
+          equipAgain=this.escape.wasEquipped;
+          id=this.escape.retryId||'reset';
+        }
+        this.escape.save();this.escape.clear();this.liveView='cockpit';
+      }
+    }
     if(id==='systems12'){if(tileEnabled(id,ctx,this))this.systemsPage=!this.systemsPage;return;}
     if(id==='step-out'){this.disembark(now);return;}
     if(id==='panel'){this.reset('Paused. Aim and press an index trigger.');return;}
@@ -307,6 +329,7 @@ export class XRFlight {
     if(message)message.textContent='';
     if(start && ctx.cityGuard?.hit)ctx.command('reset');
     ctx.command(id);
+    if(equipAgain&&!c.systems)ctx.equipment?.begin?.(1,'power','');
     if(start || scene || id==='reset'){
       // Retry never silently reinstates a previous demo. All starts wait
       // for a separate Fly gesture with the sticks and grips released.
@@ -345,21 +368,22 @@ export class XRFlight {
     this.lastRead=now;
     const result=d?.everDemo?'Demo used':d?.initial==='transfer'?'Orbit practice':'Hand flown';
     const offset=d?.j?.finished && Number.isFinite(c.deck?.tdOff)?' · '+c.deck.tdOff.toFixed(1)+' m from center':'';
-    const outcome=c.s.crashed || this.ctx.cityGuard?.hit ? 'Flight ended · Black box to replay, or choose Retry' :
+    const outcome=this.escape.active?(this.escape.terminal?this.escape.current.status+' · Black box or choose a flight':null):c.s.crashed || this.ctx.cityGuard?.hit ? 'Flight ended · Black box to replay, or choose Retry' :
       d?.active && d.j.finished ? 'Parked on Pad 2 · '+result+offset+' · Bookmark or choose a flight' :
       d?.active && d.j.fail ? d.j.fail+' · Retry or exit guide' : null;
-    if(!this.foot&&!review.active&&c.deck&&!c.deck.onDeck)this.wasAirborne=true;
-    if(!this.foot&&!review.active&&this.wasAirborne&&c.deck?.onDeck&&!exitReason11(this.ctx)){
+    if(!this.escape.active&&!this.foot&&!review.active&&c.deck&&!c.deck.onDeck)this.wasAirborne=true;
+    if(!this.escape.active&&!this.foot&&!review.active&&this.wasAirborne&&c.deck?.onDeck&&!exitReason11(this.ctx)){
       this.wasAirborne=false;
       this.outcome=outcome;
       this.reset('Parked · Exit aircraft for the Gateway Lookout. X opens your watch on foot.');
       return;
     }
-    if(!this.foot&&!review.active && outcome && outcome!==this.outcome){
+    const announce=!this.escape.terminal||now-this.escape.finishAt>1900;
+    if(announce&&!this.foot&&!review.active && outcome && outcome!==this.outcome){
       this.outcome=outcome;
       this.reset(outcome);return;
     }
-    this.outcome=outcome;
+    if(announce)this.outcome=outcome;
     const oldL=this.left,oldR=this.right;
     const v=review.active && review.view();
     this.left=this.right=null;
@@ -420,7 +444,15 @@ export class XRFlight {
       else if(tile>=0)this.dispatch(VR_MENU[tile][0],now);
       return;
     }
+    if(this.escape.active){
+      if(L.secondary)this.dispatch('center',now);
+      return;
+    }
     if(this.cameraKey(L.secondary,now))return;
+    const shortcut=R.primary||L.primary||L.thumb||R.thumb;
+    if(this.ctx.state.whole===false||this.ctx.state.held||this.viewPress!==null||shortcut){
+      this.touch.cancel(this);
+    }else if(this.liveView==='cockpit'&&this.touch.read(this,{left:L,right:R},now))return;
     if(R.primary)this.dispatch(d?.active?(d.demo?'guide-resume':'guide-arm'):'crew',now);
     else if(L.primary)this.dispatch('gear',now);
     else if(L.thumb)this.dispatch('brake',now);
@@ -431,13 +463,13 @@ export class XRFlight {
     const ctx=this.ctx,{state,core,input}=ctx;
     if(this.readCount===this.consumed && !this.menu)this.reset('Waiting for fresh controller poses.');
     this.consumed=this.readCount;
-    state.view=this.liveView==='chase'?0:1;
+    state.view=this.escape.active||this.liveView==='chase'?0:1;
     state.skipping=false;
     state.warp=this.menu?0:1;
     if(this.menu)state.debt=0;
     input.commands.length=0;
     input.held.clear();
-    if(this.review.active||this.foot)return;
+    if(this.review.active||this.foot||this.escape.active)return;
     const manual=pilotOwns(ctx),trim=hasTrim(core);
     if(manual!==this.manual||trim!==this.trim){
       // A rate stick is never carried into velocity trim or back into
@@ -502,7 +534,7 @@ export class XRFlight {
         eye=this.hudEye;eye.projectionMatrix.fromArray(view.projectionMatrix);
         eye.position.fromArray(local.pos);eye.quaternion.fromArray(local.quat);
         renderer.clearDepth();
-        render(panel.scene,.02,5);
+        render(panel.scene,.022,9);
       }
       this.drawn=true;
     }finally{renderer.setRenderTarget(old);}
@@ -519,6 +551,7 @@ export class XRFlight {
     this.session=null;
     this.foot?.dispose();
     this.foot=this.footUI=null;
+    this.escape.save();
     this.review.close();
     this.newSeat();
     if(this.ctx.ring.open?.camera===this.eye)this.ctx.ring.open.camera=this.ctx.camera;

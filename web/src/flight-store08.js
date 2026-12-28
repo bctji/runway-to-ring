@@ -26,7 +26,8 @@ const old=all=>{
  const count={loss:0,manual:0,parked:0};
  return all.sort(order).filter(h=>++count[group(h)]>limits08[group(h)]);
 };
-const meta=({id,flight,created,title,cause,first,last,hz,samples,movie,motion,systems})=>({
+const meta=({id,flight,created,title,cause,first,last,hz,samples,movie,motion,systems,escape13})=>({
+ ...(escape13?{rescue13:true}:{}),
  id,flight,created,title,cause,first,last,hz,
  ...(systems?{systemsVersion:systems.version}:{}),
  bytes:samples.byteLength+(movie?.data.byteLength||0)+(motion?.data.byteLength||0),

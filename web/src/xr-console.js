@@ -1,4 +1,8 @@
 // In-world controls for seated WebXR. Nothing on these displays needs a DOM overlay.
+import {Body13} from './xr-body13.js';
+import {Switches13} from './xr-switches13.js';
+import {CellView13} from './xr-cell-view13.js';
+import {SeatFeel13} from './xr-feel13.js';
 import { gearLabel12 } from './xr-systems12.js';
 import {systemCondition12} from './systems12.js';
 import * as THREE from 'three';
@@ -76,6 +80,7 @@ export class XRConsole {
       this.sight.position.copy(eye.position);
       this.sight.updateMatrixWorld(true);
     };
+    this.feel13=new SeatFeel13();
     this.models={left:mark(this.scene,true),right:mark(this.scene,false)};
     this.last=-1e6;
   }
@@ -109,11 +114,27 @@ export class XRConsole {
     this.hud.mesh.visible=!paused&&!guided;
     this.guide.mesh.visible=this.sight.visible=!paused&&guided;
     this.menu.mesh.visible=paused&&!film;
+    const seated=!!xr.touch&&!paused&&!xr.foot&&(xr.liveView==='cockpit'||xr.escape?.active);
+    this.feel13.update(ctx,xr,now,seated);
+    if(seated){
+      this.pilot13??=new Body13(this.scene);
+      this.controls13??=new Switches13(this.scene);
+      this.cell13??=new CellView13(this.scene);
+      const f=xr.touch.presentation(ctx,xr);
+      this.pilot13.draw(ctx,xr,f,now);
+      this.controls13.draw(ctx,xr,f,now);
+      this.cell13.draw(ctx,xr,f,now);
+      if(f.ejected){
+        this.hud.mesh.visible=this.guide.mesh.visible=this.sight.visible=false;
+      }
+    }else{
+      this.pilot13?.hide();this.controls13?.hide();this.cell13?.hide();
+    }
     const hover=[];
     let focus=null;
     for(const k of ['left','right']){
       const {shell,beam,point,mat}=this.models[k],hand=xr[k];
-      shell.visible=!!hand&&!film;point.visible=beam.visible=false;
+      shell.visible=!!hand&&!film&&!seated;point.visible=beam.visible=false;
       if(!hand)continue;
       shell.position.fromArray(hand.pos);shell.quaternion.fromArray(hand.quat);
       mat.color.setHex(hand.squeeze?0xffbb55:0x79e5d6);
@@ -134,6 +155,7 @@ export class XRConsole {
         if(hit.index>=0)hover.push(hit.index);
       }
     }
+    if(seated&&xr.escape?.active)return;
     if(review){this.reviewDraw(view,now,focus,waiting);return;}
     const {s,input}=ctx,manual=Math.round(s.auto)===ctx.AUTO.off;
     const active=xr.user||{}, parked=ctx.core.deck?.onDeck>.5;
@@ -219,6 +241,7 @@ export class XRConsole {
     map.needsUpdate=true;
   }
   dispose(){
+    this.pilot13?.dispose();this.controls13?.dispose();this.cell13?.dispose();this.feel13?.dispose();
     this.scene.traverse(o=>{o.geometry?.dispose();o.material?.dispose()});
     for(const obj of [this.menu,this.hud,this.guide,this.transport,...Object.values(this.glyphs)])obj?.map.dispose();
   }

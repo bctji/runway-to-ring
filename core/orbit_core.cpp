@@ -414,7 +414,7 @@ GearLoad gearLoad(const State& s, V3 r, V3 v, Q q, V3 w, double hill) {
 // t: the time of the stage, for what moves with the ring (the deck).
 Deriv deriv(const State& s, double t, V3 r, V3 v, Q q, V3 w, double prop, bool endBurn=false) {
     Deriv d;
-    const double rm = norm(r), mass = M_DRY + prop - (s.sys.enabled?s.sys.loads.lostKg:0.);
+    const double rm = norm(r), mass = M_DRY + prop - (s.sys.enabled?s.sys.loads.lostKg:0.) - cellMass13(s);
     V3 acc = r * (-MU / (rm * rm * rm));
     V3 mom = s.torque;
 
@@ -1024,7 +1024,7 @@ void lieStill(State& s) {
     s.thr = 0;
 }
 
-void stepOnce(State& s) {
+static void flightStep(State& s) {
     s.ringRoll=0;
     if (s.autoMode!=OC_AUTO_OFF || s.guard.flying || s.crashed || s.bankController) s.ringPitch=0;
     if (dockRide(s)) { if(s.sys.enabled)systemsAdvance(s); ++s.n; stonesAfterStep(s); nerveAfterStep(s); jobAfterStep(s); return; }   // docked, or wrecked on the ring: the ring carries the craft (dock.cpp)
@@ -1088,6 +1088,11 @@ void stepOnce(State& s) {
     stonesAfterStep(s);  // none, but in the job they are for (stones.cpp)
     nerveAfterStep(s);   // the score of it only looks (nerve.cpp)
     jobAfterStep(s);     // and what was asked (job.cpp)
+}
+
+void stepOnce(State& s){
+    flightStep(s);
+    if(s.cell.phase)advanceCell13(s);
 }
 
 // The flight as it begins, on the runway at the start point there is (site), the crew holding the brakes: all of it
@@ -1247,6 +1252,11 @@ unsigned flightHash() {
                         hands.pitch, hands.roll, hands.yaw, hands.throttle, hands.tx, hands.ty, hands.tz, (double)hands.gearDown, hands.brake};
     unsigned h = 2166136261u;
     hashDoubles(h, v, sizeof v / sizeof v[0]);
+    if(g.cell.phase)cellHash13(g,h);
+    if(g.sys.enabled){
+        const double air13[]={g.cabinKg13,g.cabinK13};
+        hashDoubles(h,air13,2);
+    }
     if(g.sys.enabled){const auto h12=ship12::fingerprint(g.sys);hashBytes(h,&h12,sizeof(h12));}
     if(g.circuit){const double aid[]={double(g.circuit),double(g.circuitActive),g.loopTrim};hashDoubles(h,aid,3);}
     if(g.formation){

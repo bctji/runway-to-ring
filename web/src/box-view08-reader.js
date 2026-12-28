@@ -110,6 +110,16 @@ function setupGraphs() {
 }
 function setup() {
  const title=rec.title||'Recorded flight';
+ if(rec.rescue?.length){
+   $('cell13').hidden=false;
+   const zero=rec.rescue.find(e=>e.type==='Separation')?.tick??rec.rescue[0].tick;
+   for(const e of rec.rescue){
+     const row=elem('div');
+     const when=((e.tick-zero)/hz).toFixed(2)+' s    ';
+     row.append(elem('b',when+e.type+'    '),elem('span',e.detail));
+     $('cell13-list').append(row);
+   }
+ }
  text('cause',rec.cause||'Log');$('cause').dataset.impact=String(rec.cause==='Impact');
  text('title',title);document.title=title+' · Flight recorder';
  const date=new Date(rec.created);

@@ -80,7 +80,7 @@ const spineLow = curve([[12.7, 0.97], [12, 1.11], [10, 1.40], [8, 1.64], [5, 1.8
 const spine = (x) => (x > 12.7 ? -0.3 + 1.27 * Math.pow(Math.max(0, (NOSE - x) / 3.3), 0.62) : spineLow(x));   // the body's top, the canopy apart
 const bodyLow = curve([[9.5, innerSpan(9.5)], [7, 1.88], [3, 1.97], [-1, 1.93], [-5, 2.02], [-9, 2.26], [-12, 2.47], [-15.5, 2.66]]);
 const canopyTop = curve([[12.95, 0.78], [12.5, 1.05], [12, 1.33], [11.5, 1.56], [11, 1.71], [10.4, 1.79], [9.6, 1.80], [8.8, 1.74], [8, 1.60], [7.4, 1.4]]);
-const canopyHalf = curve([[12.95, 0.5], [12.5, 0.8], [12, 0.98], [11.3, 1.1], [10.4, 1.14], [9, 1.1], [8, 0.98], [7.4, 0.85]]);
+const canopyHalf = curve([[12.95, 0.5], [12.5, 0.8], [12, 0.98], [11.3, 1.1], [10.4, 1.14], [9.5, 1.02], [8.8, 0.93], [8, 0.76], [7.4, 0.58]]);
 const humpHeight = curve([[-5, 0], [-8, 0.45], [-10, 0.95], [-12, 1.5], [-14, 1.84], [-15.5, 1.92]]);
 const bellyLine = (x) => BELLY + 0.7 * Math.pow(Math.max(0, (x - 8) / 8), 2.2) + 0.07 * smooth(-12.5, TAIL, x);
 const wingDepth = (az) => 0.62 - 0.3 * smooth(1.5, 4.7, az) - 0.2 * smooth(4.7, 9, az);
@@ -102,12 +102,18 @@ function wingTop(x, az) {
 // The canopy's own top at (x, z): it goes on down outside its half-width, so that where it passes under the body
 // is a clean line.
 function canopyY(x, az) {
-  const w = canopyHalf(x), u = az / w;
-  return u >= 1 ? 0.55 - 4 * (az - w) : 0.55 + (canopyTop(x) - 0.55) * arch(u, 3, 2.2);
+  const w = canopyHalf(x), u = az / w, foot = 0.55 - 0.42 * smooth(10.02, 9.16, x);
+  return u >= 1 ? foot - 4 * (az - w) : foot + (canopyTop(x) - foot) * arch(u, 3, 2.2);
 }
 function bodyY(x, az) {
   const low = edgeY(x) + edgeHalf(x), w = fuselageWidth(x), u = w > 0 ? az / w : 1;
-  return u >= 1 ? low - 3 * (az - w) : low + (spine(x) - low) * arch(u, lerp(2.5, 2.1, smooth(3, 14, x)), lerp(1.95, 1.75, smooth(3, 14, x)));
+  if (u >= 1) return low - 3 * (az - w);
+  // The fairing narrows alongside the rear quarter lights. Keep the crown of
+  // the spine and the lift fan, but let the pilot see past it to the delta.
+  const fan = smooth(8.11, 7.38, x);
+  const shoulder = smooth(10.03, 9.01, x) * smooth(2.7, 5.5, x) * smooth(0.49 + 0.13 * fan, 1.01 + 0.14 * fan, az);
+  const rise = arch(u, lerp(2.5, 2.1, smooth(3, 14, x)), lerp(1.95, 1.75, smooth(3, 14, x)));
+  return low + (spine(x) - low) * rise * (1 - shoulder * 0.69);
 }
 // How far the canopy stands over the body round it at (x, z), m; negative where it is under the skin.
 export function canopyProud(x, z) { return canopyY(x, Math.abs(z)) - bodyY(x, Math.abs(z)); }

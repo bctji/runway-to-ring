@@ -3,7 +3,7 @@ import {DT,AUTO,RING} from './core.js';
 import {RecordedView08} from './recorded-view08.js';
 import {ArrivalHistory,arrivalChannels} from './arrival-track.js';
 import {systemsFields12,systemsHeader12,systemsEvents12,writeSystems12,gearTrack12,hasSystems12} from './recorder12-systems.js';
-const HZ=Math.round(1/DT), OWNERS=['Pilot','Crew','Demo','Flight guard','City guard','Airport guard','Cruise','Level assist'];
+const HZ=Math.round(1/DT), OWNERS=['Pilot','Crew','Demo','Flight guard','City guard','Airport guard','Cruise','Level assist','Uncrewed'];
 const PHASES=['Flight','Ascent','Transfer','Intercept','Ring turn','Pad 2','Parked','Training','Cruise','Mach pass'];
 const FRAMES=['Earth','Orbit','Ring'];
 const stages={launch:1,transfer:2,intercept:3,sweep:4,final:5,parked:6};
@@ -58,7 +58,7 @@ export class FlightTape08{
    this.buf=null;this.note='Ready';this.restart();
  }
  restart(){
-   this.count=this.next=0;this.sealed=false;this.last=-1;
+   this.count=this.next=0;this.sealed=false;this.last=-1;this.separatedAt13=null;
    this.fields=fields08;
    this.trimmedThrough=-1;
    this.movie?.reset();this.motion.reset();
@@ -115,10 +115,10 @@ export class FlightTape08{
    const front=!!(has?u[ptr+11]:guard?.flying),back=!!city?.active;
    const autopilot=has?u[ptr+14]:s.auto,crew=autopilot!==AUTO.off;
    const demo=route?.active&&route.demo;
-   const actor=front?3:back?(city.message?.startsWith('Airport')?5:4):C.cruise?.active?6:C.sonic?.active?7:crew?1:demo?2:0;
+   const actor=front?3:back?(city.message?.startsWith('Airport')?5:4):C.cruise?.active?6:C.sonic?.active?7:crew?1:demo?2:C.xr?.escape?.active?8:0;
    const intervention=actor>=3&&actor<=5;
    const stage=route?.active?stages[route.j?.phase]??0:C.cruise?.active?8:C.sonic?.active?9:C.loopPractice||C.padGuide?.active?7:d?.onDeck?6:s.auto===7?5:0;
-   const h=C.input?.hands||this.submitted, request=demo||C.cruise?.active||crew?null:h;
+   const h=C.input?.hands||this.submitted, request=demo||C.cruise?.active||crew||C.xr?.escape?.active?null:h;
    if((C.cinema?.panel||C.recordVisuals)&&c.blocks){
      this.movie??=new RecordedView08(c);
      this.movie.take(c,h,ts);
@@ -197,6 +197,9 @@ export class FlightTape08{
  }
  impact(hit){
    if(this.sealed||!this.count||!this.enabled)return;
+   // Capture the odd final tick now. A later export may be requested
+   // hundreds of ticks later from the still-flying rescue cell.
+   this.movie?.take(this.ctx.core,this.ctx.input.hands,this.last,true);
    this.sealed=true;const row=(this.next+this.capacity-1)%this.capacity*this.fields.length;
    this.buf[row+index.crash]=1;
    const target=[hit?.object,hit?.id,hit?.zone].filter(Boolean).join(' · ');
@@ -219,6 +222,7 @@ export class FlightTape08{
    if(from+count>this.capacity)samples.set(this.buf.subarray(0,this.next*width),(end-from)*width);
    return {id:id(),flight:this.flight,version:1,title:this.label,cause,created:stamp(),hz:HZ,first,last:this.last,
      frames:[...FRAMES],phases:[...PHASES],owners:[...OWNERS],fields:[...this.fields],
+     ...(this.separatedAt13!=null?{separatedAt13:this.separatedAt13}:{}),
      ...(this.fields===fields12?{systems:systemsHeader12(this.trimmedThrough>=first?this.trimmedThrough:null)}:{}),
      motion:this.motion.snapshot(first,this.last),
      movie:this.movie?.snapshot(this.ctx.core,this.ctx.input.hands,this.last),
@@ -231,7 +235,7 @@ export class FlightTape08{
    this.buf=new Float64Array(this.capacity*this.fields.length);this.buf.set(b.samples);
    this.motion.resizeFrom(b.motion);
    this.count=b.last-b.first+1;this.last=b.last;this.next=this.count%this.capacity;
-   Object.assign(this,{flight:prior.flight,label:prior.label,events:b.events,sealed:prior.sealed,
+   Object.assign(this,{separatedAt13:prior.separatedAt13,flight:prior.flight,label:prior.label,events:b.events,sealed:prior.sealed,
      parked:prior.parked,landing:prior.landing,submitted:prior.submitted,movie:prior.movie});
  }
  store(cause){

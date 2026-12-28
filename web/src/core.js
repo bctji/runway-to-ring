@@ -120,6 +120,8 @@ export class Core {
     const h = this.m.HEAPF64, p = this.m._oc_out() / 8;
     for (let i = 0; i < OUT.length; i++) this.s[OUT[i]] = h[p + i];
     this.systems=systemsRead12(this.m);
+    const pc=this.systems&&this.m._oc_cabin13?.()/8;
+    this.cabin13=pc?{valid:!!h[pc+2],kpa:h[pc+2]?h[pc]:null,tempK:h[pc+2]?h[pc+1]:null}:null;
     if(this.systems)this.s.equipment12=this.systems;
     else if(this.s.equipment12)delete this.s.equipment12;
     this.s.ringRoll = this.m._oc_ring_roll?.() || 0;

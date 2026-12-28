@@ -169,7 +169,19 @@ struct Controls { double pitch, roll, yaw, throttle, tx, ty, tz; int gearDown; d
 
 namespace oc {
 
+// Independent one-occupant rescue cell, inertial coordinates, SI.
+// Zero is always a seated pilot. A prediction can only move its own copy.
+struct Rescue13 {
+    int phase, region, cause, clear;
+    long long at;
+    V3 r, v, up, forward, rail;
+    double chute, density, q, speed, height, vertical, load, reserve, impact, heat;
+};
+constexpr double CELL_MASS13=195.;
 struct State {
+    Rescue13 cell;
+    // Sealed cockpit, separate from the gas at the outer surface.
+    double cabinKg13,cabinK13;
     long long n;       // steps since the start
     V3 r, v;           // ECI
     Q q;               // body -> ECI
@@ -257,7 +269,10 @@ inline double forecastDrive(const State& s){
     const double r=(b.switches&ship12::RightCut)||b.skin.feedLost[1]?0.:b.skin.authority[1];
     return std::fmin(b.authority,.5*(l+r)*b.control);
 }
-inline double flightMass(const State& s) {return M_DRY+s.prop-(s.sys.enabled?s.sys.loads.lostKg:0.);}
+inline double cellMass13(const State& s){return s.cell.phase ? CELL_MASS13 : 0.;}
+inline double flightMass(const State& s) {return M_DRY+s.prop-(s.sys.enabled?s.sys.loads.lostKg:0.)-cellMass13(s);}
+void advanceCell13(State& s);
+void cellHash13(const State& s,unsigned& h);
 void systemsAdvance(State& s);
 void systemsContact(State& s,bool deck,int i,double load);
 

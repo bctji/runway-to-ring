@@ -252,6 +252,39 @@ static V normalToWorld(const Probe& q){
 }
 static V read3(const float* p){return {p[0],p[1],p[2]};}
 #include "traffic.h"
+
+// Rescue cell. The camera ray deliberately uses conservative lot bounds.
+// Here the cell must fit through the open space between paired towers and
+// hit the connecting bridge at its actual height. Leave the hull's contact
+// history and the steering probes alone.
+API int cellCast(double x,double y,double z,double X,double Y,double Z,double r){
+  const V a{x,y,z},b{X,Y,Z};
+  double best=2.;int id=-1;
+  scan(a,b,r,[&](Form& f){
+    double k=castBox(f,a,b,r);
+    if(k>=best||k>1.)return;
+    const int n=f.shape==1?triangles(f.id):0;
+    if(n>0){
+      double first=best;
+      for(int i=0;i<n;i++){
+        const float* p=mesh+9*i;
+        const V u=read3(p),v=read3(p+3),w=read3(p+6);
+        // A prefix test is monotone even when both endpoints miss.
+        double lo=0.,hi=mind(1.,first);
+        if(!facet(a,a+(b-a)*hi,r*r,u,v,w))continue;
+        for(int j=0;j<16;j++){
+          const double m=.5*(lo+hi);
+          if(facet(a,a+(b-a)*m,r*r,u,v,w))hi=m;
+          else lo=m;
+        }
+        first=hi;
+      }
+      k=first;
+    }else k=solidContact(f,a,b,r,k);
+    if(k<best&&k<=1.){id=f.id;best=k;}
+  });
+  out[0]=best;return id;
+}
 API int contact(double x,double y,double z,double X,double Y,double Z,int same,int gear){
   V a{x,y,z},b{X,Y,Z};Contact samples[probes];
   const int n=gear?probes:probes-3;

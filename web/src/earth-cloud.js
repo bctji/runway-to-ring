@@ -8,7 +8,9 @@
 import { REACH_GLSL } from './earth-cumulus.js';
 import { FAIR, LAYERS, STREETS } from './earth-weather.js';
 
-export const CLOUD_GLSL = /* glsl */ `
+// The flat weather field is also sampled by distant low-tier towers,
+// which are drawn after the sky. Keep their cloud edges in registration.
+export const CLOUD_COVER_GLSL = /* glsl */ `
   uniform sampler2D uWeather;   // low cloud's share and kind, high cloud's share, storms
   uniform float uWeatherTexel;  // m a texel at the equator
   uniform vec3 uSiteUp;         // the start, Earth-fixed
@@ -78,7 +80,8 @@ export const CLOUD_GLSL = /* glsl */ `
     return c > 0.0 ? (b < 0.0 ? c / (-b + s) : -1.0) : -b + s;
   }
 
-  // A cloud's light: h how far it stands up here, sunward how far a step toward the Sun; mus the Sun's height there;
+`;
+export const CLOUD_GLSL = /* glsl */ `${CLOUD_COVER_GLSL}  // A cloud's light: h how far it stands up here, sunward how far a step toward the Sun; mus the Sun's height there;
   // nu the ray's angle from the Sun. For sunlight of 1.
   vec3 cloudLight(float h, float sunward, float mus, float nu, vec3 sun, vec3 sky) {
     float thin = exp(-6.0 * h), low = 1.0 - smoothstep(0.1, 0.6, mus);

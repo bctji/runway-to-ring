@@ -19,7 +19,7 @@
 import * as THREE from 'three';
 import { STARS } from '../data/stars.js';
 import { dayOfYear } from './earth-map.js';
-import { RE, add, dot, inSight, length, scale, sub, three, unit } from './frames.js';
+import { RE, add, dot, latLonOf, inSight, length, scale, sub, three, unit } from './frames.js';
 import { hourOf, startOf } from './hours.js';
 import { ALBEDO_SCALE } from './moon-face.js';
 import { hands } from './hands.js';
@@ -436,7 +436,10 @@ export const sky = {
     if (ctx.airport && far !== this.fieldFar) { this.fieldFar = far; for (const m of ctx.airport.group.children) if (m.isMesh && m !== this.grass) m.visible = !far; }
     // the haze over the near things, and the white-out inside a heap of cloud, in the globe's own air
     if (ctx.near.fog && ctx.earth && ctx.earth.farAir && ctx.axes) {
-      const s = ctx.s, inside = ctx.alt < 3000 ? ctx.earth.insideCloud(s.lat, s.lon, s.alt) : 0, fwd = camera.getWorldDirection(this.fwd || (this.fwd = new THREE.Vector3())).toArray();
+      const s = ctx.s;
+      const fromCell=ctx.xr?.escape?.active && ctx.core===ctx.xr.ctx?.core;
+      const place=fromCell&&ctx.alt<3000 ? latLonOf(cam,ctx.START.lat,ctx.START.lon) : null;
+      const inside = ctx.alt < 3000 ? (place?ctx.earth.insideCloud(place[0],place[1],ctx.alt):ctx.earth.insideCloud(s.lat,s.lon,s.alt)) : 0, fwd = camera.getWorldDirection(this.fwd || (this.fwd = new THREE.Vector3())).toArray();
       const c = ctx.earth.farAir(fwd, inside);
       ctx.near.fog.color.setRGB(c[0], c[1], c[2]);
       ctx.near.fog.density = 5.6e-5 * Math.exp(-ctx.alt / 6500) + 0.017 * inside * inside;

@@ -6,6 +6,8 @@
 
 import * as THREE from 'three';
 import { AIR_GLSL } from './earth-air.js';
+import { CLOUD_COVER_GLSL } from './earth-cloud.js';
+import { GRAIN_TURN_GLSL } from './earth-ground.js';
 import { DOWNTOWNS, towers } from './earth-lights.js';
 import { PRINT_GLSL, SKY_VIEW_GLSL } from './earth-sky.js';
 import { RE } from './frames.js';
@@ -88,8 +90,41 @@ const TOWER_VERTEX = /* glsl */ `
   }
 `;
 
+// The low tier (including seated XR) paints its flat cloud layer in the
+// far scene, before the near depth buffer is cleared. Let that picture
+// through the facades only where the same layer lies in front of them.
+// Use the shared weather and grain in Earth coordinates for each eye.
+const TOWER_CLOUD = /* glsl */ `
+  const float PI = 3.14159265;
+  uniform vec3 uEarthC;
+  uniform mat3 uToEcef;
+  uniform highp sampler3D uGrain;
+  uniform float uGrainN, uPixelAngle;
+  #define CLOUD_SHADOWS 0
+  ${GRAIN_TURN_GLSL}
+  ${CLOUD_COVER_GLSL}
+  float towerVisibility(vec3 point) {
+    if (uAlt <= LOW_AT) return 1.0;
+    vec3 o = cameraPosition - uEarthC;
+    vec3 ray = point - cameraPosition;
+    float dist = length(ray);
+    vec3 d = ray / max(dist, 0.01);
+    float t = shellAt(dot(o, d), LOW_AT);
+    if (t <= 0.0 || t >= dist) return 1.0;
+    vec3 n = normalize(o + d * t), e = uToEcef * n;
+    float cosine = abs(dot(n, d));
+    float foot = t * uPixelAngle / sqrt(max(cosine, 0.02));
+    vec4 w = weatherAt(e, foot);
+    if (w.r < 0.01) return 1.0;
+    float h = lowOver(lowAt(e * RE, w, foot), foot);
+    if (h <= 0.004) return 1.0;
+    return 1.0 - lowCover(h) * smoothstep(0.004, 0.03, cosine);
+  }
+`;
+
 const TOWER_FRAGMENT = (count, fine) => /* glsl */ `
   ${TOWN(count)}
+  ${fine ? '' : TOWER_CLOUD}
   varying vec3 vWorld;
   varying vec3 vNormal;
   varying vec3 vFace;
@@ -116,6 +151,7 @@ const TOWER_FRAGMENT = (count, fine) => /* glsl */ `
   }
 
   void main() {
+    ${fine ? '' : 'float visible = towerVisibility(vWorld); if (visible < 0.006) discard;'}
     float dist = length(vWorld), mus = dot(uUp, uSun), seed = vSeed;
     vec3 d = vWorld / dist, n = normalize(vNormal), s = inTown(uSun), dl = inTown(d);
     vec3 sun = airSun(0.0, mus), sky = airSky(mus);
@@ -173,7 +209,7 @@ const TOWER_FRAGMENT = (count, fine) => /* glsl */ `
       shine = glass * through * mullion * lit * mix(0.30, 0.95, late) * (1.0 + 0.5 * foot) * exp(-dist / 42000.0);
     }
     vec3 c = seen(back, d, dist) + shine;
-    gl_FragColor = vec4(c, 1.0);
+    gl_FragColor = vec4(c, ${fine ? '1.0' : 'visible'});
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
   }
@@ -289,6 +325,12 @@ export function townsAt([lat0, lon0], uniforms, fine) {
     g.setAttribute('tower', new THREE.InstancedBufferAttribute(Float32Array.from(all.flatMap((t) => [t.w / 2, t.d / 2, t.h, t.seed])), 4));
     g.setAttribute('stand', new THREE.InstancedBufferAttribute(Float32Array.from(all.flatMap((t, i) => [t.x, t.y, own[i][0], own[i][1]])), 4));
     const walls = new THREE.Mesh(g, new THREE.ShaderMaterial({ vertexShader: TOWER_VERTEX, fragmentShader: TOWER_FRAGMENT(all.length, fine), uniforms: u }));
+    // Keep the normal opaque sort and depth writes for buildings, with
+    // the far cloud already in the colour buffer behind them.
+    if (!fine) Object.assign(walls.material, {
+      blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
+      blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor,
+    });
     walls.name = `towers ${place.name}`;
     group.add(walls);
     if (fine) {

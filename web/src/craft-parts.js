@@ -77,11 +77,13 @@ function across(x, D) {
   return out;
 }
 
-// The windows, right half, in plan: the windscreen's half, the raked quarter light, the side light. Convex.
+// The windscreen, raked quarter light and bubble over the shoulders.
+// The two halves of the bubble share a clear crown, with a real bow
+// between it and the windscreen. Right half in plan. Convex.
 export const WINDOWS = [
   [[12.40, 0], [12.24, 0.53], [10.97, 0.61], [10.92, 0]],
   [[12.10, 0.63], [10.93, 0.71], [10.60, 0.92], [10.68, 1.045], [11.72, 0.935]],
-  [[10.47, 0.93], [9.68, 0.95], [9.42, 1.035], [9.50, 1.062], [10.50, 1.052]],
+  [[10.54, 0], [8.15, 0], [8.15, 0.94], [9.44, 1.13], [10.54, 1.082]],
 ];
 
 const both = (f) => { f(false, 1, 'R'); f(true, -1, 'L'); };
@@ -154,7 +156,7 @@ function hull(out, glass, D) {
     fin(out, D, BONE['rudder' + S], mirror, s);
     // the cabin's lining, a hand's breadth inside the canopy, and the windows' deep edges between the two
     if (D.fine) {
-      const lined = cut(top, [[8.84, 0], [12.62, 0], [12.62, SILL + 0.12], [8.84, SILL + 0.12]]).inside;
+      const lined = cut(top, [[BULKHEAD - 0.02, 0], [12.62, 0], [12.62, SILL + 0.12], [BULKHEAD - 0.02, SILL + 0.12]]).inside;
       draw(out, lined, TOP, look([0.105, 0.108, 0.115], ZONE.cabin, 0.85), { mirror, lift: -0.055, flip: true });
       for (const p of panes) for (const [a, b] of rim(p)) {
         if (Math.abs(a[1]) < 1e-6 && Math.abs(b[1]) < 1e-6) continue;   // the windscreen's halves meet there: no edge
@@ -327,10 +329,21 @@ function gear(out, D) {
 
 function person(out, x, y, z, D, bone = 0) {
   const suit = look(SUIT, ZONE.cabin, 0.8), helmet = look([0.82, 0.82, 0.8], ZONE.cabin, 0.25), n = [7, 10, 14][D.fine];
-  ball(out, [x, y + 0.60, z], 0.175, helmet, { n, squash: [1.05, 1.08, 0.95], bone });
-  ball(out, [x + 0.045, y + 0.605, z], 0.158, look([0.24, 0.13, 0.03], ZONE.cabin, 0.08, 0.85), { n, squash: [1.05, 0.72, 0.86], bone });
+  const rear = bone === 0, shell = rear && D.fine ? n + 4 : n;
+  ball(out, [x, y + 0.60, z], rear ? 0.149 : 0.175, helmet, { n: shell, squash: [1.05, 1.08, 0.95], bone });
+  ball(out, [x + 0.045, y + 0.605, z], rear ? 0.134 : 0.158, look([0.24, 0.13, 0.03], ZONE.cabin, 0.08, rear ? 0.54 : 0.85), { n: shell, squash: [1.05, 0.72, 0.86], bone });
   ball(out, [x - 0.02, y + 0.18, z], 0.25, suit, { n, squash: [0.72, 1.12, 1], bone });
   if (!D.fine) return;
+  if (rear) {
+    // Visors above a charcoal neck ring and an orange rescue harness.
+    rod(out, [x, y + 0.419, z], [x, y + 0.48, z], 0.13, look([0.035, 0.04, 0.055], ZONE.cabin, 0.34), { n: 12, caps: false });
+    for (const s of [-1, 1]) {
+      const strap = look([0.71, 0.18, 0.04], ZONE.cabin, 0.63);
+      const row = [[0.424, 0.015, 0.097], [0.335, 0.126, 0.098], [0.20, 0.162, 0.084], [0.04, 0.14, 0.054]];
+      const at = (i, d) => [x + row[i][1], y + row[i][0], z + s * (row[i][2] + d)];
+      for (let i = 1; i < row.length; i++) out.quad([at(i-1, -0.018), at(i-1, 0.018), at(i, 0.018), at(i, -0.018)], [1, 0, 0], strap);
+    }
+  }
   for (const s of [-1, 1]) {
     rod(out, [x + 0.02, y + 0.33, z + s * 0.24], [x + 0.26, y + 0.10, z + s * 0.27], 0.07, suit, { n: 7, bone });
     rod(out, [x + 0.26, y + 0.10, z + s * 0.27], [x + 0.52, y + 0.16, z + s * 0.20], 0.055, suit, { n: 7, bone });
@@ -339,6 +352,7 @@ function person(out, x, y, z, D, bone = 0) {
 }
 
 const SILL = 1.22;   // m: how far out the cabin's lining comes down
+const BULKHEAD = 8.04;   // behind the staggered second row, ahead of the lift fan
 
 // The panel: three displays under a glare shield, the middle one the pilot's own; where each stands on it, across (z)
 // and up its face, and half its size, m. craft-panel.js draws what they show.
@@ -348,9 +362,23 @@ function cockpit(out, D) {
   const grey = look([0.085, 0.09, 0.098], ZONE.cabin, 0.85), floor = 0.36, seat = look([0.045, 0.05, 0.056], ZONE.cabin, 0.9), trim = look([0.15, 0.155, 0.165], ZONE.cabin, 0.6);
   const lamp = (c, k) => look(c, ZONE.cabin, 0.4, 0, GLOW.screens + k);
   // the tub: a floor, two sides that lean in under the sills, the bulkhead behind and the footwell ahead
-  box(out, [10.55, floor - 0.02, 0], [1.75, 0.02, 0.98], grey);
+  const step = 9.42, aftFloor = 0.16;
+  box(out, [(12.30 + step) / 2, floor - 0.02, 0], [(12.30 - step) / 2, 0.02, 0.98], grey);
+  box(out, [(step + BULKHEAD) / 2, aftFloor - 0.02, 0], [(step - BULKHEAD) / 2, 0.02, 0.89], grey);
+  box(out, [step, (floor + aftFloor) / 2, 0], [0.02, (floor - aftFloor) / 2, 0.98], grey);
+  const sill = [BULKHEAD, 8.25, 8.85, 9.4, 10, 10.6, 11.2, 11.8, 12.3, 12.6], lid = (x, z) => topY(x, z) - 0.03;
   for (const s of [-1, 1]) {
-    out.quad([[12.25, floor, s * 0.62], [8.85, floor, s * 0.94], [8.85, 1.02, s * 1.03], [12.2, 0.96, s * 0.80]], [0, 0.2, -s], grey);
+    const edge = (x) => {
+      const t = (x - 8.85) / 3.35, z = Math.min(0.93, lerp(1.03, 0.80, t) - 0.01);
+      return [x, Math.min(lerp(1.02, 0.96, t) - 0.68 * smooth(10.25, 9.16, x), lid(x, z) - 0.02), s * z];
+    };
+    const skin_ = (x) => { const z = Math.min(SILL, innerSpan(x) - 0.08); return [x, lid(x, z), s * z]; };
+    const foot = (x) => [x, aftFloor, s * Math.min(0.87, lerp(0.94, 0.62, (x - 8.85) / 3.35))];
+    for (let i = 1; i < sill.length; i++) {
+      const a = sill[i - 1], b = sill[i];
+      out.quad([foot(b), foot(a), edge(a), edge(b)], [0, 0.2, -s], grey);
+      out.quad([edge(a), edge(b), skin_(b), skin_(a)], [0, 1, -0.4 * s], grey);
+    }
     box(out, [10.62, 0.84, s * 0.78], [0.72, 0.05, 0.15], trim);                                // the side consoles
     if (!D.fine) continue;
     for (let k = 0; k < 4; k++) for (let j = 0; j < 3; j++) {                                    // their keys, lit from within
@@ -359,11 +387,11 @@ function cockpit(out, D) {
     }
   }
   // the bulkhead up to the lining, and a sill from the tub's sides out to it, so that nothing is seen of outside but by a window
-  const shut = [0, 0.25, 0.5, 0.75, 0.95, SILL], sill = [8.85, 9.4, 10, 10.6, 11.2, 11.8, 12.3, 12.6], lid = (x, z) => topY(x, z) - 0.03;
+  const shut = [0, 0.25, 0.5, 0.65, 0.75, 0.85, 0.94];
   for (const s of [-1, 1]) {
-    for (let i = 0; i < shut.length - 1; i++) out.quad([[8.85, floor, s * shut[i]], [8.85, floor, s * shut[i + 1]], [8.85, lid(8.85, shut[i + 1]), s * shut[i + 1]], [8.85, lid(8.85, shut[i]), s * shut[i]]], [1, 0, 0], grey);
-    const edge = (x) => { const t = (x - 8.85) / 3.35, z = lerp(1.03, 0.80, t) - 0.01; return [x, Math.min(lerp(1.02, 0.96, t) - 0.01, lid(x, z) - 0.02), s * z]; }, skin_ = (x) => { const z = Math.min(SILL, innerSpan(x) - 0.08); return [x, lid(x, z), s * z]; };
-    for (let i = 0; i < sill.length - 1; i++) out.quad([edge(sill[i]), edge(sill[i + 1]), skin_(sill[i + 1]), skin_(sill[i])], [0, 1, -0.4 * s], grey);
+    // Lap the inside of the crown where the lining turns down steeply.
+    const wall = (z, y = lid(BULKHEAD, z) + 0.027) => [BULKHEAD, y, s * z];
+    for (let i = 1; i < shut.length; i++) out.quad([wall(shut[i - 1], aftFloor), wall(shut[i], aftFloor), wall(shut[i]), wall(shut[i - 1])], [1, 0, 0], grey);
   }
   // the panel, leaning away from the pilot, its displays each in a raised frame with keys below it, and a row of warning lamps
   const up = unit3([0.30, 0.95, 0]), face = [-up[1], up[0], 0], centre = [11.60, 0.955, 0], at = (a, b, out_ = 0) => add3(add3(centre, mul3(face, out_)), [up[0] * a, up[1] * a, b]);
@@ -388,7 +416,7 @@ function cockpit(out, D) {
   box(out, [10.62, 0.96, -0.70], [0.02, 0.075, 0.018], look([0.12, 0.12, 0.13], ZONE.cabin, 0.4, 0.5), { bone: BONE.lever });
   box(out, [10.62, 1.035, -0.70], [0.032, 0.022, 0.05], look([0.75, 0.16, 0.03], ZONE.cabin, 0.5), { bone: BONE.lever });
   // the seats and the crew: one ahead on the centreline, raised to see over the nose, two behind
-  for (const [x, y, z, bone] of [[10.50, 0.80, 0, BONE.pilot], [9.45, 0.66, -0.46, 0], [9.45, 0.66, 0.46, 0]]) {
+  for (const [x, y, z, bone] of [[10.50, 0.80, 0, BONE.pilot], [8.58, 0.46, -0.32, 0], [8.58, 0.46, 0.32, 0]]) {
     box(out, [x + 0.12, y - 0.17, z], [0.28, 0.05, 0.24], seat);
     box(out, [x - 0.24, y + 0.28, z], [0.05, 0.45, 0.24], seat, { axes: [unit3([0.98, 0.17, 0]), unit3([-0.17, 0.98, 0]), [0, 0, 1]], bone });
     box(out, [x - 0.02, y - 0.26, z], [0.1, 0.14, 0.12], trim);

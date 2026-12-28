@@ -155,6 +155,11 @@ export function makeAirspace({sites=OBSTACLES,landscape=true,plain=false,flat=fa
     const b=describe(id);
     return {id:b.id,zone:b.zone,object:b.kind,fraction:out[0],bottom:b.bottom??-4};
   }
+  function cellSweep(p,q,r){
+    const u=at(p),v=at(q),ds=Math.min(Math.abs(u-v),sky-Math.abs(u-v));
+    prepare(u,ds+Math.max(40,r));
+    return result(engine.cellCast(...p,...q,r));
+  }
   function nearest(p,range=250){
     prepare(at(p),range+32);
     const id=engine.nearSite(...p,range);
@@ -322,5 +327,5 @@ export function makeAirspace({sites=OBSTACLES,landscape=true,plain=false,flat=fa
     if(previous?.deck)remember(o,(d.heading||0)*rad);
     return o;
   }
-  return Object.assign(world,{sweep,nearest,contact,threat,steer,reset,prepare});
+  return Object.assign(world,{sweep,cellSweep,nearest,contact,threat,steer,reset,prepare});
 }

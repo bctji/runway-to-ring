@@ -53,6 +53,7 @@ export function tile(i) {
 export function tileEnabled(id,ctx,xr) {
   const d=ctx.direct07, route=!!d?.active, s=ctx.s||ctx.core.s, manual=s.auto===0;
   if (['leave','center','reset','guide-start','guide-orbit','sonic','black-box'].includes(id) || id.startsWith('scene-')) return true;
+  if(xr?.escape?.active)return id==='resume'&&!xr.escape.terminal;
   if(id==='systems12')return !!ctx.equipment && !!xr?.menu && !xr.review?.active;
   if (id==='step-out') return !!xr?.menu&&!xr.review?.active&&!exitReason11(ctx);
   if (id==='bookmark') return typeof ctx.blackbox?.bookmark==='function';

@@ -1,12 +1,27 @@
 # Runway to Ring
 
-**[Play in your browser](https://bctji.github.io/runway-to-ring/)** · [Enter on Quest 3](https://bctji.github.io/runway-to-ring/?vr) · [Watch the demo](https://bctji.github.io/runway-to-ring/?guided=demo) · [Download Web Edition 12](https://github.com/bctji/runway-to-ring/releases/tag/web-12)
+**[Play in your browser](https://bctji.github.io/runway-to-ring/)** · [Enter on Quest 3](https://bctji.github.io/runway-to-ring/?vr) · [Watch the demo](https://bctji.github.io/runway-to-ring/?guided=demo) · [Download Web Edition 13](https://github.com/bctji/runway-to-ring/releases/tag/web-13)
 
 Fly Zero-One from runway 17C at Dallas Fort Worth to a city spinning 500 km above Earth. Catch the Ring as it turns, cross the waterfront and land on Pad 2. Once the engines stop, climb down the ladder and look back up the runway.
 
 [![Chase view descending over the waterfront, with the illuminated landing strip straight ahead](docs/pictures/web-07-approach.png)](https://bctji.github.io/runway-to-ring/?scene=approach)
 
-## New in Web Edition 12
+## New in Web Edition 13
+
+**[Watch the pilot's-eye preview](https://github.com/bctji/runway-to-ring/releases/download/web-13/Cockpit-and-Escape-13.mp4)** · [Quest 3 instructions](docs/quest-13.md) · [Switches](docs/switches-13.md) · [Emergency handle](docs/escape-13.md)
+
+<table>
+<tr><td width="50%"><img src="docs/pictures/web-13-glove.jpg" alt="Gloved fingertip operating the Guard switch"><br><strong>Reach and press.</strong> Bring a free hand to a switch and tap the trigger. Grab anywhere for the stick and throttle.</td>
+<td width="50%"><img src="docs/pictures/web-13-watch.jpg" alt="Left wrist showing the fuel and cabin pressure on Pad 2"><br><strong>Check the watch.</strong> Read fuel, electrical reserve and cabin pressure. Keep the same mission clock when you step outside.</td></tr>
+<tr><td><img src="docs/pictures/web-13-wing.jpg" alt="Condensation curving off the wing during a banked pull over Dallas"><br><strong>Look over your shoulder.</strong> In Dallas, bank and pull back. Mist forms over the loaded wing in moist air.</td>
+<td><img src="docs/pictures/web-13-handle.jpg" alt="A hand taking the striped handle between the pilot's knees"><br><strong>Pull to escape.</strong> Look at the loop, wait for green, take a fresh grip and lift about five inches. The seat and aircraft can have different outcomes.</td></tr>
+</table>
+
+In [Quest Browser](https://bctji.github.io/runway-to-ring/?vr), select **Enter VR → Pad 2**, face forward and tap **Y** to recenter. Release both grips and press **B** to fly. Choose **Ship systems** on the paused panel to enable the covered drive switches and bus tie. The pictures and silent preview use the game’s stereo renderer with simulated controller poses. Physical Quest 3 comfort, frame rate and tactile feedback still need testing.
+
+[Wrist instruments](docs/body-13.md) · [How to fly the turn](docs/wing-13.md) · [Desktop guide](docs/pilot-13.md) · [Play Edition 12](https://bctji.github.io/runway-to-ring/web-12/)
+
+## Ship systems
 
 **[Try Ship systems](https://bctji.github.io/runway-to-ring/?systems)** to fly with a working electrical network, three independent gear mechanisms and eight thermal regions. The familiar starts retain the classic aircraft. Choose a new flight or use **Shift+E → Equip current flight**.
 
@@ -25,7 +40,7 @@ Use **Shift+K** to review the black box. Select a systems recording, then choose
 
 [![Inspect the nose gear load at the first failure](docs/pictures/web-12-review.png)](docs/recorder12-systems.md)
 
-[Getting started](docs/play-12.md) · [Electrical controls](docs/electrical-12.md) · [Gear and heat](docs/damage-12.md) · [Black box](docs/flight-recorder-12.md) · [Quest controls](docs/quest-12.md) · [Build and tests](docs/build-12.md)
+[Getting started](docs/play-13.md) · [Electrical controls](docs/electrical-12.md) · [Gear and heat](docs/damage-12.md) · [Black box](docs/flight-recorder-13.md) · [Quest controls](docs/quest-13.md) · [Build and tests](docs/build-13.md)
 
 The vehicle, material limits and control laws are fictional. This is a game. Headset checks use simulated controllers and stereo browser rendering. Physical Quest 3 usability still needs a hardware test.
 
@@ -37,7 +52,7 @@ The vehicle, material limits and control laws are fictional. This is a game. Hea
 
 Follow the amber directions to the glass lift. Walk with the left stick, hold the left grip to run and turn with the right stick. Press **A** or the right trigger to ride. At the 18 m window, press **X** or point at the left wristwatch with your right controller and pull the trigger. Choose **30 s** and watch the ship return. The recording can play while you move.
 
-[Detailed route and controller guide](docs/quest-12.md) · [Wristwatch](docs/pictures/web-11-wrist.png) · [Walk options](docs/pictures/web-11-options.png)
+[Detailed route and controller guide](docs/quest-13.md) · [Wristwatch](docs/pictures/web-11-wrist.png) · [Walk options](docs/pictures/web-11-options.png)
 
 The headset images come from a real WebGL stereo framebuffer with simulated poses and controller inputs. Physical Quest 3 comfort and performance still need testing.
 
@@ -49,7 +64,7 @@ The headset images come from a real WebGL stereo framebuffer with simulated pose
 
 Your walker stays in the present. The ship retraces your flight. You can pause it with **K**, take a different route and watch it again from another angle. Stop with **U**. For a flyby or loop, save a **Shift+M** bookmark in flight and try **Closest pass here** while walking.
 
-[On-foot controls and timing](docs/flight-recorder-12.md) · [From the ground](docs/pictures/web-10.1-ground.png) · [Replay controls](docs/pictures/web-10.1-panel.png)
+[On-foot controls and timing](docs/flight-recorder-13.md) · [From the ground](docs/pictures/web-10.1-ground.png) · [Replay controls](docs/pictures/web-10.1-panel.png)
 
 The full recorder retains up to five minutes. The shorter setting and older compatible clips use their actual saved duration. Sound travels from the recorded aircraft to your current position. The lights above the pad now resolve into individual lenses and housings.
 
@@ -59,13 +74,13 @@ The full recorder retains up to five minutes. The shorter setting and older comp
 
 ![The live stabilized view of the ship on final approach from both headset eyes](docs/pictures/web-10-chase.png)
 
-**Chase follows the aircraft through a roll while keeping the horizon steady.** The director, throttle, guard and either grip continue to work through the switch. You can also pause and select the upper right camera button with either trigger. [Live controls and replay](docs/quest-12.md)
+**Chase follows the aircraft through a roll while keeping the horizon steady.** The director, throttle, guard and either grip continue to work through the switch. You can also pause and select the upper right camera button with either trigger. [Live controls and replay](docs/quest-13.md)
 
 **The ship now blocks the exhaust below it in both eyes.** Each eye uses its own lens, head pose and viewport to determine which parts of the jet plume are visible. This also applies to saved recordings.
 
 ## Replay and practice
 
-**Watch a crash from outside the aircraft without leaving VR.** Choose **Black box** from the paused headset panel. Select a recording with either trigger and press **A** to play. Use **X** to switch between Chase, Wing and High. The left stick scrubs through up to 30 seconds of recorded flight. **B** returns you to the paused seat. [Replay controls](docs/quest-12.md)
+**Watch a crash from outside the aircraft without leaving VR.** Choose **Black box** from the paused headset panel. Select a recording with either trigger and press **A** to play. Use **X** to switch between Chase, Wing and High. The left stick scrubs through up to 30 seconds of recorded flight. **B** returns you to the paused seat. [Replay controls](docs/quest-13.md)
 
 ![Stereoscopic Wing view of a dry-tank glide. The live flight stays paused.](docs/pictures/web-09-replay.png)
 
@@ -75,11 +90,11 @@ The full recorder retains up to five minutes. The shorter setting and older comp
 
 ## More ways to fly
 
-**Fly the full route with two Quest controllers.** Choose **Enter VR → 17C TO PAD 2**, then release both grips and press **B**. Use **A** for the three mode prompts. [Seated controls](docs/quest-12.md) · [Keyboard and joystick guide](docs/pilot-12.md)
+**Fly the full route with two Quest controllers.** Choose **Enter VR → 17C TO PAD 2**, then release both grips and press **B**. Use **A** for the three mode prompts. [Seated controls](docs/quest-13.md) · [Keyboard and joystick guide](docs/pilot-13.md)
 
 **Break the sound barrier inside the Ring.** Start a [Mach 1 pass](https://bctji.github.io/runway-to-ring/?sonic) and apply full power with **Z** or your throttle. Level assist keeps the aircraft near 45 m above the floor. The air rotates with the city. Listen for two shocks and, if you stay at speed, their return from the opposite direction. Steer or press **Space** to take control.
 
-**See why a recovery worked or failed.** Open **Black box** or press **Shift+K**. Inspect the last five minutes at 50 Hz, zoom into the last 30 seconds or replay the final approach in 3D. **Shift+M** saves a bookmark. Impacts and stops save automatically on your device. [Recorder guide](docs/flight-recorder-12.md) · [Download the dry-tank example](https://github.com/bctji/runway-to-ring/releases/download/web-12/Dry-Tank-12.html)
+**See why a recovery worked or failed.** Open **Black box** or press **Shift+K**. Inspect the last five minutes at 50 Hz, zoom into the last 30 seconds or replay the final approach in 3D. **Shift+M** saves a bookmark. Impacts and stops save automatically on your device. [Recorder guide](docs/flight-recorder-13.md) · [Download the dry-tank example](https://github.com/bctji/runway-to-ring/releases/download/web-13/Dry-Tank-13.html)
 
 ![The dry-tank test in the flight recorder with pilot and guard control history](docs/pictures/web-08-recorder.png)
 
@@ -96,7 +111,7 @@ The full recorder retains up to five minutes. The shorter setting and older comp
 | [The tank dry](https://bctji.github.io/runway-to-ring/?scene=glide&hands=calm&guard=on) | Try an engine-out glide toward runway 17C. |
 | [Continuous loops](https://bctji.github.io/runway-to-ring/?scene=loops&hands=free&guard=on&path=on) | Hold **S** or pull back on a mapped stick. Release on cue to leave the loop. |
 
-For offline play, download [Runway-to-Ring-12.html](https://github.com/bctji/runway-to-ring/releases/download/web-12/Runway-to-Ring-12.html) and open it in Chrome. The whole game fits in that one file. Click or press a key to enable sound.
+For offline play, download [Runway-to-Ring-13.html](https://github.com/bctji/runway-to-ring/releases/download/web-13/Runway-to-Ring-13.html) and open it in Chrome. The whole game fits in that one file. Click or press a key to enable sound.
 
 ## The full route
 
@@ -149,9 +164,11 @@ npm run build
 node tools/web-check.mjs baseline
 ```
 
-Open `build-web/index.html`. The baseline check compares it byte for byte with [the published game](play/runway-to-ring.html), then flies the reference ascent. See [rebuilding the C++ modules and running the test suite](docs/build-12.md) for the full checks. The [flight review](https://github.com/bctji/runway-to-ring/releases/download/web-12/Flight-Review-12.html) lets you explore a recorded approach offline.
+Open `build-web/index.html`. The baseline check compares it byte for byte with [the published game](play/runway-to-ring.html), then flies the reference ascent. See [rebuilding the C++ modules and running the test suite](docs/build-13.md) for the full checks. The [flight review](https://github.com/bctji/runway-to-ring/releases/download/web-13/Flight-Review-13.html) lets you explore a recorded approach offline.
 
 ## Earlier work and credits
+
+[Play Edition 12](https://bctji.github.io/runway-to-ring/web-12/) · [Edition 12 downloads](https://github.com/bctji/runway-to-ring/releases/tag/web-12) · [Edition 12 source](https://github.com/bctji/runway-to-ring/tree/web-12)
 
 [Play Edition 11](https://bctji.github.io/runway-to-ring/web-11/) · [Edition 11 downloads](https://github.com/bctji/runway-to-ring/releases/tag/web-11) · [Edition 11 source](https://github.com/bctji/runway-to-ring/tree/web-11)
 
@@ -165,6 +182,6 @@ Open `build-web/index.html`. The baseline check compares it byte for byte with [
 
 [Play Edition 07](https://bctji.github.io/runway-to-ring/web-07/) · [Edition 07 downloads](https://github.com/bctji/runway-to-ring/releases/tag/web-07) · [Edition 07 source](https://github.com/bctji/runway-to-ring/tree/web-07)
 
-The [Handover 6 tag](https://github.com/bctji/runway-to-ring/tree/handover-6) preserves the previous source, history and playable build. The [original game](play/handover-6.html) and [engineering handbook](HANDBOOK-HANDOVER-6.md) remain available. Web Edition 12 updates the browser game. The [Unreal handoff](unreal/) remains a separate reference.
+The [Handover 6 tag](https://github.com/bctji/runway-to-ring/tree/handover-6) preserves the previous source, history and playable build. The [original game](play/handover-6.html) and [engineering handbook](HANDBOOK-HANDOVER-6.md) remain available. Web Edition 13 updates the browser game. The [Unreal handoff](unreal/) remains a separate reference.
 
 [MIT license](LICENSE) · [Third-party notices](NOTICE.md) · [Provenance](docs/provenance.md)

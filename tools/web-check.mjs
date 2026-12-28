@@ -15,6 +15,7 @@ const corePath = '../build-web-core/orbit_core.js';
 // Deliberately explicit. Several otherwise mathematical suites start a browser or look
 // up system packages on import. Export fixtures, all-job rehearsals and load tests stay out.
 const suites = `
+  xr-body13 xr-watch13 xr-escape13 xr-switches13 fx-load13 rescue-review13
   airframe12 guard12 recorder12-systems systems12 indication12
   xr-stride11 xr-walk-panel11 xr-walk-render11 xr-foot11
   arrival-playback arrival-panel arrival-sound arrival-track
@@ -46,9 +47,9 @@ async function baseline() {
   console.log('Playable HTML verified. SHA-256 '+createHash('sha256').update(posted).digest('hex'));
   for (const name of ['orbit_core.js', 'orbit_core_plain.js']) {
     const bytes = readFileSync(join(web, '..', 'build-web-core', name));
-    if (!bytes.includes('_oc_systems_action')||!bytes.includes('_oc_flight_sample')||!packed.includes(Buffer.concat([Buffer.from('<script>\n'), bytes, Buffer.from('\n</script>')]))) throw new Error(`${name} does not match Edition 12.`);
+    if (!bytes.includes('_oc_escape13')||!bytes.includes('_oc_systems_action')||!bytes.includes('_oc_flight_sample')||!packed.includes(Buffer.concat([Buffer.from('<script>\n'), bytes, Buffer.from('\n</script>')]))) throw new Error(`${name} does not match Edition 13.`);
   }
-  console.log(`Both simulation scripts match Edition 12. Archived handover SHA-256 ${digest}.`);
+  console.log(`Both simulation scripts match Edition 13. Archived handover SHA-256 ${digest}.`);
   const make = createRequire(import.meta.url)(resolve(web, corePath));
   const core = new Core(await make());
   const s = core.reset();

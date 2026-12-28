@@ -70,8 +70,9 @@ export class XRReview09 {
       const matching=h=>h.flight===tape.flight && h.last===tape.last;
       const current=all.find(matching);
       const hasLive=tape.enabled && tape.count>1 && !!tape.movie;
-      const rows=all.filter(h=>!hasLive||!matching(h));
-      if(hasLive)rows.unshift({title:tape.label,cause:tape.sealed?'Impact':current?.cause||'Current',
+      const savedCell=all.some(h=>(h.rescue13||h.title?.startsWith('E-01 ·'))&&matching(h));
+      const rows=all.filter(h=>savedCell||!hasLive||!matching(h));
+      if(hasLive&&!savedCell)rows.unshift({title:tape.label,cause:tape.sealed?'Impact':current?.cause||'Current',
         first:tape.last-tape.count+1,last:tape.last,hz:50,live:true});
       this.rows=rows.map(h=>({id:h.id,live:!!h.live,title:h.title||'Flight',cause:h.cause,
         duration:clamp((h.last-h.first)/h.hz,0,30),when:h.live?'Just now':when(h.created),available:h.last>h.first}));

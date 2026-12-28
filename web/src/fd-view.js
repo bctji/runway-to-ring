@@ -369,6 +369,10 @@ export const fd = {
       ctx.say(GOAL_SAID[this.chosen]);
       return true;
     }
+    if(c==='fd-toggle13'){
+      this.mode=this.mode==='off'?'always':'off';
+      saveMode(this.mode);this.sync(ctx);ctx.say(FD_MODE_WORDS[this.mode]);return true;
+    }
     if (c !== 'fd') return false;
     this.mode = FD_MODES[(FD_MODES.indexOf(this.mode) + 1) % FD_MODES.length];
     saveMode(this.mode);

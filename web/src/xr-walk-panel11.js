@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import {pointing,surfaceHit} from './xr-seat.js';
 import {WalkHands11,watchHit11} from './xr-walk-hands11.js';
-
+import {watchHeader13,watchRead13} from './xr-watch13.js';
 export {fingerTip11,wristPose11} from './xr-walk-hands11.js';
 
 const SHEET={width:1.62,height:1.08,x:0,y:-.045,z:-1.20,pixelsX:1440,pixelsY:960};
@@ -299,29 +299,27 @@ function guideStrip(g,m,wristHot){
   }
 }
 
-function watchFace(g,m,hot) {
+function watchFace(g,m,hot,watch) {
   const a=m.arrival||{},active=!!a.playing;
   g.lineCap=g.lineJoin='round';
-  g.fillStyle=hot?'#123c50':'#03131e';g.fillRect(0,0,512,320);
-  rect(g,6,6,500,308,null,25,hot?GOLD:LINE,6);
-  const color=hot?GOLD:MINT;
-  circle(g,62,65,33,color);
-  text(g,'X',62,67,42,NIGHT,54,'center',MONO,700);
-  text(g,active?state(a):'ARRIVAL',119,68,47,color,348,'left',SANS,700);
+  const color=watchHeader13(g,watch,hot);
+  circle(g,55,133,24,color);
+  text(g,'X',55,135,31,NIGHT,40,'center',MONO,700);
+  text(g,active?state(a):'ARRIVAL',100,134,37,color,252,'left',SANS,700);
+  if(watch.pressure!=null)text(g,Math.round(watch.pressure/1000)+' kPa',476,134,30,INK,172,'right',MONO);
   if(active){
     const countdown=contact(a)&&a.at<a.touch;
     const clock=countdown?'T−'+time(a.touch-a.at,false):time(a.at,false);
-    text(g,clock,256,171,83,INK,454,'center',MONO,700);
-    line(g,LINE,10,[41,239],[471,239]);
+    text(g,clock,256,198,68,INK,452,'center',MONO,700);
+    line(g,LINE,9,[38,245],[474,245]);
     const f=hasTrack(a)?clamp(a.at/a.duration,0,1):0;
-    if(f>0)line(g,color,10,[41,239],[41+430*f,239]);
-    text(g,hot?'Open controls':targetText(a)||'Open controls',256,278,35,DIM,440,'center');
+    if(f>0)line(g,color,9,[38,245],[38+436*f,245]);
+    text(g,hot?'Open controls':targetText(a)||'Open controls',256,279,33,DIM,446,'center');
   }else{
-    text(g,hot?'OPEN':hasTrack(a)?'WATCH':'CLIPS',256,170,78,INK,446,'center',SANS,700);
-    text(g,hot?'Press trigger':hasTrack(a)?time(a.duration)+' recorded':'Check history',256,263,40,DIM,440,'center',MONO);
+    text(g,hot?'OPEN':hasTrack(a)?'WATCH':'CLIPS',256,205,67,INK,445,'center',SANS,700);
+    text(g,hot?'Press trigger':hasTrack(a)?time(a.duration)+' recorded':'Check history',256,273,36,DIM,443,'center',MONO);
   }
 }
-
 function surface(scene,s,overlay){
   const c=document.createElement('canvas');
   c.width=s.pixelsX;c.height=s.pixelsY;
@@ -358,11 +356,13 @@ export class XRWalkPanel11 {
     this.panel.mesh.visible=!walking;
     this.strip.mesh.visible=walking&&!!(model.nav!==false||model.action||model.note||a.playing);
     const wristHot=walking&&hot.has('watch');
-    const wristKey=[wristHot,state(a),a.id,a.duration,a.touch].join('|');
+    const watch=watchRead13(xr.ctx,{walk:xr.ctx?.walk?.v?.core?.o||{}});
+    const wristKey=[wristHot,state(a),a.id,a.duration,a.touch,watch.time,watch.alarm,
+      watch.pressure==null?null:Math.round(watch.pressure/1000)].join('|');
     const faceReading=[contact(a)&&a.at<a.touch?time(a.touch-a.at,false):time(a.at,false),targetText(a)].join('|');
     if(w.left.group.visible && (this.wristKey!==wristKey ||
       (a.playing && this.faceReading!==faceReading && now-this.faceAt>=85))){
-      watchFace(w.g,model,wristHot);w.map.needsUpdate=true;
+      watchFace(w.g,model,wristHot,watch);w.map.needsUpdate=true;
       this.wristKey=wristKey;this.faceReading=faceReading;this.faceAt=now;
     }
     // Paint once per change, shared by both eyes. Changes of mode, tracking,
