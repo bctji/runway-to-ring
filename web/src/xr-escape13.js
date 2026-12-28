@@ -3,6 +3,7 @@
 import {DT,SAS} from './core.js';
 import {add,sub} from './frames.js';
 import {pulse13} from './xr-touch13.js';
+import {forecast14,resetWarning14} from './xr-warning14.js';
 
 export const ESCAPE13=['Seated','Clearance','Free flight','Drogue','Main canopy','Landed','Impact'];
 const CAUSE=['','Surface impact','Structure strike','Obstacle strike','Reserve exhausted','Thermal loss','Excess load','Airframe contact'];
@@ -37,6 +38,7 @@ const signature=a=>'E-01 · P1 · ECI m '+a.position.map(v=>v.toFixed(2)).join('
 export class Escape13 {
  constructor(ctx){this.ctx=ctx;this.clear();}
  clear(){
+  this.recovery14=null;this.notice14='';this.advice14=null;this.walkTime14=0;
   this.retryId=null;this.wasEquipped=false;this.current=null;this.active=false;this.debt=0;this.finishAt=0;
   this.saved=false;this.history=[];this.terminal=false;this.peakBoost=0;this.peakSeen=false;
  }
@@ -57,6 +59,14 @@ export class Escape13 {
   if(tape?.recording?.())tape.before(c);
   this.history=[];
   this.mark('Escape request','Pilot 1 · physical handle');
+  // Re-evaluate at release. A hand can have reached the loop many ticks
+  // earlier. A missing forecast still permits a deliberate pull.
+  const a=this.advice14=forecast14(ctx);
+  const at=a.level!=='limited'&&Number.isFinite(a.seconds)?' · '+a.seconds.toFixed(2)+' s':'';
+  this.mark('Escape forecast',a.label+at+' · '+a.detail);
+  if(a.level==='danger'||a.level==='caution')
+    this.mark('Manual override','Pilot continued the pull · '+a.label);
+  resetWarning14(xr);
   if(!c.m?._oc_escape13?.()){
     this.mark('Escape refused','Release path unavailable');
     xr.message('Escape unavailable · Check docking attachment',now);return false;
@@ -101,7 +111,7 @@ export class Escape13 {
    const clip=tape.snapshot('Bookmark');
    if(clip){
      clip.title='E-01 · '+this.current.status;
-     clip.escape13={version:1,frame:'ECI',occupant:1,cell:1,events:this.history.map(e=>({...e}))};
+     clip.escape13={version:1,frame:'ECI',occupant:1,cell:1,forecast:this.advice14,events:this.history.map(e=>({...e}))};
      this.ctx.blackbox.add?.(clip);
    }
  }

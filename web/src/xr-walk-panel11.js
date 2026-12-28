@@ -18,12 +18,20 @@ export function walkPanel11(model){
 
 export function walkTargets11(model) {
   const allow=!model?.lock;
-  if(model?.mode==='pause')return [
-    target('resume',42,186,662,131,allow),
-    target('watch',722,186,676,131,allow),
-    target('turn',42,394,440,122),target('nav',500,394,440,122),target('sound',958,394,440,122),
-    target('center',42,535,662,99),target('leave',722,535,676,99)
-  ];
+  if(model?.mode==='pause'){
+    const actions=['resume'];
+    // Keep End walk in place when a stored clip finishes loading.
+    if(model.watch!==false||model.archive)actions.push('watch');
+    if(model.rescue)actions.push('finish');
+    const row=(names,y,h)=>names.map((id,i)=>{
+      const width=(1356+18)/names.length;
+      const enabled=id==='resume'?allow:id==='watch'?allow&&model.watch!==false:true;
+      return target(id,42+i*width,y,width-18,h,enabled);
+    });
+    return [...row(actions,186,131),
+      ...row(model.basis?['turn','basis','teleport']:['turn','nav','sound'],394,122),
+      ...row(model.basis?['nav','sound','center','leave']:['center','leave'],535,108)];
+  }
   if(model?.mode!=='watch')return [];
   const a=model.arrival||{}, loaded=finite(a.duration)&&a.duration>0,valid=loaded&&!!a.valid&&allow;
   const choices=allow&&a.items?.length>1;
@@ -47,7 +55,7 @@ export function walkHit11(hand,model,xr) {
   if(ray?.pos?.length!==3 || ray?.quat?.length!==4 || !ray.quat.every(finite) ||
     !ray.pos.every(finite) || Math.abs(Math.hypot(...ray.quat)-1)>.025)return null;
   if(model?.mode==='walk'){
-    if(model.lock || !xr?.left || !(hand===xr.right || hand.source?.handedness==='right'))return null;
+    if(model.lock||model.watch===false||model.aiming||!xr?.left||!(hand===xr.right||hand.source?.handedness==='right'))return null;
     return watchHit11(ray,xr);
   }
   if(model?.mode!=='watch'&&model?.mode!=='pause')return null;
@@ -177,31 +185,42 @@ function pausePanel(g,m,targets,hot) {
   const a=m.arrival||{},t=targets;
   const lock=clean(m.lock);
   const message=lock||xrOnly(m.note)||'Point at a control and press either index trigger.';
-  header(g,'On foot',message,1330,!!lock);
+  header(g,m.rescue?'On foot   /   E-01':'On foot',message,1330,!!lock);
   text(g,clean(m.title)||'GATEWAY',1398,64,29,MINT,780,'right',MONO);
-  button(g,t.resume,hot,lock?'Standby':'Resume walk',lock?'Check controllers':'Return to the Ring','B',true);
+  button(g,t.resume,hot,lock?'Standby':'Resume walk',lock?'Check controllers':m.earth?'Return to Earth':'Return to the Ring','B',true);
   const sub=a.playing?state(a)+'  ·  '+time(a.at)+' / '+time(a.duration):
-    hasTrack(a)?clean(a.title||clipOf(a)?.title)||'Open recordings':'Check recorded flights';
-  button(g,t.watch,hot,'Watch my arrival',sub,'X',false,!!a.playing);
+    hasTrack(a)?clean(a.title||clipOf(a)?.title)||'Open recordings':
+      /checking/i.test(a.notice)?'Checking recordings…':'No saved arrivals';
+  if(t.watch)button(g,t.watch,hot,m.watch===false?'Recordings':'Watch my arrival',sub,
+    m.watch===false?'':'X',false,!!a.playing);
+  if(t.finish)button(g,t.finish,hot,'End walk','Back to rescue panel');
   text(g,'WALK SETTINGS',44,358,24,MINT,350,'left',MONO);
   lineRule(g,300,1398,359);
   button(g,t.turn,hot,m.turn==='smooth'?'Smooth turn':'Snap turn  ·  30°',m.turn==='smooth'?'Switch to 30° steps':'Switch to smooth');
+  const body=m.basis==='body';
+  if(t.basis)button(g,t.basis,hot,body?'Body heading':'Gaze direction',body?'Look around freely':'Walk where you look');
+  if(t.teleport)button(g,t.teleport,hot,m.teleport?'Teleport on':'Teleport off',
+    m.teleport?'Hold left trigger to aim':'Enable left trigger','',false,m.teleport);
   button(g,t.nav,hot,m.nav?'Guide on':'Guide off',m.nav?'Hide directions':'Show directions','',false,m.nav);
   button(g,t.sound,hot,m.audio?'Sound on':'Sound off',m.audio?'Mute game audio':'Enable game audio','',false,m.audio);
-  button(g,t.center,hot,'Recenter','Look forward first','Y');
-  button(g,t.leave,hot,'Exit VR','Continue on screen');
+  button(g,t.center,hot,'Recenter','Face forward','Y');
+  button(g,t.leave,hot,'Exit VR',m.rescue?'Leave headset':'Continue on screen');
   text(g,'CONTROLLERS',44,690,24,MINT,350,'left',MONO);
   lineRule(g,286,1398,690);
   const inputs=[
-    ['Left stick','Move where you look'],['Left grip','Run'],['Left stick click','Jump'],
-    ['Right stick','Turn'],['A / right trigger','Use lift or ladder'],['Right stick click','Pause or resume aircraft'],
+    ['Left stick',body?'Move with body heading':'Move where you look'],['Left grip','Run'],['Left stick click','Jump'],
+    ['Left trigger',m.teleport?'Aim, release to move':'Teleport off'],
+    ['Right stick',m.turn==='smooth'?'Turn smoothly':'Turn in 30° steps'],
+    m.earth?['Y','Recenter']:['A / right trigger',m.rescue?'Use lift':'Use lift or ladder'],
+    m.watch===false?['B','Pause or resume walk']:['Right stick click','Pause or resume aircraft'],
+    m.teleport?['A or either grip','Cancel teleport']:['Either trigger','Select a menu option'],
   ];
   for(const [i,[key,what]] of inputs.entries()){
-    const x=i<3?47:733,y=747+i%3*65;
+    const x=i<4?47:733,y=737+i%4*57;
     text(g,key,x,y,28,BLUE,244);
     text(g,what,x+265,y,28,INK,400);
   }
-  line(g,LINE,2,[702,723],[702,906]);
+  line(g,LINE,2,[702,718],[702,922]);
 }
 function lineRule(g,x,x2,y){line(g,LINE,2,[x,y],[x2,y]);}
 
@@ -264,9 +283,20 @@ function watchPanel(g,m,t,hot,seekAt){
 // never follows or turns the viewer's head, and never changes their aim.
 function guideStrip(g,m,wristHot){
   const a=m.arrival||{},guide=m.nav!==false&&m.guide;
-  const use=clean(m.action||guide?.action);
+  const use=clean(m.action??guide?.action);
   const note=xrOnly(m.note);
   g.clearRect(0,0,1240,176);g.lineCap=g.lineJoin='round';
+  if(m.hop){
+    const h=m.hop,accent=h.ready?MINT:h.valid?GOLD:'#ff957e';
+    rect(g,145,34,950,108,'rgba(5,20,33,.96)',22,accent,3);
+    rect(g,162,49,188,78,accent,14);
+    text(g,distance(h.range),256,89,36,NIGHT,166,'center',MONO,700);
+    text(g,h.label,549,89,39,accent,352,'center',SANS,700);
+    line(g,LINE,2,[747,53],[747,122]);
+    text(g,'A  /  GRIP',910,69,26,INK,268,'center',MONO);
+    text(g,'Cancel teleport',910,106,29,DIM,281,'center');
+    return;
+  }
   const showNav=m.nav!==false,showMiddle=showNav||!!use||!!note;
   const playing=!!a.playing;
   if(showNav){
@@ -279,7 +309,8 @@ function guideStrip(g,m,wristHot){
     rect(g,462,6,339,163,use?'#15374a':'rgba(7,26,40,.91)',23,use?BLUE:LINE);
     text(g,wristHot?'RIGHT TRIGGER':use?'A  /  R TRIGGER':'B   MENU     Y   CENTER',632,40,22,wristHot?GOLD:use?BLUE:DIM,302,'center',MONO);
     text(g,wristHot?'Open watch':use||(m.turn==='smooth'?'Smooth turn':'Snap turn  ·  30°'),632,86,30,INK,307,'center');
-    text(g,wristHot&&use?'A   '+use:use?'B   Menu':note||'Left grip to run',632,132,24,DIM,308,'center');
+    const help=m.teleport?'L trigger · Teleport':m.basis==='body'?'Body heading':'Left grip to run';
+    text(g,wristHot&&use?'A   '+use:note||(use?'B   Menu':help),632,132,24,DIM,308,'center');
   }
   if(playing||showNav){
     rect(g,813,6,422,163,'rgba(7,26,40,.93)',23,playing?MINT:LINE);
@@ -291,8 +322,12 @@ function guideStrip(g,m,wristHot){
       line(g,LINE,6,[837,115],[1210,115]);
       if(progress>0)line(g,MINT,6,[837,115],[837+373*progress,115]);
       text(g,'X   Watch    ·    R click   '+(a.paused?'Resume':'Pause'),835,144,22,DIM,378);
+    }else if(m.rescue){
+      text(g,'E-01    /    LANDED',835,44,27,MINT,378,'left',MONO);
+      text(g,'B   ·   End walk in options',835,92,26,INK,373);
+      text(g,m.watch!==false&&hasTrack(a)?'X   Watch my arrival':'Return to the rescue panel',835,132,23,DIM,378);
     }else{
-      text(g,'X   WATCH MY ARRIVAL',835,44,27,MINT,378);
+      text(g,hasTrack(a)?'X   WATCH MY ARRIVAL':'X   RECORDINGS',835,44,27,MINT,378);
       text(g,a.valid?'Point at your left wrist':unavailable(a),835,92,24,a.valid?INK:GOLD,373);
       text(g,a.valid?'Use the right trigger or X':'B   Walk options',835,132,23,DIM,378);
     }
@@ -303,9 +338,27 @@ function watchFace(g,m,hot,watch) {
   const a=m.arrival||{},active=!!a.playing;
   g.lineCap=g.lineJoin='round';
   const color=watchHeader13(g,watch,hot);
+  // Looking to the side can put the fixed strip out of sight. The left
+  // watch still shows the decision and the cancel gesture at the pointer.
+  if(m.hop){
+    const h=m.hop,accent=h.ready?MINT:h.valid?GOLD:'#ff957e';
+    text(g,'TELEPORT',35,133,36,accent,229,'left',MONO);
+    text(g,distance(h.range),473,133,38,INK,191,'right',MONO);
+    text(g,h.label,256,203,51,accent,450,'center',SANS,700);
+    text(g,'A or grip to cancel',256,270,34,DIM,455,'center');
+    return;
+  }
   circle(g,55,133,24,color);
+  if(m.watch===false||m.rescue&&!hasTrack(a)){
+    text(g,'B',55,135,31,NIGHT,40,'center',MONO,700);
+    text(g,'OPTIONS',100,134,37,color,225,'left',SANS,700);
+    if(watch.pressure!=null)text(g,Math.round(watch.pressure/1000)+' kPa',476,134,30,INK,172,'right',MONO);
+    text(g,m.guide?.label||'E-01',256,204,55,INK,444,'center',SANS,700);
+    text(g,targetText(m.guide)||'Landed',256,274,33,DIM,449,'center');
+    return;
+  }
   text(g,'X',55,135,31,NIGHT,40,'center',MONO,700);
-  text(g,active?state(a):'ARRIVAL',100,134,37,color,252,'left',SANS,700);
+  text(g,active?state(a):hasTrack(a)?'ARRIVAL':'HISTORY',100,134,37,color,252,'left',SANS,700);
   if(watch.pressure!=null)text(g,Math.round(watch.pressure/1000)+' kPa',476,134,30,INK,172,'right',MONO);
   if(active){
     const countdown=contact(a)&&a.at<a.touch;
@@ -316,8 +369,8 @@ function watchFace(g,m,hot,watch) {
     if(f>0)line(g,color,9,[38,245],[38+436*f,245]);
     text(g,hot?'Open controls':targetText(a)||'Open controls',256,279,33,DIM,446,'center');
   }else{
-    text(g,hot?'OPEN':hasTrack(a)?'WATCH':'CLIPS',256,205,67,INK,445,'center',SANS,700);
-    text(g,hot?'Press trigger':hasTrack(a)?time(a.duration)+' recorded':'Check history',256,273,36,DIM,443,'center',MONO);
+    text(g,hot?'OPEN':hasTrack(a)?'WATCH':/checking/i.test(a.notice)?'LOADING':'NO CLIPS',256,205,67,INK,445,'center',SANS,700);
+    text(g,hot?'Press trigger':hasTrack(a)?time(a.duration)+' recorded':'X for history',256,273,36,DIM,443,'center',MONO);
   }
 }
 function surface(scene,s,overlay){
@@ -354,14 +407,19 @@ export class XRWalkPanel11 {
     }
     this.hands.draw(xr,model.mode,hits);
     this.panel.mesh.visible=!walking;
-    this.strip.mesh.visible=walking&&!!(model.nav!==false||model.action||model.note||a.playing);
+    this.strip.mesh.visible=walking&&!!(model.nav!==false||model.action||model.note||a.playing||model.hop);
+    // Move the status clear of the floor mark when aiming straight ahead.
+    this.strip.mesh.position.y=model.hop?-.13:STRIP.y;
     const wristHot=walking&&hot.has('watch');
-    const watch=watchRead13(xr.ctx,{walk:xr.ctx?.walk?.v?.core?.o||{}});
-    const wristKey=[wristHot,state(a),a.id,a.duration,a.touch,watch.time,watch.alarm,
+    const watch=watchRead13(xr.ctx,{walk:xr.foot?.v?.core?.o||xr.ctx?.walk?.v?.core?.o||{}});
+    const rescueDial=model.watch===false||model.rescue&&!hasTrack(a);
+    const wristKey=[wristHot,model.watch,rescueDial&&model.guide?.label,model.hop?.label,/checking/i.test(a.notice),
+      state(a),a.id,a.duration,a.touch,watch.time,watch.alarm,
       watch.pressure==null?null:Math.round(watch.pressure/1000)].join('|');
-    const faceReading=[contact(a)&&a.at<a.touch?time(a.touch-a.at,false):time(a.at,false),targetText(a)].join('|');
+    const faceReading=model.hop?distance(model.hop.range):rescueDial?targetText(model.guide):
+      [contact(a)&&a.at<a.touch?time(a.touch-a.at,false):time(a.at,false),targetText(a)].join('|');
     if(w.left.group.visible && (this.wristKey!==wristKey ||
-      (a.playing && this.faceReading!==faceReading && now-this.faceAt>=85))){
+      ((a.playing||rescueDial||model.hop)&&this.faceReading!==faceReading&&now-this.faceAt>=85))){
       watchFace(w.g,model,wristHot,watch);w.map.needsUpdate=true;
       this.wristKey=wristKey;this.faceReading=faceReading;this.faceAt=now;
     }
@@ -369,10 +427,12 @@ export class XRWalkPanel11 {
     // action availability and pointers never wait for the next scale update.
     const seekAt=hits.right?.fraction??hits.left?.fraction;
     const key=JSON.stringify([model.mode,model.title,model.note,model.lock,model.turn,model.nav,
+      model.basis,model.teleport,model.rescue,model.earth,model.watch,model.archive,model.hop?.label,
       model.guide?.label,model.action,model.audio,...hot,a.id,a.items?.length,a.title,a.notice,a.valid,
       a.playing,a.paused,a.duration,a.touch,a.lead,a.mode]);
     const reading=[Math.round(a.at*10),Math.round(a.range),Math.round(a.bearing),
-      Math.round(model.guide?.range*10),Math.round(model.guide?.bearing),Math.round(seekAt*500)].join('|');
+      Math.round(model.guide?.range*10),Math.round(model.guide?.bearing),Math.round(model.hop?.range*10),
+      Math.round(seekAt*500)].join('|');
     if(key===this.key&&(this.reading===reading||now-this.last<(finite(seekAt)?35:95)))return;
     this.mode=model.mode;this.key=key;this.reading=reading;this.last=now;
     if(walking){

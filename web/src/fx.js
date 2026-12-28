@@ -221,7 +221,9 @@ export const fx = {
     const slab = floor ? { up: upCraft, w: -floor.height } : null, near = s.ringRange < 12000 ? 24 : 1.5;   // by the Ring the picture starts further off (slices.js)
 
     // the exhaust, and the light of it
-    const jets = this.crash ? [] : jetsNow({ throttle: s.throttle, bias:core.systems?.bias, swivel, gimbalPitch: pose.gimbalPitch, gimbalYaw: pose.gimbalYaw, gimbalRoll: pose.gimbalRoll, jet: pose.jet, turnX: core.craft.turnX });
+    // The E-01 landing observer sees the hull's last position. Do not
+    // draw an active exhaust jet on an aircraft whose clock has stopped.
+    const jets = this.crash || ctx.xr?.foot?.v?.earth14 ? [] : jetsNow({ throttle: s.throttle, bias:core.systems?.bias, swivel, gimbalPitch: pose.gimbalPitch, gimbalYaw: pose.gimbalYaw, gimbalRoll: pose.gimbalRoll, jet: pose.jet, turnX: core.craft.turnX });
     // Effects live in a sibling of the craft. Hiding its hull in the
     // windshield or telescope cannot hide the sibling automatically.
     const hasHull = drawn && craft.group.visible && craft.body.visible && craft.mesh.visible && craft.mesh.material.visible;

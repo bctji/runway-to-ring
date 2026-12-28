@@ -24,6 +24,7 @@ import {
   readingFov, sunFor, surfaceAt, surfaceOn, throwSpeed, viewAxes, walkLines, FIRST_S, firstSteps, walkFew, walkLinesNarrow, walkStatus, wayOut,
 } from './walk-math.js';
 import { walkView11,drawWalk11 } from './xr-walk-render11.js';
+import {move14,ringSite14,besideCell14,placeCell14} from './xr-steps14.js';
 import { WatchArrival } from './arrival-view.js';
 import { OpenStage } from './walk-open.js';
 import { airAt } from './ring-air.js';
@@ -192,7 +193,9 @@ function leaveWorld(ctx) {
   v.world = null;
 }
 
-function start(ctx, place) {
+function start(ctx, place, rescue=null) {
+  const site=rescue&&ringSite14(ctx,rescue);
+  if(rescue&&!site)return false;
   makeCore(ctx);
   const why = v.core.refusal(place);
   if (why !== NO.none) {   // the core will not: say so rather than show the last walk
@@ -200,7 +203,7 @@ function start(ctx, place) {
     return false;
   }
   v.arrival?.destroy();v.arrival=null;
-  ctx.blackbox?.pinArrival?.();
+  if(!rescue)ctx.blackbox?.pinArrival?.();
   visit.reset();
   const o = v.core.reset(place), open = o.open > 0.5;
   if (v.world && v.worldOpen !== open) leaveWorld(ctx);   // the last walk was in the other world
@@ -211,9 +214,14 @@ function start(ctx, place) {
     if (!v.terminal) v.terminal = new Terminal();
     v.play.clear();
     v.land = new LandTeller(v.core, withVisit(withDeck(v.world.plan)) || null);
-    v.land.round(o.s, o.c, Infinity);
+    if(site){
+      const seat=besideCell14(v,site);
+      if(!seat)return false;
+      v.rescue14=seat;v.cell14=placeCell14(v,rescue);
+    }else v.land.round(o.s, o.c, Infinity);
     v.core.step(0);
   }
+  v.step14=(ds,dc,commit)=>move14(v,visit,gait,ds,dc,commit);
   watch(ctx);
   v.look = { heading: o.heading, pitch: o.pitch };
   v.prev = { ...v.core.o };
@@ -235,7 +243,7 @@ function start(ctx, place) {
     [PLACE.hatch]: 'Aboard the Ring: the hub\'s hall, at three hundredths of a g. The blue line leads out onto glass: look down. The yellow one leads to the lift, round the far side.', [PLACE.lift]: `In lift 1's car, at the hub. ${use}: ride down.`,
     [PLACE.floor]: 'On the floor, at one g, by lift 1.', [PLACE.craft]: `Down on the deck, in the open air. The ladder, and ${use}, take you back aboard`,
   };
-  say(ctx, words[place]);
+  say(ctx,rescue?'On foot beside E-01 · B for walk options':words[place]);
   return true;
 }
 
@@ -247,6 +255,7 @@ function stop(ctx, text) {
   ringLine.reset(v);
   visit.reset();
   v.on = false;
+  v.cell14?.dispose();v.cell14=v.rescue14=v.finish14=v.step14=null;
   if (ctx.sound && ctx.sound.set) {   // the sound is the flight's again
     ctx.sound.set('lift', 0);
     ctx.sound.set('walk', NaN);
@@ -458,7 +467,7 @@ function towards(a, b, k) {
 function viewNow(ctx, o, f) {
   const s = ctx.core.s, F0 = ringFrame(s), F = { ...F0 };
   // the ring has turned on since the drawn moment: turn its frame back to it
-  const back = -W * DT * (1 - f), axis = F.y;
+  const back = v.rescue14?0:-W * DT * (1 - f), axis = F.y;
   const turn = (x) => { const c = Math.cos(back), sn = Math.sin(back), d = ctx.frames.dot(axis, x), cr = ctx.frames.cross(axis, x); return [0, 1, 2].map((i) => x[i] * c + cr[i] * sn + axis[i] * d * (1 - c)); };
   F.x = turn(F.x);
   F.z = ctx.frames.cross(F.x, F.y);
@@ -533,6 +542,7 @@ function draw(ctx, o, f) {
   const near = open && v.world.open ? v.world : null;   // the near world, where it draws the open one
   const observed=v.arrival?.frame(o,view,open);
   if (open) v.stage.place(ctx, view, { sun, lit, litPart, earth, o, world: near });
+  v.cell14?.update(ctx.now);
   if (!enclosed || v.world.hallSky) {   // from the hub's hall the sky is seen through the wells in its floor
     // The renderer reuses one ship. Only the rendering passes see the
     // substitute pose. Crew, guard and walker still read the parked state.
@@ -700,7 +710,7 @@ export const walk = {
     try { pref=localStorage.getItem('ring-02.gait'); } catch {}
     gait.mode=['natural','reduced','steady'].includes(pref)?pref:stillness()?'steady':'natural';
     window.addEventListener('blur',()=>gait.reset());
-    ctx.walk = { v, gait, visit, ringLine, start: (place) => start(ctx, place), stop: (text) => stop(ctx, text), frame: (dt) => walk.frame(ctx, dt) };
+    ctx.walk = { v, gait, visit, ringLine, stepOut14:cell=>start(ctx,PLACE.floor,cell), start: (place) => start(ctx, place), stop: (text) => stop(ctx, text), frame: (dt) => walk.frame(ctx, dt) };
     const place = urlPlace();
     if (place === PLACE.craft && ctx.core.m._oc_scene) { ctx.core.m._oc_scene(SCENE_DECK); ctx.core.read(); }   // the craft is set down on the deck first
     if (place !== null) start(ctx, place);
@@ -764,6 +774,7 @@ export const walk = {
       return;
     }
     const c = foot?foot.controls(dt):hands(ctx,dt);
+    if(v.rescue14 && (wc.o.use===USE.board||wc.o.use===USE.hatch))c.use=false;
     if(c.use && wc.o.use===USE.board)v.arrival?.stop();
     if(ctx.atlas?.box.open) Object.assign(c,{fwd:0,right:0,jump:false,use:false,drop:false,toss:0});
     // the hangar's screen: E leans in to it, E again leans out
@@ -792,7 +803,9 @@ export const walk = {
         o = visit.step(wc,v.land,Math.min(left, most));
         if (left > most && outside(o)) v.land.round(o.s, o.c);
       }
-      ctx.core.step(n);
+      // A rescue walk explores the landing outcome. The aircraft branch
+      // and its final recorder frame stay sealed, even after a hull loss.
+      if(!v.rescue14)ctx.core.step(n);
       v.prev = n > 1 ? between(before, o, (n - 1) / n) : before;
       v.cur = { ...o };
       if (v.play && outside(o)) v.play.watch(o, (text) => say(ctx, text));

@@ -215,3 +215,84 @@ extern "C" const double* oc_cell13(){
     add(c.reserve);add(c.heat);add(c.impact);add(c.load);
     vec(c.r);vec(c.v);add(norm(c.r-g.r));return data;
 }
+
+// Web 14 · Advice for an immediate release. No oc_step, command writes,
+// collision-guard lookahead, display updates or recorder calls. In particular
+// a forecast must never offer its trial separation to the live flight.
+namespace oc {
+namespace {
+// The cell tests clearance and later re-contact against a moving hull. Model
+// its coast, not future interventions by a crew or either guard. Airborne, use
+// the flight integrator with hands off, retaining any automatic power setting.
+// On its wheels, carry the current roll in the local surface frame. This
+// avoids simulating a landing-gear controller or inventing a parked free fall.
+void coastHull14(State& s) {
+    if (!s.deck.onDeck && !s.onGround) {
+        s.torque=s.rcs={};
+        s.steer=s.brake=0;
+        driveFollows(s,(s.autoMode!=OC_AUTO_OFF || s.guard.flying || s.sas==OC_SAS_DECK)?s.thr:0.);
+        integrate(s);
+    } else {
+        const double t=timeOf(s);
+        if (s.deck.onDeck) {
+            const auto a=deck::frameAt(t), b=deck::frameAt(t+OC_DT);
+            const V3 relative=s.v-a.vc-cross(a.y*RING_SPIN,s.r-a.c);
+            const V3 p=deck::toRing(a,s.r-a.c+relative*OC_DT);
+            s.r=b.c+deck::fromRing(b,p);
+            s.v=b.vc+cross(b.y*RING_SPIN,s.r-b.c)+deck::fromRing(b,deck::toRing(a,relative));
+        } else {
+            const V3 axis={0,0,1};
+            const V3 relative=s.v-cross(axis*WE,s.r);
+            s.r=rotateAbout(s.r+relative*OC_DT,axis,WE*OC_DT);
+            s.v=cross(axis*WE,s.r)+rotateAbout(relative,axis,WE*OC_DT);
+        }
+        const double speed=norm(s.w), half=speed*OC_DT*.5;
+        if (speed>0) {
+            const auto v=s.w*(std::sin(half)/speed);
+            s.q=qunit(qmul(s.q,{std::cos(half),v.x,v.y,v.z}));
+        }
+    }
+    ++s.n;
+}
+}
+}
+
+extern "C" const double* oc_escape_path14() {
+    using namespace oc;
+    // Only the separate result buffer persists, valid until the next query.
+    // The wind sampler also counts calls for tests. Leave even that unchanged.
+    struct RestoreWind {
+        long long before=windCalls;
+        ~RestoreWind(){windCalls=before;}
+    } restore;
+    State f=g;
+    if (!begin(f)) return nullptr;
+    constexpr int Steps=150, Header=6, Width=16;
+    static double data[Header+(Steps+1)*Width];
+    data[0]=14;data[1]=double(f.n);data[2]=0;
+    data[3]=Width;data[4]=OC_DT;data[5]=Steps;
+    const auto& c=f.cell;
+    for (int i=0;i<=Steps;++i) {
+        if (i) {
+            coastHull14(f);
+            advanceCell13(f);
+        }
+        const double t=timeOf(f);
+        // Each endpoint is in the obstacle frame at *its own* instant.
+        // Joining ECI positions would add ~150 m of spurious motion per tick.
+        const auto a=conditions(f,c.r,t);
+        const V3 point=c.region==Valley?a.local:sitePos(c.r,t);
+        const int part=c.cause==Structure?dockTouches(f,a.local,Radius):0;
+        const double row[]={double(c.phase),double(c.cause),double(c.region),double(c.clear),
+            point.x,point.y,point.z,c.height,c.speed,c.vertical,c.density,
+            c.chute,c.load,c.heat,c.impact,double(part)};
+        static_assert(sizeof row==Width*sizeof(double));
+        for (int j=0;j<Width;++j) {
+            if (!std::isfinite(row[j])) return nullptr;
+            data[Header+i*Width+j]=row[j];
+        }
+        data[2]=i+1;
+        if (c.phase>=Supported) break;
+    }
+    return data;
+}

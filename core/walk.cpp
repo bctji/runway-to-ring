@@ -24,6 +24,8 @@
 #include "internal.h"
 #include "orbit_walk.h"
 #include "walk_land.h"
+#include "skyline.h"
+#include "deck_internal.h"
 
 #include <cmath>
 #include <cstring>
@@ -135,6 +137,8 @@ struct Walker {
     int climb;                  // 1 on the mast's ladder; 2 being brought down it for want of breath
     double breath;              // 1 the lungs full of good air .. 0
     double walked;              // m
+    int rescue14;
+    double seatS14,seatC14,seatH14;
 };
 
 Walker w;
@@ -413,6 +417,7 @@ bool meetAll(land::Body& b, double wadeTo) {
         for (int i = 0; i < nCraft; ++i) land::meet(b, craftSolids[i]);
         const int k = nearestSpoke(b.th);
         if (doorShut(OC_WALK_ON_FLOOR, k)) land::meet(b, land::solid(OC_SOLID_BOX, spokeAngle(k) * RF, CC + CAR + WALL / 2, 0, DOOR, WALL / 2, 0, OC_WALK_DOOR_TALL_M));
+        if(w.rescue14)land::meet(b,land::solid(OC_SOLID_POST,w.seatS14,w.seatC14,0,.76,.76,w.seatH14,w.seatH14+1.94));
         land::meetTold(b);
         land::keepAshore(b, wadeTo);
         const double edge = (land::overDeck(b.th) ? OC_RING_WIDTH_M / 2 : OC_WALK_LAND_M) - b.rad;   // the rim walls, or the terraces at their feet
@@ -913,7 +918,7 @@ int useWould() {
     const double th = angleOf(w.p), c = w.p.y, R = floorOf(w.zone);
     if (inOpen() && w.ground) {
         auto by = [&](double s_, double c_, double h_) { return std::hypot(RF * wrapPi(th - s_ / RF), c - c_) < OC_WALK_REACH_M && std::fabs(w.groundH - h_) < 0.5; };
-        if (w.craft) {   // the foot of the craft's ladder
+        if (w.craft && !w.rescue14) {   // the foot of the craft's ladder
             const double ch = std::cos(w.craftTurn), sh = std::sin(w.craftTurn), x = OC_WALK_LADDER_X_M, y = -OC_WALK_LADDER_Y_M;
             if (by(RF * w.craftTh + x * ch - y * sh, w.craftC + x * sh + y * ch, 0)) return OC_USE_BOARD;
         }
@@ -929,7 +934,7 @@ int useWould() {
 
 void doUse() {
     const int what = useWould();
-    if (what == OC_USE_HATCH || what == OC_USE_BOARD) w.aboard = 1;
+    if ((what == OC_USE_HATCH || what == OC_USE_BOARD) && !w.rescue14) w.aboard = 1;
     if (what == OC_USE_CLIMB) mount();
     if (what == OC_USE_OFF) dismount();
     if (what == OC_USE_RIDE) {
@@ -1204,9 +1209,49 @@ void findCraft() {
 }
 bool craftOnDeck() { return ring.valid && !g.crashed && !g.dock.held && g.deck.onDeck != 0 && (!g.sys.enabled || supportedGear(g)); }
 
+#include "walk_recovery14.h"
+
 }   // namespace
 
 extern "C" {
+
+// Return altitude above the reference sphere at a site-frame point.
+// No surface is offered for open sea. The Earth and Ring never share a spawn.
+double oc_surface14(double e,double n,double u){
+    if(!std::isfinite(e+n+u))return NAN;
+    const double t=timeOf(g);
+    const auto r=rotateAbout(site.p0+site.e*e+site.n*n+site.u*u,{0.,0.,1.},WE*t);
+    if(groundWater(earthFixed(r,t),t))return NAN;
+    return hillAt(r,t);
+}
+
+// This chooses a direction beside the landed shell, never another start
+// point. Resolve the terminal inertial position in the Ring at touchdown.
+double oc_step_out14(double direction){
+    if(!std::isfinite(direction)||!w.started||!inOpen()||w.aboard||w.rescue14||
+       !ringOpen(g)||!ring.valid||g.cell.phase!=5||g.cell.region!=1||!g.cell.clear)return Blocked14;
+    const auto F=deck::frameAt(timeOf(g));
+    const auto p=deck::toRing(F,g.cell.r-F.c);
+    const double th=std::atan2(p.x,p.z),c=p.y;
+    const auto ground=land::groundAt(th,c);
+    if(!ground.known||ground.wet>0||std::abs(c)>OC_RING_WIDTH_M*.5-RAD)return Blocked14;
+    const double ds=2.25*std::cos(direction),dc=2.25*std::sin(direction);
+    double top=0.;
+    if(!path14(th,c,ground.dry,ds,dc,top))return Blocked14;
+    w.rescue14=1;w.seatS14=RF*th;w.seatC14=c;w.seatH14=ground.dry;
+    place14(wrapPi(th+ds/RF),c+dc,top,direction+PI);
+    return ground.dry;
+}
+
+double oc_step_target14(double ds,double dc,double heading,int commit){
+    if(!w.started||!w.ground||w.jumping||w.climb||w.aboard||!inOpen()||
+       !std::isfinite(heading)||!land::told)return Blocked14;
+    const double th=angleOf(w.p),c=w.p.y;
+    double top=0.;
+    if(!path14(th,c,w.groundH,ds,dc,top))return Blocked14;
+    if(commit)place14(wrapPi(th+ds/RF),c+dc,top,heading);
+    return top;
+}
 
 int oc_walk_refusal(int place) {
     if (place < OC_WALK_AT_HATCH || place > OC_WALK_AT_CRAFT) return OC_WALK_NO_PLACE;
@@ -1376,6 +1421,10 @@ unsigned oc_walk_hash(void) {
                             (double)w.jumpIn, (double)w.useIn, (double)w.jumpNow, (double)w.useNow, w.jumpTh, w.jumpC, w.jumpAt, w.jumpH, w.jumpTop,
                             (double)w.ball.zone, (double)w.ball.spoke, (double)w.ball.fell, w.ball.th0, w.ball.c0, w.ball.t0};
         hashDoubles(h, o, sizeof o / sizeof o[0]);
+    }
+    if(w.rescue14){
+        const double loc[]={w.seatS14,w.seatC14,w.seatH14};
+        hashDoubles(h,loc,3);
     }
     return h;
 }

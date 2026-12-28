@@ -272,7 +272,27 @@ export function panel08(ctx,xr,waiting,owner,summary){
     base.note=lock||'Hull '+(s.crashed?'lost':Math.round(e.range)+' m away')+'  ·  '+Math.ceil(e.reserve)+' s reserve';
     base.entries[0]={id:'resume',name:e.terminal?'END OF FLIGHT':'CONTINUE',sub:e.terminal?'Choose a new flight':'B  ·  Follow cell',enabled:!e.terminal};
     Object.assign(base.entries[29],{name:'Rescue cell',sub:'Independent view · head tracking on',enabled:false});
-    Object.assign(base.entries[30],{name:'SEPARATED',sub:'Pilot aboard E-01',enabled:false});
+    const recovery=xr.escape.recovery14,ready=base.entries[30].enabled;
+    Object.assign(base.entries[30],{name:e.phase===5?'STEP OUT':'SEPARATED',
+       sub:ready?(e.region===1?'Walk on Ring':'Walk on Earth'):e.phase===5?'No clear exit':'Pilot aboard E-01'});
+    if(e.phase===5){
+      base.entries[0].name='LANDED';base.entries[0].sub=ready?'Beside E-01':'Exit unavailable';
+      base.note=maxLine(waiting||xr.escape.notice14||recovery?.reason||
+        'Step out beside E-01   ·   Black box to review   ·   Retry for a new flight',95);
+      base.lock=!ready;
+    }
+    const a=xr.escape.advice14,events=xr.escape.history||[];
+    // A pilot report compares the last requested release with its actual
+    // outcome. It never reads the abandoned hull's velocity as pilot data.
+    base.cell14={
+      forecast:a?.label||'PATH UNKNOWN',warn:a?.level==='danger'||a?.level==='caution',
+      prediction:a?.level==='danger'?value(a.seconds,2)+' s':a?.level==='limited'?'3 s window':'',
+      age:value(e.age,2)+' s',region:['Earth','Ring','Space'][e.region]||'Unknown',
+      obstacle:events.find(x=>x.type==='Obstacle contact')?.detail,
+      peak:events.find(x=>x.type==='Top of climb')?.height,
+      open:events.find(x=>x.phase===4)?.age,impact:e.impact,terminal:e.terminal,
+      action:e.phase===5?(ready?'STEP OUT':'NO EXIT'):e.terminal?'REVIEW':'CONTINUE'
+    };
     base.telemetry=[['CELL','E-01   ·   Pilot 1'],['HEIGHT',Math.round(e.height)+' m'],
       ['RESERVE',Math.ceil(e.reserve)+' s'],['HULL',s.crashed?'Lost':'Separated']];
     return base;
@@ -282,17 +302,45 @@ export function panel08(ctx,xr,waiting,owner,summary){
 
 export function drawPanel08(g,p,hover) {
   back(g,PANEL.pixelsX,PANEL.pixelsY);
-  rect(g,30,22,172,43,ownerColor(p.owner),11);
+  const cell=p.cell14;
+  rect(g,30,22,172,43,cell?(p.state==='LANDED'?MINT:cell.terminal?RED:BLUE):ownerColor(p.owner),11);
   text(g,p.owner,116,44,25,DARK,158);
   text(g,p.state,226,45,29,WHITE,353,'left');
   text(g,p.top,894,44,25,MINT,314,'right',mono);
   text(g,p.note,32,87,26,p.lock?GOLD:WHITE,864,'left',sans,600);
-  for(const [y,left,right] of p.systems?[[226,'01    /    EQUIPMENT','Commands apply on resume'],[538,'02    /    FLIGHTS & FAULTS','New starts replace this flight']]:[[226,'01    /    GUIDED FLIGHT','White controls   →   Blue targets'],[538,'02    /    CLASSIC FLIGHT','New starts replace this flight']]){
+  if(cell){
+    // Keep the existing controller tile coordinates and replace dormant
+    // flight switches with the release assessment and measured result.
+    rect(g,922,15,488,88,'#102a3b',12,LINE);
+    text(g,cell.region.toUpperCase()+'   /   E-01',948,42,24,MINT,190,'left',mono);
+    text(g,'SINCE RELEASE',948,76,21,MUTED,200,'left',mono);
+    text(g,cell.age,1386,59,38,WHITE,220,'right',mono);
+    rect(g,30,342,1380,169,'#0b2030',14,'#315268');
+    const report=[
+      ['AT RELEASE',cell.forecast,cell.prediction+(cell.warn?(cell.prediction?'   ·   ':'')+'Override':'')],
+      ['PILOT',p.state,cell.obstacle|| (cell.impact>0?value(cell.impact,1)+' m/s contact':'E-01  /  '+cell.region)],
+      ['MAIN CANOPY',cell.open!=null?value(cell.open,2)+' s':'—',cell.open!=null?'Deployment began':'No deployment'],
+      ['TOP OF CLIMB',cell.peak!=null?value(cell.peak,1)+' m':'—',cell.peak!=null?'Local height':'No peak recorded']
+    ];
+    for(const [i,[title,note,info]] of report.entries()){
+      const x=54+i*347;
+      if(i)line(g,LINE,1.5,[x-24,365],[x-24,488]);
+      text(g,title,x,377,23,MUTED,285,'left',mono);
+      text(g,note,x,423,33,i===0&&cell.warn?RED:i===1?(p.state==='LANDED'?MINT:cell.terminal?RED:GOLD):WHITE,294,'left',sans,700);
+      text(g,info,x,471,24,BLUE,293,'left');
+    }
+    rect(g,724,655,686,85,'#122d3b',9);
+    text(g,'The aircraft and pilot have separate outcomes.',747,698,25,MINT,637,'left');
+    const tip=cell.action==='STEP OUT'?'Step out beside E-01. Use B to end the walk.':cell.terminal?'Black box shows the aircraft replay and E-01 bookmark.':'Press B to continue the descent.';
+    text(g,tip,34,791,28,WHITE,1368,'left');
+  }
+  for(const [y,left,right] of cell?[[226,'01    /    GUIDED FLIGHT','Choose a new flight or retry'],[538,'02    /    CLASSIC FLIGHT','New starts replace this flight']]:p.systems?[[226,'01    /    EQUIPMENT','Commands apply on resume'],[538,'02    /    FLIGHTS & FAULTS','New starts replace this flight']]:[[226,'01    /    GUIDED FLIGHT','White controls   →   Blue targets'],[538,'02    /    CLASSIC FLIGHT','New starts replace this flight']]){
     text(g,left,32,y,23,MINT,350,'left',mono);
     text(g,right,1406,y,23,MUTED,396,'right');
     line(g,LINE,2,[389,y],[993,y]);
   }
   for(const [i,{id,name,sub,enabled}] of p.entries.entries()){
+    if(cell&&(i===29||i===31||i>=7&&i<=14||i>=21&&i<=26))continue;
     const {x,y,w,h}=tile(i);
     const focus=enabled&&hover.includes(i),start=id==='guide-start'||id==='guide-orbit',
       arm=id==='guide-arm'&&enabled,primary=id==='resume'&&enabled,leave=id==='leave';
@@ -335,6 +383,12 @@ export function drawPanel08(g,p,hover) {
     const y=870+38*i;
     text(g,key,32,y,24,MINT,165,'left',mono);
     text(g,what,213,y,25,WHITE,580,'left',sans,600);
+  }
+  if(cell){
+    text(g,'Y   Recenter     ·     Trigger   Select',824,871,25,GOLD,554,'left');
+    text(g,p.log||'Black box',824,915,24,MINT,550,'left',mono);
+    text(g,'3D replay follows the aircraft.',824,965,25,WHITE,532,'left');
+    return;
   }
   const a=p.demo?'A   Take over':p.route?'A   Arm mode 2, 3 or 6':'A   Pilot / crew';
   text(g,a+'      X   Gear      Y   Recenter',828,870,25,GOLD,575,'left');

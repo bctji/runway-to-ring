@@ -2,6 +2,7 @@
 import * as T from 'three';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { LOOP13,THROW13 } from './xr-touch13.js';
+import {drawWarning14} from './xr-warning14-draw.js';
 
 const V=T.Vector3;
 const TAU=Math.PI*2;
@@ -94,6 +95,21 @@ export class CellView13{
    // Both lines sit beyond the projected loop even at a shallow glance.
    add(mount,new RoundedBoxGeometry(.15,.09,.025,1,.007),dark,[0,-.10,-.085]);
    this.plate=label(mount,.17,.052,512,[0,-.057,-.106],-1.13);
+   // A seat-fixed repeater above the knees. The hand often covers the
+   // small plate as it takes hold. Both eyes use this one frozen reading.
+   const advisory=this.advisory14=new T.Group();
+   advisory.name='E-01 · projected path';
+   mount.add(advisory);
+   advisory.position.set(0,.024,-.271);
+   advisory.rotation.x=-.62;
+   add(advisory,new RoundedBoxGeometry(.445,.137,.020,2,.009),trim,[0,0,-.012]);
+   add(advisory,new RoundedBoxGeometry(.437,.129,.013,2,.006),dark,[0,0,-.005]);
+   this.warning14=label(advisory,.426,.120,960,[0,0,.003]);
+   // The guided panel paints over cockpit surfaces. Keep the estimate
+   // above its lower edge, with normal occlusion by real hand geometry.
+   this.warning14.mesh.material.transparent=true;
+   this.warning14.mesh.material.depthWrite=false;
+   this.warning14.mesh.renderOrder=8;
    this.info=label(shell,.62,.113,896,[0,-.297,-.795],-.29);
    this.sail=canopy(shell);
    this.shroud=add(shell,new T.PlaneGeometry(3,3),
@@ -105,12 +121,19 @@ export class CellView13{
  draw(ctx,xr,f){
    const cell=xr.escape?.current;
    this.mount.visible=!cell;this.shell.visible=!!cell;
+   const estimate=xr.warning14;
+   this.advisory14.visible=!!(!cell&&estimate&&(f.nearLoop||f.pull));
    if(!cell){
      const dy=f.pull*THROW13;
      this.grab.position.y=dy;
      for(const c of this.cords){c.position.y=-.046+dy/2;c.scale.y=.033+dy;}
-     this.strip.material.color.set(f.pull?0xff8c42:f.armed?0x77f4c3:f.nearLoop?0xffc040:0xdc493a);
+     this.strip.material.color.set(f.pull?0xd0faff:f.armed?0x7decf2:f.nearLoop?0xffc040:0xdc493a);
      const prompt=f.pull?'PULL UP':f.armed?'GRIP + PULL':f.nearLoop?'HOLD NEAR':'EJECT';
+     if(this.advisory14.visible){
+       const pull=Math.round(f.pull*20)/20;
+       const key=[estimate.level,estimate.label,estimate.seconds,prompt,pull].join('|');
+       surface(this.warning14,key,(g,w,h)=>drawWarning14(g,w,h,estimate,prompt,pull));
+     }
      surface(this.plate,prompt,(g,w,h)=>{
        g.fillStyle='#f1b643';g.fillRect(4,4,w-8,6);
        g.font='800 58px Arial';g.fillStyle='#ffdb92';g.fillText(prompt,w/2,56,w-12);
@@ -143,6 +166,6 @@ export class CellView13{
       group.traverse(o=>{if(o.geometry)resources.add(o.geometry);if(o.material)resources.add(o.material);});
    }
    for(const m of resources)m.dispose();
-   this.plate.map.dispose();this.info.map.dispose();
+   this.plate.map.dispose();this.info.map.dispose();this.warning14.map.dispose();
  }
 }

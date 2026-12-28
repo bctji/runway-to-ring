@@ -48,7 +48,9 @@ function warning(ctx,s,o,cabin){
 // Only an equipped, valid telemetry channel supplies cabin pressure.
 export function watchRead13(ctx={},options={}){
   const core=ctx.core||{},s=core.s||ctx.s||{},o=core.systems??s.equipment12;
-  const at=valid(s.t),time=clock(at),walk=options.walk;
+  const walk=options.walk,rescue=ctx.xr?.escape;
+  const elapsed=walk&&rescue?.terminal?(valid(rescue.walkTime14)||0)+(valid(walk.t)||0):0;
+  const at=valid(s.t),time=clock(at==null?null:at+elapsed);
   if(walk){
     const pressure=valid(walk.pressure);
     return {time,mode:'ON FOOT',alarm:pressure!=null&&pressure<WALK.breathPa?'THIN AIR':'',pressure};

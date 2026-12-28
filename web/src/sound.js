@@ -369,7 +369,7 @@ function listen(ctx, owned) {
     const sea = seaHeard(owned ? null : ctx.core.sea, ctx.core.rig || null, dt, st.sea);
     i.sea = sea.on ? 1 : 0; i.swash = sea.swash; i.drain = sea.drain; i.dread = sea.dread; i.dreadHz = sea.dreadHz; i.hill = sea.hill; i.hillOpen = sea.open; i.seaOver = sea.under;
   }
-  i.warp = owned ? 1 : ctx.state.running ?? ctx.state.warp;   // as it runs: a part of the page may hold the time back
+  i.warp = ctx.xr?.foot?.v?.earth14 ? 0 : owned ? 1 : ctx.state.running ?? ctx.state.warp;   // as it runs: a part of the page may hold the time back
   i.skipping = ctx.state.skipping ? 1 : 0;
   i.volume = st.volume;
   i.muted = st.wanted ? 0 : 1;

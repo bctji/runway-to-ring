@@ -31,13 +31,13 @@ export class XRStride11 {
   constructor(){this.reset();}
   reset(){this.armed=true;}
 
-  controls(xr,v,dt,{turn='snap',use=false,jump=false}={}){
+  controls(xr,v,dt,{turn='snap',basis='gaze',use=false,jump=false}={}){
     const look=v.look;
     look.pitch=0;
     const c={heading:valid(look.heading)?look.heading:0,pitch:0,fwd:0,right:0,
       run:false,jump:false,use:false,drop:false,toss:0};
-    const l=xr.left?.axes,r=xr.right?.axes,yaw=facing(xr);
-    if(yaw===null || !pair(l) || !pair(r) || !(dt>0 && dt<=.5) || v.down)return c;
+    const l=xr.left?.axes,r=xr.right?.axes,head=facing(xr);
+    if(head===null || !pair(l) || !pair(r) || !(dt>0 && dt<=.5) || v.down)return c;
 
     const twist=Math.min(1,Math.abs(r[0]));
     if(twist<.3)this.armed=true;
@@ -54,6 +54,7 @@ export class XRStride11 {
     // head rotation once, on top of the independent walking heading.
     const forward=-l[1],side=l[0],radius=Math.hypot(forward,side);
     if(radius>DEAD){
+      const yaw=basis==='body'?0:head;
       const scale=Math.min(1,(radius-DEAD)/(1-DEAD))/radius;
       const cs=Math.cos(yaw),sn=Math.sin(yaw);
       c.fwd=(forward*cs-side*sn)*scale;
@@ -103,7 +104,9 @@ export function walkGuide11(v,headYaw=0){
   const o=v.core?.o;
   if(!o || !o.open || o.aboard || v.down || ![o.s,o.c,o.h].every(valid))return null;
   const heading=(v.look?.heading??o.heading)+(valid(headYaw)?headYaw:0);
-  const native=o.use===USE.ride?(o.lift===RIM_LIFT.atHub?'Ride down':'Ride up'):NATIVE[o.use]||'';
+  const cell=v.rescue14;
+  const native=cell&&(o.use===USE.board||o.use===USE.hatch)?'':
+    o.use===USE.ride?(o.lift===RIM_LIFT.atHub?'Ride down':'Ride up'):NATIVE[o.use]||'';
   const point=(label,target,action=native)=>{
     const ds=arc(o.s,target.s),dc=target.c-o.c,range=Math.hypot(ds,dc);
     const bearing=range<.08?0:wrapPi(Math.atan2(dc,ds)-heading)*180/Math.PI;
@@ -114,6 +117,8 @@ export function walkGuide11(v,headYaw=0){
 
   const {x,z}=local(o),above=o.h>VIEW.floor-1;
   const atGateway=Math.abs(x)<VIEW.x+1 && z>=VIEW.front-2 && z<=VIEW.back+1;
+  const rescue=()=>cell&&valid(cell.s)&&valid(cell.c)?point('E-01 cell',cell):nearby();
+  if(cell&&(!atGateway||!above&&z<HALL.front-.6))return rescue();
   const pad2=!!o.craft && Math.abs(arc(PAD,o.craftS))<35;
   if(!atGateway && (!pad2 || Math.hypot(x,z)>120 || z>12 || o.c< -18 || o.h>2))return nearby();
 
@@ -146,6 +151,7 @@ export function walkGuide11(v,headYaw=0){
 
   if(visit.seen){
     if(z>HALL.front-.65)return point('Gateway exit',ENTRY,can);
+    if(cell)return rescue();
     return pad2?point('Ship ladder',ladder(o)):nearby();
   }
   if(z<HALL.front && (!clear || z<HALL.front-3))return point('Gateway entrance',ENTRY);

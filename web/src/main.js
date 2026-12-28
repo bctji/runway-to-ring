@@ -5,6 +5,7 @@
 // frame reaches the screen is the pipeline's (pipeline.js). MIT.
 
 import * as THREE from 'three';
+import {planEarth14,EarthSession14} from './xr-earth14.js';
 import { isScenery } from './cinema-view.js';
 import { Airport } from '../../vendor/flight-web/src/airport.js';
 import { findRunwayEnd, validateAirport } from '../../vendor/flight-web/src/airport-layout.js';
@@ -567,7 +568,7 @@ async function main() {
   };
   const chaseXR = new XRChase10();
   const xr = ctx.xr = new XRFlight(ctx, {
-    frame,
+    frame,planEarth14,EarthSession14,
     enter() {
       chaseXR.reset();
       sky.telescope=sky.narrowed=false;
@@ -662,6 +663,11 @@ async function main() {
       else if(ahead)warmer.on=true;
       ctx.dt=xr.menu?0:dt;
       state.running=xr.menu?0:1;
+      if(xr.foot.v.earth14){
+        xr.foot.advance14(ctx.dt,now);
+        ctx.dt=state.running=0;
+        return drawFrame(ctx,now,true,false);
+      }
       ctx.walk.frame(ctx.dt);
       s=core.s;
       if(!state.whole && warmer.first(asides()))begin();
@@ -748,7 +754,7 @@ async function main() {
     const {core,s,state,input,dt}=ctx;
     const player=film && immersive ? xr.review.player : undefined;
     const visual=film ? ctx.cinema.views(FEATURES,player) :
-      immersive && xr.menu ? FEATURES.filter(isScenery) : FEATURES;
+      immersive && (xr.menu||xr.foot?.v.earth14) ? FEATURES.filter(isScenery) : FEATURES;
     const P = [s.siteE, s.siteN, s.siteU];
     const up = unit(add(P, [0, 0, RE]));
     const axes = bodyAxes([s.qw, s.qx, s.qy, s.qz]);
@@ -762,7 +768,8 @@ async function main() {
         // made mid-loop or during the Ring turn starts with a settled camera.
         if(state.cut)chaseXR.reset();
         const outside=chaseXR.pose(ctx,axes,P,up,dt);
-        if(xr.escape.active)pose=xr.escape.pose();
+        if(xr.foot?.v.earth14)pose=xr.foot.pose14();
+        else if(xr.escape.active)pose=xr.escape.pose();
         else if(xr.liveView==='chase')pose=outside;
         else {
           const bodyUp=scale(axes.down,-1);
@@ -821,7 +828,8 @@ async function main() {
     ring.group.visible = ringSeen;
     // The field is drawn flat, level at the start point; the ground is round, and lies 0.3 m under that level 2 km down the
     // runway: near the ground the field is lowered to meet it where the craft is, or wheels and shadow would sink in it.
-    const out2 = P[0] * P[0] + P[1] * P[1], low = Math.min(1, Math.max(0, (2000 - heightOf(P)) / 1400));
+    const groundEye=immersive&&xr.foot?.v.earth14?cam:P;
+    const out2=groundEye[0]**2+groundEye[1]**2, low=Math.min(1,Math.max(0,(2000-heightOf(groundEye))/1400));
     airport.group.position.set(...rel([0, 0, out2 < 1.5e8 ? low * (Math.sqrt(RE * RE - out2) - RE) : 0]));
     // the field, drawn without the air in front of it, gives way to the Earth's own ground well above it
     airport.group.visible = length(cam) < NEAR && heightOf(cam) < 15000 && inSight(cam, [0, 0, 0]);
