@@ -1,4 +1,5 @@
 #include "damage.h"
+#include "hull25.h"
 #include <cmath>
 #include <cstring>
 
@@ -247,7 +248,24 @@ void thermal(DamageState& d, const DamageAir& a, const double toMotor[3], double
         const double skyK = 240 + unit(4*rho)*(gasK - 240);
         const double radiation = .86*5.670374419e-8*(sq(sq(z.skinK)) - sq(sq(skyK)));
         const double convection = (3*unit(4*rho) + 1.6*std::sqrt(rho*lo(500, speed)))*(z.skinK - gasK);
-        const double through = .16*unit((z.damage - .35)/.65)*z.flux;
+        double through = .16*unit((z.damage - .35)/.65)*z.flux;
+        if(j==Starboard && a.openSeam25) {
+            // Replace an area of the one-square-metre side circuit with the
+            // exposed backing along the actual swept edge. The footprint
+            // samples its own local motion, including body rates. Gas hitting
+            // the opening heats the backing directly, once. Preserve the
+            // existing damage path on the remaining skin and cap the sum.
+            const DamageVec local=velocity(a,-1,{hull25::X,hull25::Y,hull25::Z});
+            const double edgeV2=norm2(local), edgeSpeed=std::sqrt(edgeV2);
+            const double cosine=edgeSpeed>0?unit((hull25::Sweep*local.x+local.y)/
+                (edgeSpeed*std::sqrt(1+sq(hull25::Sweep)))):0;
+            const double edgeFlux=1.7415e-4*std::sqrt(rho)*edgeSpeed*edgeV2*(.003+.997*sq(cosine));
+            const double patch=hull25::Area*edgeFlux;
+            const double side=(1-hull25::Area)*z.flux;
+            const double scale=1.e8/hi(1.e8,side+patch);
+            z.flux=(side+patch)*scale;
+            through=((1-hull25::Area)*through+patch)*scale;
+        }
         const double toBack = p.conduct*(1 + 1.5*z.damage)*(z.skinK - z.backK);
         const double toBox = p.link*(z.backK - z.equipmentK);
         const double cooling = 3*(z.equipmentK - CabinK) + 42*unit(a.cooling)*hi(0, z.equipmentK - CabinK);

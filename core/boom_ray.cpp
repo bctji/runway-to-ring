@@ -275,7 +275,9 @@ BoomShape craftShape(double mach, double qbar, double lift) {
     int at = 1;
     for (int i = 0; i < STATIONS; ++i) {
         e[i] = std::fmax(0.0, AREA[i] + B * PLAN[i]);
-        if (e[i] > e[at]) at = i;
+        // A peak needs a positive distance from the nose. Station 1
+        // first becomes a valid reference when it has been written.
+        if (i > 1 && e[i] > e[at]) at = i;
     }
     const double half = 0.5 * at;
     const int i = (int)half;

@@ -28,6 +28,7 @@ import {
   DOWN_S, RF, W, airWords, between, clamp, feltUp, inHall, ladderView, moving, outside, outward, ringDirToSite, ringFrame, ringToSite, siteDirToRing, skyWindow, spinward,
   readingFov, sunFor, surfaceAt, surfaceOn, throwSpeed, viewAxes, walkLines, FIRST_S, firstSteps, walkFew, walkLinesNarrow, walkStatus, wayOut,
 } from './walk-math.js';
+import {equipmentEye25} from './service25-scene.js';
 import { walkView11,drawWalk11 } from './xr-walk-render11.js';
 import {move14,ringSite14,besideCell14,placeCell14} from './xr-steps14.js';
 import { WatchArrival } from './arrival-view.js';
@@ -482,6 +483,11 @@ function viewNow(ctx, o, f) {
   const turn = (x) => { const c = Math.cos(back), sn = Math.sin(back), d = ctx.frames.dot(axis, x), cr = ctx.frames.cross(axis, x); return [0, 1, 2].map((i) => x[i] * c + cr[i] * sn + axis[i] * d * (1 - c)); };
   F.x = turn(F.x);
   F.z = ctx.frames.cross(F.x, F.y);
+  if(ctx.service25?.active){
+    const pose=ctx.service25.poseLocal();
+    const base={F0,F,...equipmentEye25(s,F0,pose)};
+    return ctx.xr?.active?walkView11(ctx.xr,base):base
+  }
   if(v.eva?.active){
     const a={F0,F,...v.eva.pose(f)};
     return ctx.xr?.foot?walkView11(ctx.xr,a):a;
@@ -555,8 +561,9 @@ function draw(ctx, o, f) {
   const P = [s.siteE, s.siteN, s.siteU];
   Object.assign(ctx, { cam: eyeSite, rel, up: fr.unit(fr.add(eyeSite, [0, 0, fr.RE])), alt, sunSite, P, axes: fr.bodyAxes([s.qw, s.qx, s.qy, s.qz]) });
   const near = open && v.world.open ? v.world : null;   // the near world, where it draws the open one
-  const observed=v.arrival?.frame(o,view,open);
+  const observed=ctx.service25?.active?null:v.arrival?.frame(o,view,open);
   if (open) v.stage.place(ctx, view, { sun, lit, litPart, earth, o, world: near });
+  if(ctx.service25?.active)ctx.showHardware25();
   if(v.eva?.active&&!v.evaScene)v.evaScene=new EvaScene16(v.stage.scene);
   v.evaScene?.draw(v.eva,view);
   if(v.eva?.active&&ctx.xr?.foot&&!v.evaBody)v.evaBody=new XREvaBody16(v.stage.scene);
@@ -588,8 +595,8 @@ function draw(ctx, o, f) {
   }
   // the passes, through the page's pipeline: at low straight to the canvas, above it into a multisampled
   // half-float picture that glows where it is brighter than white and is tone-mapped once (pipeline.js)
-  if(ctx.xr?.foot){
-    ctx.xr.foot.draw(ctx.now,view);
+  if(ctx.xr?.foot||ctx.xr?.active&&ctx.service25?.active){
+    if(!ctx.service25?.active)ctx.xr.foot.draw(ctx.now,view);
     drawWalk11(ctx,v,view,{open,near,enclosed,observed,o,sunSite,alt,rel,now:ctx.now});
     return;
   }
@@ -732,6 +739,11 @@ export const walk = {
     gait.mode=['natural','reduced','steady'].includes(pref)?pref:stillness()?'steady':'natural';
     window.addEventListener('blur',()=>gait.reset());
     ctx.walk = { v, gait, visit, ringLine, stepOut14:cell=>start(ctx,PLACE.floor,cell), start: (place) => start(ctx, place), stop: (text) => stop(ctx, text), frame: (dt) => walk.frame(ctx, dt) };
+    ctx.walk.drawService25=()=>{
+      if(!ctx.service25?.active||!v.on)return;
+      // The walker is only a rendering host. No independent walk.step().
+      draw(ctx,{...v.core.o,t:ctx.core.s.t},1)
+    };
     const place = urlPlace();
     if (place === PLACE.craft && ctx.core.m._oc_scene) { ctx.core.m._oc_scene(SCENE_DECK); ctx.core.enableSurface17?.(); ctx.core.read(); }   // the craft is set down on the deck first
     if (place !== null) start(ctx, place);

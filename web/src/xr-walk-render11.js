@@ -189,13 +189,14 @@ export function drawWalk11(ctx,v,view,opts){
         renderer.render(v.play.scene,cam);
         if(!far&&v.terminal&&lengthBelow(v.terminal.pose.at,e.eye,SPLIT))renderer.render(v.terminal.scene,cam);
       }
-      if(xr.footUI?.scene){
+      const visor=ctx.service25?.active?ctx.service25.ui.group:xr.footUI?.scene;
+      if(visor){
         hud.position.fromArray(e.local.pos);
         hud.quaternion.fromArray(e.local.quat).normalize();
         hud.updateMatrixWorld(true);
         lens(hud,e,.02,5);
         renderer.clearDepth();
-        renderer.render(xr.footUI.scene,hud);
+        renderer.render(visor,hud);
       }
       count++;
     }

@@ -3,6 +3,7 @@
 // No engine headers, singleton, storage, graphics or wall time.
 #include "power.h"
 #include "damage.h"
+#include "hull25.h"
 
 namespace ship12 {
 
@@ -19,6 +20,8 @@ struct Ship {
     double authority, control, cooling, bias;
     unsigned switches, command, denied, fail, started, tick, serial, priorLock;
     bool enabled;
+    unsigned profile;
+    hull25::State hull;
 };
 static_assert(std::is_trivially_copyable<Ship>::value, "Each branch owns all future-affecting state");
 struct Conditions {

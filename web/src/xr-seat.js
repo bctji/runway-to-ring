@@ -36,6 +36,7 @@ export const VR_MENU = [
   ['port17','SPACEPORT','Refuel · Forces'],
   ['moon19','LUNAR','Plan · Fly · Return'],
   ['home24','HOMESTEAD','House · Pool'],
+  ['copilot25','COPILOT','Brief · Inspect'],
 ];
 // Larger angular targets while maintaining the same pixel boundaries for
 // pointerHit and an inset around all four edges in both seated eyes.
@@ -43,6 +44,7 @@ export const PANEL={width:1.6992,height:1.20832,x:0,y:-.045,z:-1.19,pixelsX:1440
 export function tile(i) {
   // The live camera has its own switch in the header. Existing ray targets,
   // including the replay button, keep their positions.
+  if(i===35)return {x:325,y:926,w:219,h:82};
   if(i===34)return {x:555,y:926,w:204,h:82};
   if(i===33)return {x:770,y:926,w:201,h:82};
   if(i===32)return {x:982,y:926,w:194,h:82};
@@ -65,6 +67,8 @@ export function tileEnabled(id,ctx,xr) {
       xr.escape.current?.phase===5&&!!xr.escape.current.clear&&!!xr.escape.recovery14?.available;
     return id==='resume'&&!xr.escape.terminal;
   }
+  if(id==='copilot25')return !!(ctx.advice25?.open&&xr?.menu&&!xr.review?.active&&!xr.foot&&
+    !xr.languagePage&&!xr.moonPage&&!ctx.port17?.freight?.remote&&!ctx.service25?.active&&!ctx.advice25.active);
   if(id==='home24')return !!(ctx.home24?.visitable&&xr?.menu&&!xr.review?.active&&!xr.systemsPage&&!xr.portPage);
   if(id==='moon19')return !!ctx.moon19?.m && !!xr?.menu && !xr.review?.active && !xr.foot &&
     !ctx.port17?.freight?.remote && !s.crashed && !ctx.cityGuard?.hit && !route;

@@ -62,6 +62,7 @@ export function bindPack16(ctx,v){
  window.addEventListener('keydown',key,true);window.addEventListener('keyup',key,true);
  window.addEventListener('blur',()=>{keys.clear();v.eva?.neutral();});
  let fired=false;
+ v.clearPackKeys25=()=>{keys.clear();fired=false;v.eva?.neutral()};
  return ()=>{
    const e=v.eva;
    pane.hidden=!!ctx.xr?.active||!e?.available||!!v.reading||!v.on||!!v.down||!!v.arrival?.clock?.playing;

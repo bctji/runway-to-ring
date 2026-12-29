@@ -1,5 +1,17 @@
 # Runway to Ring
 
+## Web 25 · Zero-One’s Copilot
+
+**[Play](<https://bctji.github.io/runway-to-ring/web-25/>)** · [Quest 3](https://bctji.github.io/runway-to-ring/web-25/?vr) · [Meet the copilot](https://bctji.github.io/runway-to-ring/web-25/?copilot) · [Download](https://github.com/bctji/runway-to-ring/releases/tag/web-25)
+
+Plan a flight and inspect the spacecraft with an offline copilot.
+
+[Controls in three languages](docs/play-25.md) · [Build and test notes](docs/build-25.md) · [Flight desk](https://bctji.github.io/runway-to-ring/web-25/guide/)
+
+[English · PDF](https://github.com/bctji/runway-to-ring/releases/download/web-24/Runway-to-Ring-Quest-3-Master-Pilots-Handbook-24.pdf) · [简体中文 · PDF](https://github.com/bctji/runway-to-ring/releases/download/web-24/Runway-to-Ring-Quest-3-Master-Pilots-Handbook-24-zh-Hans.pdf) · [Español · PDF](https://github.com/bctji/runway-to-ring/releases/download/web-24/Runway-to-Ring-Quest-3-Master-Pilots-Handbook-24-es.pdf)
+
+---
+
 ## Web 24 · Home on the Ring
 
 **[Play](<https://bctji.github.io/runway-to-ring/web-24/>)** · [Quest 3](https://bctji.github.io/runway-to-ring/web-24/?vr) · [Visit Brookhaven Court](https://bctji.github.io/runway-to-ring/web-24/?home=street) · [Download](https://github.com/bctji/runway-to-ring/releases/tag/web-24)

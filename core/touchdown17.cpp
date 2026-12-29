@@ -263,8 +263,7 @@ void hash(const Ledger& d,unsigned& value){
     }
 }
 
-namespace {
-int serviceReason(const State& s){
+int serviceReason(const State& s, int requiredPad){
     if(!s.td17.enabled || absent19(s))return OC_SERVICE17_DISABLED;
     if(s.crashed || s.cell.phase || s.dock.held || !(s.prop>=0. && s.prop<=M_PROP0))
         return OC_SERVICE17_DAMAGED;
@@ -274,6 +273,7 @@ int serviceReason(const State& s){
     const auto f=deck::frameAt(t);
     const auto over=deck::overOf(s.r,s.v,f);
     const int pad=deck::nearestPad(over);
+    if(requiredPad>=0 && pad!=requiredPad)return OC_SERVICE17_POSITION;
     if(pad<0 || pad>=OC_DECK_PADS || !(over.h>0. && over.h<4.))return OC_SERVICE17_POSITION;
     const double angle=deck::padAngle(pad);
     if(!(std::hypot(deck::arcTo(over,angle),over.c)<OC_DECK_PAD_RADIUS_M))return OC_SERVICE17_POSITION;
@@ -297,7 +297,6 @@ int serviceReason(const State& s){
     }
     return OC_SERVICE17_READY;
 }
-}
 
 } // namespace oc::td17
 
@@ -309,6 +308,7 @@ extern "C" int oc_touchdown17_enable(int on){
     if(on && !(norm(g.r)>0.))return 0;
     g.td17={};
     g.td17.enabled=on;
+    if(g.sys.hull.enabled)ship12::hull25::interrupt(g.sys.hull);
     g.guard.next=0;
     writeOut();
     return 1;
@@ -324,6 +324,7 @@ extern "C" double oc_service17(double kg){
     if(accepted==0.)return 0.;
     g.prop=next;
     g.td17.serviced+=accepted;
+    if(g.sys.hull.enabled)ship12::hull25::interrupt(g.sys.hull);
     g.guard.next=0;
     g.deck.estValid=0;
     writeOut();

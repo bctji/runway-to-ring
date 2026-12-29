@@ -361,8 +361,8 @@ export function drawPanel08(g,p,hover) {
     });
     const m=port.loads;
     text(g,q?q.status:'Peak wash '+m[2][1]+'   /   Wheel load '+m[2][3]+'   /   Tire work '+m[3][1],32,887,23,BLUE,1080,'left',mono);
-    text(g,port.armed?'B   RESUME PUMP':'B   RESUME FLIGHT',32,970,24,MINT,232,'left',mono);
-    text(g,'Sink '+m[4][3]+'   Roll '+m[4][1],284,970,23,WHITE,256,'left',mono);
+    text(g,port.armed?'B   RESUME PUMP':'B   RESUME FLIGHT',32,947,24,MINT,276,'left',mono);
+    text(g,'Sink '+m[4][3]+'   Roll '+m[4][1],32,985,23,WHITE,276,'left',mono);
     for(let j=3;j<=26;j++)p.entries[j]=null;
     port.keys.forEach((row,i)=>{p.entries[portSlot17(i)]=row;});
   }
@@ -386,7 +386,7 @@ export function drawPanel08(g,p,hover) {
       text(g,sub,x+16,y+65,23,focus?DARK:enabled?'#d8f1ff':MUTED,w-32,'left');
       continue;
     }
-    if((id==='step-out'||id==='start'||id==='port17'||id==='moon19'||id==='home24'||id.startsWith('fill-')&&name.includes('✓'))&&enabled){
+    if((id==='step-out'||id==='start'||id==='port17'||id==='moon19'||id==='home24'||id==='copilot25'||id.startsWith('fill-')&&name.includes('✓'))&&enabled){
       rect(g,x,y,w,h,focus?GOLD:MINT,12,focus?GOLD:'#d4fff7');
       text(g,name,x+w/2,y+25,25,DARK,w-19,'center',sans,800);
       text(g,sub,x+w/2,y+57,23,DARK,w-16,'center',sans,600);
@@ -415,9 +415,16 @@ export function drawPanel08(g,p,hover) {
     ['TRIM','Modes 2, 3 hold on release'],
   ];
   for(const [i,[key,what]] of left.entries()){
-    const y=870+38*i;
-    text(g,key,32,y,24,MINT,165,'left',mono);
-    text(g,what,213,y,25,WHITE,i>=2&&!cell?328:580,'left',sans,600);
+    if(i>=2&&!cell){
+      // Keep the full trim hints and equipment readings clear of Copilot.
+      const y=935+43*(i-2);
+      text(g,key,32,y,17,MINT,278,'left',mono);
+      text(g,what,32,y+20,21,WHITE,278,'left');
+    }else{
+      const y=870+38*i;
+      text(g,key,32,y,24,MINT,165,'left',mono);
+      text(g,what,213,y,25,WHITE,580,'left',sans,600);
+    }
   }
   if(cell){
     text(g,'Y   Recenter     ·     Trigger   Select',824,871,25,GOLD,554,'left');

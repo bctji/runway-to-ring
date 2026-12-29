@@ -294,6 +294,7 @@ inline double flightMass(const State& s) {return M_DRY+s.prop-(s.sys.enabled?s.s
 void advanceCell13(State& s);
 void cellHash13(const State& s,unsigned& h);
 void systemsAdvance(State& s);
+void serviceTick25(State& s);
 void systemsContact(State& s,bool deck,int i,double load);
 
 struct Site { double lat, lon, hdg; V3 e, n, u, p0; };   // the start point, Earth-fixed

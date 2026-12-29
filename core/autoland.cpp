@@ -1177,14 +1177,17 @@ void flyPlan(State& s, const Local& L, const Frame& f, const Over& o, double t, 
         return;
     }
     if (pushing) {   // coming up, or dying away: too little of a push to turn the cabin for. It has the way of the one coming up, or stays
-        const Frame then = frameAt(at);
-        const V3 to = fromRing(then, way);
-        const bool up = soon && at - t < T_DIM;
+        Q target = k.att;
+        if (soon && at - t < T_DIM) {
+            const Frame then = frameAt(at);
+            const V3 to = fromRing(then, way);
+            target = k.coasted ? attitudeOf(seatIn(to, then.y, k.out)) : shortestTo(k.att, to);
+        }
         k.last = u + fb;
         Asked want = lessAir(s, fromRing(f, k.last), {0, 0, 0});
         want.drive = want.drive + fromRing(f, ul - u);
         push(s, want, k.out && !k.coasted ? s.nozzleCmd : NOZZLE_MAX - SEAT, throttle);
-        turnTo(s, L, !up ? k.att : k.coasted ? attitudeOf(seatIn(to, then.y, k.out)) : shortestTo(k.att, to), {0, 0, 0});
+        turnTo(s, L, target, {0, 0, 0});
         return;
     }
     // coasting, or turning for the first push: the small thrusters hold it to the plan and make up for what is left of the
@@ -1241,7 +1244,7 @@ bool alongPlan(State& s, const Local& L, const Frame& f, const Over& o, double t
                 else beginCapture(s, t);
                 return true;
             }
-            k.planNext = t + (pushing ? 1 : at - t < T_SOON ? REPLAN_SOON : REPLAN);
+            k.planNext = t + (pushing ? 1 : soon && at - t < T_SOON ? REPLAN_SOON : REPLAN);
         }
     }
     flyPlan(s, L, f, o, t, throttle);

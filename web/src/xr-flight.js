@@ -19,7 +19,17 @@ import { VR_MENU, exitReason11, inSeat, seatOrigin, pointerHit, pointing, xrButt
 
 const VIEW_HOLD_MS = 550;
 const springs = ['pitch','roll','yaw','tx','ty','tz'];
+const releaseNote25='Release buttons and grips. Center both sticks.';
 const word = (s) => String(s || '').replace(/\s+/g,' ').trim();
+// A closing chord, even one below the gamepad's digital threshold, belongs
+// to the old panel until both tracked controllers have returned to rest.
+const released25=(hand,trigger=false)=>!!hand?.ray&&!hand.rawSqueeze&&!hand.squeeze&&
+  !hand.primary&&!hand.secondary&&!hand.thumb&&(trigger||!hand.trigger)&&Math.hypot(...hand.axes)<=.14&&
+  [0,1,3,4,5].every(i=>{
+    const b=hand.source?.gamepad?.buttons?.[i];
+    return b&&(b.value==null||Number.isFinite(b.value)&&b.value>=0&&b.value<=1)&&
+      (trigger&&i===0||!b.pressed&&(b.value==null||b.value<=.08));
+  });
 
 export class XRFlight {
   constructor(ctx, hooks) {
@@ -32,6 +42,7 @@ export class XRFlight {
     this.escape=new Escape13(ctx);
     this.newSeat();
     this.menu=true;
+    this.keepFlight25=true;
     this.readCount=this.consumed=0;
     this.active=this.busy=false;
     this.left=this.right=this.session=null;
@@ -72,6 +83,7 @@ export class XRFlight {
 
   async start(){
     if(this.active||this.busy)return;
+    const preserve=this.overlay25;
     this.busy=true;
     this.button.disabled=true;
     this.entryText('Starting VR…');
@@ -103,8 +115,16 @@ export class XRFlight {
       this.lastSource={};
       this.outcome=this.manual=this.trim=undefined;
       this.hooks.enter();
-      this.ctx.front.leave();
-      if(this.ctx.home24?.active||this.ctx.pilot22?.active||this.ctx.moon21?.active){
+      // A headset request can resolve after the initiating panel has
+      // changed. Neither side of that transition may commission a new ship.
+      const keep=preserve||this.overlay25;
+      if(!keep)this.ctx.front.leave();
+      if(keep){
+        this.interrupt25();
+        // The session can end before its first headset frame. Mark that
+        // transition now so closing Copilot cannot restore desktop warp.
+        if(this.ctx.advice25?.active)this.ctx.advice25.display?.();
+      }else if(this.ctx.home24?.active||this.ctx.pilot22?.active||this.ctx.moon21?.active){
         this.reset('');this.moonPage=false;
       }else if(resumeLunar19(this.ctx.moon19)){
         this.moonPage=true;
@@ -128,7 +148,7 @@ export class XRFlight {
           session.requestAnimationFrame(pump);
           if(session.visibilityState && session.visibilityState!=='visible'){this.ctx.state.last=now;return;}
           const pose=frame.getViewerPose(ref);
-          if(!pose?.views?.length||!tracked(pose.transform)){
+          if(!pose?.views?.length||!tracked(pose.transform)||this.overlay25&&pose.emulatedPosition){
             this.reset('Head tracking interrupted. Choose Fly when ready.',true,'head');
             this.ctx.state.last=now;return;
           }
@@ -187,6 +207,7 @@ export class XRFlight {
   // recentering and the independent black box player do not replace it.
   newSeat(){
     this.languagePage=this.languageRelease=false;
+    this.release25=this.adviceClosed25=false;
     resetWarning14(this);
     this.touch?.cancel(this);
     this.wasAirborne=false;
@@ -229,7 +250,20 @@ export class XRFlight {
     return false;
   }
 
+  get overlay25(){return !!(this.ctx.advice25?.active||this.ctx.service25?.active);}
+
+  interrupt25(){
+    const {advice25,service25,state}=this.ctx;
+    if(service25?.active)service25.interrupt();
+    if(advice25?.active)advice25.interrupt();
+    this.cancelViewPress();this.touch.cancel(this);resetWarning14(this);
+    this.neutral();this.left=this.right=null;this.lastRead=undefined;
+    this.menu=this.release25=true;
+    Object.assign(state,{warp:0,running:0,skipping:false,debt:0,last:performance.now()});
+  }
+
   reset(note,interrupted=true,reason=''){
+    if(this.overlay25){this.interrupt25();return;}
     if(this.ctx?.home24?.active)this.ctx.home24.interrupt();
     if(this.ctx?.moon21?.active)this.ctx.moon21.interrupt();
     if(this.ctx?.pilot22?.active)this.ctx.pilot22.interrupt();
@@ -258,6 +292,7 @@ export class XRFlight {
   }
 
   holdReason() {
+    if(this.release25)return !this.left?.ray||!this.right?.ray?heldReason(null,null,true):releaseNote25;
     if(this.ctx.moon19?.m?.owns)return lunarLock19(this);
     if(this.escape.terminal)return this.escape.current.status+' · Choose Retry, Black box or a new flight.';
     if(!this.escape.active&&(this.ctx.core.s.crashed || this.ctx.cityGuard?.hit))return 'Flight ended. Select Retry or a new flight.';
@@ -356,6 +391,7 @@ export class XRFlight {
     const ctx=this.ctx, d=ctx.direct07, c=ctx.core;
     const say=text=>this.message(text,now);
     if(id==='leave'){this.end();return;}
+    if(this.overlay25||this.release25)return;
     if(this.foot)return;
     const lunar=ctx.moon19?.m?.owns;
     if(lunar&&!['panel','center','resume'].includes(id))return;
@@ -375,6 +411,17 @@ export class XRFlight {
     if(op?.remote){
       if(id==='step-out')return;
       if(['port17','black-box','systems12','live-view','sonic','guide-start','guide-orbit'].includes(id))op.leave();
+    }
+    if(id==='copilot25'){
+      if(!tileEnabled(id,ctx,this))return;
+      const l=this.left,r=this.right;
+      if(!released25(l,l?.trigger)||!released25(r,r?.trigger)||l.trigger===r.trigger){
+        // Declining the desk must leave a one-controller classic seat usable.
+        say(!l?.ray||!r?.ray?heldReason(null,null,true):releaseNote25);
+        this.until=now+2300;return;
+      }
+      if(ctx.advice25.open())this.release25=true;
+      return;
     }
     if(id==='home24'){
       if(tileEnabled(id,ctx,this)&&!this.holdReason?.())ctx.home24.open('resume');
@@ -474,9 +521,50 @@ export class XRFlight {
     if(this.menu)ctx.state.warp=0;
   }
 
+  // Exactly one grip and one target ray per observed hand. An overlay
+  // interprets its own panel in seat space, never the old cockpit hit.
+  sample(frame,seat){
+    const v=seat&&this.review.active&&this.review.view();
+    this.left=this.right=null;
+    for(const source of frame.session.inputSources){
+      const k=source.handedness;
+      if(!['left','right'].includes(k)||!source.gripSpace||!source.gamepad||
+         source.gamepad.connected===false||this[k])continue;
+      const grip=frame.getPose(source.gripSpace,this.space);
+      if(!tracked(grip?.transform)||grip.emulatedPosition)continue;
+      const buttons=xrButtons(source.gamepad);
+      if(!buttons.axes.every(Number.isFinite))continue;
+      const t=source.targetRaySpace && frame.getPose(source.targetRaySpace,this.space);
+      const ray=tracked(t?.transform) && !t.emulatedPosition && inSeat(t.transform,this.origin);
+      const pointer=this.languagePage?pointerHit:this.moonPage&&this.menu?lunarHit19:pointerHit;
+      const sample=this[k]={...inSeat(grip.transform,this.origin),...buttons,rawSqueeze:buttons.squeeze,
+                            source,ray,hit:!seat||this.foot?null:ray && (v&&!this.languagePage?reviewHit(ray.pos,pointing(ray.quat),v):pointer(ray.pos,pointing(ray.quat)))};
+      if(this.lastSource[k]!==source)this.blocked.add(k);
+      this.lastSource[k]=source;
+      if(!sample.squeeze)this.blocked.delete(k);
+      if(this.blocked.has(k))sample.squeeze=false;
+    }
+    return v;
+  }
+
   read(frame,now) {
     const d=this.ctx.direct07, c=this.ctx.core;
     this.readCount++;
+    this.adviceClosed25=false;
+    if(this.overlay25||this.release25){
+      this.lastRead=now;
+      this.sample(frame,false);
+      if(this.overlay25){
+        this.release25=true;
+        const advice=this.ctx.advice25;
+        if(advice?.active){
+          advice.read(this,now);
+          this.adviceClosed25=!advice.active;
+        }
+        // Service25.advance consumes the same fresh sample once.
+      }else if(released25(this.left)&&released25(this.right))this.release25=false;
+      return;
+    }
     const field=this.ctx.home24?.active?this.ctx.home24:this.ctx.pilot22?.active?this.ctx.pilot22:this.ctx.moon21;
     const outside=field?.active;
     if(outside)this.menu=field.paused;
@@ -514,26 +602,7 @@ export class XRFlight {
     }
     if(announce)this.outcome=outcome;
     const oldL=this.left,oldR=this.right;
-    const v=review.active && review.view();
-    this.left=this.right=null;
-    for(const source of frame.session.inputSources){
-      const k=source.handedness;
-      if(!['left','right'].includes(k)||!source.gripSpace||!source.gamepad||
-         source.gamepad.connected===false||this[k])continue;
-      const grip=frame.getPose(source.gripSpace,this.space);
-      if(!tracked(grip?.transform)||grip.emulatedPosition)continue;
-      const buttons=xrButtons(source.gamepad);
-      if(!buttons.axes.every(Number.isFinite))continue;
-      const t=source.targetRaySpace && frame.getPose(source.targetRaySpace,this.space);
-      const ray=tracked(t?.transform) && !t.emulatedPosition && inSeat(t.transform,this.origin);
-      const pointer=this.languagePage?pointerHit:this.moonPage&&this.menu?lunarHit19:pointerHit;
-      const sample=this[k]={...inSeat(grip.transform,this.origin),...buttons,rawSqueeze:buttons.squeeze,
-                            source,ray,hit:this.foot?null:ray && (v&&!this.languagePage?reviewHit(ray.pos,pointing(ray.quat),v):pointer(ray.pos,pointing(ray.quat)))};
-      if(this.lastSource[k]!==source)this.blocked.add(k);
-      this.lastSource[k]=source;
-      if(!sample.squeeze)this.blocked.delete(k);
-      if(this.blocked.has(k))sample.squeeze=false;
-    }
+    const v=this.sample(frame,true);
     const changed=(a,b)=>a?.source!==b?.source;
     if(!this.menu && (changed(oldL,this.left)||changed(oldR,this.right)||
         ((d?.active||this.foot||lunar) && (!this.left||!this.right)))){
@@ -614,6 +683,13 @@ export class XRFlight {
 
   poll(dt) {
     const ctx=this.ctx,{state,core,input}=ctx;
+    if(this.overlay25||this.release25){
+      if(this.overlay25&&this.readCount===this.consumed)this.interrupt25();
+      this.consumed=this.readCount;
+      input.commands.length=0;
+      input.held.clear();
+      return;
+    }
     if(this.readCount===this.consumed && !this.menu)this.reset('Waiting for fresh controller poses.');
     this.consumed=this.readCount;
     if(ctx.home24?.active||ctx.pilot22?.active||ctx.moon21?.active)return;
@@ -657,8 +733,10 @@ export class XRFlight {
       eye.projectionMatrixInverse.copy(eye.projectionMatrix).invert();
       renderer.render(scene,eye);
     };
-    const earthFoot=this.foot?.v.earth14&&this.foot;
-    const suit=this.ctx.home24?.active?this.ctx.home24.ui:this.ctx.pilot22?.active?this.ctx.pilot22.ui:this.ctx.moon21?.active&&this.ctx.moon21.ui;
+    const {advice25,service25}=this.ctx;
+    const overlay=advice25?.active?advice25:service25?.active&&service25.ui;
+    const earthFoot=!overlay&&this.foot?.v.earth14&&this.foot;
+    const suit=overlay||(this.ctx.home24?.active?this.ctx.home24.ui:this.ctx.pilot22?.active?this.ctx.pilot22.ui:this.ctx.moon21?.active&&this.ctx.moon21.ui);
     if(!earthFoot&&!suit)panel.draw(this.ctx,this,now,waiting);
     try {
       renderer.setRenderTargetFramebuffer(target,layer.framebuffer);
@@ -705,13 +783,18 @@ export class XRFlight {
     const session=this.session;
     if(!session||this.exiting)return;
     this.exiting=true;
+    if(this.overlay25)this.interrupt25();
     session.end().catch(()=>{this.finish(session);});
   }
   finish(session){
     if(this.session!==session)return;
     this.session=null;
-    interruptLunar19(this.ctx.moon19);
-    this.ctx.port17?.freight?.leave();
+    const keep=this.overlay25;
+    if(keep)this.interrupt25();
+    else{
+      interruptLunar19(this.ctx.moon19);
+      this.ctx.port17?.freight?.leave();
+    }
     this.finishRecovery14(performance.now(),true);
     this.foot?.dispose();
     this.foot=this.footUI=null;
@@ -732,7 +815,8 @@ export class XRFlight {
       this.neutral();
       const ctx=this.ctx,d=ctx.direct07;
       this.menu=true;
-      Object.assign(ctx.state,{view:1,warp:0,debt:0,skipping:false});
+      Object.assign(ctx.state,{warp:0,debt:0,skipping:false});
+      if(!keep)ctx.state.view=1;
       // Carry only a deliberate manual velocity setting across to the
       // paused desktop. The normal desktop trim policy then owns pickup.
       if(d?.active && pilotOwns(ctx) && hasTrim(ctx.core)){

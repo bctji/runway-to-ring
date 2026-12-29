@@ -45,4 +45,6 @@ void accept(State& s, const Stage (&k)[4], double dt);
 double tyre(const State& s, Stage* stage, int i, double n, double vf, double vl,
             double& side, double& reaction);
 void hash(const Ledger& d, unsigned& value);
+// A negative pad accepts any licensed service pad. Indices start at zero.
+int serviceReason(const State& s, int requiredPad=-1);
 } // namespace oc::td17

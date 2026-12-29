@@ -124,6 +124,7 @@ extern "C" int oc_systems_enable(int profile){
     g.cabinK13=294.;
     g.cabinKg13=101325.*volume13/(gas13*g.cabinK13);
     ship12::commission(g.sys,profile>=3?false:g.gear,unsigned(g.n));
+    g.sys.profile=unsigned(profile);
     if(profile==3||profile==4) {
         ship12::request(g.sys,profile==3?ship12::P_FAULT_L:ship12::P_SHORT_L,1);
         if(profile==3)ship12::request(g.sys,ship12::P_PUMP,2);

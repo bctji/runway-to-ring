@@ -15,6 +15,7 @@ const corePath = '../build-web-core/orbit_core.js';
 // Deliberately explicit. Several otherwise mathematical suites start a browser or look
 // up system packages on import. Export fixtures, all-job rehearsals and load tests stay out.
 const suites = `
+  xr-service25 advice25 advice25-ui advice25-flight coach25 coach25-flight service25-host service25-ui-controls service25-ui-fields service25-art operation25-flight technician25 technician25-geometry
   property24-light site24-clip close-trees24 shared-ring24 site24 district24 block-sound24 court24-plan court24-scene desktop24 house24-mesh house24-walk model24-view model24 pass24 riviera24-plan riviera24-scene
   cabin-ui23-controls cabin-ui23-panel delivery23 hab23-plant outpost23 quarters23 yard23 station23
   nav22 nav22-chart pilot22 pilot22-physics pilot22-ui terminal22 bridge22
@@ -58,9 +59,9 @@ async function baseline() {
   console.log('Playable HTML verified. SHA-256 '+createHash('sha256').update(posted).digest('hex'));
   for (const name of ['orbit_core.js', 'orbit_core_plain.js']) {
     const bytes = readFileSync(join(web, '..', 'build-web-core', name));
-    if (!['_oc_lunar19_begin','_oc_lunar19_return','_oc_lunar19_forfeit','_oc_service17','_oc_touchdown17_out','_oc_eva_arm','_oc_eva_block','_oc_step_out14','_oc_step_target14','_oc_surface14','_oc_escape_path14','_oc_escape13'].every(x=>bytes.includes(x))||!bytes.includes('_oc_systems_action')||!bytes.includes('_oc_flight_sample')||!packed.includes(Buffer.concat([Buffer.from('<script>\n'), bytes, Buffer.from('\n</script>')]))) throw new Error(`${name} does not match Edition 19.`);
+    if (!['_oc_hull25_begin','_oc_hull25_read','_oc_hull25_work','_oc_hull25_art','_oc_lunar19_begin','_oc_lunar19_return','_oc_lunar19_forfeit','_oc_service17','_oc_touchdown17_out','_oc_eva_arm','_oc_eva_block','_oc_step_out14','_oc_step_target14','_oc_surface14','_oc_escape_path14','_oc_escape13'].every(x=>bytes.includes(x))||!bytes.includes('_oc_systems_action')||!bytes.includes('_oc_flight_sample')||!packed.includes(Buffer.concat([Buffer.from('<script>\n'), bytes, Buffer.from('\n</script>')]))) throw new Error(`${name} does not match Edition 25.`);
   }
-  console.log(`Both simulation scripts match Edition 19. Archived handover SHA-256 ${digest}.`);
+  console.log(`Both simulation scripts match Edition 25. Archived handover SHA-256 ${digest}.`);
   const make = createRequire(import.meta.url)(resolve(web, corePath));
   const core = new Core(await make());
   const s = core.reset();
@@ -90,7 +91,7 @@ async function main(args) {
   if (!existsSync(resolve(web, corePath))) throw new Error('Missing build-web-core/orbit_core.js. Run node tools/web-edition.mjs first.');
   const files = selected.filter((name) => name !== 'baseline').map((name) => `test/${name}.test.mjs`);
   for (const file of files) if (!existsSync(join(web, file))) throw new Error(`Missing suite ${file}`);
-  console.log(`Runway to Ring Web 24 browser checks · Node ${process.version} · ${new Date().toISOString()}`);
+  console.log(`Runway to Ring Web 25 browser checks · Node ${process.version} · ${new Date().toISOString()}`);
   if (selected.includes('baseline')) await baseline();
   if (!files.length) return;
   console.log(`${files.length} test files, one at a time, ORBIT_CORE=${corePath}\n${files.join(' ')}`);

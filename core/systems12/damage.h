@@ -21,6 +21,7 @@ struct DamageAir {
     bool valid = true;      // usable indicated pressure, independent of physical air
     double legRho[3] = {-1, -1, -1};  // negative selects reference density
     DamageVec legWind[3]{}; // optional extra wind at each bay relative to the reference
+    bool openSeam25 = false; // optional local starboard opening, independent of accumulated damage
 };
 struct DamageLeg {
     double position, door, inner;         // gearTravel(e), small and large openings

@@ -6,6 +6,7 @@ namespace ship12 {
 void commission(Ship& b, bool gearDown, unsigned tick) {
     b={};
     b.enabled=true;
+    b.profile=1;
     b.tick=b.started=tick;
     resetDamage(b.skin,gearDown);
     b.supply=initialPower();b.supply.tick=tick;
@@ -81,6 +82,7 @@ void advance(Ship& b, Conditions in) {
     b.tick=in.tick;
     if(out.denied)b.denied=out.denied;
     a.cooling=b.cooling=pumpOff?0:out.coolantFraction;
+    a.openSeam25=b.hull.enabled && b.hull.seam;
     advanceDamage(d,a,demand,out.legFraction);
     if(d.sensorLost)b.power.sensorMask=0;
     b.loads=damageLoads(d,a);
@@ -116,6 +118,17 @@ unsigned fingerprint(const Ship& b) {
     fold(damageHash(b.skin));fold(b.switches);fold(b.command);fold(b.denied);
     fold(b.tick);fold(b.started);fold(b.serial);fold(b.priorLock);fold(b.fail);fold(b.power.sensorMask);
     fold(unsigned(b.cooling*1000000));fold(unsigned(b.authority*1000000));
+    // Until a service exercise is installed the Web 12 fingerprint is exact.
+    const auto& t=b.hull;
+    if(t.enabled) {
+        fold(0x00190001u);fold(b.profile);
+        fold(t.seam);fold(t.loose);fold(t.atStation);
+        fold(t.started);fold(t.sample);fold(t.visit);fold(t.paidThrough);fold(t.spentFrames);
+        fold(t.op);fold(t.actor);fold(t.progress);
+        fold(t.seals);fold(t.packs);fold(t.sealTick);fold(t.calTick);
+        fold(t.tileReport);fold(t.tileTick);fold(t.tileActor);fold(t.sensorReport);fold(t.sensorTick);
+        fold(t.lastOp);fold(t.lastTick);
+    }
     return h;
 }
 } // namespace ship12

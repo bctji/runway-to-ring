@@ -1118,6 +1118,7 @@ static void flightStep(State& s) {
 void stepOnce(State& s){
     flightStep(s);
     if(s.cell.phase)advanceCell13(s);
+    if(s.sys.hull.enabled)serviceTick25(s);
 }
 
 // The flight as it begins, on the runway at the start point there is (site), the crew holding the brakes: all of it

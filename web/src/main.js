@@ -1,5 +1,6 @@
 import { offerBook20 } from './i18n/kneeboard20.js';
 import { install20 } from './i18n/dom20.js';
+import {installTools25,fence25,requested25} from './tools25.js';
 import {Home24} from './district24-host.js';
 import {DistrictView24} from './district24-view.js';
 import {Landing22} from './landing22.js';
@@ -445,6 +446,7 @@ async function main() {
   };
 
   function command(c, now) {
+    if(ctx.service25?.active||ctx.advice25?.active)return;
     if(ctx.home24?.active||ctx.pilot22?.active||ctx.moon21?.active||ctx.moon19?.m.owns)return;
     if(c==='menu'||c==='reset'||c.startsWith('scene-')||c.startsWith('job-')||c.startsWith('tour'))ctx.moon19?.clear();
     if(c==='slower'||c==='faster'||c==='crew'||c==='help'||c==='black-box')ctx.moon19?.interrupt();
@@ -623,6 +625,7 @@ async function main() {
   const chaseXR = new XRChase10();
   let lunarView=null,desk19=null,lunarSound=null,surfaceView=null,surfaceOwner=null;
   function releaseSurface(){
+    ctx.service25?.interrupt();ctx.advice25?.interrupt();
     surfaceView?.dispose();surfaceView=null;surfaceOwner=null;
     if(ctx.home24?.active)ctx.home24.interrupt();
     if(ctx.pilot22?.active)ctx.pilot22.interrupt();
@@ -655,6 +658,10 @@ async function main() {
       const saved = previousQuality;
       setQuality(saved.tier, saved.choice, saved.why);
       state.held = null;
+      if(ctx.service25?.active||ctx.advice25?.active){
+        Object.assign(state,{debt:0,running:0,skipping:false,last:performance.now(),warp:0});
+        schedule();return
+      }
       Object.assign(state, { view: 1, debt: 0, skipping: false, last: performance.now(), warp: 0 });
       input.look.az = 0;
       // Keep the same flight, paused. Do not discard a landing when the headset is removed.
@@ -701,7 +708,19 @@ async function main() {
   function frame(now, immersive = false) {
     if (xr.active !== immersive) return;
     if(immersive)renderer.info.reset();
-    const moon=ctx.moon19,field=ctx.home24?.active?ctx.home24:ctx.pilot22?.active?ctx.pilot22:ctx.moon21;
+    if(immersive&&xr.adviceClosed25){state.last=now;return}
+    requested25(ctx);
+    if(ctx.advice25?.active){
+      if(!immersive)raf=0;
+      ctx.now=now;ctx.dt=0;state.last=now;state.debt=0;
+      if(immersive)xr.poll(0);
+      if(ctx.advice25.active){
+        ctx.advice25.draw(now);
+        if(immersive)xr.draw(null,[],ctx.camera,now)
+      }
+      schedule();return
+    }
+    const moon=ctx.moon19,field=ctx.service25?.active?ctx.service25:ctx.home24?.active?ctx.home24:ctx.pilot22?.active?ctx.pilot22:ctx.moon21;
     if(surfaceView&&(!field?.active||field!==surfaceOwner)){
       surfaceView.dispose();surfaceView=surfaceOwner=null
     }
@@ -711,7 +730,7 @@ async function main() {
       if(state.held){if(!state.held.until()){state.last=now;schedule();return}state.held=null}
       // A visit needs the same open station as a flight, including a
       // cold start directly at the house. Yield between builds on XR.
-      if(field===ctx.home24&&ring.stale&&ahead){
+      if((field===ctx.home24||field===ctx.service25)&&ring.stale&&ahead){
         if(!ring.making)for(const task of ring.work())hands.ask(...task);
         const until=performance.now()+14;
         while(ring.painted&&performance.now()<until)if(ring.step())break;
@@ -732,6 +751,12 @@ async function main() {
       field.advance(elapsed,now);
       if(field.active){
         renderer.info.reset();
+        if(field===ctx.service25){
+          if(ahead&&state.whole)warmer.step(now);
+          field.draw(now);ctx.walk.drawService25();
+          if(!state.whole&&warmer.first(asides()))begin();
+          schedule();return
+        }
         surfaceOwner=field;
         surfaceView??=field===ctx.home24?new DistrictView24(ctx):field===ctx.pilot22?new PilotView22(ctx):new SurfaceView21(ctx);
         surfaceView.draw(field,field.lastInput,now/1000,field.details(now));
@@ -1170,6 +1195,7 @@ async function main() {
     const intro=document.getElementById('port-intro');
     intro.hidden=false;intro.addEventListener('click',openPort);
     if(params.has('port')&&!params.has('vr'))port.start(params.get('port'));
+    installTools25(ctx,recorder,params);
   }
   window.orbitSketch = { core, renderer, earth, ring, craft, state, ctx, quality, pipeline, governor, gpuTime, warmer, hands, command: (c) => command(c, performance.now()) };   // for tests
   statusEl.textContent = core.note || '';
@@ -1181,6 +1207,7 @@ if (inWorker) serve(globalThis);
 else {
   window.addEventListener('error', (e) => fail(e.message || String(e)));
   window.addEventListener('unhandledrejection', (e) => fail(e.reason?.message || String(e.reason)));
+  for(const kind of ['keydown','keyup'])window.addEventListener(kind,fence25,true);
   install20();
   main().catch((e) => fail(e.message || String(e)));
 }
