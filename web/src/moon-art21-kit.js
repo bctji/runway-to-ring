@@ -180,6 +180,24 @@ export function ladder21(material) {
   for(const [k,z,c] of [[1.12,2.21,dark],[1.045,2.16,rail],[.95,2.12,slate],[.85,2.08,cloth]]){
     plate(k>=1? a:leaf,[0,3.35,z],X,Y,door.map(([x,y])=>[x*k,y*k]),.048,c);
   }
+  // The outer leaf exposes the sealed inboard lock. Leave a dark gasket,
+  // latches and a lit status strip behind even at an oblique viewing angle.
+  for(const [k,z,c] of [[.946,2.130,dark],[.861,2.124,steel],[.806,2.118,slate],[.752,2.112,dark]]){
+    plate(a,[0,3.35,z],X,Y,door.map(([x,y])=>[x*k,y*k]),.004,c);
+  }
+  for(const sign of sides){
+    box(a,[sign*.182,3.35,2.106],[.177,.295,.004],slate);
+    box(a,[sign*.238,3.36,2.100],[.035,.214,.0015],dark);
+    for(let i=0;i<5;i++)box(a,[sign*.238,3.24+i*.065,2.097],[.02,.013,.001],i===4?lit:steel);
+    for(const y of [3.11,3.58])box(a,[sign*.37,y,2.103],[.05,.025,.005],bright);
+  }
+  box(a,[0,3.73,2.107],[.167,.012,.006],lit);
+  pin(a,[0,3.35,2.101],[0,3.35,2.094],.132,dark,20);
+  pin(a,[0,3.35,2.094],[0,3.35,2.087],.105,bright,20);
+  pin(a,[0,3.35,2.087],[0,3.35,2.080],.084,glass,20);
+  for(const sign of sides)beam(a,[sign*.068,3.35,2.075],[sign*.008,3.409,2.075],.009,lit);
+  serial(a,[0,3.15,2.093],[0,0,-1],.07,'01',white);
+  // Move the door guides out from the frame so the sliding leaf never clips the mechanism.
   pin(leaf,[0,3.54,2.06],[0,3.54,2.035],.202,steel);
   pin(leaf,[0,3.54,2.035],[0,3.54,2.02],.159,glass);
   for(const i of sides){
@@ -189,7 +207,8 @@ export function ladder21(material) {
   box(leaf,[0,3.09,2.01],[.122,.03,.05],dark);
   serial(leaf,[0,3.22,2.045],[0,0,-1],.099,'01',dark);
   const ladder=mesh(a,'Ladder · Zero-One',material);
-  ladder.add(mesh(leaf,'Port hatch',material));
+  const moving=mesh(leaf,'Port hatch',material);
+  moving.position.z=-.085;ladder.add(moving);
   return ladder;
 }
 
