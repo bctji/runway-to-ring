@@ -1,0 +1,333 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#071824"><title>Runway to Ring · The Flight You Keep · Web 28 · Field guide</title><style>
+*{box-sizing:border-box}
+:root{--night:#071824;--navy:#0a2638;--ink:#0c2334;--paper:#f4f1e6;--white:#fffef6;--slate:#405e69;--line:#9aaea9;--red:#ac391e;--orange:#ee6037;--amber:#ffb650;--mint:#7be9cd;--teal:#006656;--mist:#d7e7eb;--mono:"Cascadia Mono",Consolas,"Liberation Mono",monospace;--sans:"Segoe UI",Arial,"Microsoft YaHei",sans-serif;--display:"Franklin Gothic Demi Cond","Roboto Condensed","Arial Narrow","Helvetica Neue",Arial,sans-serif;--pad:clamp(1rem,4.3vw,4.75rem)}
+body{margin:0;color:var(--ink);background:var(--paper);font:normal clamp(1rem,1vw + .28rem,1.15rem)/1.56 var(--sans);-webkit-font-smoothing:antialiased}
+article{display:none}
+article:target,article:last-child{display:block}
+article:target~article:last-child{display:none}
+a{color:inherit;text-underline-offset:.23em;text-decoration-thickness:.08em}
+a:focus-visible{outline:3px solid #148ee1;outline-offset:4px}
+a:hover{text-decoration:underline}
+h1,h2,h3,p,figure,ul,ol{margin:0}
+ul,ol{padding:0;list-style:none}
+strong{font-weight:750}
+h1,h2,h3,.brand{font-family:var(--display);font-weight:800;line-height:1.06;letter-spacing:-.025em;text-wrap:balance}
+h1{font-size:clamp(3.25rem,6.6vw,6.8rem);text-transform:uppercase;letter-spacing:-.052em;line-height:.94}
+h2{font-size:clamp(2.12rem,3.8vw,3.75rem)}
+h3{font-size:clamp(1.24rem,1.85vw,1.65rem);letter-spacing:-.012em}
+:lang(zh-Hans) :is(h1,h2,h3){letter-spacing:.005em;line-height:1.22;font-family:"Microsoft YaHei","PingFang SC",sans-serif}
+p,li,td{overflow-wrap:break-word;text-wrap:pretty}
+.band{max-width:1480px;margin:auto;padding-inline:var(--pad)}
+.night{background:var(--night);color:var(--white)}
+.mast{border-top:5px solid var(--orange);border-bottom:1px solid #385060}
+.mast-inner,.brand,.language,.actions,.nav,.archive,.mast-left{display:flex;align-items:center;flex-wrap:wrap}
+.mast-inner{justify-content:space-between;gap:1rem;padding-block:1rem}
+.mast-left{gap:1.2rem}
+.brand{display:inline-flex;flex-wrap:nowrap;gap:.75rem;text-decoration:none;letter-spacing:.005em;font-size:clamp(1.04rem,1.84vw,1.5rem);font-style:italic;white-space:nowrap}
+.brand svg{width:2.7rem;height:2.7rem;flex:none}
+.brand i{font-size:.67em;color:var(--amber);padding:.18em}
+.mast-edition{color:var(--amber);border-left:1px solid #537383;padding-left:1.1rem}
+.language{gap:.36rem}
+.language a{font-size:.95rem;font-weight:650;color:#d0e3e8;padding:.53rem .78rem;text-decoration:none;border-bottom:3px solid transparent}
+.language a:hover{color:white;border-color:var(--mint)}
+.language [aria-current=true]{color:var(--white);border-color:var(--amber)}
+.tag,figcaption,.kicker,.folio,th{font:700 .82rem/1.4 var(--mono);letter-spacing:.075em;text-transform:uppercase}
+.kicker{display:flex;gap:.78rem;align-items:center;color:var(--red);margin-bottom:.8rem}
+.kicker:before{content:"";width:1.68rem;height:.88rem;flex:none;transform:skew(-22deg);background:repeating-linear-gradient(90deg,currentColor 0 .32rem,transparent .32rem .54rem)}
+.night .kicker{color:var(--amber)}
+.cover{background:var(--navy);position:relative;overflow:hidden;border-bottom:4px solid var(--amber)}
+.cover .band{display:grid;grid-template-columns:minmax(0,47%) minmax(0,53%);padding-right:0}
+.cover-copy{padding:clamp(2rem,4vw,4.7rem) var(--pad) clamp(2rem,4vw,4.7rem) 0;align-self:center}
+.cover-copy .kicker{margin-bottom:1.6rem}
+.cover-copy p{max-width:35em;font:normal clamp(1.1rem,1.05vw + .43rem,1.42rem)/1.46 Georgia,serif;color:var(--mist);margin-block:1.35rem 1.8rem}
+:lang(zh-Hans) .cover-copy p{font-family:var(--sans)}
+.cover-art{position:relative;display:flex;align-items:center;justify-content:center;background:#132f3f;overflow:hidden}
+.cover-art .frame{width:100%;height:100%;position:absolute}
+.cover-art img{display:block;width:100%;height:100%;object-fit:cover;object-position:center}
+.cover-art .photo-key{position:absolute;bottom:0;left:0;right:0;padding:1.12rem 1.5rem .9rem;color:white;background:linear-gradient(transparent,rgba(5,20,32,.94));text-shadow:0 1px 3px #030f18}
+.actions{gap:.75rem}
+.btn{display:inline-flex;align-items:center;justify-content:space-between;gap:1rem;min-height:3rem;padding:.72em 1em;text-decoration:none;background:var(--ink);color:var(--white);font-weight:750;font-size:1.02rem;line-height:1.2;border:2px solid transparent}
+.btn:after,.detail-link:after{content:"➜";font-family:"Segoe UI Symbol",Arial,sans-serif}
+.btn:hover{background:var(--teal);text-decoration:none}
+.night .btn{color:var(--night);background:var(--amber)}
+.night .btn:hover{background:var(--white)}
+.night .btn.alt{border-color:#81a2ad;background:transparent;color:var(--white)}
+.night .btn.alt:hover{border-color:var(--white);background:#193f53}
+.btn.alt{color:var(--teal);background:transparent;border-color:var(--teal)}
+.btn.alt:hover{background:var(--teal);color:white}
+.nav{gap:.7rem 1.6rem;justify-content:space-between;padding-block:1.12rem}
+.nav a{font-size:1rem;font-weight:680;color:var(--mist)}
+.nav a:hover{color:white}
+.nav strong{color:var(--amber)}
+.chapter{padding-block:clamp(2.5rem,5.2vw,5.2rem)}
+.chapter+.chapter{border-top:1px solid var(--line)}
+.chapter.night{border-top-color:var(--night)}
+.chapter-head{margin-bottom:clamp(1.35rem,2.8vw,2.35rem)}
+.grid,.pair,.columns{display:grid;gap:clamp(1.35rem,3.5vw,3.8rem);align-items:start}
+.grid{grid-template-columns:minmax(0,1.21fr) minmax(0,1fr)}
+.grid.rev{grid-template-columns:minmax(0,1fr) minmax(0,1.21fr)}
+.grid.rev .picture{order:2}
+.pair,.columns{grid-template-columns:repeat(2,minmax(0,1fr))}
+.follow{margin-top:2rem}
+.picture{margin:0;min-width:0}
+.frame{display:block;position:relative;overflow:hidden;isolation:isolate;background:var(--navy)}
+.frame img{display:block;width:100%;height:auto}
+.frame.cut{aspect-ratio:var(--ratio)}
+.frame.cut img{position:absolute;left:var(--left);top:var(--top);width:var(--wide);height:auto;max-width:none}
+.cover-art{min-height:clamp(21rem,37vw,35rem);container-type:size}
+.cover-art .frame.cut{width:100%;height:auto;min-width:100%;aspect-ratio:var(--ratio)}
+@supports(width:1cqw){.cover-art .frame.cut{width:max(100cqw,calc(100cqh * var(--aspect)))}} 
+.cover-art .photo-key{pointer-events:none;z-index:2}
+figcaption{display:flex;gap:.72rem;align-items:baseline;color:var(--slate);font-size:.79rem;padding:.83rem 0;line-height:1.6;letter-spacing:.05em}
+figcaption b{color:var(--teal)}
+.night figcaption{color:#c2d8e0}
+.night figcaption b{color:var(--mint)}
+.steps{display:grid;gap:1.35rem;counter-reset:step}
+.steps li{display:grid;grid-template-columns:2.35rem minmax(0,1fr);gap:.7rem;counter-increment:step}
+.steps li:before{content:counter(step,decimal-leading-zero);font:700 1.42rem/1.12 var(--mono);color:var(--red)}
+.night .steps li:before{color:var(--mint)}
+.steps p,.reading p,.intro{margin-top:.5rem}
+.reading p+p{margin-top:1rem}
+.night .chapter p,.chapter.night p,.chapter.night td{color:var(--mist)}
+.chapter.night strong{color:var(--white)}
+.chapter .actions{margin-top:1.45rem}
+.line-note{margin-top:1.8rem;padding:.84rem 0 .84rem 1.25rem;border-left:4px solid var(--orange);font-size:1rem;max-width:81ch}
+.line-note strong{color:var(--red)}
+.night .line-note{border-color:var(--amber)}
+.metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1rem;margin-top:2.4rem;border-block:1px solid var(--line);padding-block:1.15rem}
+.metrics li{border-right:1px solid var(--line);padding-right:.8rem}
+.metrics li:last-child{border-right:none}
+.metrics b,.value{display:block;font:800 clamp(1.6rem,3.1vw,3rem)/1.12 var(--display);letter-spacing:-.03em;color:var(--teal);font-variant-numeric:tabular-nums}
+.metrics span{font-size:1rem;display:block;margin-top:.3rem;font-weight:600}
+.night .metrics b,.night .value{color:var(--mint)}
+.night .warn .value{color:var(--amber)}
+.result{display:flex;align-items:baseline;gap:.5rem 1.5rem;flex-wrap:wrap;margin-top:.3rem}
+.result h3{font-size:1.32rem}
+.pair .reading p{margin-block:.85rem 1rem}
+.intro{max-width:74ch;font-size:1.1em;margin-bottom:1.8rem}
+table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:1.04rem;line-height:1.45}
+th,td{vertical-align:top;text-align:left;padding:.85rem 1rem;overflow-wrap:anywhere}
+th{background:var(--navy);color:var(--white)}
+th:first-child{width:24%}
+td{border-bottom:1px solid var(--line)}
+td:first-child{font-weight:700}
+tbody tr:nth-child(even){background-color:#e6eae3}
+table+.columns{margin-top:1.8rem}
+.columns h3{color:var(--teal)}
+.detail-link{font-weight:750;color:var(--teal);display:inline-flex;gap:.6rem;align-items:center}
+.night .detail-link{color:var(--amber)}
+.tail{border-top:4px solid var(--orange)}
+.tail .band{padding-block:2.4rem}
+.tail .fineprint{color:var(--mist);font-size:1rem;max-width:82ch;margin-top:1.3rem}
+.archive{gap:.85rem 1.5rem;border-top:1px solid #3d5b68;padding-top:1.3rem;margin-top:1.6rem;color:var(--mist)}
+.archive .tag{color:var(--mint)}
+.archive a{font-weight:680}
+.tail .nav{padding-block:0}
+@media(min-width:1481px){.cover .band{padding-right:var(--pad)}}
+@media(max-width:970px){
+ .cover .band{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .cover-copy{padding-right:1.3rem}
+ h1{font-size:clamp(2.6rem,6.3vw,4.1rem)}
+ .steps li{grid-template-columns:2rem auto}
+ .steps li:before{font-size:1.18rem}
+ .grid,.grid.rev{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:860px){
+ .mast-inner{gap:.45rem;padding-block:.7rem;justify-content:space-between}
+ .mast-left{justify-content:space-between;width:100%;gap:.6rem}
+ .language{width:100%;gap:.6rem}
+ .language a{font-size:.94rem;padding:.46rem .46rem}
+ .brand svg{width:2rem;height:2rem}
+ .cover .band{padding:0;grid-template-columns:1fr}
+ .cover-copy{padding:1.9rem var(--pad)}
+ .cover-copy .kicker{margin-bottom:1rem}
+ .cover-copy p{font-size:1.08rem;margin-block:1rem 1.25rem}
+ h1{font-size:clamp(2.3rem,10vw,4.3rem)}
+ h2{font-size:clamp(1.85rem,7.7vw,2.82rem)}
+ .cover-art{aspect-ratio:1.62;min-height:0}
+ .cover-art .photo-key{display:none}
+ .nav{gap:.7rem 1rem}
+ .nav a{font-size:.95rem}
+ .grid,.grid.rev,.pair,.columns{grid-template-columns:minmax(0,1fr)}
+ .grid.rev .picture{order:0}
+ .metrics{gap:.6rem}
+ .metrics b{font-size:clamp(1.2rem,4.7vw,1.84rem)}
+ .metrics li{padding-right:.4rem}
+ .metrics span{font-size:.92rem;line-height:1.32}
+ .btn{font-size:.98rem;padding:.7rem .84rem;gap:.7rem}
+ .chapter-head{margin-bottom:1.3rem}
+ table{font-size:.96rem}
+ th,td{padding:.66rem .48rem}
+ th{font-size:.76rem;letter-spacing:.015em}
+ .line-note{padding-left:1rem}
+ .actions{gap:.7rem}
+}
+@media(max-width:440px){
+ .metrics{grid-template-columns:1fr;padding-block:.8rem}
+ .metrics li{display:flex;align-items:baseline;gap:.9rem;border:0}
+ .metrics b{min-width:6.1rem}
+ .metrics span{font-size:1rem}
+ .tag,.kicker{font-size:.76rem;letter-spacing:.035em}
+ .mast-edition{padding-left:.6rem}
+ .brand{gap:.45rem}
+ table,tbody,tr,td{display:block}
+ thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+ table tbody tr{padding:.88rem .8rem;border-bottom:1px solid var(--line)}
+ td{padding:.15rem 0;border:0}
+ td:first-child{color:var(--teal);font-size:1.1rem}
+ td[data-device]:before{content:attr(data-device) "  /  ";font-weight:700}
+}
+@media print{
+ @page{size:A4;margin:12mm}
+ body{font-size:11pt;background:white}
+ .mast,.cover,.chapter,.tail{break-inside:auto}
+ .chapter{break-before:page;padding-block:0}
+ .night,.night p,.night a,.night strong,.night b,.night .tag,.night .kicker,.chapter.night p,.tail .fineprint,.night figcaption,.cover-copy p,.archive,.archive .tag{color:var(--ink)!important;background:white!important}
+ .cover .band,.grid,.grid.rev,.pair,.columns{display:block}
+ .cover-art{height:75mm}
+ .actions,.language,.nav,.photo-key{display:none}
+ .band{padding-inline:0}
+ .cover-copy{padding:1.4rem 0}
+ h1{font-size:44pt}
+ h2{font-size:24pt}
+ .picture{max-width:145mm}
+ .pair .picture{max-width:90mm}
+ .picture,.steps li,.reading,tr{break-inside:avoid}
+ .steps li,.line-note{margin-top:.4rem}
+ th{color:var(--ink)}
+}
+
+/* Published with the two Web 27 entry pages. The pictures are unedited
+   game frames. Stereo viewports never extend across the eye boundary. */
+.cover{
+  background:radial-gradient(ellipse at 30% 100%,#123d4b 0%,#092738 46%,#081e2d 76%);
+  border-bottom-color:var(--mint)
+}
+.cover-copy h1{font-size:clamp(3rem,6.65vw,6.4rem);line-height:.97;overflow-wrap:break-word}
+.cover-copy .kicker{color:var(--mint)}
+.cover-copy p{max-width:31em}
+.cover-art{min-height:clamp(28rem,42vw,39rem)}
+.cover-art .photo-key{
+  color:#fffef6;
+  padding:2.9rem 1.45rem 1rem;
+  background:linear-gradient(transparent,rgba(3,14,25,.86) 72%,rgba(3,14,25,.95))
+}
+.nav{gap:1rem 1.18rem}
+.nav a{font-size:clamp(.93rem,1.22vw,1rem)}
+.nav .book.short{color:var(--mint)}
+.night .chapter-head .kicker,.night .columns h3{color:var(--mint)}
+.chapter .intro{max-width:78ch}
+:lang(zh-Hans) :is(.kicker,.tag,figcaption,th,.landing-label,.figures span){font-family:"Microsoft YaHei","PingFang SC",sans-serif}
+.options-title,.figures,.stamps li{display:flex;gap:.8rem}
+.options-title{margin-top:clamp(2rem,3.6vw,3.8rem);justify-content:space-between;align-items:baseline;flex-wrap:wrap}
+.options-title p{color:var(--slate);font-size:.96rem}
+.flight-options,.flight-strip,.stamps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(1.4rem,2.5vw,2.4rem)}
+.flight-options{margin-top:.86rem}
+.flight-options li{display:grid;grid-template-rows:1fr auto auto;align-items:start;padding-top:1.24rem;border-top:4px solid var(--teal)}
+.flight-options li:nth-child(2){border-color:#396782}
+.flight-options li:nth-child(3){border-color:#ad4b2f}
+.flight-options p{margin-top:.55rem}
+.flight-options .actions{margin-top:1rem}
+.flight-options .btn{width:100%;line-height:1.28;max-width:100%;min-width:0;overflow-wrap:anywhere}
+.figures{margin-top:1.15rem;align-items:baseline;flex-wrap:wrap;row-gap:.08rem;color:var(--slate);font:600 .94rem/1.5 var(--mono);font-variant-numeric:tabular-nums}
+.figures b{font:800 clamp(1.48rem,2.6vw,2.72rem)/1.1 var(--display);letter-spacing:-.025em;color:var(--ink)}
+.flight-strip{margin-top:1.8rem}
+.flight-strip>div{min-width:0}
+.flight-strip .picture{margin-bottom:.58rem}
+.flight-strip .reading{margin-top:auto}
+.flight-strip h3{font-size:clamp(1.21rem,1.8vw,1.62rem)}
+.pair .reading{margin-top:.65rem}
+.pairing,.other-starts,.listening{margin-top:clamp(2rem,3.5vw,3.9rem);padding-top:clamp(1.2rem,2.7vw,2.8rem);border-top:1px solid var(--line)}
+.listening .reading h3{font-size:clamp(1.7rem,2.65vw,2.63rem)}
+.listening .reading p{margin-top:.95rem}
+.landing-label{
+  margin-block:2rem 1.45rem;
+  color:var(--amber);
+  font:700 .88rem/1.5 var(--mono);letter-spacing:.07em;text-transform:uppercase
+}
+.stamps{position:relative;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;isolation:isolate}
+.stamps:before{content:"";height:2px;background:#477887;left:0;right:2%;top:.49rem;position:absolute;z-index:-1}
+.stamps li{position:relative;padding:1.74rem 1.25rem 0 0;flex-direction:column;gap:.27rem}
+.stamps li:before{content:"";position:absolute;top:.04rem;left:0;width:.98rem;height:.98rem;border-radius:50%;background:var(--amber);outline:4px solid var(--night)}
+.stamps li:last-child:before{background:var(--mint)}
+.stamps b{font:750 clamp(1.5rem,2.85vw,2.82rem)/1.1 var(--display);font-variant-numeric:tabular-nums;letter-spacing:-.015em}
+.stamps li:last-child b{color:var(--mint)}
+.stamps span{color:var(--mist);font-size:1rem}
+.key-table{margin-top:2.05rem}
+.chapter:last-of-type .grid h3,.audio-note h3{color:var(--teal);font-size:clamp(1.3rem,2.25vw,2.05rem)}
+.chapter:last-of-type .reading+.reading{margin-top:1.6rem}
+.audio-note{margin-top:1.55rem;max-width:80ch}
+.audio-note+.metrics{margin-top:1.45rem}
+.other-starts .reading{max-width:73ch}
+@media(max-width:1070px){
+  .flight-options .btn{font-size:.945rem;padding:.59rem .685rem;gap:.48rem}
+  .flight-strip,.flight-options{gap:1.15rem}
+  .flight-strip figcaption{display:block}
+  .flight-strip figcaption b{margin-right:.48rem}
+  .nav{justify-content:flex-start;gap:.8rem 1.35rem}
+  .cover-copy h1{font-size:clamp(2.7rem,6.3vw,4.23rem)}
+}
+@media(max-width:860px){
+  .cover-art{min-height:0;aspect-ratio:1.53}
+  .cover-copy h1{font-size:clamp(2.38rem,10.15vw,4.45rem)}
+  .cover-copy p{margin:.9rem 0 1.18rem}
+  .flight-options{gap:1.25rem;grid-template-columns:1fr}
+  .flight-options li{grid-template-columns:1fr minmax(12.75rem,37%);grid-template-rows:auto auto;column-gap:1.2rem;padding-top:1rem;border-top-width:2px}
+  .flight-options li>div:first-child{grid-row:1/3}
+  .flight-options .figures{margin-top:0}
+  .flight-options .actions{margin-top:.65rem}
+  .flight-strip{grid-template-columns:1fr;gap:1.8rem}
+  .flight-strip>div{display:grid;grid-template-columns:minmax(0,1.14fr) minmax(0,1fr);gap:1.15rem}
+  .flight-strip .reading{margin-top:0}
+  .flight-strip .picture{margin-bottom:0}
+  .pairing{padding-top:1.4rem}
+}
+@media(max-width:610px){
+  .flight-strip>div{display:block}
+  .flight-strip .picture{margin-bottom:.25rem}
+  .flight-strip figcaption{display:flex}
+  .flight-strip figcaption b{margin-right:0}
+  .flight-options li{display:block}
+  .flight-options .figures{margin-top:.67rem}
+  .flight-options .btn,.cover-copy .btn{width:100%}
+  .stamps{display:block;padding:0}
+  .stamps:before{top:.94rem;bottom:.94rem;left:.45rem;right:auto;height:auto;width:2px}
+  .stamps li{display:grid;grid-template-columns:6.8rem minmax(0,1fr);padding:0 0 0 1.85rem;align-items:center;min-height:1.92rem}
+  .stamps li+li{margin-top:1rem}
+  .stamps li:before{top:calc(50% - .49rem)}
+  .stamps span{line-height:1.25}
+  .stamps b{font-size:1.38rem}
+  .options-title{gap:.47rem}
+  .nav{column-gap:1.12rem}
+}
+@media print{
+  .flight-options,.flight-strip,.stamps,.pairing{break-inside:avoid}
+  .flight-strip,.flight-options{grid-template-columns:repeat(3,1fr);gap:4mm}
+  .flight-strip>div,.flight-options li{display:block}
+  .flight-strip .picture{width:100%}
+  .cover-art{min-height:0}
+  .stamps b,.stamps span,.landing-label,.night .columns h3{color:var(--ink)!important}
+  .stamps li:before{outline:none;border:1px solid var(--ink)}
+}
+
+</style></head><body><main>
+<article id="zh-Hans" lang="zh-Hans"><header class="night mast"><div class="band mast-inner"><div class="mast-left"><a class="brand" href="../?lang=zh-Hans"><svg viewBox="0 0 64 64" aria-hidden="true" focusable="false"><circle cx="32" cy="32" r="30" stroke="#ffb650" stroke-width="2" fill="#091a28"/><circle cx="32" cy="32" r="26" fill="none" stroke="#6591a2"/><g transform="rotate(27 32 32)"><ellipse cx="32" cy="32" rx="27" ry="9" fill="none" stroke="#ffb650" stroke-width="1.7" transform="rotate(-56 32 32)"/><path d="M32 6 35 19 37 28 47 46 46 49 37 47 35 53 29 53 27 47 18 49 17 46 27 28 29 19Z" fill="#fffef6" stroke="#071824"/><path d="M30 54v5m4-5v5" stroke="#ee6037" stroke-width="2"/></g></svg><span>RUNWAY <i>TO</i> RING</span></a><div class="mast-edition tag">WEB 28</div></div><nav class="language" aria-label="Language · 语言 · Idioma"><a href="#en" lang="en">English</a><a href="#zh-Hans" lang="zh-Hans" aria-current="true">简体中文</a><a href="#es" lang="es">Español</a></nav></div></header><div class="cover night"><div class="band"><div class="cover-copy"><div class="kicker">飞行指南  /  从里维埃拉到家园区</div><h1>珍藏的航程</h1><p class="">在泳池里拍下飞船掠过的瞬间，把照片挂在沙发上方。改天再回来，从按下快门前六秒开始重温这一幕。</p><div class="actions"><a class="btn" href="../?homecoming&amp;lang=zh-Hans">召回零一号</a><a class="btn alt" href="../?homecoming&amp;vr&amp;lang=zh-Hans">在 Quest 3 中打开</a></div></div><div class="cover-art"><a class="frame cut" style="--ratio:950/654;--aspect:1.452599;--left:-31.68421%;--top:-19.87768%;--wide:151.57895%" href="print.png" target="_blank" rel="noopener"><img fetchpriority="high" decoding="async" width="1440" height="860" src="print.png" alt="家园区沙发上方的照片"></a><span class="photo-key tag">家园区  /  客厅</span></div></div></div><div class="night"><nav class="band nav" aria-label="飞行菜单"><a class="" href="../?lang=zh-Hans">飞行菜单</a><a class="" href="../?album&amp;lang=zh-Hans">打开相册</a><a class="" href="../?album&amp;vr&amp;lang=zh-Hans">在头显中打开相册</a><a class="" href="../?journey&amp;lang=zh-Hans">漫步星环</a><a class="book" href="https://github.com/bctji/runway-to-ring/releases/download/web-28/Runway-to-Ring-Quest-3-Master-Pilots-Handbook-28-zh-Hans.pdf">飞行员手册 28 · PDF</a><a class="book short" href="https://github.com/bctji/runway-to-ring/releases/download/web-28/Runway-to-Ring-Field-Update-27-28-zh-Hans.pdf">增补手册 · 16 页</a></nav></div><section class="chapter"><div class="band"><header class="chapter-head"><div class="kicker">01 &nbsp; / &nbsp; 里维埃拉酒店</div><h2>从泳池召回飞船</h2></header><div class="grid"><figure class="picture"><a class="frame cut" style="--ratio:390/291;--aspect:1.340206;--left:-2.56410%;--top:-180.41237%;--wide:369.23077%" href="dispatch.png" target="_blank" rel="noopener"><img loading="lazy" decoding="async" width="1440" height="860" src="dispatch.png" alt="航班面板上的三条航线"></a><figcaption><b>01</b><span>航班面板上的三条航线</span></figcaption></figure><div><ol class="steps"><li><div><h3>选择航线</h3><p class="">选择<strong>飞越里维埃拉</strong>可获得最近的视角。选择<strong>超声速环飞</strong>可听到第一对音爆和两对较弱的折返音爆。直接进场的高度更高。</p></div></li><li><div><h3>从达拉斯起飞</h3><p class="">飞行前开启黑匣子。按 E 或 A 选择<strong>从达拉斯起飞</strong>。按 V 或按下右摇杆切换到飞船的实时视角，再切回泳池。</p></div></li><li><div><h3>等待进场</h3><p class="">再按一次 E 或 A，飞船接近前会自动恢复正常速度。按照箭头转向。电脑上按 L 跟踪飞船，在头显中请自行转头观察。</p></div></li></ol></div></div><div class="actions"><a class="btn" href="../?homecoming=sonic&amp;lang=zh-Hans">超声速环飞</a><a class="btn alt" href="../?homecoming=direct&amp;lang=zh-Hans">直接进场</a></div></div></section>
+<section class="chapter night"><div class="band"><header class="chapter-head"><div class="kicker">02 &nbsp; / &nbsp; 快门</div><h2>留住这一刻</h2></header><div class="grid rev"><figure class="picture"><a class="frame cut" style="--ratio:807/530;--aspect:1.522642;--left:-44.60967%;--top:-26.98113%;--wide:178.43866%" href="pass.png" target="_blank" rel="noopener"><img loading="lazy" decoding="async" width="1440" height="860" src="pass.png" alt="地球前方的零一号"></a><figcaption><b>02</b><span>地球前方的零一号</span></figcaption></figure><div><div class="reading"><h3>在水中</h3><p class="">在飞船实际进场时拍照。从水里拍下的照片稍后能带你重温这段航程。实时跟拍镜头和回放画面也可以拍照留念。</p></div><table><thead><tr><th scope="col">操作</th><th scope="col">电脑</th><th scope="col">Quest 3</th></tr></thead><tbody><tr><td>拍照</td><td data-device="电脑">C</td><td data-device="Quest 3">左扳机</td></tr><tr><td>飞行相册</td><td data-device="电脑">G</td><td data-device="Quest 3">B，设置</td></tr><tr><td>隐藏界面</td><td data-device="电脑">H</td><td data-device="Quest 3">X</td></tr></tbody></table></div></div><div class="pair"><figure class="picture"><a class="frame cut" style="--ratio:640/480;--aspect:1.333333;--left:0.00000%;--top:-11.45833%;--wide:200.00000%" href="capture.png" target="_blank" rel="noopener"><img loading="lazy" decoding="async" width="1280" height="640" src="capture.png" alt="模拟头显单眼画面"></a><figcaption><b>03</b><span>模拟头显单眼画面</span></figcaption></figure><figure class="picture"><a class="frame cut" style="--ratio:750/563;--aspect:1.332149;--left:-46.00000%;--top:-27.70870%;--wide:192.00000%" href="screen.png" target="_blank" rel="noopener"><img loading="lazy" decoding="async" width="1440" height="860" src="screen.png" alt="照片不含菜单或控制界面"></a><figcaption><b>04</b><span>照片不含菜单或控制界面</span></figcaption></figure></div></div></section>
+<section class="chapter"><div class="band"><header class="chapter-head"><div class="kicker">03 &nbsp; / &nbsp; 黑匣子</div><h2>珍藏进场记录</h2></header><div class="grid"><figure class="picture"><a class="frame cut" style="--ratio:783/461;--aspect:1.698482;--left:-42.14559%;--top:-44.46855%;--wide:183.90805%" href="save.png" target="_blank" rel="noopener"><img loading="lazy" decoding="async" width="1440" height="860" src="save.png" alt="选择一段已完成的记录"></a><figcaption><b>05</b><span>选择一段已完成的记录</span></figcaption></figure><div><ol class="steps"><li><div><h3>等待飞船停稳</h3><p class="">机轮接地只是第一步。看到<strong>可登机</strong>后，按 G 打开相册。在头显中按 B，选择设置和飞行相册。</p></div></li><li><div><h3>保存录像</h3><p class="">选择<strong>保存航程</strong>，检查所选记录并确认。超声速环飞请使用黑匣子的五分钟设置，较短的记录可能错过飞越。</p></div></li><li><div><h3>为航程命名</h3><p class="">在平面屏幕上选择更改标题，在头显中选择下个标题。下一次着陆覆盖黑匣子记录后，收藏的航程仍保留。</p></div></li></ol></div></div></div></section>
+<section class="chapter night"><div class="band"><header class="chapter-head"><div class="kicker">04 &nbsp; / &nbsp; 已存航程</div><h2>再飞一次</h2></header><div class="grid rev"><figure class="picture"><a class="frame cut" style="--ratio:780/561;--aspect:1.390374;--left:-42.17949%;--top:-26.73797%;--wide:184.61538%" href="replay.png" target="_blank" rel="noopener"><img loading="lazy" decoding="async" width="1440" height="860" src="replay.png" alt="选择航迹与放映时间"></a><figcaption><b>06</b><span>选择航迹与放映时间</span></figcaption></figure><div><div class="reading"><h3>选择视角</h3><p class=""><strong>原始航迹</strong>在旋转的星环里重现当时的飞行。<strong>移至此地上空</strong>将一小段空中航迹移至当前区域。回放中会显示所选模式。</p></div><div class="reading"><h3>下水观看</h3><p class="">试试<strong>入水时放映</strong>。如果已经在水里，先上岸再入水。两秒后回放会自动开始一次。空格键只暂停回放，头显可在相册选择暂停放映。</p></div></div></div><div class="grid"><figure class="picture"><a class="frame cut" style="--ratio:1375/681;--aspect:2.019090;--left:-2.03636%;--top:-16.59325%;--wide:104.72727%" href="view.png" target="_blank" rel="noopener"><img loading="lazy" decoding="async" width="1440" height="860" src="view.png" alt="里维埃拉上空的超声速回放"></a><figcaption><b>07</b><span>里维埃拉上空的超声速回放</span></figcaption></figure><div><div class="reading"><h3>等声波回来</h3><p class="">如果记录中有超声速飞越，请选择这一片段。机头和机尾的声波分别抵达。示例环飞中，两对较弱的音爆约在 82 秒和 91 秒后返回。你的位置会影响听到的声音。</p></div><div class="actions"><a class="btn" href="../?home=pool&amp;lang=zh-Hans">前往泳池</a></div></div></div></div></section>
+<section class="chapter"><div class="band"><header class="chapter-head"><div class="kicker">05 &nbsp; / &nbsp; 家园区与 57 号套房</div><h2>把照片带回家</h2></header><div class="grid"><figure class="picture"><a class="frame cut" style="--ratio:1295/682;--aspect:1.898827;--left:-5.40541%;--top:-14.95601%;--wide:111.19691%" href="suite.png" target="_blank" rel="noopener"><img loading="lazy" decoding="async" width="1440" height="860" src="suite.png" alt="57 号套房红色旅行箱上方的照片"></a><figcaption><b>08</b><span>57 号套房红色旅行箱上方的照片</span></figcaption></figure><div><div class="reading"><h3>一张照片，一处展示</h3><p class="">选择<strong>挂在家里</strong>或<strong>挂在套房</strong>，再选择<strong>查看挂画</strong>。移动照片后，上一面墙恢复原画。被替换的照片仍保留在相册中。</p></div><div class="actions"><a class="btn" href="../?journey&amp;lang=zh-Hans">从家里出发</a><a class="btn alt" href="../?album&amp;lang=zh-Hans">打开相册</a></div></div></div></div></section>
+<section class="chapter night"><div class="band"><header class="chapter-head"><div class="kicker">06 &nbsp; / &nbsp; 关联照片</div><h2>回到那个瞬间</h2></header><div class="pair"><figure class="picture"><a class="frame cut" style="--ratio:752/427;--aspect:1.761124;--left:-46.01064%;--top:-55.73770%;--wide:191.48936%" href="link.png" target="_blank" rel="noopener"><img loading="lazy" decoding="async" width="1440" height="860" src="link.png" alt="照片可以带你回到泳池"></a><figcaption><b>09</b><span>照片可以带你回到泳池</span></figcaption></figure><figure class="picture"><a class="frame cut" style="--ratio:1082/615;--aspect:1.759350;--left:-18.85397%;--top:-16.09756%;--wide:133.08688%" href="again.png" target="_blank" rel="noopener"><img loading="lazy" decoding="async" width="1440" height="860" src="again.png" alt="同一段飞行，今天的天空"></a><figcaption><b>10</b><span>同一段飞行，今天的天空</span></figcaption></figure></div><div class="reading"><h3>面向挂画</h3><p class="">面向照片，打开飞行相册，选择<strong>回到泳池看回放</strong>。有多张照片时请先查看大图。你将回到泳池里拍照的位置，最多提前六秒开始。只有在泳池拍下实时飞行，且已存航程包含拍照时刻时，才会出现这一选项。</p></div><p class="line-note">此浏览器最多可保存 12 张照片和 4 段航程。可下载 JPEG 照片。相册保存在该站点和浏览器配置中。清除站点数据可能会删除相册。</p></div></section><footer class="tail night"><div class="band"><div class="nav"><a class="" href="../?lang=zh-Hans">飞行菜单</a> <a class="book" href="https://github.com/bctji/runway-to-ring/releases/download/web-28/Runway-to-Ring-Quest-3-Master-Pilots-Handbook-28-zh-Hans.pdf">飞行员手册 28 · PDF</a><a class="book short" href="https://github.com/bctji/runway-to-ring/releases/download/web-28/Runway-to-Ring-Field-Update-27-28-zh-Hans.pdf">增补手册 · 16 页</a><nav class="language" aria-label="Language · 语言 · Idioma"><a href="#en" lang="en">English</a><a href="#zh-Hans" lang="zh-Hans" aria-current="true">简体中文</a><a href="#es" lang="es">Español</a></nav></div><p class="fineprint">完整版手册共 148 页。16 页的增补手册保留第 132 至 147 页的原页码。 头显画面使用模拟追踪。尚未实测 Quest 3 真机的舒适度和帧率。</p><div class="archive"><span class="tag">在线查看往期版本</span><a class="" href="https://bctji.github.io/runway-to-ring/web-27/?lang=zh-Hans">Web 27</a><a class="" href="https://bctji.github.io/runway-to-ring/web-26/?lang=zh-Hans">Web 26</a><a class="" href="https://bctji.github.io/runway-to-ring/web-25/?lang=zh-Hans">Web 25</a><a class="" href="https://bctji.github.io/runway-to-ring/web-24/?lang=zh-Hans">Web 24</a><a class="" href="https://bctji.github.io/runway-to-ring/web-23/?lang=zh-Hans">Web 23</a><a class="" href="https://bctji.github.io/runway-to-ring/web-22/?lang=zh-Hans">Web 22</a><a class="" href="https://bctji.github.io/runway-to-ring/web-21/?lang=zh-Hans">Web 21</a><a class="" href="https://bctji.github.io/runway-to-ring/web-20/?lang=zh-Hans">Web 20</a><a class="" href="https://bctji.github.io/runway-to-ring/web-19/?lang=zh-Hans">Web 19</a></div></div></footer></article>
+<article id="es" lang="es"><header class="night mast"><div class="band mast-inner"><div class="mast-left"><a class="brand" href="../?lang=es"><svg viewBox="0 0 64 64" aria-hidden="true" focusable="false"><circle cx="32" cy="32" r="30" stroke="#ffb650" stroke-width="2" fill="#091a28"/><circle cx="32" cy="32" r="26" fill="none" stroke="#6591a2"/><g transform="rotate(27 32 32)"><ellipse cx="32" cy="32" rx="27" ry="9" fill="none" stroke="#ffb650" stroke-width="1.7" transform="rotate(-56 32 32)"/><path d="M32 6 35 19 37 28 47 46 46 49 37 47 35 53 29 53 27 47 18 49 17 46 27 28 29 19Z" fill="#fffef6" stroke="#071824"/><path d="M30 54v5m4-5v5" stroke="#ee6037" stroke-width="2"/></g></svg><span>RUNWAY <i>TO</i> RING</span></a><div class="mast-edition tag">WEB 28</div></div><nav class="language" aria-label="Language · 语言 · Idioma"><a href="#en" lang="en">English</a><a href="#zh-Hans" lang="zh-Hans">简体中文</a><a href="#es" lang="es" aria-current="true">Español</a></nav></div></header><div class="cover night"><div class="band"><div class="cover-copy"><div class="kicker">Guía de vuelo  /  De Riviera a Brookhaven</div><h1>Un vuelo para recordar</h1><p class="">Fotografía tu nave desde el agua. Cuelga la imagen sobre el sofá. Otro día podrás volver a la piscina y revivir los seis segundos anteriores a la foto.</p><div class="actions"><a class="btn" href="../?homecoming&amp;lang=es">Trae a Cero Uno</a><a class="btn alt" href="../?homecoming&amp;vr&amp;lang=es">Abrir en Quest 3</a></div></div><div class="cover-art"><a class="frame cut" style="--ratio:950/654;--aspect:1.452599;--left:-31.68421%;--top:-19.87768%;--wide:151.57895%" href="print.png" target="_blank" rel="noopener"><img fetchpriority="high" decoding="async" width="1440" height="860" src="print.png" alt="La fotografía sobre el sofá de Brookhaven"></a><span class="photo-key tag">Brookhaven  /  Salón</span></div></div></div><div class="night"><nav class="band nav" aria-label="Menú de vuelo"><a class="" href="../?lang=es">Menú de vuelo</a><a class="" href="../?album&amp;lang=es">Abrir el álbum</a><a class="" href="../?album&amp;vr&amp;lang=es">Álbum en realidad virtual</a><a class="" href="../?journey&amp;lang=es">Recorre el Anillo</a><a class="book" href="https://github.com/bctji/runway-to-ring/releases/download/web-28/Runway-to-Ring-Quest-3-Master-Pilots-Handbook-28-es.pdf">Manual del piloto 28 · PDF</a><a class="book short" href="https://github.com/bctji/runway-to-ring/releases/download/web-28/Runway-to-Ring-Field-Update-27-28-es.pdf">Suplemento · 16 páginas</a></nav></div><section class="chapter"><div class="band"><header class="chapter-head"><div class="kicker">01 &nbsp; / &nbsp; Hotel Riviera</div><h2>Llama a la nave desde la piscina</h2></header><div class="grid"><figure class="picture"><a class="frame cut" style="--ratio:390/291;--aspect:1.340206;--left:-2.56410%;--top:-180.41237%;--wide:369.23077%" href="dispatch.png" target="_blank" rel="noopener"><img loading="lazy" decoding="async" width="1440" height="860" src="dispatch.png" alt="Las tres rutas del panel de vuelo"></a><figcaption><b>01</b><span>Las tres rutas del panel de vuelo</span></figcaption></figure><div><ol class="steps"><li><div><h3>Elige el vuelo</h3><p class="">Elige <strong>Pasada por Riviera</strong> para ver la nave de cerca. En <strong>Circuito supersónico</strong> se oyen el primer doble estampido y dos pares más débiles. La llegada directa pasa más alto.</p></div></li><li><div><h3>Salida de Dallas</h3><p class="">Activa la caja negra antes de volar. Elige <strong>Salir de Dallas</strong> con E o A. Usa V o pulsa la palanca derecha para ver la nave en directo y volver a la piscina.</p></div></li><li><div><h3>Esperar la llegada</h3><p class="">Pulsa E o A otra vez. El tiempo vuelve a su ritmo normal antes de la pasada. Sigue las flechas. En el ordenador, L sigue la nave. En el visor, mira hacia arriba.</p></div></li></ol></div></div><div class="actions"><a class="btn" href="../?homecoming=sonic&amp;lang=es">Circuito supersónico</a><a class="btn alt" href="../?homecoming=direct&amp;lang=es">Llegada directa</a></div></div></section>
+<section class="chapter night"><div class="band"><header class="chapter-head"><div class="kicker">02 &nbsp; / &nbsp; La cámara</div><h2>Captura el instante</h2></header><div class="grid rev"><figure class="picture"><a class="frame cut" style="--ratio:807/530;--aspect:1.522642;--left:-44.60967%;--top:-26.98113%;--wide:178.43866%" href="pass.png" target="_blank" rel="noopener"><img loading="lazy" decoding="async" width="1440" height="860" src="pass.png" alt="Cero Uno delante de la Tierra"></a><figcaption><b>02</b><span>Cero Uno delante de la Tierra</span></figcaption></figure><div><div class="reading"><h3>Desde el agua</h3><p class="">Haz una foto desde el agua durante la llegada real. Esa imagen puede llevarte de vuelta al vuelo. También puedes guardar recuerdos desde la cámara de vuelo o durante una repetición.</p></div><table><thead><tr><th scope="col">Acción</th><th scope="col">Ordenador</th><th scope="col">Quest 3</th></tr></thead><tbody><tr><td>Hacer foto</td><td data-device="Ordenador">C</td><td data-device="Quest 3">Gatillo izquierdo</td></tr><tr><td>Álbum de vuelo</td><td data-device="Ordenador">G</td><td data-device="Quest 3">B, Ajustes</td></tr><tr><td>Ocultar controles</td><td data-device="Ordenador">H</td><td data-device="Quest 3">X</td></tr></tbody></table></div></div><div class="pair"><figure class="picture"><a class="frame cut" style="--ratio:640/480;--aspect:1.333333;--left:0.00000%;--top:-11.45833%;--wide:200.00000%" href="capture.png" target="_blank" rel="noopener"><img loading="lazy" decoding="async" width="1280" height="640" src="capture.png" alt="Vista de un ojo del visor simulado"></a><figcaption><b>03</b><span>Vista de un ojo del visor simulado</span></figcaption></figure><figure class="picture"><a class="frame cut" style="--ratio:750/563;--aspect:1.332149;--left:-46.00000%;--top:-27.70870%;--wide:192.00000%" href="screen.png" target="_blank" rel="noopener"><img loading="lazy" decoding="async" width="1440" height="860" src="screen.png" alt="La foto se guarda sin menús ni controles"></a><figcaption><b>04</b><span>La foto se guarda sin menús ni controles</span></figcaption></figure></div></div></section>
+<section class="chapter"><div class="band"><header class="chapter-head"><div class="kicker">03 &nbsp; / &nbsp; Caja negra</div><h2>Conserva la llegada</h2></header><div class="grid"><figure class="picture"><a class="frame cut" style="--ratio:783/461;--aspect:1.698482;--left:-42.14559%;--top:-44.46855%;--wide:183.90805%" href="save.png" target="_blank" rel="noopener"><img loading="lazy" decoding="async" width="1440" height="860" src="save.png" alt="Selecciona una grabación"></a><figcaption><b>05</b><span>Selecciona una grabación</span></figcaption></figure><div><ol class="steps"><li><div><h3>Espera a que se estacione</h3><p class="">El contacto de las ruedas es el primer paso. Espera <strong>Puedes embarcar</strong>. Abre el álbum con G o usa B, Ajustes y Álbum de vuelo en Quest.</p></div></li><li><div><h3>Guarda la grabación</h3><p class="">Elige <strong>Guardar un vuelo</strong>, revisa la grabación y confirma. Usa los cinco minutos de la caja negra para el circuito supersónico. Con la duración corta puedes perderte la pasada.</p></div></li><li><div><h3>Ponle un título</h3><p class="">Elige Cambiar título en pantalla o escoge uno de los títulos del visor. El vuelo guardado sigue disponible aunque la siguiente llegada reemplace la grabación original.</p></div></li></ol></div></div></div></section>
+<section class="chapter night"><div class="band"><header class="chapter-head"><div class="kicker">04 &nbsp; / &nbsp; Vuelos guardados</div><h2>Vuelve a ver la pasada</h2></header><div class="grid rev"><figure class="picture"><a class="frame cut" style="--ratio:780/561;--aspect:1.390374;--left:-42.17949%;--top:-26.73797%;--wide:184.61538%" href="replay.png" target="_blank" rel="noopener"><img loading="lazy" decoding="async" width="1440" height="860" src="replay.png" alt="Elige la ruta y el inicio"></a><figcaption><b>06</b><span>Elige la ruta y el inicio</span></figcaption></figure><div><div class="reading"><h3>Elige desde dónde mirar</h3><p class=""><strong>Ruta grabada</strong> sigue el vuelo original en el Anillo. <strong>Sobre este lugar</strong> desplaza un tramo sobre el barrio actual. Durante la proyección verás qué opción elegiste.</p></div><div class="reading"><h3>Entra en el agua</h3><p class="">Prueba <strong>Al entrar en el agua</strong>. Si ya estás nadando, sal y vuelve a entrar. La proyección se activa una sola vez, a los dos segundos. La barra espaciadora pausa la proyección. En el visor, elige Pausar proyección en el álbum.</p></div></div></div><div class="grid"><figure class="picture"><a class="frame cut" style="--ratio:1375/681;--aspect:2.019090;--left:-2.03636%;--top:-16.59325%;--wide:104.72727%" href="view.png" target="_blank" rel="noopener"><img loading="lazy" decoding="async" width="1440" height="860" src="view.png" alt="Repetición de la pasada supersónica en Riviera"></a><figcaption><b>07</b><span>Repetición de la pasada supersónica en Riviera</span></figcaption></figure><div><div class="reading"><h3>Espera el sonido</h3><p class="">Elige Pasada supersónica si está disponible. El morro y la cola se oyen por separado. En el circuito de referencia volvieron dos pares más débiles unos 82 y 91 segundos después. El sonido depende de tu posición.</p></div><div class="actions"><a class="btn" href="../?home=pool&amp;lang=es">Ir a la piscina</a></div></div></div></div></section>
+<section class="chapter"><div class="band"><header class="chapter-head"><div class="kicker">05 &nbsp; / &nbsp; Brookhaven y suite 57</div><h2>Lleva la foto a casa</h2></header><div class="grid"><figure class="picture"><a class="frame cut" style="--ratio:1295/682;--aspect:1.898827;--left:-5.40541%;--top:-14.95601%;--wide:111.19691%" href="suite.png" target="_blank" rel="noopener"><img loading="lazy" decoding="async" width="1440" height="860" src="suite.png" alt="La foto encima de la maleta de la suite 57"></a><figcaption><b>08</b><span>La foto encima de la maleta de la suite 57</span></figcaption></figure><div><div class="reading"><h3>Un cuadro a la vez</h3><p class="">Elige <strong>Colgar en casa</strong> o <strong>Colgar en la suite</strong> y luego <strong>Ver el cuadro</strong>. Al mover la foto vuelve la obra original a la otra pared. La foto sustituida sigue en el álbum.</p></div><div class="actions"><a class="btn" href="../?journey&amp;lang=es">Salir de casa</a><a class="btn alt" href="../?album&amp;lang=es">Abrir el álbum</a></div></div></div></div></section>
+<section class="chapter night"><div class="band"><header class="chapter-head"><div class="kicker">06 &nbsp; / &nbsp; Una foto vinculada</div><h2>Vuelve a ese instante</h2></header><div class="pair"><figure class="picture"><a class="frame cut" style="--ratio:752/427;--aspect:1.761124;--left:-46.01064%;--top:-55.73770%;--wide:191.48936%" href="link.png" target="_blank" rel="noopener"><img loading="lazy" decoding="async" width="1440" height="860" src="link.png" alt="El álbum permite volver a la piscina"></a><figcaption><b>09</b><span>El álbum permite volver a la piscina</span></figcaption></figure><figure class="picture"><a class="frame cut" style="--ratio:1082/615;--aspect:1.759350;--left:-18.85397%;--top:-16.09756%;--wide:133.08688%" href="again.png" target="_blank" rel="noopener"><img loading="lazy" decoding="async" width="1440" height="860" src="again.png" alt="El mismo vuelo bajo el cielo de hoy"></a><figcaption><b>10</b><span>El mismo vuelo bajo el cielo de hoy</span></figcaption></figure></div><div class="reading"><h3>Mira el cuadro</h3><p class="">Mira la foto y abre el álbum. Selecciona <strong>Revivir en la piscina</strong>. Si hay varias imágenes, amplía la foto primero. Regresas al mismo lugar hasta seis segundos antes de la toma. Hace falta una foto desde el agua durante la llegada real y conservar el vuelo que incluye ese instante.</p></div><p class="line-note">El álbum admite 12 fotos y 4 vuelos. Descarga copias JPEG de tus favoritas. Los datos se guardan en este sitio y perfil del navegador. Al borrar los datos del sitio puedes perderlos.</p></div></section><footer class="tail night"><div class="band"><div class="nav"><a class="" href="../?lang=es">Menú de vuelo</a> <a class="book" href="https://github.com/bctji/runway-to-ring/releases/download/web-28/Runway-to-Ring-Quest-3-Master-Pilots-Handbook-28-es.pdf">Manual del piloto 28 · PDF</a><a class="book short" href="https://github.com/bctji/runway-to-ring/releases/download/web-28/Runway-to-Ring-Field-Update-27-28-es.pdf">Suplemento · 16 páginas</a><nav class="language" aria-label="Language · 语言 · Idioma"><a href="#en" lang="en">English</a><a href="#zh-Hans" lang="zh-Hans">简体中文</a><a href="#es" lang="es" aria-current="true">Español</a></nav></div><p class="fineprint">El manual tiene 148 páginas. El suplemento de 16 páginas conserva la numeración del 132 al 147. Las vistas del visor usan seguimiento simulado. La comodidad y el rendimiento en un Quest 3 físico siguen sin verificar.</p><div class="archive"><span class="tag">Ediciones anteriores en línea</span><a class="" href="https://bctji.github.io/runway-to-ring/web-27/?lang=es">Web 27</a><a class="" href="https://bctji.github.io/runway-to-ring/web-26/?lang=es">Web 26</a><a class="" href="https://bctji.github.io/runway-to-ring/web-25/?lang=es">Web 25</a><a class="" href="https://bctji.github.io/runway-to-ring/web-24/?lang=es">Web 24</a><a class="" href="https://bctji.github.io/runway-to-ring/web-23/?lang=es">Web 23</a><a class="" href="https://bctji.github.io/runway-to-ring/web-22/?lang=es">Web 22</a><a class="" href="https://bctji.github.io/runway-to-ring/web-21/?lang=es">Web 21</a><a class="" href="https://bctji.github.io/runway-to-ring/web-20/?lang=es">Web 20</a><a class="" href="https://bctji.github.io/runway-to-ring/web-19/?lang=es">Web 19</a></div></div></footer></article>
+<article id="en" lang="en"><header class="night mast"><div class="band mast-inner"><div class="mast-left"><a class="brand" href="../?lang=en"><svg viewBox="0 0 64 64" aria-hidden="true" focusable="false"><circle cx="32" cy="32" r="30" stroke="#ffb650" stroke-width="2" fill="#091a28"/><circle cx="32" cy="32" r="26" fill="none" stroke="#6591a2"/><g transform="rotate(27 32 32)"><ellipse cx="32" cy="32" rx="27" ry="9" fill="none" stroke="#ffb650" stroke-width="1.7" transform="rotate(-56 32 32)"/><path d="M32 6 35 19 37 28 47 46 46 49 37 47 35 53 29 53 27 47 18 49 17 46 27 28 29 19Z" fill="#fffef6" stroke="#071824"/><path d="M30 54v5m4-5v5" stroke="#ee6037" stroke-width="2"/></g></svg><span>RUNWAY <i>TO</i> RING</span></a><div class="mast-edition tag">WEB 28</div></div><nav class="language" aria-label="Language · 语言 · Idioma"><a href="#en" lang="en" aria-current="true">English</a><a href="#zh-Hans" lang="zh-Hans">简体中文</a><a href="#es" lang="es">Español</a></nav></div></header><div class="cover night"><div class="band"><div class="cover-copy"><div class="kicker">Field guide  /  From Riviera to Brookhaven</div><h1>The flight you keep</h1><p class="">Take a photo of your spacecraft from the water. Hang it above the sofa. Come back another day and watch the six seconds before you took it.</p><div class="actions"><a class="btn" href="../?homecoming&amp;lang=en">Call Zero-One home</a><a class="btn alt" href="../?homecoming&amp;vr&amp;lang=en">Open in Quest 3</a></div></div><div class="cover-art"><a class="frame cut" style="--ratio:950/654;--aspect:1.452599;--left:-31.68421%;--top:-19.87768%;--wide:151.57895%" href="print.png" target="_blank" rel="noopener"><img fetchpriority="high" decoding="async" width="1440" height="860" src="print.png" alt="The photograph above the sofa at Brookhaven"></a><span class="photo-key tag">Brookhaven  /  Living room</span></div></div></div><div class="night"><nav class="band nav" aria-label="Flight menu"><a class="" href="../?lang=en">Flight menu</a><a class="" href="../?album&amp;lang=en">Open the album</a><a class="" href="../?album&amp;vr&amp;lang=en">Album in VR</a><a class="" href="../?journey&amp;lang=en">Walk the Ring</a><a class="book" href="https://github.com/bctji/runway-to-ring/releases/download/web-28/Runway-to-Ring-Quest-3-Master-Pilots-Handbook-28.pdf">Pilot’s handbook 28 · PDF</a><a class="book short" href="https://github.com/bctji/runway-to-ring/releases/download/web-28/Runway-to-Ring-Field-Update-27-28.pdf">Field update · 16 pages</a></nav></div><section class="chapter"><div class="band"><header class="chapter-head"><div class="kicker">01 &nbsp; / &nbsp; Riviera Hotel</div><h2>Call the ship from the pool</h2></header><div class="grid"><figure class="picture"><a class="frame cut" style="--ratio:390/291;--aspect:1.340206;--left:-2.56410%;--top:-180.41237%;--wide:369.23077%" href="dispatch.png" target="_blank" rel="noopener"><img loading="lazy" decoding="async" width="1440" height="860" src="dispatch.png" alt="Three available routes on the flight panel"></a><figcaption><b>01</b><span>Three available routes on the flight panel</span></figcaption></figure><div><ol class="steps"><li><div><h3>Choose the flight</h3><p class="">Choose <strong>Riviera pass</strong> for the closest view. Try <strong>Sonic circuit</strong> to hear the first double boom and two quieter returns. Direct arrival passes higher.</p></div></li><li><div><h3>Dispatch from Dallas</h3><p class="">Enable the Black Box before you fly. Select <strong>Send from Dallas</strong> with E or A. Use V or click the right stick for the live aircraft view, then return to the water.</p></div></li><li><div><h3>Wait for arrival</h3><p class="">Press E or A again. Time returns to normal before the pass. Follow the arrows. On desktop, L follows the aircraft. In VR, look up yourself.</p></div></li></ol></div></div><div class="actions"><a class="btn" href="../?homecoming=sonic&amp;lang=en">Sonic circuit</a><a class="btn alt" href="../?homecoming=direct&amp;lang=en">Direct arrival</a></div></div></section>
+<section class="chapter night"><div class="band"><header class="chapter-head"><div class="kicker">02 &nbsp; / &nbsp; The shutter</div><h2>Catch the moment</h2></header><div class="grid rev"><figure class="picture"><a class="frame cut" style="--ratio:807/530;--aspect:1.522642;--left:-44.60967%;--top:-26.98113%;--wide:178.43866%" href="pass.png" target="_blank" rel="noopener"><img loading="lazy" decoding="async" width="1440" height="860" src="pass.png" alt="Zero-One in front of Earth"></a><figcaption><b>02</b><span>Zero-One in front of Earth</span></figcaption></figure><div><div class="reading"><h3>From the water</h3><p class="">Take a picture while the actual ship is on approach. A photo from the water can reconnect you to the flight later. Photos from the live chase camera and from a replay are keepsakes too.</p></div><table><thead><tr><th scope="col">Action</th><th scope="col">Desktop</th><th scope="col">Quest 3</th></tr></thead><tbody><tr><td>Take photo</td><td data-device="Desktop">C</td><td data-device="Quest 3">Left trigger</td></tr><tr><td>Flight album</td><td data-device="Desktop">G</td><td data-device="Quest 3">B, Settings</td></tr><tr><td>Hide controls</td><td data-device="Desktop">H</td><td data-device="Quest 3">X</td></tr></tbody></table></div></div><div class="pair"><figure class="picture"><a class="frame cut" style="--ratio:640/480;--aspect:1.333333;--left:0.00000%;--top:-11.45833%;--wide:200.00000%" href="capture.png" target="_blank" rel="noopener"><img loading="lazy" decoding="async" width="1280" height="640" src="capture.png" alt="Single eye from the simulated headset"></a><figcaption><b>03</b><span>Single eye from the simulated headset</span></figcaption></figure><figure class="picture"><a class="frame cut" style="--ratio:750/563;--aspect:1.332149;--left:-46.00000%;--top:-27.70870%;--wide:192.00000%" href="screen.png" target="_blank" rel="noopener"><img loading="lazy" decoding="async" width="1440" height="860" src="screen.png" alt="The photo has no controls or menus"></a><figcaption><b>04</b><span>The photo has no controls or menus</span></figcaption></figure></div></div></section>
+<section class="chapter"><div class="band"><header class="chapter-head"><div class="kicker">03 &nbsp; / &nbsp; Black Box</div><h2>Keep the approach</h2></header><div class="grid"><figure class="picture"><a class="frame cut" style="--ratio:783/461;--aspect:1.698482;--left:-42.14559%;--top:-44.46855%;--wide:183.90805%" href="save.png" target="_blank" rel="noopener"><img loading="lazy" decoding="async" width="1440" height="860" src="save.png" alt="Select a completed recording"></a><figcaption><b>05</b><span>Select a completed recording</span></figcaption></figure><div><ol class="steps"><li><div><h3>Wait for parking</h3><p class="">A wheel touching the deck is only the first step. Wait for <strong>Ready to board</strong>. Open the album with G or use B, Settings and Flight album on Quest.</p></div></li><li><div><h3>Save the recording</h3><p class="">Select <strong>Keep a flight</strong>. Check which recording is selected, then confirm. Keep the five-minute Black Box setting for the Sonic circuit. The short setting can miss the pass.</p></div></li><li><div><h3>Name the flight</h3><p class="">Choose Change title on a flat screen or Next title in VR. A saved flight stays available after the next landing replaces the rolling recording.</p></div></li></ol></div></div></div></section>
+<section class="chapter night"><div class="band"><header class="chapter-head"><div class="kicker">04 &nbsp; / &nbsp; Saved flights</div><h2>Make a second pass</h2></header><div class="grid rev"><figure class="picture"><a class="frame cut" style="--ratio:780/561;--aspect:1.390374;--left:-42.17949%;--top:-26.73797%;--wide:184.61538%" href="replay.png" target="_blank" rel="noopener"><img loading="lazy" decoding="async" width="1440" height="860" src="replay.png" alt="Choose a path and a start time"></a><figcaption><b>06</b><span>Choose a path and a start time</span></figcaption></figure><div><div class="reading"><h3>Pick a point of view</h3><p class=""><strong>Recorded path</strong> follows the original flight in the rotating Ring. <strong>Over this site</strong> moves a short airborne section above your district. The two choices are labeled throughout playback.</p></div><div class="reading"><h3>Get in the water</h3><p class="">Try <strong>When I enter the pool</strong>. If you are in the water, step out, then come back. The cue starts playback once, after two seconds. Space pauses just the replay. In VR use Pause screening from the album.</p></div></div></div><div class="grid"><figure class="picture"><a class="frame cut" style="--ratio:1375/681;--aspect:2.019090;--left:-2.03636%;--top:-16.59325%;--wide:104.72727%" href="view.png" target="_blank" rel="noopener"><img loading="lazy" decoding="async" width="1440" height="860" src="view.png" alt="Recorded sonic pass over Riviera"></a><figcaption><b>07</b><span>Recorded sonic pass over Riviera</span></figcaption></figure><div><div class="reading"><h3>Stay for the sound</h3><p class="">Select Sonic pass when available. The nose and tail arrive separately. For the reference circuit the two quieter pairs returned about 82 and 91 seconds later. Your position still matters.</p></div><div class="actions"><a class="btn" href="../?home=pool&amp;lang=en">Go to the pool</a></div></div></div></div></section>
+<section class="chapter"><div class="band"><header class="chapter-head"><div class="kicker">05 &nbsp; / &nbsp; Brookhaven and Suite 57</div><h2>Bring the picture home</h2></header><div class="grid"><figure class="picture"><a class="frame cut" style="--ratio:1295/682;--aspect:1.898827;--left:-5.40541%;--top:-14.95601%;--wide:111.19691%" href="suite.png" target="_blank" rel="noopener"><img loading="lazy" decoding="async" width="1440" height="860" src="suite.png" alt="Photograph over the red case in Suite 57"></a><figcaption><b>08</b><span>Photograph over the red case in Suite 57</span></figcaption></figure><div><div class="reading"><h3>One print at a time</h3><p class="">Select <strong>Hang at home</strong> or <strong>Hang in suite</strong>, then <strong>See print</strong>. Moving a picture restores the artwork on the previous wall. Replacing a picture leaves it in the album.</p></div><div class="actions"><a class="btn" href="../?journey&amp;lang=en">Walk out of the house</a><a class="btn alt" href="../?album&amp;lang=en">Open the album</a></div></div></div></div></section>
+<section class="chapter night"><div class="band"><header class="chapter-head"><div class="kicker">06 &nbsp; / &nbsp; A linked photograph</div><h2>Return to that instant</h2></header><div class="pair"><figure class="picture"><a class="frame cut" style="--ratio:752/427;--aspect:1.761124;--left:-46.01064%;--top:-55.73770%;--wide:191.48936%" href="link.png" target="_blank" rel="noopener"><img loading="lazy" decoding="async" width="1440" height="860" src="link.png" alt="The album offers a return to the pool"></a><figcaption><b>09</b><span>The album offers a return to the pool</span></figcaption></figure><figure class="picture"><a class="frame cut" style="--ratio:1082/615;--aspect:1.759350;--left:-18.85397%;--top:-16.09756%;--wide:133.08688%" href="again.png" target="_blank" rel="noopener"><img loading="lazy" decoding="async" width="1440" height="860" src="again.png" alt="The same flight under today’s sky"></a><figcaption><b>10</b><span>The same flight under today’s sky</span></figcaption></figure></div><div class="reading"><h3>Look at the framed photo</h3><p class="">Face the picture and open Flight album. Select <strong>Replay at pool</strong>. If there are several images, open Full picture first. You return to your saved position up to six seconds before the picture. This requires a live pool photograph and a saved flight covering that exact instant.</p></div><p class="line-note">This browser can hold 12 photos and 4 flights. Download JPEG copies of favorite pictures. The album stays in this browser profile on this site. Clearing site data can erase it.</p></div></section><footer class="tail night"><div class="band"><div class="nav"><a class="" href="../?lang=en">Flight menu</a> <a class="book" href="https://github.com/bctji/runway-to-ring/releases/download/web-28/Runway-to-Ring-Quest-3-Master-Pilots-Handbook-28.pdf">Pilot’s handbook 28 · PDF</a><a class="book short" href="https://github.com/bctji/runway-to-ring/releases/download/web-28/Runway-to-Ring-Field-Update-27-28.pdf">Field update · 16 pages</a><nav class="language" aria-label="Language · 语言 · Idioma"><a href="#en" lang="en" aria-current="true">English</a><a href="#zh-Hans" lang="zh-Hans">简体中文</a><a href="#es" lang="es">Español</a></nav></div><p class="fineprint">The 148-page handbook includes these controls. The 16-page field update keeps the printed page numbers 132-147. Headset views use simulated tracking. Comfort and frame rate on a physical Quest 3 remain unverified.</p><div class="archive"><span class="tag">Earlier editions online</span><a class="" href="https://bctji.github.io/runway-to-ring/web-27/?lang=en">Web 27</a><a class="" href="https://bctji.github.io/runway-to-ring/web-26/?lang=en">Web 26</a><a class="" href="https://bctji.github.io/runway-to-ring/web-25/?lang=en">Web 25</a><a class="" href="https://bctji.github.io/runway-to-ring/web-24/?lang=en">Web 24</a><a class="" href="https://bctji.github.io/runway-to-ring/web-23/?lang=en">Web 23</a><a class="" href="https://bctji.github.io/runway-to-ring/web-22/?lang=en">Web 22</a><a class="" href="https://bctji.github.io/runway-to-ring/web-21/?lang=en">Web 21</a><a class="" href="https://bctji.github.io/runway-to-ring/web-20/?lang=en">Web 20</a><a class="" href="https://bctji.github.io/runway-to-ring/web-19/?lang=en">Web 19</a></div></div></footer></article>
+</main></body></html>
