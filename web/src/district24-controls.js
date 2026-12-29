@@ -71,6 +71,7 @@ export class HomeControls24{
  }
  key(e){
   const host=this.host,a=host.area;
+  if(e.target?.dataset?.edit28)return;
   if(!host.active||host.ctx.xr?.active||e.altKey||e.ctrlKey||e.metaKey||e.key==='Tab')return;
   if(['Enter',' '].includes(e.key)&&e.target.closest?.('button'))return;
   const k=e.code;
@@ -81,6 +82,12 @@ export class HomeControls24{
     return
   }
   if(e.repeat)return;
+  if(!a.pc&&!a.rc&&host.album){
+    if(k==='KeyG')return host.act(host.album.on?'resume':'a28-open');
+    if(!host.paused&&k==='KeyC')return host.act(e.shiftKey?'a28-shutterDelay':'a28-take');
+    if(!host.paused&&host.album.showing&&k==='KeyL')return host.act('a28-track');
+    if(!host.paused&&host.album.showing&&k==='Space')return host.act('a28-pause')
+  }
   if(k==='KeyB'||k==='Escape'&&(!a.pc||host.paused))return host.act(host.paused?'resume':'menu');
   if(host.paused)return;
   if(a.pc){
@@ -150,6 +157,7 @@ export class HomeControls24{
     return {bank:x,pitch:y,power:-v}
   }
     if(R.secondary)return choose('menu');
+  if(!a.rc&&host.album&&L.trigger)return choose('a28-take');
   if(!a.rc&&host.ctx.ferry27?.active){
     if(R.thumb)return choose('camera27');
     if(L.thumb)return choose('rate27')

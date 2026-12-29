@@ -1143,7 +1143,10 @@ async function main() {
       for (const f of visual) if (f.over) f.over(ctx);   // drawn over the finished scenes, the frame's own target still bound
     });
 
-    if(feed27)return;
+    if(feed27){
+      if(!immersive&&ctx.home24.album?.request)ctx.home24.album.expose(renderer);
+      return
+    }
     if(film){gpuTime.end();schedule();return;}
     // where the craft is going (as a feature has it, over the Ring's floor; relative to the Ring when it is near; or through the
     // air) and the Ring
@@ -1222,6 +1225,7 @@ async function main() {
     if(params.has('port')&&!params.has('vr'))port.start(params.get('port'));
     installTools25(ctx,recorder,params);
     ctx.ferry27=new Homecoming27(ctx);ctx.ferry27.install(params);
+    neighborhood.album.install(params);
   }
   window.orbitSketch = { core, renderer, earth, ring, craft, state, ctx, quality, pipeline, governor, gpuTime, warmer, hands, command: (c) => command(c, performance.now()) };   // for tests
   statusEl.textContent = core.note || '';

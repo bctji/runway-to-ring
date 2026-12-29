@@ -10,6 +10,7 @@ import {locale,setLocale} from './i18n/registry.js';
 import {District24,world24} from './district24.js';
 import {frame24,coord24} from './district24-horizon.js';
 import {ringView} from './ring-view.js';
+import {Album28} from './album28.js';
 import {Pass24} from './pass24.js';
 import {BlockSound24} from './block-sound24.js';
 import {w24} from './district24-words.js';
@@ -23,6 +24,7 @@ const special=new Set(['menu','resume','leave','center','enter','audio','hide','
 export class Home24{
  constructor(ctx){
    this.ctx=ctx;this.active=false;this.paused=false;this.smooth=false;this.delay=0;this.track=0;
+   this.album=new Album28(this);
  }
  get visitable(){
    const c=this.ctx,w=c.walk,x=c.xr,m=c.moon19?.m;
@@ -69,7 +71,7 @@ export class Home24{
    this.active=true;this.paused=false;this.warm=4;
    this.audio=c.blockSound24=new BlockSound24(c);
    this.beacon=c.ferry27?.active?c.ferry27.beacon:null;
-   this.pass=new Pass24(c);this.pass.load().catch(()=>{});
+   this.album.enter();this.pass=new Pass24(c);this.pass.load().catch(()=>{});
    this.ui=new DistrictUI24(this);this.lastSaved=false;
    c.state.warp=0;c.state.running=0;c.state.debt=0;c.input.held.clear();
    if(x?.active){x.menu=false;x.moonPage=x.portPage=x.systemsPage=x.languagePage=false;x.cancelViewPress();x.neutral()}
@@ -140,7 +142,7 @@ export class Home24{
  close(through=false){
    if(!this.active)return;
    const c=this.ctx,x=c.xr;
-   this.keep();this.beacon?.hide();this.beacon=null;this.active=false;this.pass.dispose();this.audio.dispose();
+   this.album.leave();this.keep();this.beacon?.hide();this.beacon=null;this.active=false;this.pass.dispose();this.audio.dispose();
    if(c.blockSound24===this.audio)c.blockSound24=null;
    this.ui.dispose();this.ui=null;
    c.input.held.clear();c.input.commands.length=0;
@@ -166,6 +168,7 @@ export class Home24{
  act(id){
    if(!this.active||!id)return;
    const a=this.area,c=this.ctx,x=c.xr,pass=this.pass;
+   if(this.album?.command(id))return;
    if(c.ferry27?.command(this,id))return;
    if(id==='menu'){this.tab=a.rc?'radioTab':a.pc?'settingsTab':'homeTab';this.interrupt();return}
    if(id==='resume'){this.resume();return}
@@ -208,6 +211,7 @@ export class Home24{
      const f=c.ferry27;
      const exit=f.runArea(this,dt,input,hold);
      this.lastAdvance=f.lastDT;
+     this.album.frame(this.lastAdvance,hold||f.rebuilding||f.speed>1||f.d.failed);
      const observe=this.observer(),paused=hold||f.rebuilding||f.speed>1||f.d.failed;
      this.audio.update(area,this.lastAdvance,{...observe,paused});
      if(this.beacon)this.beacon.frame(this.lastAdvance,{...observe,inside:area.sheltered,paused:paused||this.pass.playing});
@@ -234,6 +238,7 @@ export class Home24{
      }
    }
    if(!this.lastAdvance&&!hold){c.state.running=1;return}
+   this.album.frame(this.lastAdvance,hold);
    const {ear,right,frame}=this.observer();
    this.audio.update(area,this.lastAdvance,{ear,right,paused:hold});
    this.pass.frame(this.lastAdvance,{ear:frame.ring(ear),right:frame.vector(right),inside:area.sheltered,paused:hold});

@@ -264,7 +264,7 @@ export function readGear12(a,k,tick){
 }
 // The optional ring offset is used only for the immediate egress pin. Do
 // not keep a live tape or the full archive alive in the returned function.
-export function gearTrack12(clip,first,last,origin=0){
+export function gearFrames12(clip,first,last,origin=0){
   if(!hasSystems12(clip)||!(clip.samples instanceof Float64Array)||
     !Number.isSafeInteger(first)||!Number.isSafeInteger(last)||last<first||last-first>15000||
     first<clip.first||last>clip.last)return null;
@@ -283,6 +283,11 @@ export function gearTrack12(clip,first,last,origin=0){
     let j=k+12;
     for(const {n} of visualColumns)data[j++]=samples[sys+n];
   }
+  return data;
+}
+export function gearTrack12(clip,first,last,origin=0){
+  const data=gearFrames12(clip,first,last,origin);
+  if(!data)return null;
   return tick=>{
     const t=Math.floor(tick+1e-7);
     return t>=first&&t<=last?readGear12(data,(t-first)*gearWidth12,t):null;

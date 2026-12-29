@@ -54,6 +54,8 @@ export const desktop20 = [
   ["LESS","收起","MENOS"],
   ["Flight menu","飞行菜单","Menú de vuelo"],
   ["Web / 19 · Lunar","网页版 / 19 · 月球","Web / 19 · Lunar"],
+  ["Flight album","飞行相册","Álbum de vuelo"],
+  ["Web / 28 · Flight album","网页版 / 28 · 飞行相册","Web / 28 · Álbum de vuelo"],
   ["Web / 27 · Homecoming","网页版 / 27 · 返航","Web / 27 · Regreso"],
   ["Web / 22 · Lunar Command","网页版 / 22 · 月球驾驶","Web / 22 · Mando lunar"],
   ["Copilot","副驾驶","Copiloto"],

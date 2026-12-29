@@ -1,0 +1,107 @@
+// A separate database means Black Box rotation cannot evict a favorite.
+// All metadata and payload changes share one IndexedDB transaction.
+export const LIMIT28=Object.freeze({photo:12,film:4});
+export const rooms28=['homestead','riviera'];
+export const empty28=()=>({v:1,serial:0,rows:[],walls:{homestead:'',riviera:''}});
+const dbname='RunwayToRing-Albums-28',table='library';
+const safeName=name=>typeof name==='string'&&name.length>0&&name.length<=48&&!/[\u0000-\u001f\u202a-\u202e\u2066-\u2069]/.test(name);
+const fail=why=>{throw Error(why)};
+export const newId28=()=>globalThis.crypto?.randomUUID?.()??('p-'+Date.now().toString(36)+'-'+Math.floor(Math.random()*1e14).toString(36));
+export function valid28(book){
+  if(!book||book.v!==1||!Number.isSafeInteger(book.serial)||book.serial<0||!book.walls||
+     !Array.isArray(book.rows)||book.rows.length>16)return false;
+  const ids=new Set(),totals={photo:0,film:0};
+  for(const r of book.rows){
+    if(!r||!Object.hasOwn(LIMIT28,r.kind)||++totals[r.kind]>LIMIT28[r.kind]||
+       !/^[A-Za-z0-9-]{6,70}$/.test(r.id)||typeof r.id!=='string'||ids.has(r.id)||
+       !safeName(r.name)||!Number.isSafeInteger(r.bytes)||r.bytes<1||
+       r.bytes>(r.kind==='film'?9:3)*1024*1024||!Number.isFinite(r.created)||r.created<=0||
+       !Number.isFinite(r.seconds)||r.seconds<0||!rooms28.includes(r.site))return false;
+    ids.add(r.id)
+  }
+  const frames=rooms28.map(k=>book.walls[k]);
+  return frames.every(id=>id===''||book.rows.some(r=>r.kind==='photo'&&r.id===id))&&
+    (!frames[0]||frames[0]!==frames[1])
+}
+export function edit28(book,cmd){
+  if(!valid28(book))fail('invalid');
+  const out=structuredClone(book),{rows,walls}=out;
+  const old=rows.find(r=>r.id===cmd.id);
+  if(cmd.op==='add'){
+    const r=cmd.row;
+    if(!r||old||r.id!==cmd.id)fail('invalid');
+    if(rows.filter(q=>q.kind===r.kind).length>=LIMIT28[r.kind])fail('full');
+    if(r.kind==='film'&&rows.some(q=>q.kind==='film'&&q.source===r.source))fail('duplicate');
+    rows.unshift(structuredClone(r))
+  }else{
+    if(!old)fail('gone');
+    switch(cmd.op){
+      case 'rename':old.name=cmd.name;break;
+      case 'remove':
+        rows.splice(rows.indexOf(old),1);
+        for(const k of rooms28)if(walls[k]===old.id)walls[k]='';
+        break;
+      case 'hang':
+        if(old.kind!=='photo'||!rooms28.includes(cmd.room))fail('invalid');
+        for(const k of rooms28)if(walls[k]===old.id)walls[k]='';
+        walls[cmd.room]=old.id;break;
+      case 'unhang':
+        for(const k of rooms28)if(walls[k]===old.id)walls[k]='';
+        break;
+      default:fail('invalid');
+    }
+  }
+  out.serial++;
+  if(!valid28(out))fail('invalid');
+  return out
+}
+
+export class Shelf28{
+  constructor(factory=null){
+    this.factory=factory;this.book=empty28();
+  }
+  open(){
+    if(!this.connect)this.connect=new Promise((ok,bad)=>{
+      const req=(this.factory||globalThis.indexedDB)?.open(dbname,1);
+      if(!req)return bad(Error('offline'));
+      req.onupgradeneeded=()=>req.result.createObjectStore(table);
+      req.onerror=req.onblocked=()=>bad(Error('offline'));
+      req.onsuccess=()=>{const d=req.result;d.onversionchange=()=>{d.close();this.connect=null};ok(d)}
+    });
+    return this.connect
+  }
+  async io(cmd){
+    const d=await this.open();
+    return new Promise((ok,bad)=>{
+      const writing=!!cmd?.op,tx=d.transaction(table,writing?'readwrite':'readonly'),store=tx.objectStore(table);
+      const reading=!writing&&!!cmd?.id;
+      const q=store.get(reading?cmd.id:'@index');
+      let result,reason;
+      q.onsuccess=()=>{
+        try{
+          if(reading){if(q.result===undefined)fail('gone');result=q.result;return}
+          const book=q.result===undefined?empty28():q.result;
+          if(!valid28(book))fail('invalid');
+          if(writing){
+            if(this.book.serial!==book.serial)fail('changed');
+            result=edit28(book,cmd);
+            if(cmd.op==='add'){
+              if(!cmd.data)fail('invalid');
+              store.add(cmd.data,cmd.id)
+            }
+            if(cmd.op==='remove')store.delete(cmd.id);
+            store.put(result,'@index')
+          }else result=book
+        }catch(e){reason=e;tx.abort()}
+      };
+      tx.onabort=()=>bad(reason||Error(tx.error?.name==='QuotaExceededError'?'space':'offline'));
+      tx.oncomplete=()=>{
+        if(!reading&&result.serial>=this.book.serial)this.book=result;
+        ok(result)
+      }
+    })
+  }
+  list(){return this.io()}
+  read(id){return this.io({id})}
+  change(cmd){return this.io(cmd)}
+}

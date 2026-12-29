@@ -117,7 +117,7 @@ export class Pass24 {
   get sourceTime(){return this.at+(this.track?.from||0)}
   get staged(){return this.mode!=='original'}
   reject(reason){this.error=reason;return false}
-  play({mode='demo',location='homestead',ear,id,delay=0}={}){
+  play({mode='demo',location='homestead',ear,id,delay=0,favorite=null}={}){
     if(!this.ctx)return false;
     if(!['homestead','riviera'].includes(location))return this.reject('site');
     if(!['demo','original','local'].includes(mode))return this.reject('mode');
@@ -128,7 +128,7 @@ export class Pass24 {
       let track;
       if(mode==='demo')track=demo24(location,this.ctx.core);
       else{
-        const src=this.tracks.get(id??this.items[0]?.id);
+        const src=favorite??this.tracks.get(id??this.items[0]?.id);
         if(!src)return this.reject('recording');
         track=mode==='local'?local24(src,location):src;
         if(!track)return this.reject('airborne');

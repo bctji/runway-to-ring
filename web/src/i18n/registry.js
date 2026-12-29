@@ -1,11 +1,11 @@
 // Display preferences belong to this tab and origin, never to the flight.
 export const languages = Object.freeze({
-  en:{name:'English',tag:'en',code:'EN',dir:'ltr',edition:'26',suffix:''},
-  'zh-Hans':{name:'简体中文',tag:'zh-Hans',code:'简',dir:'ltr',edition:'26',suffix:'-zh-Hans'},
-  es:{name:'Español',tag:'es',code:'ES',dir:'ltr',edition:'26',suffix:'-es'}
+  en:{name:'English',tag:'en',code:'EN',dir:'ltr',edition:'28',suffix:''},
+  'zh-Hans':{name:'简体中文',tag:'zh-Hans',code:'简',dir:'ltr',edition:'28',suffix:'-zh-Hans'},
+  es:{name:'Español',tag:'es',code:'ES',dir:'ltr',edition:'28',suffix:'-es'}
 });
 export const styles = Object.freeze(['aviation','native','bilingual']);
-export const bookURL=(id)=>'https://github.com/bctji/runway-to-ring/releases/download/web-26/Runway-to-Ring-Quest-3-Master-Pilots-Handbook-26'+languages[id].suffix+'.pdf';
+export const bookURL=(id)=>'https://github.com/bctji/runway-to-ring/releases/download/web-28/Runway-to-Ring-Quest-3-Master-Pilots-Handbook-28'+languages[id].suffix+'.pdf';
 export function resolveLanguage(id){
   if(typeof id!=='string'||id.length>80)return null;
   try{

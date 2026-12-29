@@ -6,7 +6,7 @@ const copy=[
   ["Previous","上一页","Anterior"],
   ["Next","下一页","Siguiente"],
   ["Back","返回","Volver"],
-  ["Full PDF available after Exit VR · Web 26","退出 VR 后可下载完整手册 · Web 26","PDF completo al salir de VR · Web 26"]
+  ["Full PDF available after Exit VR · Web 28","退出 VR 后可下载完整手册 · Web 28","PDF completo al salir de VR · Web 28"]
 ];
 export const local20=row=>row[locale()==='zh-Hans'?1:locale()==='es'?2:0];
 export const caption20=i=>local20(copy[i]);
@@ -70,7 +70,7 @@ export function offerBook20(dialog){
   const a=document.createElement('a');
   a.setAttribute('data-i18n-skip','');a.id='exit-handbook20';
   a.href=bookURL(locale());a.target='_blank';a.rel='noopener noreferrer';
-  a.textContent=caption20(0)+' · Web 26 PDF ↗';
+  a.textContent=caption20(0)+' · Web 28 PDF ↗';
   a.style.cssText='display:block;margin-top:18px;color:#89efdc;text-underline-offset:4px;font-family:var(--sans)';
   dialog.append(a);
 }

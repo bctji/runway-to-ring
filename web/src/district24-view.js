@@ -26,7 +26,7 @@ export class DistrictView24{
  frameTarget27(host,eye){
    const f=this.ctx.ferry27,b=host.beacon,t=b?.track;
    if(this.finder)this.finder.visible=false;
-   if(!f?.focus||!f.airborne||!t?.visible||t.range>12000||!this.ctx.xr?.active||
+   if(host.album?.request||!f?.focus||!f.airborne||!t?.visible||t.range>12000||!this.ctx.xr?.active||
       !t.local||host.paused||host.hidden||host.area.sheltered||host.pass.playing)return;
    if(!this.finder){
      const points=[];
@@ -98,7 +98,8 @@ export class DistrictView24{
      renderer.render(v.far,camera);renderer.clearDepth();
      camera.near=1.8;camera.far=far;camera.updateProjectionMatrix();renderer.render(this.city,camera);renderer.clearDepth();
      camera.near=near;camera.far=far;camera.updateProjectionMatrix();renderer.render(v.near,camera)
-   })
+   });
+   if(host.album?.request)host.album.expose(renderer)
  }
  dispose(){
    if(this.finder){this.finder.removeFromParent();this.finder.geometry.dispose();this.finder.material.dispose()}

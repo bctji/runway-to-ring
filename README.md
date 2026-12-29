@@ -1,5 +1,17 @@
 # Runway to Ring
 
+## Web 28 · The Flight You Keep
+
+**[Play](https://bctji.github.io/runway-to-ring/web-28/)** · [Call Zero-One from the pool](https://bctji.github.io/runway-to-ring/web-28/?homecoming) · [Quest 3](https://bctji.github.io/runway-to-ring/web-28/?homecoming&vr) · [Flight album](https://bctji.github.io/runway-to-ring/web-28/?album) · [Downloads](https://github.com/bctji/runway-to-ring/releases/tag/web-28)
+
+Call your spacecraft from Dallas. Photograph its arrival from the water, keep the flight, and hang your picture at home. Face the picture later and revisit the seconds before you pressed the shutter. The album stays on this device. The game can run offline.
+
+[Illustrated guide](https://bctji.github.io/runway-to-ring/web-28/guide/) · [Controls in three languages](docs/play-28.md) · [Build and test](docs/build-28.md)
+
+[English · PDF](https://github.com/bctji/runway-to-ring/releases/download/web-28/Runway-to-Ring-Quest-3-Master-Pilots-Handbook-28.pdf) · [简体中文 · PDF](https://github.com/bctji/runway-to-ring/releases/download/web-28/Runway-to-Ring-Quest-3-Master-Pilots-Handbook-28-zh-Hans.pdf) · [Español · PDF](https://github.com/bctji/runway-to-ring/releases/download/web-28/Runway-to-Ring-Quest-3-Master-Pilots-Handbook-28-es.pdf)
+
+---
+
 ## Web 27 · Zero-One Comes Home
 
 **[Play](<https://bctji.github.io/runway-to-ring/web-27/>)** · [Quest 3](https://bctji.github.io/runway-to-ring/web-27/?vr) · [Call Zero-One home](https://bctji.github.io/runway-to-ring/web-27/?homecoming) · [Download](https://github.com/bctji/runway-to-ring/releases/tag/web-27)

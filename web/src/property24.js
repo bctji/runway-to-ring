@@ -16,6 +16,7 @@ import {drawDesktop24} from './desktop24.js';
 import {locale} from './i18n/registry.js';
 import {bindLight24} from './property24-light.js';
 
+import {updatePrint28,removePrint28} from './camera28.js';
 export class Property24{
   constructor(id,compact){
     this.id=id;
@@ -80,11 +81,13 @@ export class Property24{
         if(s.hotel.level!=='roof'&&s.hotel.target!=='roof')this.hotel.water.update(stationTime,null,s.hotel)
       }
     }
+    updatePrint28(this);
     this.detail.update(eyeLocal,stationTime,ppr);
     g.updateMatrixWorld(true);
     this.lights.update(sun,eclipse)
   }
   dispose(){
+    removePrint28(this);
     this.group.removeFromParent();this.lights.dispose();this.detail.dispose();this.materials.clear();
     this.hotel?.dispose();this.trainer?.dispose();this.court?.dispose();this.house?.dispose();
     this.screen?.dispose();this.group.clear()

@@ -784,11 +784,17 @@ export class XRFlight {
           const {fx,craft}=this.ctx;
           if(fx?.eyeDepth)fx.depth.draw(renderer,craft,eye,v.width,v.height,v);
           if(this.ctx.ring.open)this.ctx.ring.open.camera=eye;
-          render(far,1e4,1e8);
-          for(const slice of slices){
-            renderer.clearDepth();
-            render(slice.scene,slice.near,slice.far);
-          }
+          const renderWorld=()=>{
+            render(far,1e4,1e8);
+            for(const slice of slices){
+              renderer.clearDepth();
+              render(slice.scene,slice.near,slice.far);
+            }
+          };
+          renderWorld();
+          const home=this.ctx.home24;
+          if(view.eye!=='right'&&home?.active&&home.album?.request&&suit===home.ui)
+            home.album.expose(renderer,v,renderWorld);
         }
         // An instrument fixed to the seat, never stuck to the face.
         eye=this.hudEye;eye.projectionMatrix.fromArray(view.projectionMatrix);

@@ -37,7 +37,7 @@ fs.mkdirSync(out,{recursive:true});
   await p.goto(file+'?lang=es&q=low');await wait(()=>window.orbitSketch?.ctx.ferry27&&orbitSketch.state.whole);
   const first=await shot('Start');
   assert(first.hero.includes('Cero Uno')&&first.menu);
-  assert.match(await p.locator('body').innerText(),/WEB\s*\/\s*27.*REGRESO/i);
+  assert.match(await p.locator('body').innerText(),/WEB\s*\/\s*28.*ÁLBUM/i);
   await p.locator('#homecoming-intro:visible').click({timeout:10000});
   await wait(()=>orbitSketch.ctx.ferry27.ready&&orbitSketch.ctx.home24.area.s.time>.12&&!document.querySelector('[aria-busy="true"]#district24'));
   const start=await shot('Riviera');assert(start.home&&start.wet>.7&&!start.deck);

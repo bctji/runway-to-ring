@@ -142,20 +142,20 @@ test('language buttons stay inside their own panels and never forward command cl
   assert.equal(opened,5);
 });
 
-test('the current flight menu identifies Web 27 in every language',()=>{
+test('the current flight menu identifies Web 28 in every language',()=>{
   const html=readFileSync(new URL('../index.html',import.meta.url),'utf8').replaceAll('&nbsp;',' ').replace(/\s+/g,' ');
-  const name='Web / 27 · Homecoming';
-  assert.ok(html.includes('>'+name+'<'));assert.ok(html.includes('id="homecoming-intro"'));
+  const name='Web / 28 · Flight album';
+  assert.ok(html.includes('>'+name+'<'));assert.ok(html.includes('id="homecoming-intro"'));assert.ok(html.includes('id="album-intro"'));
   const row=exact.get(name);
-  assert.ok(row&&row.length===2&&row.every(s=>s.includes('/ 27 · ')))
+  assert.ok(row&&row.length===2&&row.every(s=>s.includes('/ 28 · ')))
 });
 
 test('pilot addendum targets the selected handbooks and pinned language links', () => {
-  const doc = readFileSync(new URL('../../docs/play-27.md', import.meta.url),'utf8');
+  const doc = readFileSync(new URL('../../docs/play-28.md', import.meta.url),'utf8');
   const archive = readFileSync(new URL('../../docs/play-20.md', import.meta.url),'utf8');
   for (const lang of ['en','zh-Hans','es']) {
     assert.ok(doc.includes('(' + bookURL(lang) + ')'));
-    assert.ok(doc.includes('https://bctji.github.io/runway-to-ring/web-27/?vr&lang=' + lang + ')'));
+    assert.ok(doc.includes('https://bctji.github.io/runway-to-ring/web-28/?vr&lang=' + lang + ')'));
     assert.ok(archive.includes('https://bctji.github.io/runway-to-ring/web-20/?vr&lang=' + lang + ')'));
   }
   assert.equal(archive.split('(./play-19.md)').length - 1,3);
