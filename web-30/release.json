@@ -1,0 +1,14 @@
+{
+  "edition": 30,
+  "tag": "web-30",
+  "source": "ea6e9d2140798f6ae653426e09abb113dddba166",
+  "game": "index.html",
+  "bytes": 12386050,
+  "sha256": "9cdf79a1db46e3b236e44678b73dceee813b660dd742a5740be11655fb61256d",
+  "languages": [
+    "en",
+    "zh-Hans",
+    "es"
+  ],
+  "handbookEdition": 30
+}
