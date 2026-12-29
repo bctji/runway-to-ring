@@ -146,7 +146,7 @@ export class FootSession11 {
     }
     const tip=this.note&&now<this.until?this.note:'';
     const action=eva?.active||v.earth14||this.aim?.busy?'':o.use===USE.screen?'Screen only':guide?.action||'';
-    return {mode:this.mode,turn:this.turn,nav:this.nav,guide,action,delivery,
+    return {visit24:!!ctx.home24?.visitable,mode:this.mode,turn:this.turn,nav:this.nav,guide,action,delivery,
       eva,pack,pending,panelYaw:this.panelYaw,rolling:this.suit.rolling,waiting:!!eva?.active&&this.suit.neutral,
       grab:this.suit.layout.grab,stickRoll:this.suit.layout.stickRoll,
       grabbing:!!this.suit.origin,rollWait:this.suit.waitHorizontal,
@@ -231,6 +231,7 @@ export class FootSession11 {
       }
       return;
     }
+    if(id==='home24'&&this.mode==='pause'&&!walkLock11(xr)){ctx.home24?.open('resume');return}
     if(id==='delivery'&&this.mode==='pause'&&!v.eva?.active){
       const f=ctx.port17?.freight,a=f?.visitor();
       if(!a)return;

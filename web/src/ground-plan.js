@@ -4,6 +4,7 @@
 //
 // A place is (s, c) as everywhere: s metres round the floor from spoke 0, spinward; c metres along the axis.
 
+import {siteTrees24} from './site24-plan.js';
 import { CELL, STRIDE, lamps } from './ring-land-paint.js';
 import { Column, DECK_S0, DECK_S1, EDGE, KIND, LAKES, LAND, RF, ROUND, WATER_M, along, bridgeRise, land, local, placeAt, riverAt, toSegment, wrapS } from './ring-land.js';
 
@@ -108,6 +109,9 @@ export class OpenPlace {
   treesNear(s, c, m) {
     const P = this.planted, out = [];
     if (!P) return out;
+    for(const p of siteTrees24){
+      if(Math.abs(p.c-c)<=m&&Math.abs(along(p.s,s))<=m)out.push({...p});
+    }
     const cells = P.from.length - 1, i0 = Math.floor((wrapS(s) - m) / CELL), n = Math.ceil((2 * m) / CELL) + 1;
     for (let k = 0; k <= n; k++) {
       const i = ((i0 + k) % cells + cells) % cells;

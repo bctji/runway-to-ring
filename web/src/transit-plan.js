@@ -3,7 +3,7 @@
 import { WALK } from './walk-core.js';
 import { RING } from './core.js';
 import { DISTRICTS, CIRCUIT, delta, districtAt } from './districts.js';
-import { lotAt } from './city-plan.js';
+import { lotAt, parcelAt24 } from './city-plan.js';
 import { WORLD_GATE } from './transit-sites.js';
 
 export const LINE = { c:411, eye:63, top:125, ease:6, radius:RING.floor, halfWidth:3.3 };
@@ -66,7 +66,7 @@ export function* candidates(station, o) {
 }
 
 export function dryAndOpen(plan,s,c) {
-  if (Math.abs(c) > 430 || lotAt(s,c,2.5)) return false;
+  if (Math.abs(c) > 430 || lotAt(s,c,2.5) || parcelAt24(s,c,2.5)) return false;
   for (const [x,z] of [[0,0],[1.5,0],[-1.5,0],[0,1.5],[0,-1.5]]) {
     const h = plan.groundAt(wrap(s+x),c+z);
     if (!Number.isFinite(h) || h < -.1 || h > 6 || !(plan.wetAt(wrap(s+x),c+z) < -.45)) return false;

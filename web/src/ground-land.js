@@ -1,4 +1,5 @@
 import { BLOCKS } from './city-ground.js';
+import { SITE_CLIP24 } from './site24-clip.js';
 // The ground near the walker: the lie of the land from the plan, sampled every two metres into a texture; the ways drawn
 // by the GPU into a map that holds, for each place, how far along and across which way it is, so that a paving's joints
 // and a path's edge are worked out from exact numbers and stay sharp at the feet; what stands over the ground, houses
@@ -328,6 +329,7 @@ const VERTEX = /* glsl */ `
 
 const FRAGMENT = /* glsl */ `
   ${NEAR_LIGHT}
+  ${SITE_CLIP24}
   ${FIELD}
   ${MAPS}
   ${MATERIAL}
@@ -351,6 +353,7 @@ const FRAGMENT = /* glsl */ `
     float d = distance(vPos, uEye);
     vec2 m = vPlan;
     if (d > uReach || abs(uGridAt.y + m.y) > ${f(LAND + 0.3)}) discard;     // past there it is the walls' terraces
+    if (coveredBySite24(vPos, uEye, false)) discard;
     vec4 F = fieldAt(m);
     if ((F.y > 0.02 && F.z > 0.5) || F.z > 1.02) discard;    // a quay's edge: the water is a wall's height down; and the flight deck's
     vec2 px = dFdx(m), py = dFdy(m);

@@ -1,5 +1,17 @@
 # Runway to Ring
 
+## Web 24 · Home on the Ring
+
+**[Play](<https://bctji.github.io/runway-to-ring/web-24/>)** · [Quest 3](https://bctji.github.io/runway-to-ring/web-24/?vr) · [Visit Brookhaven Court](https://bctji.github.io/runway-to-ring/web-24/?home=street) · [Download](https://github.com/bctji/runway-to-ring/releases/tag/web-24)
+
+Visit your house on the Ring, fly the model, try the family computer and watch a flyby from the pool.
+
+[Controls in three languages](docs/play-24.md) · [Build and test notes](docs/build-24.md) · [Flight desk](https://bctji.github.io/runway-to-ring/web-24/guide/)
+
+[English · PDF](https://github.com/bctji/runway-to-ring/releases/download/web-24/Runway-to-Ring-Quest-3-Master-Pilots-Handbook-24.pdf) · [简体中文 · PDF](https://github.com/bctji/runway-to-ring/releases/download/web-24/Runway-to-Ring-Quest-3-Master-Pilots-Handbook-24-zh-Hans.pdf) · [Español · PDF](https://github.com/bctji/runway-to-ring/releases/download/web-24/Runway-to-Ring-Quest-3-Master-Pilots-Handbook-24-es.pdf)
+
+---
+
 ## Web 23 · Homestead One
 
 **[Play](<https://bctji.github.io/runway-to-ring/web-23/>)** · [Quest 3](https://bctji.github.io/runway-to-ring/web-23/?vr) · [Start beside the airlock](https://bctji.github.io/runway-to-ring/web-23/?habitat=near) · [Download](https://github.com/bctji/runway-to-ring/releases/tag/web-23)

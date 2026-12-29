@@ -12,6 +12,7 @@ import { GREENS, LEAVES, SHEETS, WOOD, growClump, growTree, paintLeaves } from '
 import { LAMPLIGHT, onFloor } from './ground-land.js';
 import { SPECIES } from './ring-land-paint.js';
 import { KINDS } from './ring-tree-paint.js';
+import { parcelAt24 } from './city-plan.js';
 
 const f = (x) => { const t = Number(x).toFixed(6).replace(/0+$/, ''); return t.endsWith('.') ? `${t}0` : t; };
 const vec = (v) => `vec3(${v.map(f).join(', ')})`;
@@ -220,18 +221,26 @@ export class NearTrees {
   // The trees near (s0, c0), the frame's own origin; frame: its matrix
   gather(place, s0, c0, frame) {
     const m = this.q.treesMid + 12, out = [0, 0, 0];
-    this.list = place.treesNear(s0, c0, m).map((t) => { onFloor(t.s, t.c, Math.max(0, t.g) - 0.06, s0, c0, out); return { x: out[0], y: out[1], z: out[2], h: t.h, kind: t.kind, own: t.own }; });
+    this.list = place.treesNear(s0, c0, m).map((t) => {
+      onFloor(t.s, t.c, Math.max(0, t.g) - 0.06, s0, c0, out);
+      // The court also reuses the existing grove. The hotel replaces only
+      // its own avenue, so other planted trees remain beside the lawn.
+      const parcel = parcelAt24(t.s, t.c)?.id;
+      const site = parcel === 'brookhaven' ? 1 : parcel === 'riviera' && t.zone === 'riviera' ? 2 : 0;
+      return { x: out[0], y: out[1], z: out[2], h: t.h, kind: t.kind, own: t.own, site };
+    });
     for (const T of this.kinds) for (const k of ['near', 'mid', 'cast', 'castNear']) { T[k].matrix.copy(frame); T[k].matrixWorldNeedsUpdate = true; }
   }
 
   // Which are drawn, and how finely: eye and ahead in the frame, cos: the picture's half-angle's cosine
   sort(eye, ahead, cos, shadowFar) {
+    const active = this.material.uniforms.uVisit24?.value;
     const { q } = this, lists = this.kinds.map(() => ({ near: [], mid: [], cast: [], castNear: [] })), v = q.treeKinds;
     for (const t of this.list) t.d = Math.hypot(t.x - eye[0], t.y + t.h * 0.5 - eye[1], t.z - eye[2]);
     this.list.sort((a, b) => (a.d - a.h * 0.8) - (b.d - b.h * 0.8));   // the nearest first: the slice of the picture close to draws no more than those
     for (const t of this.list) {
       const dx = t.x - eye[0], dy = t.y + t.h * 0.5 - eye[1], dz = t.z - eye[2], d = t.d;
-      if (d > q.treesMid) continue;
+      if (d > q.treesMid || (t.site === 1 && active?.x > .5) || (t.site === 2 && active?.y > .5)) continue;
       const L = lists[t.kind * v + Math.floor(t.own * 977) % v], put = [t.x, t.y, t.z, t.own * 6.283, t.h, t.h, t.h, t.own];
       const seen = d < t.h * 1.2 || dx * ahead[0] + dy * ahead[1] + dz * ahead[2] > d * cos - t.h * 0.8;
       if (seen) { const on = d < q.treesNear ? L.near : L.mid; put.d = d - t.h * 0.8; on.push(put); }

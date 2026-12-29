@@ -128,6 +128,8 @@ export const xr20 = [
   ["SPACEPORT","太空港","PUERTO ESPACIAL"],
   ["Refuel · Forces","加注 · 受力","Repostar · Fuerzas"],
   ["LUNAR","月球","LUNAR"],
+  ["HOMESTEAD","家园区","HOGAR"],
+  ["House · Pool","住宅 · 泳池","Casa · Piscina"],
   ["Plan · Fly · Return","规划 · 飞行 · 返回","Plan · Vuelo · Regreso"],
   ["Aim at a switch and press the index trigger.","瞄准开关，扣下食指扳机。","Apunta al interruptor y pulsa el gatillo."],
   ["FLIGHT ENDED","飞行结束","FIN DE VUELO"],

@@ -1,3 +1,4 @@
+import { siteBoxes24 } from './site24-plan.js';
 import { BUILDINGS } from './city-plan.js';
 // What a walker meets on the open Ring's floor, for the walk's own core (walk-land.js tells it, tile by tile): how the
 // ground lies, how deep the water is, and everything with an edge: houses with their arcades to walk under, bridges to
@@ -33,6 +34,11 @@ export class OpenSolids {
     for (const b of BUILDINGS) if (here(b.s, b.l / 2)) {
       if (b.kind === 'sphere' || b.kind === 'dome') add({s:b.s,c:b.c,r:Math.min(b.l,b.w)*.45,h0:-3,h1:b.h,kind:'city'});
       else add({s:b.s,c:b.c,l:b.l,w:b.w,turn:0,h0:-3,h1:b.h,kind:'city'});
+    }
+    for (const b of siteBoxes24) if (here(b.s, Math.hypot(b.w,b.l)/2)) {
+      const common={s:b.s,c:b.c,h0:b.bottom,h1:b.h,kind:'city'};
+      if(b.tree)add({...common,r:Math.min(.26,b.w/2)});
+      else add({...common,l:b.l,w:b.w,turn:b.angle});
     }
     for (const h of place.housesNear(mid, 0, m + 30, EDGE)) {
       const w = place.standing(h);

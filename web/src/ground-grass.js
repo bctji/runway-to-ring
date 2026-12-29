@@ -5,6 +5,7 @@
 
 import * as THREE from 'three';
 import { FIELD, MAPS } from './ground-land.js';
+import { SITE_CLIP24 } from './site24-clip.js';
 import { RING_LIGHT, VERTEX_LIGHT } from './ground-light.js';
 import { BREEZE } from './ground-mesh.js';
 import { EDGE, LAND, RF, ROUND, wrapS } from './ground-plan.js';
@@ -80,12 +81,14 @@ const VERTEX = /* glsl */ `
 
 const FRAGMENT = /* glsl */ `
   ${RING_LIGHT}
+  ${SITE_CLIP24}
   varying vec3 vColour;
   varying vec3 vPos;
   varying vec3 vHead;
   varying vec4 vLit;
   varying vec3 vFill;
   void main() {
+    if (coveredBySite24(vPos, uEye, true)) discard;
     vec3 tint = vColour;
     if (vHead.z > 0.5) {       // petals about an eye
       float r = length(vHead.xy), a = atan(vHead.y, vHead.x);

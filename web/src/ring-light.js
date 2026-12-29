@@ -31,6 +31,7 @@ export function openLight() {
     uTime: { value: 0 },
     uNear: { value: new THREE.Vector3() },                  // someone on foot (ground-near.js): where they are,
     uNearM: { value: new THREE.Vector4(0, 0, 0, 0) },       // and how far from them the ground, the houses, the trees and the walls' feet are theirs to draw, m
+    uVisit24: { value: new THREE.Vector2() },              // detailed tangent floors being drawn, Homestead and Riviera
   };
 }
 

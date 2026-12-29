@@ -36,10 +36,11 @@ test('The 28 previous tile IDs stay in order and the 29th is available after imp
   const ids=VR_MENU.map(a=>a[0]);
   assert.deepEqual(ids,['resume','center','leave','guide-start','guide-orbit','guide-arm','reset','guide-watch',
     'guide-resume','guide-end','bookmark','gear','brake','cut','crew','scene-runway','scene-orbit','scene-approach',
-    'scene-deck','scene-aerobatics','scene-port','sas-next','hover','approach','autoland','return','goal','sonic','black-box','live-view','step-out','systems12','port17','moon19']);
+    'scene-deck','scene-aerobatics','scene-port','sas-next','hover','approach','autoland','return','goal','sonic','black-box','live-view','step-out','systems12','port17','moon19','home24']);
   const {ctx,xr}=fixture08();ctx.s.crashed=1;ctx.cityGuard={hit:true};xr.menu=true;
   assert(tileEnabled('black-box',ctx,xr));
   assert(!tileEnabled('resume',ctx,xr));
+  assert(!tileEnabled('home24',ctx,xr));
   for(const x of [-.25,.25])for(let i=0;i<ids.length;i++){
     assert.equal(pointerHit(...ray(PANEL,tile(i),x)).index,i);
   }

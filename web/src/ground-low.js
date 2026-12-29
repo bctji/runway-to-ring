@@ -6,6 +6,7 @@
 
 import * as THREE from 'three';
 import { RING_LIGHT } from './ground-light.js';
+import { SITE_CLIP24 } from './site24-clip.js';
 import { CODE } from './ring-land-paint.js';
 import { EDGE, RF, ROUND, WATER_M } from './ground-plan.js';
 
@@ -42,6 +43,7 @@ const VERTEX = /* glsl */ `
 `;
 
 const FRAGMENT = /* glsl */ `
+  ${SITE_CLIP24}
   uniform sampler2D uDistance;
   uniform sampler2D uColour;
   uniform vec3 uEye;
@@ -57,6 +59,7 @@ const FRAGMENT = /* glsl */ `
   float hash12(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
   float vnoise(vec2 p) { vec2 i = floor(p), u = fract(p); u = u * u * (3.0 - 2.0 * u); return mix(mix(hash12(i), hash12(i + vec2(1.0, 0.0)), u.x), mix(hash12(i + vec2(0.0, 1.0)), hash12(i + vec2(1.0, 1.0)), u.x), u.y); }
   void main() {
+    if (coveredBySite24(vPos, uEye, false)) discard;
     vec2 uv = vec2(vPlan.x * ${f(1 / ROUND)}, vPlan.y * ${f(1 / (2 * EDGE))} + 0.5);
     vec4 D = texture2D(uDistance, uv), C = texture2D(uColour, uv);
     vec3 d = vPos - uEye;

@@ -18,6 +18,7 @@ if fingerprint != "a3041811a78c361b1de50f953c805e0244951c21c5bd412f7232ef0d899af
 root = web / "src"
 code = "".join(f.read_text(encoding="utf-8") for f in [
     *root.glob("i18n/*.js"), *root.glob("i18n/*.css"),
+    *root.glob("desktop24*.js"), *root.glob("district24*.js"), *root.glob("house24*.js"), *root.glob("riviera24*.js"),
     *root.glob("cabin-ui23*.js"), *root.glob("station23*.js"), *root.glob("quarters23*.js"),
     *root.glob("pilot22*.js"), *root.glob("nav22*.js"),
     *root.glob("moon-*.js"), *root.glob("field21*.js"),

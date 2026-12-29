@@ -386,7 +386,7 @@ export function drawPanel08(g,p,hover) {
       text(g,sub,x+16,y+65,23,focus?DARK:enabled?'#d8f1ff':MUTED,w-32,'left');
       continue;
     }
-    if((id==='step-out'||id==='start'||id==='port17'||id==='moon19'||id.startsWith('fill-')&&name.includes('✓'))&&enabled){
+    if((id==='step-out'||id==='start'||id==='port17'||id==='moon19'||id==='home24'||id.startsWith('fill-')&&name.includes('✓'))&&enabled){
       rect(g,x,y,w,h,focus?GOLD:MINT,12,focus?GOLD:'#d4fff7');
       text(g,name,x+w/2,y+25,25,DARK,w-19,'center',sans,800);
       text(g,sub,x+w/2,y+57,23,DARK,w-16,'center',sans,600);

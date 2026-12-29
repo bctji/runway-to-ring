@@ -1,0 +1,203 @@
+// A station visit retains the parked aircraft and the current private
+// arrival archive. The flight code owns the clock, propellant and pad. MIT.
+import {PLACE} from './walk-core.js';
+import {seatOrigin,inSeat,pointing} from './xr-seat.js';
+import {airAt} from './ring-air.js';
+import {sound} from './sound.js';
+import {locale,setLocale} from './i18n/registry.js';
+import {District24,world24} from './district24.js';
+import {frame24,coord24} from './district24-horizon.js';
+import {ringView} from './ring-view.js';
+import {Pass24} from './pass24.js';
+import {BlockSound24} from './block-sound24.js';
+import {w24} from './district24-words.js';
+import {DistrictUI24} from './district24-ui.js';
+import {tabs24} from './district24-controls.js';
+
+const {sin,cos,min,max}=Math;
+const fixed=.02;
+const presets=new Set(['street','field','porch','lounge','study','bedroom','yard','roof','suite','pool','lobby','bed','stop','garage','kitchen','balcony','pc']);
+const special=new Set(['menu','resume','leave','center','enter','audio','hide','settingsTab','language','exit','power','leaveDesk']);
+export class Home24{
+ constructor(ctx){
+   this.ctx=ctx;this.active=false;this.paused=false;this.smooth=false;this.delay=0;this.track=0;
+ }
+ get visitable(){
+   const c=this.ctx,w=c.walk,x=c.xr,m=c.moon19?.m;
+   if(this.active||c.moon21?.active||c.pilot22?.active||m?.owns||m?.staging||m?.fueling||c.port17?.d?.open||
+     c.port17?.freight?.remote||x?.review?.active||x?.escape?.active||c.direct07?.active||c.s.crashed)return false;
+   if(w?.v?.on){
+     const v=w.v;
+     return !!(v.core?.o.open&&v.core.o.craft&&!v.rescue14&&!v.eva?.active&&!v.down&&w.ringLine?.canBoard(v))
+   }
+   return !!(c.core.deck?.onDeck&&c.core.ringAir?.open&&!c.s.auto&&c.s.throttle<=.001);
+ }
+ open(where='resume',newVisit=false){
+   const c=this.ctx,w=c.walk,x=c.xr;
+   if(this.active)return false;
+   if(newVisit&&!this.visitable&&!w?.v?.on&&!c.moon19?.m?.owns&&!c.moon19?.m?.staging&&!c.moon19?.m?.fueling){
+     if(!c.moon19?.fresh('free'))return false
+   }
+   if(!this.visitable)return false;
+   if(document.pointerLockElement)document.exitPointerLock();
+   this.foot=!!w?.v?.on;
+   this.oldWarp=c.state.warp;this.oldView=c.state.view;
+   c.moon19.interrupt();c.moon19.show(false);c.port17.toggle(false);c.board15?.close();
+   if(this.foot){
+     const v=w.v;v.arrival?.stop();v.arrival?.panel?.update?.({visible:false});
+     v.pressed?.clear?.();v.debt=0;v.wind=null;
+     x?.foot?.interrupt('');v.core?.controls?.({fwd:0,right:0,heading:v.look.heading,pitch:v.look.pitch});
+   }
+   ringView.world(c);
+   const acrossHome=coord24('homestead').c;
+   const area=this.area=new District24(world24((height,across)=>airAt(c.core,Math.max(0,height),across+acrossHome).rho));
+   const existed=area.read();
+   if(where!=='resume'||!existed){
+     if(existed&&area.sleeping)area.command('bed');
+     area.goto(presets.has(where)?where:'street')
+   }
+   this.hidden=false;this.tab='homeTab';this.debt=0;this.note='';this.lastAdvance=0;
+   this.active=true;this.paused=false;this.warm=4;
+   this.audio=c.blockSound24=new BlockSound24(c);
+   this.pass=new Pass24(c);this.pass.load().catch(()=>{});
+   this.ui=new DistrictUI24(this);this.lastSaved=false;
+   c.state.warp=0;c.state.running=0;c.state.debt=0;c.input.held.clear();
+   if(x?.active){x.menu=false;x.moonPage=x.portPage=x.systemsPage=x.languagePage=false;x.cancelViewPress();x.neutral()}
+   if(where==='street'&&!existed)this.area.command('demo');
+   this.keep();return true
+ }
+ keep(){
+   if(this.active){this.lastSaved=this.area.save();this.area.lastSave=this.area.s.time}
+   return this.lastSaved
+ }
+ interrupt(){
+   if(!this.active)return;
+   const old=this.paused;this.paused=true;this.debt=0;this.ui?.reset();this.quiet();
+   if(!old)this.keep()
+ }
+ quiet(){
+   if(!this.area)return;
+   const {ear,right,frame}=this.observer();
+   this.audio?.update(this.area,0,{ear,right,paused:true});
+   this.pass?.frame(0,{ear:frame.ring(ear),right:frame.vector(right),paused:true})
+ }
+ observer(){
+   const a=this.area,v=a.view,x=this.ctx.xr,ear={x:v.x,y:v.y,z:v.z};
+   let heading=v.yaw;
+   if(x?.active&&x.origin&&x.pose?.transform){
+     const pose=inSeat(x.pose.transform,x.origin),q=pointing(pose.quat);
+     heading+=Math.atan2(q[0],-q[2]);
+     const [u,h,w]=pose.pos;
+     ear.x+=u*cos(v.yaw)-w*sin(v.yaw);ear.y+=h;ear.z+=u*sin(v.yaw)+w*cos(v.yaw);
+   }
+   const right={x:cos(heading),y:0,z:sin(heading)};
+   return {ear,right,heading,frame:frame24(a.s.location)}
+ }
+ resume(){
+   this.paused=false;this.note='';this.ui.reset()
+ }
+ connect(){
+   // Exit by the actual public stop. Keep the same plane and use the
+   // standard dry-ground and ownership checks on every handoff.
+   const {ctx:c,area:a}=this;
+   if(a.sleeping||a.inLift)return false;
+   const target=a.s.location,w=c.walk,x=c.xr;
+   this.close();
+   if(!w.v.on){
+     if(x?.active){x.menu=true;x.disembark(performance.now())}
+     else w.start(PLACE.craft)
+   }
+   if(!w.v.on){c.say?.(w24('noTrain'));return false}
+   const v=w.v;v.down=null;
+   const line=w.ringLine,result=line.board(v,target);
+   if(!result?.ok){c.say?.(result?.message||w24('noTrain'));return false}
+   if(x?.active&&x.foot)x.foot.modeTo('walk',performance.now());
+   return true;
+ }
+ close(){
+   if(!this.active)return;
+   const c=this.ctx,x=c.xr;
+   this.keep();this.active=false;this.pass.dispose();this.audio.dispose();
+   if(c.blockSound24===this.audio)c.blockSound24=null;
+   this.ui.dispose();this.ui=null;
+   c.input.held.clear();c.input.commands.length=0;
+   c.state.warp=this.oldWarp;c.state.view=this.oldView;c.state.debt=0;c.state.running=0;
+   c.state.cut=true;c.state.last=performance.now();
+   if(this.foot){c.walk.v.debt=0;c.walk.v.world?.jump?.();c.walk.gait?.reset()}
+   if(x?.active){x.reset('',false);x.moonPage=false}
+ }
+ travel(place){
+   const a=this.area;
+   if(a.inLift||a.sleeping||!presets.has(place))return false;
+   const where=['pool','roof','suite','bed','lobby'].includes(place)?'riviera':'homestead';
+   if(where!==a.s.location)this.pass.stop();
+   return a.goto(place)
+ }
+ cue(mode){
+   const {ear,frame}=this.observer(),id=this.pass.items[this.track]?.id;
+   const ok=this.pass.play({mode,location:this.area.s.location,ear:frame.ring(ear),id,delay:this.delay});
+   if(!ok)this.note='noTrack';
+   return ok
+ }
+ act(id){
+   if(!this.active||!id)return;
+   const a=this.area,c=this.ctx,x=c.xr,pass=this.pass;
+   if(id==='menu'){this.tab=a.rc?'radioTab':a.pc?'settingsTab':'homeTab';this.interrupt();return}
+   if(id==='resume'){this.resume();return}
+   if(id==='exit'){this.close();return}
+   if(id==='train'||id==='transit'){this.connect();return}
+   if(id==='hide'){this.hidden=!this.hidden;this.resume();return}
+   if(id==='center'){if(x?.pose)x.origin=seatOrigin(x.pose.transform);this.ui.reset();return}
+   if(id==='enter'){this.interrupt();if(!x?.active&&!x?.busy)x?.start();return}
+   if(id==='leave'){this.interrupt();x?.end();return}
+   if(id==='audio'){sound.command('sound');return}
+   if(id==='language'){setLocale(({en:'zh-Hans','zh-Hans':'es',es:'en'})[locale()]);return}
+   if(id==='turn'){this.smooth=!this.smooth;return}
+   if(tabs24.includes(id)){this.tab=id;this.note='';return}
+   if(a.pc&&!special.has(id)&&!this.paused){a.command(id==='use'?'ok':id);return}
+   if(id==='use'){
+     id=a.actions()[0];if(!id)return this.act('menu')
+   }
+   if(id==='transit'){this.connect();return}
+   if(id==='next'){this.track=(this.track+1)%max(1,pass.items.length);return}
+   if(id==='delay'){this.delay=({0:10,10:30,30:60,60:0})[this.delay];return}
+   if(id==='pause'){pass.pause();return}
+   if(id==='end'){pass.stop();return}
+   let ok;
+   if(['show','local','original'].includes(id))ok=this.cue(id==='show'?'demo':id);
+   else if(id.startsWith('go-'))ok=this.travel(id.slice(3));
+   else ok=a.command(id);
+   if(ok){this.keep();this.resume()}
+   else if(!this.note)this.note='refuse'
+ }
+ advance(dt,now){
+   this.lastAdvance=0;
+   const c=this.ctx,x=c.xr,area=this.area;
+   if(document.hidden||x?.active&&dt>.45){this.interrupt();return}
+   if(this.warm>0){dt=0;this.warm--}
+   const input=this.ui.read(now);this.lastInput=input;
+   if(!this.active)return;
+   const hold=this.paused||input.paused;
+   if(!hold){
+     this.debt+=max(0,min(.1,dt));
+     let n=0;
+     while(this.debt+1e-9>=fixed&&n<5){
+       area.step(fixed,input);
+       input.snap=input.tilt=0;this.debt=max(0,this.debt-fixed);n++;
+     }
+     if(n){
+       const coupled=c.port17?.freight?.enabled;
+       if(coupled)for(let i=0;i<n;i++)c.core.step(1);else c.core.step(n);
+       c.traffic15?.stationStep(c.core);
+       this.lastAdvance=n*fixed;
+       if(area.s.time-area.lastSave>=6)this.keep()
+     }
+   }
+   if(!this.lastAdvance&&!hold){c.state.running=1;return}
+   const {ear,right,frame}=this.observer();
+   this.audio.update(area,this.lastAdvance,{ear,right,paused:hold});
+   this.pass.frame(this.lastAdvance,{ear:frame.ring(ear),right:frame.vector(right),inside:area.sheltered,paused:hold});
+   c.state.running=+!hold
+ }
+ details(){return this.ui.fields()}
+}

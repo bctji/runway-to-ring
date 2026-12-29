@@ -11,6 +11,9 @@ import { RING_LIGHT, RING_OUT } from './ring-light.js';
 import { hands } from './hands.js';
 import { rng } from './paint.js';
 import { COLUMNS, KINDS, REACH } from './ring-tree-paint.js';
+import {parcelAt24} from './city-plan.js';
+import {CloseTrees24} from './close-trees24.js';
+import {siteTrees24} from './site24-plan.js';
 import { CELL, CELLS, SPECIES, STRIDE, planted, plant, treesIn } from './ring-wood.js';
 
 const ROWS = 8;
@@ -250,6 +253,8 @@ export class Trees {
   // treeShare (of a cell's trees, how many), treeShades (how many shadows)
   constructor(light, land, q, tier) {
     this.q = q;
+    this.light24=light;
+    this.close=new CloseTrees24(light,land.leaves24);
     this.material = new THREE.ShaderMaterial({
       vertexShader: VERTEX, fragmentShader: FRAGMENT, defines: { TIER: Math.min(tier, 1) }, side: THREE.DoubleSide,
       uniforms: { ...light, ...floodUniforms(light), uFar: { value: q.treeFar }, uTrees: { value: land.trees[0] }, uLeaves: { value: land.trees[1] } },
@@ -257,8 +262,8 @@ export class Trees {
     const g = new THREE.InstancedBufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3));
     g.setIndex([0, 1, 2, 0, 2, 3]);
-    this.foot = new THREE.InstancedBufferAttribute(new Float32Array(q.trees * 3), 3).setUsage(THREE.DynamicDrawUsage);
-    this.tree = new THREE.InstancedBufferAttribute(new Float32Array(q.trees * 3), 3).setUsage(THREE.DynamicDrawUsage);
+    this.foot = new THREE.InstancedBufferAttribute(new Float32Array((q.trees + siteTrees24.length) * 3), 3).setUsage(THREE.DynamicDrawUsage);
+    this.tree = new THREE.InstancedBufferAttribute(new Float32Array((q.trees + siteTrees24.length) * 3), 3).setUsage(THREE.DynamicDrawUsage);
     g.setAttribute('aFoot', this.foot);
     g.setAttribute('aTree', this.tree);
     g.instanceCount = 0;
@@ -268,7 +273,7 @@ export class Trees {
     const flat_ = new THREE.InstancedBufferGeometry();
     flat_.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0], 3));
     flat_.setIndex([0, 1, 2, 0, 2, 3]);
-    this.alone = new THREE.InstancedBufferAttribute(new Float32Array(q.treeShades * 4), 4).setUsage(THREE.DynamicDrawUsage);
+    this.alone = new THREE.InstancedBufferAttribute(new Float32Array((q.treeShades + siteTrees24.length) * 4), 4).setUsage(THREE.DynamicDrawUsage);
     flat_.setAttribute('aLone', this.alone);
     flat_.instanceCount = 0;
     this.shades = new THREE.ShaderMaterial({
@@ -287,8 +292,9 @@ export class Trees {
   // eye: the Ring's frame, m; ahead: the way it looks (unit, the Ring's frame) and its half-angle's cosine, or null:
   // the cells of trees within reach and in sight, each thinned by its distance, the nearest first until the count is met.
   refresh(eye, ahead = null, cos = -1) {
+    const changed=this.close.refresh(eye,this.visitor24);
     const l = this.last;
-    if (l && Math.hypot(eye.x - l.x, eye.y - l.y, eye.z - l.z) < 6 && (!ahead || !l.ahead || ahead.dot(l.ahead) > 0.9993)) return;
+    if (!changed && l && Math.hypot(eye.x - l.x, eye.y - l.y, eye.z - l.z) < 6 && (!ahead || !l.ahead || ahead.dot(l.ahead) > 0.9993)) return;
     this.last = { x: eye.x, y: eye.y, z: eye.z, ahead: ahead ? ahead.clone() : null };
     const { q } = this, far = q.treeFar, r = Math.hypot(eye.x, eye.z);
     let n = 0, m = 0, fresh = 0;
@@ -301,18 +307,34 @@ export class Trees {
         // the share of the cell to draw: all of it near, thinner as it goes away
         if (!planted(i) && ++fresh > FRESH) { this.last = null; continue; }   // the rest of them at the next frame
         const { data: D, count, alone } = treesIn(i), to = Math.ceil(count * q.treeShare * Math.min(1, Math.pow(Math.max(0, 1 - near / far), 1.3) * 1.9));
-        for (let t = 0; t < to && n < q.trees; t++) {
+        const limit=near<40&&this.close.active?count:to;
+        for (let t = 0; t < limit && n < q.trees; t++) {
+          if(t>=to&&!this.close.keep(D[t*STRIDE],D[t*STRIDE+1]))continue;
           const o = t * STRIDE, c = D[o + 1], x0 = D[o] / RF, R = RF - D[o + 2] + 0.25;
+          if ((this.visitor24==='homestead'||this.light24.uVisit24?.value.x)&&parcelAt24(D[o], c)?.id==='brookhaven') continue;
           const x = R * Math.sin(x0), z = R * Math.cos(x0), dx = x - eye.x, dy = c - eye.y, dz = z - eye.z, d = Math.hypot(dx, dy, dz);
           if (d > far * (0.55 + 0.45 * D[o + 5])) continue;
           if (ahead && d > 60 && dx * ahead.x + dy * ahead.y + dz * ahead.z < d * cos - 20) continue;
-          this.foot.array[n * 3] = x; this.foot.array[n * 3 + 1] = c; this.foot.array[n * 3 + 2] = z;
-          this.tree.array[n * 3] = D[o + 3]; this.tree.array[n * 3 + 1] = D[o + 4]; this.tree.array[n * 3 + 2] = D[o + 5];
-          n++;
+          if(d>70||!this.close.has(D[o],c)){
+            this.foot.setXYZ(n,x,c,z);this.tree.setXYZ(n++,D[o+3],D[o+4],D[o+5]);
+          }
           const g = alone[t];
           if (g && m < q.treeShades) { this.alone.array[m * 4] = x; this.alone.array[m * 4 + 1] = c; this.alone.array[m * 4 + 2] = z; this.alone.array[m++ * 4 + 3] = g * D[o + 3]; }
         }
       }
+    }
+    // Reserved capacity keeps every legacy instance. The street and
+    // hotel share exactly the same atlas, incidence, fog and shadows.
+    this.siteStart24=n;
+    for(const p of siteTrees24){
+      if(p.zone===this.visitor24||this.light24.uVisit24?.value[p.zone==='homestead'?'x':'y'])continue;
+      const a=p.s/RF,radius=RF-p.g+.25,x=radius*Math.sin(a),z=radius*Math.cos(a);
+      const d=Math.hypot(x-eye.x,p.c-eye.y,z-eye.z);
+      if(d>far*(.55+.45*p.own))continue;
+      if(!this.close.has(p.s,p.c)){
+        this.foot.setXYZ(n,x,p.c,z);this.tree.setXYZ(n++,p.h,p.kind,p.own);
+      }
+      if(d<=q.shadeFar)this.alone.setXYZW(m++,x,p.c,z,p.h);
     }
     this.mesh.geometry.instanceCount = n;
     this.mesh.visible = n > 0;
@@ -322,6 +344,7 @@ export class Trees {
   }
 
   dispose() {
+    this.close.dispose();
     this.mesh.geometry.dispose();
     this.shade.geometry.dispose();
     this.material.dispose();

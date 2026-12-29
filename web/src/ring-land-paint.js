@@ -8,6 +8,7 @@
 //
 // Each map is w samples round the band by h across it, from -EDGE to EDGE.
 
+import {parcelAt24} from './city-plan.js';
 import { rng } from './paint.js';
 import {
   Column, DECK_S0, DECK_S1, EDGE, KIND, LAND, Layer, ROUND, STEP_M, STEP_W, TOP_M, WALL_LANE, WATER_M, along, bridgeRise, civicTall,
@@ -143,6 +144,11 @@ export class LandMaps {
           if (col.edge < 2.4) { ink = C.wood; shade = 0.7 + 0.5 * v3; top = g + 2.2; this.wood[k] = 0.5; this.rows[k] = 0; } else if (col.edge < 4.6) ink = mix(ink, C.meadow, 0.6);
         } else if (p) this.rows[k] = 1;
         if (water > -7 && (col.inTheatre(c) || col.inRound(c))) this.rows[k] = 1;   // a quay: deep at once, and stone (ring-ground.js)
+        // The former flower plots are now the court's front lawns.
+        if(parcelAt24(col.s,c)?.id==='brookhaven'){
+          ink=mix(C.lawn,C.meadow,.26+.18*v1);
+          this.rows[k]=0;
+        }
         this.top[k] = top;
         colour[k * 3] = ink[0] * shade; colour[k * 3 + 1] = ink[1] * shade; colour[k * 3 + 2] = ink[2] * shade;
       }

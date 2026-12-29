@@ -53,6 +53,7 @@ export function walkTargets11(model) {
     if(model.watch!==false||model.archive)actions.push('watch');
     if(model.rescue)actions.push('finish');
     if(model.delivery)actions.push('delivery');
+    if(model.visit24)actions.push('home24');
     const row=(names,y,h)=>names.map((id,i)=>{
       const width=(1356+18)/names.length;
       const enabled=id==='resume'?allow:id==='watch'?allow&&model.watch!==false:true;
@@ -217,6 +218,7 @@ function pausePanel(g,m,targets,hot) {
   if(t.watch)button(g,t.watch,hot,m.watch===false?'Recordings':'Watch my arrival',sub,
     m.watch===false?'':'X',false,!!a.playing);
   if(t.delivery)button(g,t.delivery,hot,m.delivery.label,m.delivery.detail,'',false,!!m.delivery.next);
+  if(t.home24)button(g,t.home24,hot,'HOMESTEAD','House · Pool');
   if(t.finish)button(g,t.finish,hot,'End walk','Back to rescue panel');
   text(g,'WALK SETTINGS',44,358,24,MINT,350,'left',MONO);
   lineRule(g,300,1398,359);
@@ -627,7 +629,7 @@ export class XRWalkPanel11 {
       e?.law,e?.assist,e?.guided,e?.protect,e?.guard,e?.route,e?.failed,e?.grounded,e?.line>0,
       flying&&packAlarm(e),pack&&e.estimate?.arrivalKg,pack&&e.estimate?.reserveKg,(pack||flying)&&e.note,
       model.basis,model.teleport,model.rescue,model.earth,model.watch,model.archive,model.hop?.label,
-      model.guide?.label,model.action,model.audio,...hot,a.id,a.items?.length,a.title,a.notice,a.valid,
+      model.guide?.label,model.action,model.visit24,model.audio,...hot,a.id,a.items?.length,a.title,a.notice,a.valid,
       a.playing,a.paused,a.duration,a.touch,a.lead,a.mode]);
     const reading=flying||pack?[along(e),direction(e.bearing),amount(e.speed,1),velocity(e.vertical),distance(e.height),
       distance(e.line),amount(e.tension),e.aim,e.cue,pack&&faceReading,pack&&percent(e.heat)].join('|'):

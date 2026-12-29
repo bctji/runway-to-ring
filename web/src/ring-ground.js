@@ -10,6 +10,7 @@ import * as THREE from 'three';
 import { CODE } from './ring-land-paint.js';
 import { DECK_S0, DECK_S1, EDGE, LAND, RF, ROUND, WATER_M } from './ring-land.js';
 import { RING_LIGHT, RING_OUT } from './ring-light.js';
+import { SITE_CLIP24 } from './site24-clip.js';
 import { MIST } from './ring-mist.js';
 
 const f = (x) => { const t = Number(x).toFixed(8).replace(/0+$/, ''); return t.endsWith('.') ? `${t}0` : t; };
@@ -196,6 +197,7 @@ const VERTEX = /* glsl */ `
 
 const FRAGMENT = /* glsl */ `
   ${RING_LIGHT}
+  ${SITE_CLIP24}
   ${MIST}
   ${LAND_REACH}
   ${SEEN}
@@ -311,6 +313,7 @@ const FRAGMENT = /* glsl */ `
 
   void main() {
     if (uNearM.x > 0.0 && distance(vPos, uNear) < uNearM.x) discard;
+    if (coveredBySite24(vPos, uEye, false)) discard;
     vec2 sc = vPlan;
     float r = length(vPos.xz);
     vec3 up = vec3(-vPos.x, 0.0, -vPos.z) / r, spin = vec3(vPos.z, 0.0, -vPos.x) / r;

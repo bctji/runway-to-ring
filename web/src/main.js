@@ -1,5 +1,7 @@
 import { offerBook20 } from './i18n/kneeboard20.js';
 import { install20 } from './i18n/dom20.js';
+import {Home24} from './district24-host.js';
+import {DistrictView24} from './district24-view.js';
 import {Landing22} from './landing22.js';
 import {PilotView22} from './pilot22-view.js';
 import {Field21} from './field21.js';
@@ -443,7 +445,7 @@ async function main() {
   };
 
   function command(c, now) {
-    if(ctx.pilot22?.active||ctx.moon21?.active||ctx.moon19?.m.owns)return;
+    if(ctx.home24?.active||ctx.pilot22?.active||ctx.moon21?.active||ctx.moon19?.m.owns)return;
     if(c==='menu'||c==='reset'||c.startsWith('scene-')||c.startsWith('job-')||c.startsWith('tour'))ctx.moon19?.clear();
     if(c==='slower'||c==='faster'||c==='crew'||c==='help'||c==='black-box')ctx.moon19?.interrupt();
     if(c==='menu'||c==='reset'||c.startsWith('scene-')){
@@ -622,6 +624,7 @@ async function main() {
   let lunarView=null,desk19=null,lunarSound=null,surfaceView=null,surfaceOwner=null;
   function releaseSurface(){
     surfaceView?.dispose();surfaceView=null;surfaceOwner=null;
+    if(ctx.home24?.active)ctx.home24.interrupt();
     if(ctx.pilot22?.active)ctx.pilot22.interrupt();
     if(ctx.moon21?.active)ctx.moon21.interrupt();
   }
@@ -669,7 +672,7 @@ async function main() {
       title.textContent = escaped?'Rescue cell · Session ended':(error || 'VR ended') + (onFoot?' · Walk paused':' · Flight paused');
       dialog.append(title, document.createElement('br'));
       for (const [label, target] of [['Continue on screen','resume'], ['Black box','review'], ['Main menu','home']]) {
-        if((ctx.moon19?.m.owns||ctx.moon21?.active||ctx.pilot22?.active)&&target!=='resume')continue;
+        if((ctx.home24?.active||ctx.moon19?.m.owns||ctx.moon21?.active||ctx.pilot22?.active)&&target!=='resume')continue;
         if((onFoot&&target==='review')||(escaped&&target==='resume'))continue;
         const button = document.createElement('button');
         button.textContent = label;
@@ -698,7 +701,7 @@ async function main() {
   function frame(now, immersive = false) {
     if (xr.active !== immersive) return;
     if(immersive)renderer.info.reset();
-    const moon=ctx.moon19,field=ctx.pilot22?.active?ctx.pilot22:ctx.moon21;
+    const moon=ctx.moon19,field=ctx.home24?.active?ctx.home24:ctx.pilot22?.active?ctx.pilot22:ctx.moon21;
     if(surfaceView&&(!field?.active||field!==surfaceOwner)){
       surfaceView.dispose();surfaceView=surfaceOwner=null
     }
@@ -706,6 +709,18 @@ async function main() {
       if(!immersive)raf=0;
       releaseLunar();
       if(state.held){if(!state.held.until()){state.last=now;schedule();return}state.held=null}
+      // A visit needs the same open station as a flight, including a
+      // cold start directly at the house. Yield between builds on XR.
+      if(field===ctx.home24&&ring.stale&&ahead){
+        if(!ring.making)for(const task of ring.work())hands.ask(...task);
+        const until=performance.now()+14;
+        while(ring.painted&&performance.now()<until)if(ring.step())break;
+        if(ring.stale){
+          state.last=now;
+          if(immersive&&xr.pose)xr.draw(null,[],null,now,'');
+          schedule();return
+        }
+      }
       if(!state.whole&&warmer.wanted){
         if(!warmer.first()){state.last=now;waited();schedule();return}
         begin();waited(true)
@@ -718,12 +733,14 @@ async function main() {
       if(field.active){
         renderer.info.reset();
         surfaceOwner=field;
-        surfaceView??=field===ctx.pilot22?new PilotView22(ctx):new SurfaceView21(ctx);
+        surfaceView??=field===ctx.home24?new DistrictView24(ctx):field===ctx.pilot22?new PilotView22(ctx):new SurfaceView21(ctx);
         surfaceView.draw(field,field.lastInput,now/1000,field.details(now));
         if(!state.whole&&warmer.first())begin()
       }else if(surfaceView){surfaceView.dispose();surfaceView=surfaceOwner=null}
       schedule();return
     }
+    const street24=document.getElementById('street24');
+    if(street24)street24.hidden=immersive||!ctx.home24?.visitable;
     if(!moon?.m.owns)releaseLunar();
     desk19?.update(now,immersive);
     ctx.equipment?.update(now,immersive);
@@ -1123,6 +1140,7 @@ async function main() {
     ctx.workshop23=params.get('habitat')==='far'?'far':params.has('habitat')?'near':null;
     const field=ctx.moon21=new Field21(ctx);
     const pilot22=ctx.pilot22=new Landing22(ctx);
+    const neighborhood=ctx.home24=new Home24(ctx);
     desk19=new LunarDesk19(op,params);
     const practice=()=>{
       if(!op.fresh('land'))return;
@@ -1143,6 +1161,11 @@ async function main() {
     choosePilot.hidden=false;choosePilot.onclick=()=>quickFlight('assist');
     if(params.has('nav22')&&!params.has('vr')){op.fresh('free');op.act('nav22-study')}
     if(params.has('pilot22')&&!params.has('vr')&&!params.has('moon')&&!params.has('surface'))quickFlight(params.get('pilot22'));
+    const homeIntro=document.getElementById('home-intro');
+    homeIntro.hidden=false;homeIntro.onclick=()=>neighborhood.open('resume',true);
+    document.getElementById('street24').onclick=()=>neighborhood.open('resume');
+    const arrival=params.get('home')||'street';
+    if(params.has('home')&&!params.has('vr')&&!op.m.owns&&!field.active&&!pilot22.active)neighborhood.open(arrival,true);
     const openPort=()=>port.start('stand');
     const intro=document.getElementById('port-intro');
     intro.hidden=false;intro.addEventListener('click',openPort);

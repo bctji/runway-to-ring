@@ -45,7 +45,7 @@ function withConsole(check) {
 test('The live-view switch keeps the previous top row and answers rays from either hand',()=>{
   const {ctx,xr}=fixture08();
   const index=VR_MENU.findIndex(([id])=>id==='live-view'),b=tile(index);
-  assert.equal(index,29);assert.equal(VR_MENU.length,34);assert.equal(VR_MENU[32][0],'port17');assert.equal(VR_MENU[30][0],'step-out');
+  assert.equal(index,29);assert.equal(VR_MENU.length,35);assert.equal(VR_MENU[34][0],'home24');assert.equal(VR_MENU[33][0],'moon19');assert.equal(VR_MENU[32][0],'port17');assert.equal(VR_MENU[30][0],'step-out');
   assert.equal(VR_MENU[33][0],'moon19');assert(tile(33).x+tile(33).w<tile(32).x);
   assert.equal(VR_MENU[31][0],'systems12');assert(tile(31).y>tile(26).y+tile(26).h);
   assert.equal(VR_MENU[27][0],'sonic');assert.equal(VR_MENU[28][0],'black-box');

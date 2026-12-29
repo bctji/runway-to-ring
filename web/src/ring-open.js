@@ -5,6 +5,7 @@
 
 import * as THREE from 'three';
 import { blockTexture } from './city-ground.js';
+import { SiteViews24 } from './site24.js';
 import { RingCity } from './city-render.js';
 import { Gateway } from './visit-render.js';
 import { Houses, OneOffs } from './ring-built.js';
@@ -14,7 +15,8 @@ import { Gardens } from './ring-gardens.js';
 import { Ground } from './ring-ground.js';
 import { hullMesh } from './ring-hull.js';
 import { Life } from './ring-life.js';
-import { hands } from './hands.js';
+import { hands, WORK } from './hands.js';
+import { closeTreeSheets24 } from './close-trees24.js';
 import { adoptLand } from './ring-land.js';
 import { adoptLamps } from './ring-land-paint.js';
 import { lampPoints } from './ring-lamps.js';
@@ -59,9 +61,10 @@ function openTier(quality) {
   if (!(limit > 0 && limit < 8192)) return q;
   return { ...q, map: q.map.map((side) => Math.min(side, limit)), limit };
 }
+WORK.treeLeaves24=()=>closeTreeSheets24().slice();
 const fits = (q) => kept && (!q.limit || kept.w <= q.limit) && kept.w >= q.map[0] && 2 * kept.h >= q.map[1] && 1.4 * kept.treeSize >= q.treeSize;
 // The painting it takes, for hands.js: none where what is kept will do.
-export function openWork(quality) { const q = openTier(quality); return [['skyline'], ...(fits(q) ? [] : [['ringLand', ...q.map], ['trees', q.treeSize]])]; }
+export function openWork(quality) { const q = openTier(quality); return [['skyline'], ...(fits(q) ? [] : [['ringLand', ...q.map], ['trees', q.treeSize], ['treeLeaves24']])]; }
 function landFor(q, tier, anisotropy) {
   if (fits(q)) return kept;
   forgetLand();
@@ -70,7 +73,7 @@ function landFor(q, tier, anisotropy) {
   adoptLamps(lamps);
   adoptGardens(gardens);
   kept = {
-    w, h, treeSize: q.treeSize, trees: treeSheets(q.treeSize),
+    w, h, treeSize: q.treeSize, trees: treeSheets(q.treeSize), leaves24:hands.get('treeLeaves24'),
     maps: { colour: mapTexture(colour, w, h, true, anisotropy), distance: mapTexture(distance, w, h, false, tier ? anisotropy : 1), detail: mapTexture(detail, w, h, false, tier ? anisotropy : 1) },
   };
   return kept;
@@ -115,12 +118,13 @@ export class OpenRing {
     this.life = new Life(this.light, q, tier);
     yield;
     this.city = new RingCity(this.light, tier);
-    this.group.add(this.city.group);
+    this.sites24 = new SiteViews24(tier, this.light);
+    this.group.add(this.city.group, this.sites24.group);
     yield;
     this.gateway = new Gateway(this.light, tier);
     this.group.add(this.gateway.group);
     for (const make of [() => hullMesh(this.light, this.maps, around, tier), () => wallMesh(this.light, this.maps, around, tier), () => gamesMesh(this.light, this.maps, tier), () => lampPoints(this.light, pixelRatio, { every: q.lamps, along: q.along })]) { yield; this.still.push(make()); }
-    this.group.add(this.ground.group, this.trees.mesh, this.trees.shade, this.houses.mesh, this.houses.shade, this.gardens.mesh, this.ones.group, this.life.group, ...this.still);
+    this.group.add(this.ground.group, this.trees.mesh, this.trees.shade, this.trees.close.group, this.houses.mesh, this.houses.shade, this.gardens.mesh, this.ones.group, this.life.group, ...this.still);
     // Where the eye is in the Ring's frame is asked as the picture is about to be drawn: others move the camera, by
     // moving the Ring, after ring.update has placed it (deck-view.js). three.js calls this first of all in a render.
     const own = this.group.updateMatrixWorld.bind(this.group);
@@ -145,8 +149,13 @@ export class OpenRing {
       const t = Math.tan((this.camera.fov * Math.PI) / 360);
       cos = Math.cos(Math.min(1.5, Math.atan(t * Math.hypot(1, this.camera.aspect)) + 0.06));
     }
+    this.sites24.refresh(this.eye, this.light.uTime.value);
     this.ground.refresh(this.eye);
+    if(this.trees.visitor24!==this.sites24.detailed){
+      this.trees.visitor24=this.sites24.detailed;this.trees.last=null;
+    }
     this.trees.refresh(this.eye, ahead, cos);
+    if(this.trees.close.group.visible)this.trees.close.group.updateMatrixWorld(true);
     this.houses.refresh(this.eye);
     this.gardens.refresh(this.eye);
     this.ones.refresh(this.eye);
@@ -180,6 +189,7 @@ export class OpenRing {
   dispose() {
     for (const part of [this.ground, this.trees, this.houses, this.gardens, this.ones, this.life]) part?.dispose();
     for (const m of this.still) { m.geometry.dispose(); m.material.dispose(); }
+    this.sites24?.dispose();
     this.city?.dispose();
     this.gateway?.dispose();
     this.light.uLots?.value.dispose();
