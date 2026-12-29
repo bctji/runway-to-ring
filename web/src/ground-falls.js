@@ -28,7 +28,6 @@ const SHEET_VERTEX = /* glsl */ `
     }
     vPos = w.xyz;
     vVis = sunReach(vPos, EDGE);
-    if (vVis > 0.001) vVis *= mix(0.25, 1.0, sunOnce(vPos + uSun * 0.4));
     gl_Position = projectionMatrix * viewMatrix * w;
   }
 `;
@@ -56,9 +55,11 @@ const SHEET_FRAGMENT = /* glsl */ `
       white = 0.95;
     }
     if (a < 0.01) discard;
-    float ahead = pow(max(dot(-v, uSun), 0.0), 3.0), night = dusk(vVis, dot(up, uSun));
-    vec3 light = uSunLight * vVis * (0.55 + 0.35 * max(dot(up, uSun), 0.0) + 1.1 * ahead) + nearFill(vPos, up, 1.0) * 1.15 + uGlow * night * (0.25 + 1.2 * lampAt(vPos, vec3(0.0)));
-    vec4 air = nearAir(vPos, vVis);
+    float direct = vVis;
+    if (direct > 0.001) direct *= mix(0.25, 1.0, sunOnce(vPos + uSun * 0.4));
+    float ahead = pow(max(dot(-v, uSun), 0.0), 3.0), night = dusk(direct, dot(up, uSun));
+    vec3 light = uSunLight * direct * (0.55 + 0.35 * max(dot(up, uSun), 0.0) + 1.1 * ahead) + nearFill(vPos, up, 1.0) * 1.15 + uGlow * night * (0.25 + 1.2 * lampAt(vPos, vec3(0.0)));
+    vec4 air = nearAir(vPos, direct);
     gl_FragColor = vec4(mix(vec3(0.5, 0.68, 0.7), vec3(0.86, 0.9, 0.91), white) * light * air.a + air.rgb, min(a, 0.96));
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
@@ -83,7 +84,6 @@ const MIST_VERTEX = /* glsl */ `
     vQ = position.xy;
     vA = sin(3.14159 * age) * 0.16;
     vVis = sunReach(vPos, EDGE);
-    if (vVis > 0.001) vVis *= mix(0.4, 1.0, sunOnce(vPos));
     vec4 mv = viewMatrix * w;
     mv.xy += position.xy * (0.7 + 2.2 * age);
     gl_Position = projectionMatrix * mv;
@@ -99,8 +99,10 @@ const MIST_FRAGMENT = /* glsl */ `
     float r2 = dot(vQ, vQ), a = vA * (1.0 - r2) * (1.0 - r2) * step(r2, 1.0);
     if (a < 0.003) discard;
     vec3 v = normalize(uEye - vPos);
-    float ahead = pow(max(dot(-v, uSun), 0.0), 4.0), night = dusk(vVis, dot(upAt(vPos), uSun));
-    gl_FragColor = vec4(vec3(0.85, 0.9, 0.92) * (uSunLight * vVis * (0.6 + 1.6 * ahead) + nearFill(vPos, upAt(vPos), 1.0) * 1.2 + uGlow * night * 0.16), a);
+    float direct = vVis;
+    if (direct > 0.001) direct *= mix(0.4, 1.0, sunOnce(vPos));
+    float ahead = pow(max(dot(-v, uSun), 0.0), 4.0), night = dusk(direct, dot(upAt(vPos), uSun));
+    gl_FragColor = vec4(vec3(0.85, 0.9, 0.92) * (uSunLight * direct * (0.6 + 1.6 * ahead) + nearFill(vPos, upAt(vPos), 1.0) * 1.2 + uGlow * night * 0.16), a);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
   }

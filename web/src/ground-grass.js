@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { FIELD, MAPS } from './ground-land.js';
 import { SITE_CLIP24 } from './site24-clip.js';
-import { RING_LIGHT, VERTEX_LIGHT } from './ground-light.js';
+import { NEAR_LIGHT, VERTEX_LIGHT } from './ground-light.js';
 import { BREEZE } from './ground-mesh.js';
 import { EDGE, LAND, RF, ROUND, wrapS } from './ground-plan.js';
 import { rng } from './paint.js';
@@ -70,7 +70,6 @@ const VERTEX = /* glsl */ `
     vec3 up = upAt(vPos);
     float vis = sunReach(vPos, EDGE);
     vLit = vec4(t, vis, vis, O.r);
-    if (vis > 0.001) vLit.z *= sunOnce(vPos + uSun * 0.05);
     vFill = ((fillLight(vPos, up) + uOverhead) * mix(0.55, 1.0, t)) * O.r + uBounce * 0.12 + uGlow * dusk(vis, dot(up, uSun)) * 0.05;
     vec3 leaf = C.rgb * mix(vec3(0.86, 1.05, 0.8), vec3(1.0), smoothstep(0.35, 0.7, lush)) * (0.75 + 0.6 * r.y) * mix(vec3(1.0), vec3(1.3, 1.16, 0.72), smoothstep(0.6, 0.95, r2.y) * 0.7);
     vColour = leaf * mix(0.42, 1.25, t);
@@ -80,7 +79,7 @@ const VERTEX = /* glsl */ `
 `;
 
 const FRAGMENT = /* glsl */ `
-  ${RING_LIGHT}
+  ${NEAR_LIGHT}
   ${SITE_CLIP24}
   varying vec3 vColour;
   varying vec3 vPos;
@@ -97,7 +96,8 @@ const FRAGMENT = /* glsl */ `
     }
     vec3 up = upAt(vPos), v = normalize(uEye - vPos);
     float ahead = pow(max(dot(-v, uSun), 0.0), 4.0), l = max(dot(up, uSun), 0.0);
-    vec3 light = uSunLight * vLit.z * (l * 0.85 + 0.18 + 0.9 * ahead * vLit.x) + vFill;
+    float direct = vLit.z > 0.001 ? vLit.z * sunOnce(vPos + uSun * 0.05) : vLit.z;
+    vec3 light = uSunLight * direct * (l * 0.85 + 0.18 + 0.9 * ahead * vLit.x) + vFill;
     vec3 colour = tint * light;
     vec3 d = vPos - uEye;
     vec3 e = exp(-AIR_B * length(d));

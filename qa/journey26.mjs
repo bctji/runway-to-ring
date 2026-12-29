@@ -11,14 +11,14 @@ const dir=resolve(process.argv[2]||'proof/journey26'),file=process.argv[3]||'bui
 const url=/^https?:/.test(file)?file:pathToFileURL(resolve(file)).href;
 const lang=process.argv[4]||'en',quality=process.argv[5]||'low';
 const large=process.env.RING_BOOK==='1',direct=process.argv.includes('--direct');
-const viewport=large?{width:1536,height:924}:{width:960,height:574};
+const viewport=large?{width:1728,height:1035}:{width:960,height:574};
 mkdirSync(dir,{recursive:true});
 const browser=await chromium.launch({channel:'chrome',headless:true,args:graphicsArgs()});
 const page=await browser.newPage({viewport,deviceScaleFactor:1});
 const log={quality,lang,errors:[],records:{},ok:false};
 const save=()=>writeFileSync(resolve(dir,'states.json'),JSON.stringify(log,null,2));
 page.on('pageerror',e=>{log.errors.push(e.stack.slice(0,800));console.log('Error',e.message.slice(0,330))});
-page.on('console',m=>{if(m.type()==='error'&&!m.location().url.includes('favicon.ico')){
+page.on('console',m=>{if((m.type()==='error'||/error X4532|dynamic vertex executable|CONTEXT_LOST_WEBGL|GL_CONTEXT_LOST_KHR/i.test(m.text()))&&!m.location().url.includes('favicon.ico')){
   log.errors.push(m.text().slice(0,1600));console.log(m.text().slice(0,330))
 }});
 const wait=(fn,arg=null,timeout=78000)=>page.waitForFunction(fn,arg,{polling:62,timeout});
@@ -33,7 +33,8 @@ const read=()=>page.evaluate(()=>{
   path:j.route,guide:j.guide(v),crossing:j.lastEdge,blocked:j.blocked,car:l.trip?.to.id,elapsed:l.elapsed,
   at:o?.t,immersive:c.xr?.active,station:c.ring.open?.sites24?.stations.map(q=>[q.id,q.detail?.group.uuid,q.detail?.detail.stats]),
   text:document.body.innerText.slice(0,360),gl:c.renderer.getContext().getError(),width:document.documentElement.scrollWidth,
-  calls:c.renderer.info.render.calls,triangles:c.renderer.info.render.triangles,wet:a?.swimming,floor:a?.s.hotel.level}
+  nearWorld:!!v.world?.near?.group?.visible,floatSurface:!!c.pipeline.canFloat,
+  contextLost:c.renderer.getContext().isContextLost(),calls:c.renderer.info.render.calls,triangles:c.renderer.info.render.triangles,wet:a?.swimming,floor:a?.s.hotel.level}
 });
 const key=k=>page.keyboard.press(k);
 const look=async(yaw,pitch=0)=>{
@@ -51,7 +52,7 @@ const capture=async(id,yaw,pitch=0,clean=false)=>{
  console.log(id,x.place,Math.round(x.t),x.s?.toFixed(2),x.across?.toFixed(2),x.guide?.line||x.act);
  await page.screenshot({path:resolve(dir,id+'.png')});
  if(clean&&large)await key(x.p?'h':']');
- assert.equal(x.gl,0);assert(x.width<=viewport.width);
+ assert.equal(x.gl,0);assert(!x.contextLost);assert(x.calls>0);assert(x.width<=viewport.width);
  assert.deepEqual(log.errors,[]);return x
 };
 async function walk(fn,arg=null,run=true){
@@ -109,6 +110,7 @@ async function ride(to,index=0){
 }
 try{
  await page.addInitScript(gap=>{
+   window.addEventListener('webglcontextlost',e=>console.error('WebGL context lost: '+e.statusMessage),true);
    const raf=requestAnimationFrame.bind(window);
    window.requestAnimationFrame=fn=>raf(()=>{
      const turn=()=>{
@@ -150,7 +152,13 @@ try{
  assert(edge.crossing?.way==='out'&&edge.save);
  await capture('LineApproach',-1.483,0,true);
  await follow('range',13);
- await capture('Station',-1.696,.054,true);
+ if(quality!=='low'&&edge.floatSurface){
+   await wait(()=>orbitSketch.ctx.walk.v.world.near?.group.visible||orbitSketch.renderer.getContext().isContextLost());
+   // Cover real draws after the first use of near trees and grass.
+   await page.evaluate(()=>new Promise(r=>{let n=12;const step=()=>--n?requestAnimationFrame(step):r();step()}))
+ }
+ const station=await capture('Station',-1.696,.054,true);
+ if(quality!=='low'&&edge.floatSurface)assert(station.nearWorld);
  await follow('car');
  await capture('Choices',-1.45,.12);
  await key('h');await wait(()=>document.querySelector('#help.shown'),null,5500);

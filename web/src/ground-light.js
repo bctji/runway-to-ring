@@ -194,11 +194,15 @@ const FILL = /* glsl */ `
   }
 `;
 
-// For a vertex shader: the fill, the air, and whether near things let the Sun through to a point, asked once.
+// Keep comparison samplers entirely in fragment shaders. ANGLE on
+// D3D11 can link a vertex textureLod on sampler2DShadow but fail at
+// the first real instanced draw (X4532), losing the whole context.
 export const VERTEX_LIGHT = /* glsl */ `
   ${RING_LIGHT}
-  ${SHADE_MAPS}
   ${FILL}
+`;
+
+const SHADE_ONCE = /* glsl */ `
   float sunOnce(vec3 p) {
   #if SHADES > 0
     if (uShades == 0) return 1.0;
@@ -220,6 +224,7 @@ export const NEAR_LIGHT = /* glsl */ `
   #endif
   ${SHADE_MAPS}
   ${FILL}
+  ${SHADE_ONCE}
   float dither(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
   // One map's answer about the point at q in it: 1 in the Sun. wide: how far round to ask, in texels.
   float ask(highp sampler2DShadow map, vec3 q, float texel, float wide, float turn) {

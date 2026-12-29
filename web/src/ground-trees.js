@@ -48,7 +48,7 @@ const VERTEX = /* glsl */ `
     float vis = sunReach(vPos, EDGE);
     vLook = vec4(aLook.y / 255.0, own, aSize.w, vis);
   #if TIER < 2
-    vFill = vec4(nearFill(vPos, vN, 1.0), vis > 0.001 ? vis * sunOnce(vPos + uSun * 0.12) : 0.0);
+    vFill = vec4(nearFill(vPos, vN, 1.0), vis);
     float night = dusk(vis, dot(upAt(vPos), uSun));
     if (night > 0.02) vFill.rgb += uGlow * night * 1.5 * (lampAt(vPos, vec3(0.0)) + 0.02);
     vAir = nearAir(vPos, vis);
@@ -93,11 +93,14 @@ const FRAGMENT = /* glsl */ `
   void main() {
     vec3 v = normalize(uEye - vPos), n = normalize(vN), up = upAt(vPos), colour;
     float vis = vLook.w, open_ = vLook.x, cover = 1.0;
+  #if TIER < 2
+    float direct = vFill.w > 0.001 ? vFill.w * sunOnce(vPos + uSun * 0.12) : 0.0;
+  #endif
     if (vKind == ${WOOD}) {
       vec4 T = stuffAt(${MAT.bark}, vUv);
       vec3 albedo = T.rgb * vWood * 2.6;
   #if TIER < 2
-      colour = albedo * (uSunLight * max(dot(n, uSun), 0.0) * vFill.w + vFill.rgb * open_ * (0.4 + 0.6 * T.a));
+      colour = albedo * (uSunLight * max(dot(n, uSun), 0.0) * direct + vFill.rgb * open_ * (0.4 + 0.6 * T.a));
   #else
       vec4 R = reliefAt(${MAT.bark}, vUv);
       vec3 side = normalize(cross(up, n));
@@ -118,7 +121,7 @@ const FRAGMENT = /* glsl */ `
       // light comes through a leaf, yellower than it went in; a leaf's own face shines a little
       float l = dot(n, uSun), ahead = max(dot(-v, uSun), 0.0);
   #if TIER < 2
-      float sun = vFill.w;
+      float sun = direct;
   #else
       float sun = vis > 0.001 ? vis * mix(vKind == ${LEAVES.indexOf('blossom')} ? 0.4 : 0.1, 1.0, nearSun(vPos + uSun * 0.12, uSun)) : 0.0;   // no leaf's shadow on another is black: light goes about in a crown
   #endif
