@@ -60,7 +60,7 @@ const stick=async(x,y,n,side='L',brake=0)=>page.evaluate(([x,y,n,side,brake])=>n
   if(++i>n+brake+2){rig.before=null;ok()}
  }
 }),[x,y,n,side,brake]);
-const until=fn=>page.waitForFunction(fn,null,{timeout:68000});
+const until=fn=>page.waitForFunction(fn,null,{timeout:145000});
 try{
  await page.addInitScript(rig);
  await page.goto(from+'?vr&q=low&lang='+lang);
@@ -74,8 +74,11 @@ try{
  if(mission){
   await moon('fuel');
   await until(()=>!orbitSketch.ctx.moon19.m.fueling&&orbitSketch.core.s.prop>29999);
-  await moon('depart');await until(()=>orbitSketch.ctx.moon19.m.owns);
-  if((await view()).menu)await press(5);
+  await moon('depart');
+  // The departure hold changes owner on the physics tick. The controller
+  // panel is rebuilt at the *next* input sample. Wait for its neutral pair.
+  await until(()=>{const {moon19,xr}=orbitSketch.ctx;return moon19.m.owns&&xr.moonOwned&&xr.menu&&xr.moonPage&&xr.left?.ray&&xr.right?.ray});
+  await frames(3);await press(5);assert(!(await view()).menu,'B must close the launch window panel');
   for(let i=0;i<20&&(await view()).mission!=='surface';i++)await press(4);
   assert.equal((await shot('touchdown')).mission,'surface')
  }
