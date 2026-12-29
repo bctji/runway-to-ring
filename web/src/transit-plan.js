@@ -66,7 +66,12 @@ export function* candidates(station, o) {
 }
 
 export function dryAndOpen(plan,s,c) {
-  if (Math.abs(c) > 430 || lotAt(s,c,2.5) || parcelAt24(s,c,2.5)) return false;
+  return !parcelAt24(s,c,2.5)&&dryFloor26(plan,s,c);
+}
+// Property thresholds are surveyed *inside* the exclusion for a blind
+// express transfer. They still have to pass every ground check.
+export function dryFloor26(plan,s,c){
+  if (Math.abs(c) > 430 || lotAt(s,c,2.5)) return false;
   for (const [x,z] of [[0,0],[1.5,0],[-1.5,0],[0,1.5],[0,-1.5]]) {
     const h = plan.groundAt(wrap(s+x),c+z);
     if (!Number.isFinite(h) || h < -.1 || h > 6 || !(plan.wetAt(wrap(s+x),c+z) < -.45)) return false;

@@ -1,5 +1,17 @@
 # Runway to Ring
 
+## Web 26 · Walk the Ring
+
+**[Play](<https://bctji.github.io/runway-to-ring/web-26/>)** · [Quest 3](https://bctji.github.io/runway-to-ring/web-26/?vr) · [Open the front door](https://bctji.github.io/runway-to-ring/web-26/?journey) · [Download](https://github.com/bctji/runway-to-ring/releases/tag/web-26)
+
+Walk from your front door to the train, swim above Riviera and follow the lights to your aircraft at Gateway. The same neighborhood appears through the window and on final approach.
+
+[Controls in three languages](docs/play-26.md) · [Build and test notes](docs/build-26.md) · [Flight desk](https://bctji.github.io/runway-to-ring/web-26/guide/)
+
+[English · PDF](https://github.com/bctji/runway-to-ring/releases/download/web-26/Runway-to-Ring-Quest-3-Master-Pilots-Handbook-26.pdf) · [简体中文 · PDF](https://github.com/bctji/runway-to-ring/releases/download/web-26/Runway-to-Ring-Quest-3-Master-Pilots-Handbook-26-zh-Hans.pdf) · [Español · PDF](https://github.com/bctji/runway-to-ring/releases/download/web-26/Runway-to-Ring-Quest-3-Master-Pilots-Handbook-26-es.pdf)
+
+---
+
 ## Web 25 · Zero-One’s Copilot
 
 **[Play](<https://bctji.github.io/runway-to-ring/web-25/>)** · [Quest 3](https://bctji.github.io/runway-to-ring/web-25/?vr) · [Meet the copilot](https://bctji.github.io/runway-to-ring/web-25/?copilot) · [Download](https://github.com/bctji/runway-to-ring/releases/tag/web-25)

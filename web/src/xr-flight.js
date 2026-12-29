@@ -324,6 +324,20 @@ export class XRFlight {
     Object.assign(ctx.state,{warp:1,debt:0,last:now,skipping:false});
   }
 
+  joinWalk26(now){
+    if(!this.active||!this.pose||!this.ctx.walk.v.on)return;
+    const saved=this.origin;
+    if(!this.foot)this.foot=new FootSession11(this,now);
+    this.origin=saved||this.origin;
+    this.footUI=this.foot.ui;
+    this.foot.mode='walk';this.foot.reference=null;this.foot.clearInput();
+    this.foot.stride.armed=Math.abs(this.right?.axes?.[0]||0)<.3;
+    this.foot.note='';this.foot.until=0;this.menu=false;
+    this.outcome=null;this.wasAirborne=false;
+    this.touch.cancel(this);this.cancelViewPress();
+    this.lastRead=now;
+  }
+
   endWalk(now){
     this.foot?.dispose();
     this.foot=this.footUI=null;
@@ -738,7 +752,14 @@ export class XRFlight {
     const earthFoot=!overlay&&this.foot?.v.earth14&&this.foot;
     const suit=overlay||(this.ctx.home24?.active?this.ctx.home24.ui:this.ctx.pilot22?.active?this.ctx.pilot22.ui:this.ctx.moon21?.active&&this.ctx.moon21.ui);
     if(!earthFoot&&!suit)panel.draw(this.ctx,this,now,waiting);
+    const ring=this.ctx.ring?.open;
+    const shift=far&&this.origin&&this.ctx.home24?.active&&this.ctx.home24.shift26?.(inSeat(this.pose.transform,this.origin).pos);
+    const scenePos=pos=>shift?pos.map((n,i)=>n+shift[i]):pos;
     try {
+      if(far&&ring?.stereoCenter26&&this.origin&&camera){
+        ring.stereoCenter26.fromArray(scenePos(inSeat(this.pose.transform,this.origin).pos)).applyQuaternion(camera.quaternion);
+        ring.stereo26=true;
+      }
       renderer.setRenderTargetFramebuffer(target,layer.framebuffer);
       for(const view of this.pose.views){
         const v=layer.getViewport(view);
@@ -753,7 +774,7 @@ export class XRFlight {
         eye.fov=2*Math.atan(1/eye.projectionMatrix.elements[5])*180/Math.PI;
         eye.aspect=v.width/v.height;
         if(far){
-          eye.position.fromArray(local.pos).applyQuaternion(camera.quaternion);
+          eye.position.fromArray(scenePos(local.pos)).applyQuaternion(camera.quaternion);
           eye.quaternion.fromArray(local.quat).premultiply(camera.quaternion);
           this.ctx.earth.viewportHeight=v.height;
           eye.updateMatrixWorld(true);
@@ -776,7 +797,7 @@ export class XRFlight {
         render(suit?suit.group:earthFoot?earthFoot.ui.scene:panel.scene,.022,9);
       }
       this.drawn=true;
-    }finally{renderer.setRenderTarget(old);}
+    }finally{if(ring)ring.stereo26=false;renderer.setRenderTarget(old);}
   }
 
   end(){

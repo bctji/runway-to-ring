@@ -98,7 +98,7 @@ export class RingGuide {
   }
   show(){
     const c=this.ctx,v=c.walk.v;
-    if(this.box.open||c.xr?.active||v.readingOn||c.cruise?.seeking)return;
+    if(this.box.open||c.xr?.active||v.readingOn||c.cruise?.seeking||c.journey26?.busy||c.home24?.active)return;
     this.foot=!!v.on;
     if(this.foot&&!c.walk.ringLine)return;
     if(document.pointerLockElement)document.exitPointerLock();

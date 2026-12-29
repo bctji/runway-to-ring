@@ -112,7 +112,7 @@ export class FootSession11 {
   }
   hasWatch(){
     const v=this.v;
-    return !v.eva?.active&&!v.earth14&&(!v.rescue14||v.arrival?.clock?.duration>0);
+    return !this.ctx?.journey26?.busy&&!v.eva?.active&&!v.earth14&&(!v.rescue14||v.arrival?.clock?.duration>0);
   }
   packInfo(){
     const v=this.v,e=v.eva;
@@ -144,14 +144,16 @@ export class FootSession11 {
         bearing:wrapPi(Math.atan2(z,a)-v.look.heading-yaw)*180/Math.PI,
         range:Math.hypot(a,z,o.h-delivery.h)};
     }
+    const route26=this.mode==='walk'&&!this.aim?.busy&&!v.earth14?ctx.journey26?.guide(v,yaw):null;
+    if(route26)guide=route26;
     const tip=this.note&&now<this.until?this.note:'';
     const action=eva?.active||v.earth14||this.aim?.busy?'':o.use===USE.screen?'Screen only':guide?.action||'';
-    return {visit24:!!ctx.home24?.visitable,mode:this.mode,turn:this.turn,nav:this.nav,guide,action,delivery,
+    return {route26,visit24:!!ctx.home24?.visitable,mode:this.mode,turn:this.turn,nav:this.nav,guide,action,delivery,
       eva,pack,pending,panelYaw:this.panelYaw,rolling:this.suit.rolling,waiting:!!eva?.active&&this.suit.neutral,
       grab:this.suit.layout.grab,stickRoll:this.suit.layout.stickRoll,
       grabbing:!!this.suit.origin,rollWait:this.suit.waitHorizontal,
       rescue:!!v.rescue14,earth:!!v.earth14,watch:this.hasWatch(),archive:!v.earth14&&!!w,
-      basis:this.basis,teleport:this.teleport,hop:this.aim?.target??null,aiming:!!this.aim?.busy,
+      basis:this.basis,teleport:this.teleport&&!ctx.journey26?.busy,hop:this.aim?.target??null,aiming:!!this.aim?.busy,
       lock:pack&&(this.mode!=='walk'||this.suit.neutral)?packLock16(xr,!!pending||this.mode==='walk'):
         this.mode==='walk'?'':walkLock11(xr),
       title:guide?.label||(v.rescue14?'E-01 recovery':'Ring promenade'),
@@ -310,6 +312,10 @@ export class FootSession11 {
       v.eva.control(this.suit.sample(xr,R,o));
       return;
     }
+    if(this.mode==='walk'&&this.ctx.journey26?.busy){
+      if(L.primary)this.ctx.journey26.faster(v);
+      return;
+    }
     if(this.mode==='walk'&&this.teleport){
       const result=this.aim.read(xr,v,L,R,now);
       if(result!==null){
@@ -333,7 +339,11 @@ export class FootSession11 {
       }
       return;
     }
+    if(model.route26?.platform&&(R.primary||R.trigger)){
+      this.ctx.journey26.choose(v,R.primary?0:1);return;
+    }
     if(R.trigger&&xr.right?.hit?.id==='watch'){this.modeTo('watch',now);return;}
+    if(R.thumb&&!v.earth14&&!v.arrival?.clock.playing&&this.ctx.journey26?.cycle(v))return;
     if(R.thumb&&v.arrival?.clock.playing)this.act('play',null,now);
     if(L.thumb)this.jump=true;
     if(v.earth14)return;

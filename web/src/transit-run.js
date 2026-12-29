@@ -28,6 +28,7 @@ function resume(v, look) {
 }
 
 export function refusal(v) {
+  if(v?.ctx26?.journey26?.busy)return v.ctx26.journey26.busyText;
   if(v?.eva?.active)return 'Stow the EVA pack first';
   const o = v?.core?.o;
   if (!v?.on || !v.land || !o || o.aboard || !o.open || Math.round(o.where) !== WHERE.floor) return 'Step outside onto the Ring floor to ride';

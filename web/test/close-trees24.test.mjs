@@ -4,7 +4,8 @@ import assert from 'node:assert/strict';
 import {openLight} from '../src/ring-light.js';
 import {Trees} from '../src/ring-trees.js';
 import {RF,ROUND} from '../src/ring-land.js';
-import {treesIn,SPECIES,CELLS,STRIDE} from '../src/ring-wood.js';
+import {treesIn,SPECIES,CELL,CELLS,STRIDE} from '../src/ring-wood.js';
+import {parcelAt24} from '../src/city-plan.js';
 import {siteTrees24} from '../src/site24-plan.js';
 import {WOOD,SHEETS} from '../src/ground-tree-shape.js';
 import {CloseTrees24,closeLeafSize24,closeTreeSheets24} from '../src/close-trees24.js';
@@ -17,7 +18,7 @@ function create(){
 const amount=view=>view.group.children.reduce((n,m)=>n+(m.visible?m.geometry.instanceCount:0),0);
 const nearby=(a,b,eps=1e-3)=>assert.ok(Math.abs(a-b)<eps,Math.abs(a-b)+' outside '+eps);
 
-test('no extra geometry at range, during a district visit, or under the full walker renderer',()=>{
+test('no extra geometry at range, on a property-owned stem, or under the full walker renderer',()=>{
   const {view,light,eye,at}=create(),p=siteTrees24[0];
   assert.equal(view.refresh(eye),false);
   at(p.s,p.c,p.g+1.67);
@@ -163,4 +164,68 @@ test('low-tier Trees keeps just the surveyed shadow during promotion, restoring 
     assert.equal(count(trees.alone,trees.shade.geometry.instanceCount),1);
   }
   trees.dispose();view.dispose();
+});
+
+test('Low-tier exit bends and nearby woods keep the same unowned roots during flight, walking and visits',()=>{
+  const {at,light,view}=create();
+  const trees=new Trees(light,{trees:[null,null],leaves24:closeTreeSheets24()},
+    {trees:1100,treeFar:620,treeShare:.4,treeShades:300,shadeFar:400},0);
+  function billboards(s,c,g){
+    const r=RF-g+.25,x=r*Math.sin(s/RF),z=r*Math.cos(s/RF);
+    const a=trees.foot;
+    let count=0;
+    for(let i=0;i<trees.mesh.geometry.instanceCount;i++)
+      if(Math.hypot(a.getX(i)-x,a.getY(i)-c,a.getZ(i)-z)<.001)count++;
+    return count;
+  }
+  try{
+    // Two stop-path bends and two original trees missed by the low tier
+    // in the 220 m district band. Use the actual planting for the ground.
+    for(const [id,s,c,u,v] of [
+      ['homestead',29439.85,220.042,29442.0390625,215.4547119140625],
+      ['riviera',7550,273.967,7561.2822265625,273.8768005371094],
+      ['homestead',29266,273,29265.837890625,264.7628479003906],
+      ['riviera',7706,237,7705.65869140625,235.85858154296875]
+    ]){
+      const data=treesIn(Math.floor(u/CELL)).data;
+      const i=data.findIndex((q,k)=>k%STRIDE===0&&q===u&&data[k+1]===v);
+      assert(i>=0);assert.notEqual(parcelAt24(u,v)?.id,'brookhaven');
+      let set;
+      for(const mode of ['flight','floor','inside','floor']){
+        trees.visitor24=mode==='flight'?null:id;
+        trees.borrowed24=mode==='inside'?id:null;
+        light.uVisit24.value.set(0,0);
+        if(mode!=='inside')light.uVisit24.value[id==='homestead'?'x':'y']=1;
+        trees.refresh(at(s,c,1.68));
+        assert(trees.close.has(u,v),'surveyed stem '+[u,v]+' on '+mode);
+        assert.equal(billboards(u,v,data[i+2]),0);
+        assert(amount(trees.close)<=7);
+        const current=trees.close.roots.map(t=>[t.s,t.c,t.h,t.kind]);
+        set??=current;assert.deepEqual(current,set);
+        for(const owned of siteTrees24.filter(t=>t.zone===id)){
+          assert(!trees.close.has(owned.s,owned.c));
+          assert.equal(billboards(owned.s,owned.c,owned.g),0);
+        }
+      }
+    }
+    // Turning on a property in place must also invalidate the billboard
+    // cache and suppress the old planted trees reused by the court.
+    let count=0;
+    for(let cell=Math.floor(29359/CELL);cell<=Math.floor(29527/CELL);cell++){
+      const {data}=treesIn(cell);
+      for(let j=0;j<data.length;j+=STRIDE){
+        const [s,c,g]=data.subarray(j,j+3);
+        if(parcelAt24(s,c)?.id!=='brookhaven')continue;
+        const eye=at(s,c,g+1.6);
+        trees.visitor24=trees.borrowed24=null;
+        light.uVisit24.value.set(0,0);trees.refresh(eye);assert(trees.close.has(s,c));
+        light.uVisit24.value.x=1;trees.refresh(eye);
+        assert(!trees.close.has(s,c));assert.equal(billboards(s,c,g),0);
+        light.uVisit24.value.set(0,0);trees.borrowed24='homestead';trees.refresh(eye);
+        assert(!trees.close.has(s,c));assert.equal(billboards(s,c,g),0);
+        count++;
+      }
+    }
+    assert.equal(count,2);
+  }finally{trees.dispose();view.dispose()}
 });

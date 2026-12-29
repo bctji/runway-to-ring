@@ -5,6 +5,7 @@ import * as T from 'three';
 import {RF,ROUND,along,wrapS} from './ring-land.js';
 import {CELL,CELLS,SPECIES,STRIDE,treesIn} from './ring-wood.js';
 import {siteTrees24} from './site24-plan.js';
+import {parcelAt24} from './city-plan.js';
 import {growTree,paintLeaves,SHEETS} from './ground-tree-shape.js';
 import {manyGeometry,putMany} from './ground-mesh.js';
 import {closeMaterial24} from './close-trees24-light.js';
@@ -32,6 +33,8 @@ export class CloseTrees24{
     this.batches=new Map();
     this.roots=[];
     this.active=false;
+    this.courtOwned=false;
+    this.avenueOwned=false;
     this.disposed=false;
   }
   has(s,c){
@@ -98,9 +101,16 @@ export class CloseTrees24{
     if(this.disposed)return false;
     if(this.material)this.material.uniforms.uWind.value.w=this.light.uTime.value;
     const r=Math.hypot(eye.x,eye.z),near=this.light.uNear.value,reach=this.light.uNearM.value.z;
-    const active=!visitor24&&Math.abs(eye.y)<=470+APRON&&r>=RF-85&&r<=RF+APRON&&
+    // A visit only owns specific trees. The court includes its original
+    // grove. Riviera owns the avenue, leaving any other surveyed roots
+    // to the Ring. Keep this same exclusion in the billboard pass.
+    const courtOwned=visitor24==='homestead'||!!this.light.uVisit24?.value.x;
+    const avenueOwned=visitor24==='riviera'||!!this.light.uVisit24?.value.y;
+    const active=Math.abs(eye.y)<=470+APRON&&r>=RF-85&&r<=RF+APRON&&
       !(reach>0&&eye.distanceTo(near)<reach-42);
-    const changed=active!==this.active;
+    const changed=active!==this.active||courtOwned!==this.courtOwned||avenueOwned!==this.avenueOwned;
+    this.courtOwned=courtOwned;
+    this.avenueOwned=avenueOwned;
     this.active=active;
     if(!active)return this.update([])||changed;
     const s0=this.s=wrapS(Math.atan2(eye.x,eye.z)*RF),c0=this.c=eye.y;
@@ -132,10 +142,14 @@ export class CloseTrees24{
       const {data}=treesIn(k);
       for(let i=0;i<data.length;i+=STRIDE){
         if(Math.abs(data[i+1]-c0)>LEAVE)continue;
+        if(courtOwned&&parcelAt24(data[i],data[i+1])?.id==='brookhaven')continue;
         consider(data[i],data[i+1],data[i+2],data[i+3],data[i+4],data[i+5]);
       }
     }
-    for(const t of siteTrees24)consider(t.s,t.c,t.g,t.h,t.kind,t.own);
+    for(const t of siteTrees24){
+      if(t.zone==='homestead'?courtOwned:avenueOwned)continue;
+      consider(t.s,t.c,t.g,t.h,t.kind,t.own);
+    }
     picks.sort(rank);
     if(picks.length>LIMIT)picks.length=LIMIT;
     return this.update(picks)||changed;

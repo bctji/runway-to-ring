@@ -30,7 +30,8 @@ export function desk24(h,lock=''){
  const passMode=w(q.mode==='demo'?'show':q.mode),eta=q.eta;
  const flyby=!q.playing?'':mix(passMode,q.wait?w('scheduled')+' '+n(q.wait)+' s':eta>0?w('pass')+' '+n(eta,1)+' s':
      q.shocks.length?w('boom')+' '+q.shocks.length:w('sky'));
- const info=mix(mode,flyby||((a.rc||a.home&&m.mode!=='bench')?model:''));
+ const guide=h.ctx.journey26?.inDistrict(h);
+ const info=mix(mode,flyby||guide||((a.rc||a.home&&m.mode!=='bench')?model:''));
  let help=w(a.pc?hd?'deskXR':'deskHint':a.rc?hd?'flightXR':'flightHint':hd?'footXR':'footHint');
  if(a.swimming>.3)help=w(hd?'splash':'splashDesk');
  let heading=w('welcome');
@@ -144,7 +145,7 @@ export class DistrictUI24{
   const el=this.el=document.createElement('div');this.group=new T.Group();this.host=host;
   el.id='district24';el.setAttribute('data-i18n-skip','');
   el.innerHTML='<style>'+homeTheme24+'</style><div class="d24-live"><div class="d24-id"><strong></strong><span></span></div><div class="d24-actions">'+
-   b('audio')+b('use')+b('menu')+'</div><p></p><div class="d24-touch">'+ctrl('KeyW','KeyA','KeyS','KeyD')+
+   b('enter')+b('audio')+b('use')+b('menu')+'</div><p></p><div class="d24-touch">'+ctrl('KeyW','KeyA','KeyS','KeyD')+
    '<div>'+d('KeyR','R')+d('KeyF','F')+'</div>'+ctrl('ArrowUp','ArrowLeft','ArrowDown','ArrowRight')+'</div></div>'+
    '<div class="d24-panel"><article><header><div><small></small><h2></h2></div>'+b('resume')+'</header><nav></nav><h3></h3><main></main><footer></footer></article></div>';
   document.body.classList.add('district24');document.body.append(el);this.controls=new HomeControls24(host,el)
@@ -180,6 +181,9 @@ export class DistrictUI24{
    const live='.d24-live ';
    set(live+'strong',a.district);set(live+'span',a.info);
    const key=k=>x(live+'[data-home24="'+k+'"]');
+   const vr=host.ctx.xr;
+   key('enter').hidden=!host.through26||!vr?.button||vr.button.disabled||vr.busy||vr.active;
+   label(key('enter'),w('enter'));
    label(key('audio'),w(a.sound?'audio':'muted'));label(key('menu'),'B   '+w('menu'));
    key('use').hidden=!a.primary;
    if(a.primary)label(key('use'),(host.area.pc?'↵  ':'E   ')+a.primary);

@@ -75,7 +75,11 @@ export class HomeControls24{
   if(['Enter',' '].includes(e.key)&&e.target.closest?.('button'))return;
   const k=e.code;
   e.stopImmediatePropagation();e.preventDefault();
-  if(e.type==='keyup'){this.keys.delete(k);return}
+  if(e.type==='keyup'){
+    this.keys.delete(k);
+    if(!e.shiftKey&&k.startsWith('Shift')){this.keys.delete('ShiftLeft');this.keys.delete('ShiftRight')}
+    return
+  }
   if(e.repeat)return;
   if(k==='KeyB'||k==='Escape'&&(!a.pc||host.paused))return host.act(host.paused?'resume':'menu');
   if(host.paused)return;
@@ -88,6 +92,13 @@ export class HomeControls24{
    if(cmd)return host.act(cmd)
   }
   this.keys.add(k)
+ }
+ crossing(xr,keys){
+   if(xr?.active){
+     if(!active(xr.left)||!active(xr.right))return;
+     this.L=sample(xr.left);this.R=sample(xr.right);
+     this.require=false;this.lock='';this.armed=Math.abs(xr.right.axes[0])<.3;
+   }else for(const code of keys)this.keys.add(code)
  }
  read(now,fields){
   const host=this.host,a=host.area,xr=host.ctx.xr;
@@ -143,6 +154,10 @@ export class HomeControls24{
   }
   if(R.primary||R.trigger)return choose('use');
   const cmd={forward:-v,right:u,run:l.rawSqueeze,turn:host.smooth?x:0};
+   if(host.through26&&xr.preferences14?.basis!=='body'&&xr.foot?.basis!=='body'){
+     const yaw=host.observer().heading-a.view.yaw;
+     cmd.forward=-v*Math.cos(yaw)-u*Math.sin(yaw);cmd.right=-v*Math.sin(yaw)+u*Math.cos(yaw)
+   }
   if(Math.abs(x)<.24)this.armed=true;
   else if(!host.smooth&&this.armed&&Math.abs(x)>.6){this.armed=false;cmd.snap=Math.sign(x)*Math.PI/6}
   return cmd

@@ -1,5 +1,7 @@
 // A station visit retains the parked aircraft and the current private
 // arrival archive. The flight code owns the clock, propellant and pad. MIT.
+import {restraint} from './xr-walk-render11.js';
+import {approach26} from './threshold26.js';
 import {PLACE} from './walk-core.js';
 import {seatOrigin,inSeat,pointing} from './xr-seat.js';
 import {airAt} from './ring-air.js';
@@ -24,7 +26,7 @@ export class Home24{
  }
  get visitable(){
    const c=this.ctx,w=c.walk,x=c.xr,m=c.moon19?.m;
-   if(this.active||c.moon21?.active||c.pilot22?.active||m?.owns||m?.staging||m?.fueling||c.port17?.d?.open||
+   if(this.active||c.journey26?.busy||c.moon21?.active||c.pilot22?.active||m?.owns||m?.staging||m?.fueling||c.port17?.d?.open||
      c.port17?.freight?.remote||x?.review?.active||x?.escape?.active||c.direct07?.active||c.s.crashed)return false;
    if(w?.v?.on){
      const v=w.v;
@@ -32,13 +34,20 @@ export class Home24{
    }
    return !!(c.core.deck?.onDeck&&c.core.ringAir?.open&&!c.s.auto&&c.s.throttle<=.001);
  }
- open(where='resume',newVisit=false){
+ open(where='resume',newVisit=false,entry26=null){
    const c=this.ctx,w=c.walk,x=c.xr;
    if(this.active)return false;
    if(newVisit&&!this.visitable&&!w?.v?.on&&!c.moon19?.m?.owns&&!c.moon19?.m?.staging&&!c.moon19?.m?.fueling){
-     if(!c.moon19?.fresh('free'))return false
+     if(!c.moon19?.fresh('free'))return false;
+     // Only a new walk-through scenario installs the ordinary healthy
+     // equipment profile. A real arrival retains its own hardware.
+     if(where==='journey'&&!c.core.systems)c.core.equip(1);
    }
    if(!this.visitable)return false;
+   const acrossHome=coord24('homestead').c;
+   const area=entry26&&this.area||new District24(world24((height,across)=>airAt(c.core,Math.max(0,height),across+acrossHome).rho));
+   const existed=area===this.area||area.read();
+   if(entry26&&!area.arrive26(entry26))return false;
    if(document.pointerLockElement)document.exitPointerLock();
    this.foot=!!w?.v?.on;
    this.oldWarp=c.state.warp;this.oldView=c.state.view;
@@ -49,13 +58,12 @@ export class Home24{
      x?.foot?.interrupt('');v.core?.controls?.({fwd:0,right:0,heading:v.look.heading,pitch:v.look.pitch});
    }
    ringView.world(c);
-   const acrossHome=coord24('homestead').c;
-   const area=this.area=new District24(world24((height,across)=>airAt(c.core,Math.max(0,height),across+acrossHome).rho));
-   const existed=area.read();
-   if(where!=='resume'||!existed){
+   this.area=area;this.through26=!!entry26||where==='journey';
+   if(!entry26&&(where!=='resume'||!existed)){
      if(existed&&area.sleeping)area.command('bed');
-     area.goto(presets.has(where)?where:'street')
+     area.goto(where==='journey'?'foyer':presets.has(where)?where:'street',where==='journey')
    }
+   if(where==='journey'&&!area.inLift&&!area.sleeping&&area.home)area.p.yaw=Math.PI+Math.atan2(5.64,18.92)-2*Math.PI;
    this.hidden=false;this.tab='homeTab';this.debt=0;this.note='';this.lastAdvance=0;
    this.active=true;this.paused=false;this.warm=4;
    this.audio=c.blockSound24=new BlockSound24(c);
@@ -63,6 +71,7 @@ export class Home24{
    this.ui=new DistrictUI24(this);this.lastSaved=false;
    c.state.warp=0;c.state.running=0;c.state.debt=0;c.input.held.clear();
    if(x?.active){x.menu=false;x.moonPage=x.portPage=x.systemsPage=x.languagePage=false;x.cancelViewPress();x.neutral()}
+   c.journey26?.entered(this,entry26);
    if(where==='street'&&!existed)this.area.command('demo');
    this.keep();return true
  }
@@ -81,13 +90,19 @@ export class Home24{
    this.audio?.update(this.area,0,{ear,right,paused:true});
    this.pass?.frame(0,{ear:frame.ring(ear),right:frame.vector(right),paused:true})
  }
+ // Use exactly the outdoor head centre over the last steps, retaining
+ // indoor head freedom at the desk, in the lift and in the water.
+ shift26(pos){
+   const k=approach26(this.area);
+   return k?restraint(pos).map((n,i)=>(n-pos[i])*k):[0,0,0]
+ }
  observer(){
    const a=this.area,v=a.view,x=this.ctx.xr,ear={x:v.x,y:v.y,z:v.z};
    let heading=v.yaw;
    if(x?.active&&x.origin&&x.pose?.transform){
      const pose=inSeat(x.pose.transform,x.origin),q=pointing(pose.quat);
      heading+=Math.atan2(q[0],-q[2]);
-     const [u,h,w]=pose.pos;
+     const [u,h,w]=this.shift26(pose.pos).map((n,i)=>n+pose.pos[i]);
      ear.x+=u*cos(v.yaw)-w*sin(v.yaw);ear.y+=h;ear.z+=u*sin(v.yaw)+w*cos(v.yaw);
    }
    const right={x:cos(heading),y:0,z:sin(heading)};
@@ -114,7 +129,7 @@ export class Home24{
    if(x?.active&&x.foot)x.foot.modeTo('walk',performance.now());
    return true;
  }
- close(){
+ close(through=false){
    if(!this.active)return;
    const c=this.ctx,x=c.xr;
    this.keep();this.active=false;this.pass.dispose();this.audio.dispose();
@@ -124,7 +139,8 @@ export class Home24{
    c.state.warp=this.oldWarp;c.state.view=this.oldView;c.state.debt=0;c.state.running=0;
    c.state.cut=true;c.state.last=performance.now();
    if(this.foot){c.walk.v.debt=0;c.walk.v.world?.jump?.();c.walk.gait?.reset()}
-   if(x?.active){x.reset('',false);x.moonPage=false}
+   if(!through&&x?.active){x.reset('',false);x.moonPage=false}
+   c.journey26?.closed(this,through)
  }
  travel(place){
    const a=this.area;
@@ -178,12 +194,14 @@ export class Home24{
    const input=this.ui.read(now);this.lastInput=input;
    if(!this.active)return;
    const hold=this.paused||input.paused;
+   let exit=false;
    if(!hold){
      this.debt+=max(0,min(.1,dt));
      let n=0;
      while(this.debt+1e-9>=fixed&&n<5){
        area.step(fixed,input);
        input.snap=input.tilt=0;this.debt=max(0,this.debt-fixed);n++;
+       if(c.journey26?.leaving(area,input)){exit=true;break}
      }
      if(n){
        const coupled=c.port17?.freight?.enabled;
@@ -197,7 +215,8 @@ export class Home24{
    const {ear,right,frame}=this.observer();
    this.audio.update(area,this.lastAdvance,{ear,right,paused:hold});
    this.pass.frame(this.lastAdvance,{ear:frame.ring(ear),right:frame.vector(right),inside:area.sheltered,paused:hold});
-   c.state.running=+!hold
+   c.state.running=+!hold;
+   if(exit)c.journey26.exit(this,now)
  }
  details(){return this.ui.fields()}
 }

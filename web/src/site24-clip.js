@@ -1,6 +1,7 @@
 // The authored floors are flat, tangent to the Ring at the two surveyed
 // addresses. They lie just below the cylindrical turf towards their edges.
 // Match the detailed meshes only while the host is actually drawing them.
+import {PATH_BLADES26} from './path26.js';
 import {patch24,turn24} from './court24-plan.js';
 import {siteFrame24} from './site24-plan.js';
 
@@ -43,6 +44,7 @@ function parcel(id,component){
 export const SITE_CLIP24=/* glsl */`
   uniform vec2 uVisit24;
   bool coveredBySite24(vec3 p,vec3 eye,bool blades){
+    ${PATH_BLADES26}
     if(max(uVisit24.x,uVisit24.y)<.5)return false;
     ${parcel('homestead','x')}
     ${parcel('riviera','y')}

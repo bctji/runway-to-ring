@@ -1,6 +1,8 @@
 import { offerBook20 } from './i18n/kneeboard20.js';
 import { install20 } from './i18n/dom20.js';
 import {installTools25,fence25,requested25} from './tools25.js';
+import {Journey26} from './journey26.js';
+import {lineBoxes26} from './line26-plan.js';
 import {Home24} from './district24-host.js';
 import {DistrictView24} from './district24-view.js';
 import {Landing22} from './landing22.js';
@@ -268,7 +270,7 @@ async function main() {
   };
   const city = ctx.cityGuard = new CityGuard();
   const traffic15=ctx.traffic15=city.traffic15=new Traffic15(params.get('traffic')!=='off');
-  city.world = makeAirspace({plain:!!core.note,traffic:traffic15.stationTracks,rails18:traffic15.enabled&&params.get('classic')!=='16'?freightRails18():[]});
+  city.world = makeAirspace({plain:!!core.note,traffic:traffic15.stationTracks,rails18:[...lineBoxes26,...(traffic15.enabled&&params.get('classic')!=='16'?freightRails18():[])]});
   city.dfw = new DfwGuard(earth.standing,{plain:!!core.note,traffic:traffic15.enabled?traffic15.airportTracks:null});
   const skyline15=ctx.skyline15=new Skyline15(ctx);
   ctx.spot15=params.get('spot')||'';
@@ -1010,6 +1012,7 @@ async function main() {
         return;
       }
     }
+    if(ring.open?.sites24)ring.open.sites24.ppr=immersive?920:renderer.domElement.height/(2*Math.tan(camera.fov*Math.PI/360));
     if (!ring.stale || ringSeen) ring.update(ringRel, ringAxis, three([s.ringRefE, s.ringRefN, s.ringRefU]), now / 1000, sun, shadowed ? 0 : 1, renderer.getPixelRatio());
     const ringNear = length(ringRel) < NEAR;
     (ringNear ? near : far).add(ring.group);
@@ -1166,6 +1169,7 @@ async function main() {
     const field=ctx.moon21=new Field21(ctx);
     const pilot22=ctx.pilot22=new Landing22(ctx);
     const neighborhood=ctx.home24=new Home24(ctx);
+    ctx.journey26=new Journey26(ctx);
     desk19=new LunarDesk19(op,params);
     const practice=()=>{
       if(!op.fresh('land'))return;
@@ -1190,7 +1194,8 @@ async function main() {
     homeIntro.hidden=false;homeIntro.onclick=()=>neighborhood.open('resume',true);
     document.getElementById('street24').onclick=()=>neighborhood.open('resume');
     const arrival=params.get('home')||'street';
-    if(params.has('home')&&!params.has('vr')&&!op.m.owns&&!field.active&&!pilot22.active)neighborhood.open(arrival,true);
+    if(params.has('journey')&&!op.m.owns&&!field.active&&!pilot22.active)neighborhood.open('journey',true);
+    else if(params.has('home')&&!params.has('vr')&&!op.m.owns&&!field.active&&!pilot22.active)neighborhood.open(arrival,true);
     const openPort=()=>port.start('stand');
     const intro=document.getElementById('port-intro');
     intro.hidden=false;intro.addEventListener('click',openPort);

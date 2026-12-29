@@ -1,5 +1,6 @@
 // Homestead and Riviera share the station clock and one visitor. The
 // locomotion frame is local to a stop, X right / Y up / -Z along the arc.
+import {rimEye26} from './threshold26.js';
 import {home24 as lot,court24Anchors as anchors,court24Ground,court24Surface,court24Sweep,court24Blocked} from './court24-plan.js';
 import {createHouse24,actHouse24,nearHouse24,stepHouse24,walkHouse24,validFeet24,restoreHouse24,smoothFloor24} from './house24-walk.js';
 import {grove24} from './district24-wood.js';
@@ -8,7 +9,7 @@ import {stations24} from './house24-plan.js';
 import {desktop24 as desk} from './house24-computer.js';
 import {createModel24,stepModel24,restoreModel24,commandModel24} from './model24.js';
 import {createDesktop24,stepDesktop24,restoreDesktop24,commandDesktop24} from './desktop24.js';
-import {actRiviera24,stepRiviera24,walkRiviera24,createRiviera24,restoreRiviera24,validRiviera24,
+import {vacantLift26,actRiviera24,stepRiviera24,walkRiviera24,createRiviera24,restoreRiviera24,validRiviera24,
   nearRiviera24,stationsRiviera24 as hotel,eyeRiviera24,swimRiviera24} from './riviera24-plan.js';
 const {sin,cos,hypot,PI,atan2,max,min,abs}=Math;
 const wrap=t=>atan2(sin(t),cos(t)),angle=-lot.yaw,c=cos(angle),s=sin(angle);
@@ -76,9 +77,9 @@ export class District24 {
  get view(){
    const p=this.p;
    if(this.pc)return site24(desk.seat);
-   if(!this.home)return {...p,y:eyeRiviera24(p,this.s.hotel,1.63)};
+   if(!this.home)return rimEye26(this,{...p,y:eyeRiviera24(p,this.s.hotel,1.63)});
    const q=local24(p);
-   return {...p,y:smoothFloor24(q)+1.66}
+   return rimEye26(this,{...p,y:smoothFloor24(q)+1.66})
  }
  read(){
    try{
@@ -99,10 +100,24 @@ export class District24 {
      d.setItem(storeKey,value);this.disk=value;this.hasSaved=true;this.lastSave=this.s.time;return true
    }catch{return false}
  }
- goto(id){
+ arrive26({id,p}){
+   if(this.inLift||this.sleeping)return false;
+   if(id==='homestead'){
+     if(court24Blocked(p.x,p.z)||!validFeet24(local24(p),this.s.house))return false;
+   }else{
+     if(id!=='riviera')return false;
+     const h=this.s.hotel,landing=h.level==='lobby'?h:{...createRiviera24('lobby'),lights:h.lights};
+     if(!validRiviera24(p,landing))return false;
+     this.s.hotel=landing;
+   }
+   Object.assign(this.s,{p:{...p},location:id});
+   this.focus='walk';this.speed=0;
+   return true
+ }
+ goto(id,fresh26=false){
    const state=this.s;
    if(!id||id==='resume')return false;
-   if(this.inLift||this.sleeping)return false;
+   if((this.inLift||this.sleeping)&&!(id==='foyer'&&fresh26))return false;
    const room=['roof','pool','suite','lobby','bed','lift','lounger','hotelLounge'].includes(id);
    let p;
    if(room){
@@ -163,6 +178,18 @@ export class District24 {
    }
    return actHouse24(a.house,id,p);
  }
+ away26(n){
+   // No input, no duplicate walker. The pilot may still see a running
+   // lawn sprinkler or a flying model when they look back from the line.
+   const a=this.s;
+   if(a.model.mode==='air'&&!a.model.auto)commandModel24(a.model,'auto',this.world);
+   for(let i=0;i<n;i++){
+     a.time+=.02;
+     stepModel24(a.model,.02,{},this.world);
+     stepHouse24(a.house,.02,null);
+     vacantLift26(a.hotel,.02)
+   }
+ }
  step(dt,cmd={}){
    if(!(dt>0&&dt<=.120001))return;
    const a=this.s,p=this.p,wasX=p.x,wasZ=p.z;
@@ -182,6 +209,7 @@ export class District24 {
    stepModel24(a.model,dt,this.rc?cmd:{},this.world);
    if(this.rc&&a.model.mode==='hit')this.focus='walk';
    stepHouse24(a.house,dt,this.home?local24(p):null);
-   if(!this.home)stepRiviera24(a.hotel,dt,p)
+   if(!this.home)stepRiviera24(a.hotel,dt,p);
+   else vacantLift26(a.hotel,dt)
  }
 }

@@ -26,7 +26,7 @@ import {
   KEEP, keepMuch, mistSeen, waterLight,
 } from './fx-math.js';
 import { Mist } from './fx-mist.js';
-import { alongCraft, atCraft, floorUnder, flowPast, jetsNow, paintAirframe12 } from './fx-now.js';
+import { sampleCraft26, alongCraft, atCraft, floorUnder, flowPast, jetsNow, paintAirframe12 } from './fx-now.js';
 import { Plumes } from './fx-plume.js';
 import { Ports } from './fx-ports.js';
 import { Puffs, setKeep } from './fx-puffs.js';
@@ -195,17 +195,11 @@ export const fx = {
     const sunSite = ctx.sunSite, lit = inSight(add(P, scale(sunSite, 2e7)), P, 0);
     // how far it is night for the craft's own lamps: they come up as the Sun goes down, and none is left on in its light
     const night = lit ? clamp01((0.055 - dot(sunSite, ctx.up)) / 0.06) * clamp01((30000 - s.alt) / 12000) : 1;
-    const swivel = (deck && Number.isFinite(deck.nozzle) ? deck.nozzle : 0) * D2R, gimballed = tv && tv.flying > 0.5;
+    const swivel = (deck && Number.isFinite(deck.nozzle) ? deck.nozzle : 0) * D2R;
     const flow = flowPast(s.alpha, s.beta), upCraft = floor ? alongCraft(axes, floor.up) : [0, 1, 0];
 
     // its parts, moved
-    const spaceborne = s.qbar < 5 && s.alt > 9e4 && !(onDeck && deck.onDeck > 0.5 && inRing);
-    const pose = this.motion.step({
-      t, legs:core.systems?.legs, gear: s.gear > 0.5 ? 1 : 0, alpha: s.alpha, qbar: s.qbar, onFloor: s.onGround > 0.5 || (onDeck && deck.onDeck > 0.5), height: floor && floor.height < 12 ? floor.height : null, up: upCraft,
-      speed: floor ? floor.speed : 0, throttle: s.throttle, swivel, turnX: core.craft.turnX, turnY: core.craft.turnY, turnZ: core.craft.turnZ,
-      gimbalPitch: gimballed ? tv.gimbalPitch * D2R : null, gimbalYaw: gimballed ? tv.gimbalYaw * D2R : null, gimbalRoll: gimballed ? (tv.gimbalRoll || 0) * D2R : null, brake: core.craft.brake, steer: core.craft.steer * D2R, probe: spaceborne ? 1 : 0,
-    });
-    if(core.ground17?.wheels)pose.spin=core.ground17.wheels.map(w=>-w.spin);
+    const pose=sampleCraft26(core,this.motion,floor,upCraft,swivel);
     p.rubber17.display(ctx);
     craft.move(pose);
     this.group.position.copy(craft.group.position);

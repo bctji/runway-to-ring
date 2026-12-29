@@ -5,6 +5,8 @@
 
 import * as THREE from 'three';
 import { blockTexture } from './city-ground.js';
+import {LineScene26} from './line26-scene.js';
+import {PathArt26} from './path26-art.js';
 import { SiteViews24 } from './site24.js';
 import { RingCity } from './city-render.js';
 import { Gateway } from './visit-render.js';
@@ -119,7 +121,9 @@ export class OpenRing {
     yield;
     this.city = new RingCity(this.light, tier);
     this.sites24 = new SiteViews24(tier, this.light);
-    this.group.add(this.city.group, this.sites24.group);
+    this.paths26=new PathArt26(tier,this.light);
+    this.line26=new LineScene26(tier,this.light);
+    this.group.add(this.city.group, this.sites24.group, this.line26.group, this.paths26.group);
     yield;
     this.gateway = new Gateway(this.light, tier);
     this.group.add(this.gateway.group);
@@ -132,6 +136,7 @@ export class OpenRing {
     // and the camera itself is known from the frame before
     this.ground.group.children[0].onBeforeRender = (renderer, scene, camera) => { this.camera = camera; };
     this.inverse = new THREE.Matrix4();
+    this.stereoCenter26=new THREE.Vector3();
     this.eye = new THREE.Vector3();
     this.ahead = new THREE.Vector3();
   }
@@ -143,6 +148,9 @@ export class OpenRing {
     if (this.camera) this.eye.setFromMatrixPosition(this.camera.matrixWorld);
     this.eye.applyMatrix4(this.inverse);
     this.light.uEye.value.copy(this.eye);
+    // Shader parallax stays eye-specific. Mesh promotion, materials and
+    // site cutouts are evaluated at one viewpoint for both lenses.
+    if(this.stereo26)this.eye.copy(this.stereoCenter26).applyMatrix4(this.inverse);
     let ahead = null, cos = -1;
     if (this.camera) {
       ahead = this.ahead.set(0, 0, -1).applyQuaternion(this.camera.quaternion).transformDirection(this.inverse);
@@ -151,7 +159,8 @@ export class OpenRing {
     }
     this.sites24.refresh(this.eye, this.light.uTime.value);
     this.ground.refresh(this.eye);
-    if(this.trees.visitor24!==this.sites24.detailed){
+    if(this.trees.visitor24!==this.sites24.detailed||this.trees.borrowed24!==this.sites24.visitor){
+      this.trees.borrowed24=this.sites24.visitor;
       this.trees.visitor24=this.sites24.detailed;this.trees.last=null;
     }
     this.trees.refresh(this.eye, ahead, cos);
@@ -162,6 +171,8 @@ export class OpenRing {
     this.life.refresh(this.eye, this.light.uTime.value);
     this.city.refresh(this.eye, this.light.uTime.value);
     this.gateway.refresh(this.eye, this.light.uTime.value);
+    this.paths26.refresh(this.eye,this.light.uTime.value,this.walk26);
+    this.line26.refresh(this.eye,this.light.uTime.value);
   }
 
   // sun, earth: the unit ways to them in the Ring's frame; daylight: 1 in the Sun, 0 in the Earth's shadow; t: s of the
@@ -189,6 +200,7 @@ export class OpenRing {
   dispose() {
     for (const part of [this.ground, this.trees, this.houses, this.gardens, this.ones, this.life]) part?.dispose();
     for (const m of this.still) { m.geometry.dispose(); m.material.dispose(); }
+    this.paths26?.dispose();this.line26?.dispose();
     this.sites24?.dispose();
     this.city?.dispose();
     this.gateway?.dispose();

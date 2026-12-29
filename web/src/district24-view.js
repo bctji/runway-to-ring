@@ -1,5 +1,6 @@
 // Home, seen from one moving pair of eyes. Each window looks through to
 // the shared outside world. Borrow the real sky and aircraft for the visit.
+import {approach26} from './threshold26.js';
 import * as T from 'three';
 import {LunarView19} from './lunar-view19.js';
 import {frame24,DistrictRing24,sky24} from './district24-horizon.js';
@@ -30,6 +31,7 @@ export class DistrictView24{
    const vector=a=>V(...frame.local(a));
    const b={f:vector(pose.fwd),u:vector(pose.up),r:vector(pose.right)};
    const up=vector([-pose.at[0]/r,0,-pose.at[2]/r]);
+   if(ctx.craft?.uniforms?.uInspection26)ctx.craft.uniforms.uInspection26.value.w=0;
    const vehicle={alt:5000-r,moonAlt:5000-r,absoluteTime:host.pass.at,gear:pose.gear||0,
      throttle:pose.throttle||0,nozzle:(pose.nozzle||0)*Math.PI/180};
    if(range>12500){ctx.craft.group.visible=false;v.plumes.mesh.visible=false;ctx.fx.eyeDepth=false;return}
@@ -47,6 +49,11 @@ export class DistrictView24{
    camera.position.set(0,0,0);camera.up.set(0,1,0);
    camera.lookAt(V(sin(yaw)*cos(pitch),sin(pitch),-cos(yaw)*cos(pitch)));
    camera.aspect=ctx.camera.aspect;camera.fov=hd?xr.viewFov:a.pc?max(22,31/camera.aspect):min(99,53+max(0,1.38-camera.aspect)*36);
+   if(!hd){
+     const wide=min(100,max(60,360*Math.atan(Math.tan(37.5*Math.PI/180)/camera.aspect)/Math.PI));
+     camera.fov+=(wide-camera.fov)*approach26(a)
+   }
+   ctx.ring.open.sites24.ppr=hd?920:renderer.domElement.height/(2*Math.tan(camera.fov*Math.PI/360));
    camera.near=1e4;camera.far=1e8;camera.updateProjectionMatrix();camera.updateMatrixWorld(true);
    const globe=sky24(ctx.core.s,this.frame,eye);
    v.skyView(globe,globe,globe.sun,globe.earth,globe.eclipse);
@@ -55,7 +62,9 @@ export class DistrictView24{
    v.light.key.position.copy(this.sun);
    v.light.key.intensity=globe.eclipse?0:2.52;
    v.light.fill.intensity=globe.eclipse ? .84 : 1.59;
-   ctx.ring.open.sites24.borrow(s.location,this.site,a,ctx.core.s.t,globe,dt,hd);
+   ctx.ring.open.sites24.borrow(s.location,this.site,a,ctx.core.s.t,globe,dt,hd,hd?host.observer().ear:look);
+   ctx.ring.open.paths26.borrow(s.location,this.site);
+   ctx.ring.open.line26.borrow(s.location,this.site);
    this.displayShip(host,eye,time);
    host.ui.draw(host,camera,time*1000,extras);
    const near=.038,far=15400;

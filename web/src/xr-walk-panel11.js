@@ -1,3 +1,4 @@
+import {words26} from './journey26-words.js';
 import {ink20} from './xr-text20.js';
 import {revision} from './i18n/index.js';
 import {languageHit20,drawLanguage20,drawEntry20} from './xr-language20.js';
@@ -453,6 +454,26 @@ function guideStrip(g,m,wristHot){
     text(g,'Cancel teleport',910,106,29,DIM,281,'center');
     return;
   }
+  const road=m.route26;
+  if(road&&(road.platform||road.ride)){
+    const w=words26();
+    rect(g,14,10,1212,155,'rgba(7,26,40,.96)',23,LINE);
+    if(road.platform){
+      text(g,road.exit,43,57,31,MINT,330);
+      text(g,w.line,43,115,28,INK,330);
+      for(let i=0;i<2;i++){
+        const x=589+i*415;
+        rect(g,x-196,21,393,133,i?'#163149':'#13504e',15);
+        text(g,i?w.trigger:'A',x,56,30,i?BLUE:MINT,343,'center',SANS,700);
+        text(g,w[road.choices[i]],x,114,38,INK,365,'center');
+      }
+    }else{
+      text(g,road.line,45,61,36,MINT,1122);
+      text(g,'X  ·  '+w.speed+'     /     '+road.hint,45,119,29,INK,863);
+      text(g,road.speed+' m/s',1188,119,29,GOLD,264,'right',MONO);
+    }
+    return
+  }
   const showNav=m.nav!==false,showMiddle=showNav||!!use||!!note;
   const playing=!!a.playing;
   if(showNav){
@@ -471,6 +492,11 @@ function guideStrip(g,m,wristHot){
   }
   if(playing||showNav){
     rect(g,813,6,422,163,'rgba(7,26,40,.93)',23,playing?MINT:LINE);
+    if(road?.inspect){
+      text(g,road.readout||words26().status,835,45,27,MINT,365);
+      road.inspect.split('  ·  ').forEach((s,i)=>text(g,s,835,89+i*42,25,INK,364));
+      return
+    }
     if(playing){
       text(g,state(a),835,39,24,MINT,144,'left',MONO);
       text(g,contact(a)&&a.at<a.touch?'T−'+time(a.touch-a.at,false):time(a.at),1213,39,29,INK,205,'right',MONO);
@@ -494,6 +520,14 @@ function guideStrip(g,m,wristHot){
 function watchFace(g,m,hot,watch) {
   const a=m.arrival||{},active=!!a.playing;
   g.lineCap=g.lineJoin='round';
+  if(m.route26?.ride){
+    const r=m.route26,w=words26();
+    watchHeader13(g,{...watch,mode:w.line},false);
+    text(g,r.destination,256,139,46,MINT,458,'center',SANS,700);
+    text(g,r.speed+' m/s    '+r.height+' m',256,206,40,INK,455,'center',MONO);
+    text(g,'X    '+w.speed+'    '+r.rate+'×',256,276,29,GOLD,451,'center');
+    return
+  }
   const color=watchHeader13(g,m.eva?.available&&!m.hop?{...watch,mode:'B  PACK'}:watch,hot);
   // Looking to the side can put the fixed strip out of sight. The left
   // watch still shows the decision and the cancel gesture at the pointer.
@@ -598,7 +632,7 @@ export class XRWalkPanel11 {
     }
     const wristKey=flying?['eva',packAlarm(e),e.assist,e.line>0,e.canStow,watch.time,
       model.rolling,model.stickRoll,model.rollWait,model.grabbing].join('|'):
-      [wristHot,model.watch,model.eva?.available,rescueDial&&model.guide?.label,model.hop?.label,/checking/i.test(a.notice),
+      [model.route26?.speed,model.route26?.rate,model.route26?.height,wristHot,model.watch,model.eva?.available,rescueDial&&model.guide?.label,model.hop?.label,/checking/i.test(a.notice),
       state(a),a.id,a.duration,a.touch,watch.time,watch.alarm,watch.traffic?.name,watch.traffic?.status,
       watch.pressure==null?null:Math.round(watch.pressure/1000)].join('|');
     const faceReading=flying?[amount(e.fuel,1),time(e.air,false),percent(e.charge),ambient(e),amount(e.thrust),
@@ -629,6 +663,7 @@ export class XRWalkPanel11 {
       e?.law,e?.assist,e?.guided,e?.protect,e?.guard,e?.route,e?.failed,e?.grounded,e?.line>0,
       flying&&packAlarm(e),pack&&e.estimate?.arrivalKg,pack&&e.estimate?.reserveKg,(pack||flying)&&e.note,
       model.basis,model.teleport,model.rescue,model.earth,model.watch,model.archive,model.hop?.label,
+      model.route26?.choices,model.route26?.inspect,model.route26?.speed,model.route26?.exit,
       model.guide?.label,model.action,model.visit24,model.audio,...hot,a.id,a.items?.length,a.title,a.notice,a.valid,
       a.playing,a.paused,a.duration,a.touch,a.lead,a.mode]);
     const reading=flying||pack?[along(e),direction(e.bearing),amount(e.speed,1),velocity(e.vertical),distance(e.height),

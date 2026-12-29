@@ -71,6 +71,7 @@ export class DistrictRing24{
      g.removeFromParent();s.parent?.add(g);g.visible=s.visible;
      g.position.copy(s.p);g.quaternion.copy(s.q);g.scale.copy(s.scale);
      if(ring.open)ring.open.camera=s.camera;
+     ring.open?.paths26?.returnVisit();ring.open?.line26?.returnVisit();
      if(ring.open?.sites24){
        ring.open.sites24.returnVisit?.();ring.open.sites24.visitor=null
      }

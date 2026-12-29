@@ -88,6 +88,8 @@ export class OpenStage {
     this.shade.both.uShare.value = level / (level + light.fill[1]);
     const watch=ctx.walk?.v.arrival;
     const q=watch?.pose;
+    const lamp=ctx.craft?.uniforms?.uInspection26?.value;
+    if(lamp)lamp.w=0;
     if(q){
       const craft=ctx.craft;
       this.scene.add(craft.group);
@@ -118,6 +120,8 @@ export class OpenStage {
     const B = fr.bodyAxes([s.qw, s.qx, s.qy, s.qz]), at = siteDirToRing(F0, fr.sub([s.siteE, s.siteN, s.siteU], F0.centre));
     const fwd = siteDirToRing(F0, B.fwd), up = siteDirToRing(F0, fr.scale(B.down, -1)), right = siteDirToRing(F0, B.right);
     craft.update(at, fwd, up, right, s, now, pr, up);
+    if(lamp&&!ctx.service25?.active&&!ctx.walk?.v.eva?.active&&
+      Math.hypot(...fr.sub(view.eye,at))<30)lamp.set(...view.eye,1);
     this.quench(craft);
     if ('hatch' in craft) craft.hatch = 1;
     else if (this.ladder.parent !== craft.group) craft.group.add(this.ladder);
@@ -216,6 +220,7 @@ export class OpenStage {
   // The walk is over: the flight's things as the flight has them.
   leave(ctx) {
     this.arrival?.dispose();this.arrival=null;
+    if (ctx.craft?.uniforms?.uInspection26)ctx.craft.uniforms.uInspection26.value.w=0;
     if (this.casters) for (const [twin] of this.twins) this.casters.remove(twin);
     if (this.casters) for (const t of this.yard.casters) this.casters.remove(t);
     this.casters = null;

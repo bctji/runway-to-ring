@@ -25,7 +25,7 @@ function orient(root,local){
 // The walker's collision cylinder has a 30 cm radius. Keep a little room
 // for the outside eye and near plane. Apply one translation to both eyes,
 // never clamp them separately or squeeze their physical separation.
-function restraint([x,y,z]){
+export function restraint([x,y,z]){
   const k=Math.min(1,.22/Math.max(1e-9,Math.hypot(x,z)));
   return [x*k,clamp(y,-.65,.22),z*k];
 }
@@ -158,6 +158,9 @@ export function drawWalk11(ctx,v,view,opts){
   const visible=[world.band,world.outside,ctx.ring?.group].filter(Boolean).map(g=>[g,g.visible]);
   let count=0;
   try{
+    if(ctx.ring?.open?.stereoCenter26){
+      ctx.ring.open.stereoCenter26.fromArray(view.eye);ctx.ring.open.stereo26=true
+    }
     renderer.autoClear=false;
     target.scissorTest=true;
     renderer.setRenderTargetFramebuffer(target,layer.framebuffer);
@@ -206,7 +209,7 @@ export function drawWalk11(ctx,v,view,opts){
     target.viewport.copy(saved.viewport);target.scissor.copy(saved.scissor);target.scissorTest=saved.test;
     renderer.autoClear=saved.clear;renderer.shadowMap.autoUpdate=saved.shadows;
     renderer.setRenderTarget(prior,face,level);
-    if(ctx.ring?.open)ctx.ring.open.camera=saved.ringCamera;
+    if(ctx.ring?.open){ctx.ring.open.camera=saved.ringCamera;ctx.ring.open.stereo26=false}
     ctx.earth.viewportHeight=saved.skyHeight;
     for(const [group,on] of visible)group.visible=on;
     if(world.left)while(world.left.length)world.left.pop().visible=true;

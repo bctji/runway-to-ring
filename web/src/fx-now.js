@@ -3,7 +3,7 @@
 // strongly and where they point. fx.js draws from it; the tests read it. MIT.
 
 import { RING } from './core.js';
-import { add, cross, dot, length, scale, sub, unit } from './frames.js';
+import { bodyAxes, add, cross, dot, length, scale, sub, unit } from './frames.js';
 import { ENGINES, mouth } from './craft-shape.js';
 
 const D2R = Math.PI / 180;
@@ -60,3 +60,32 @@ export function atCraft(P, axes, p) {
   return add(P, add(add(scale(axes.fwd, p[0]), scale(axes.down, -p[1])), scale(axes.right, p[2])));
 }
 export const alongCraft = (axes, v) => [dot(v, axes.fwd), -dot(v, axes.down), dot(v, axes.right)];
+
+// Both the flight renderer and a first visit directly on the floor
+// use this single mapping from the active flight to the real skeleton.
+export function sampleCraft26(core,motion,floor,upCraft,swivel){
+  const {s,deck,ringAir,tv}=core,t=s.t;
+  const onDeck=floor?.kind==='deck',inRing=onDeck&&ringAir&&ringAir.open>.5;
+  const gimballed=tv&&tv.flying>.5;
+  const spaceborne = s.qbar < 5 && s.alt > 9e4 && !(onDeck && deck.onDeck > 0.5 && inRing);
+  const pose = motion.step({
+    t, legs:core.systems?.legs, gear: s.gear > 0.5 ? 1 : 0, alpha: s.alpha, qbar: s.qbar, onFloor: s.onGround > 0.5 || (onDeck && deck.onDeck > 0.5), height: floor && floor.height < 12 ? floor.height : null, up: upCraft,
+    speed: floor ? floor.speed : 0, throttle: s.throttle, swivel, turnX: core.craft.turnX, turnY: core.craft.turnY, turnZ: core.craft.turnZ,
+    gimbalPitch: gimballed ? tv.gimbalPitch * D2R : null, gimbalYaw: gimballed ? tv.gimbalYaw * D2R : null, gimbalRoll: gimballed ? (tv.gimbalRoll || 0) * D2R : null, brake: core.craft.brake, steer: core.craft.steer * D2R, probe: spaceborne ? 1 : 0,
+  });
+  if(core.ground17?.wheels)pose.spin=core.ground17.wheels.map(w=>-w.spin);
+  return pose;
+}
+
+export function parkedCraft26(ctx){
+  const {core,craft,fx}=ctx,{s,deck,ringAir}=core;
+  if(!fx?.motion||!core.craft||!deck?.onDeck||s.crashed||!craft?.move)return;
+  const floor=floorUnder({s,P:[s.siteE,s.siteN,s.siteU],deck,ringAir});
+  if(floor?.kind!=='deck')return;
+  const up=alongCraft(bodyAxes([s.qw,s.qx,s.qy,s.qz]),floor.up);
+  const swivel=(Number.isFinite(deck.nozzle)?deck.nozzle:0)*D2R;
+  const pose=sampleCraft26(core,fx.motion,floor,up,swivel);
+  craft.move(pose);
+  paintAirframe12(craft.uniforms,core.systems);
+  return pose;
+}

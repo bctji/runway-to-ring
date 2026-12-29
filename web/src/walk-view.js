@@ -20,6 +20,11 @@ import { FEATURES } from './features.js';
 import { NO, PLACE, USE, WALK, WALK_OUT, WHERE, WalkCore } from './walk-core.js';
 import { districtAt } from './districts.js';
 import { onStreet } from './city-lanes.js';
+import {words26} from './journey26-words.js';
+import {parkedCraft26} from './fx-now.js';
+import {withClearance26} from './clearance26.js';
+import {withLine26} from './line26-plan.js';
+import {line26} from './line26.js';
 import { ringLine } from './transit-view.js';
 import { visit, withVisit } from './visit-walk.js';
 import { gait } from './visit-gait.js';
@@ -220,7 +225,9 @@ function start(ctx, place, rescue=null) {
     if (!v.play) v.play = new BallPlay();
     if (!v.terminal) v.terminal = new Terminal();
     v.play.clear();
-    v.land = new LandTeller(v.core, withVisit(withDeck(v.world.plan,()=>ctx.port17?.freight)) || null);
+    if(o.craft&&!rescue)parkedCraft26(ctx);
+    const floor=withLine26(withVisit(withDeck(v.world.plan,()=>ctx.port17?.freight)));
+    v.land = new LandTeller(v.core, floor?withClearance26(floor,v.core,ctx.craft,ctx):null);
     if(site){
       const seat=besideCell14(v,site);
       if(!seat)return false;
@@ -229,7 +236,7 @@ function start(ctx, place, rescue=null) {
     v.core.step(0);
   }
   if(open&&!rescue&&typeof ctx.core.m._oc_eva_arm==='function')v.eva=new Suit16(ctx,v,visit,ringLine,()=>again(ctx));
-  v.step14=(ds,dc,commit)=>!v.eva?.active&&move14(v,visit,gait,ds,dc,commit);
+  v.step14=(ds,dc,commit)=>!line26.active&&!ctx.home24?.active&&!v.eva?.active&&move14(v,visit,gait,ds,dc,commit);
   watch(ctx);
   v.look = { heading: o.heading, pitch: o.pitch };
   v.prev = { ...v.core.o };
@@ -251,7 +258,7 @@ function start(ctx, place, rescue=null) {
     [PLACE.hatch]: 'Aboard the Ring: the hub\'s hall, at three hundredths of a g. The blue line leads out onto glass: look down. The yellow one leads to the lift, round the far side.', [PLACE.lift]: `In lift 1's car, at the hub. ${use}: ride down.`,
     [PLACE.floor]: 'On the floor, at one g, by lift 1.', [PLACE.craft]: `Down on the deck, in the open air. The ladder, and ${use}, take you back aboard`,
   };
-  say(ctx,rescue?'On foot beside E-01 · B for walk options':words[place]);
+  if(!ctx.home24?.active)say(ctx,rescue?'On foot beside E-01 · B for walk options':words[place]);
   return true;
 }
 
@@ -259,6 +266,7 @@ function start(ctx, place, rescue=null) {
 const stillness = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 function stop(ctx, text) {
+  ctx.journey26?.reset(v);
   v.evaBody?.dispose();v.evaBody=null;
   v.evaScene?.dispose();v.evaScene=null;v.eva=null;
   if(ctx.traffic15)ctx.traffic15.walker16=null;
@@ -501,7 +509,7 @@ function viewNow(ctx, o, f) {
   v.lean = v.lean ? v.lean.map((x, i) => x + (want[i] - x) * Math.min(1, ctx.dt * 4)) : want;
   let look = { fwd: ax.fwd, up: [0, 1, 2].map((i) => ax.up[i] + (v.lean[i] - up0[i])) };
   let eye = [o.eyeX, o.eyeY, o.eyeZ];
-  if (!v.down && !ringLine.active && !v.reading && !ctx.xr?.active) ({eye,look}=gait.pose(eye,look,o.upTheta,v.look.heading,f));
+  if (!v.down && !ringLine.active && !line26.active && !v.reading && !ctx.xr?.active) ({eye,look}=gait.pose(eye,look,o.upTheta,v.look.heading,f));
   if (v.down) {   // coming down the craft's ladder, from its sill: in is toward the craft, its right
     const l = ladderView(v.down.t), sp = spinward(o.upTheta), t = o.craftTurn;
     eye = eye.map((x, i) => x + up0[i] * l.up + (-Math.sin(t) * sp[i] + (i === 1 ? Math.cos(t) : 0)) * l.in);
@@ -538,6 +546,12 @@ function draw(ctx, o, f) {
   }
   const open = outside(o) || (o.open > 0.5 && Math.round(o.where) === WHERE.lift && o.liftR > WALK.lobby + 1);
   const t = v.core.o.t - DT * (1 - f);   // the walk's own clock, at the drawn moment
+  const ring=ctx.ring?.open;
+  if(ring){
+    ring.walk26=!v.rescue14&&!ctx.service25?.active&&!v.eva?.active&&!line26.active&&
+      !ringLine.active&&!v.arrival?.clock?.playing?o:null;
+    ring.sites24.ppr=ctx.xr?.foot?920:canvas.height/(2*Math.tan(fov*Math.PI/360))
+  }
   v.world.update(o, ctx.dt, eye, ctx.now / 1000, { open, sun, sunLit: lit ? 1 : 0, earth, earthLit: litPart, F, breeze: (sm, c) => v.core.breeze(t, sm, c) });
 
   const where = Math.round(o.where), enclosed = where === WHERE.hub || (where === WHERE.lift && o.liftR < WALK.lobby + 1);
@@ -684,22 +698,32 @@ function hud(ctx, o, now) {
     place={...place, name:districtAt(o.s).name};
     if(street){place.kind='path';place.path='street';}
   }
+  const route=ctx.journey26?.guide(v);
+  if(route?.ride||route?.platform)place={name:route.ride?route.destination:route.label,kind:'path',path:'street'};
+  else if(route&&!route.inspect&&place&&place.kind!=='deck')place={...place,kind:'path',path:'street'};
   v.place = place;
-  const st = ringLine.status(v,touch) || (v.reading > 0.5 && v.terminal ? v.terminal.status(touch) : visit.status(o,touch) || walkStatus(o, v.warp, touch, place));
+  ctx.journey26?.panel?.paint(route);
+  const st = route || ringLine.status(v,touch) || (v.reading > 0.5 && v.terminal ? v.terminal.status(touch) : visit.status(o,touch) || walkStatus(o, v.warp, touch, place));
   const lineButton=document.getElementById('ring-line');
   if(lineButton){
     lineButton.hidden=!v.land||v.readingOn||(!ringLine.active&&!ringLine.canBoard(v));
     lineButton.textContent=ringLine.active?'Arrive now':touch?'Ring Line':'Ring Line · T';
   }
   h.top.textContent = st.line;
-  h.hint.textContent = !ringLine.active && o.t < FIRST_S && !(v.reading > 0.5) ? firstSteps(st.hint, touch) : st.hint;
+  h.hint.textContent = !route && !ringLine.active && o.t < FIRST_S && !(v.reading > 0.5) ? firstSteps(st.hint, touch) : st.hint;
   const lines = walkLines(o, v.warp, v.sun && Math.round(o.where) !== WHERE.hub ? sunFor(o, v.sun) : null, place);
+  if(route?.ride){
+    const p=words26();
+    lines[0]=route.line;
+    lines[1]=p.outside+'  '+(o.outsidePa/1000).toFixed(1)+' kPa   ·   '+p.height+'  '+o.h.toFixed(1)+' m';
+    lines[3]=p.cabin+'  '+(o.pressure/1000).toFixed(1)+' kPa'
+  }
   h.lines.textContent = (!h.everything() ? walkFew(lines) : window.innerWidth < 560 ? walkLinesNarrow(lines) : lines).join('\n');
   h.mark();
   h.place(h.fpm, null);
   h.place(h.tgt, null);
   if (outside(o)) {   // what the air says, once as it changes
-    const words = airWords(o);
+    const words = route?.ride?'':airWords(o);
     if (words && words !== v.airSaid && !(o.pressure >= WALK.breathPa && visit.status(o,touch))) say(ctx, words);
     v.airSaid = words;
   }
@@ -707,6 +731,7 @@ function hud(ctx, o, now) {
 
 // Start the walk again where it began.
 function again(ctx) {
+  ctx.journey26?.reset(v);
   const began = v.began ?? PLACE.hatch;
   if (v.core.refusal(began) !== NO.none) return;
   ringLine.reset(v);
@@ -729,6 +754,7 @@ export const walk = {
   name: 'walk',
 
   init(ctx) {
+    v.ctx26=ctx;
     v.desktop16=bindPack16(ctx,v);
     bindTouch();
     bindKeys(ctx);
@@ -769,6 +795,7 @@ export const walk = {
       case 'faster': v.warp = WARPS[Math.min(WARPS.length - 1, WARPS.indexOf(v.warp) + 1)]; say(ctx, `Time ${v.warp}×`); break;
       case 'reset': v.arrival?.stop();again(ctx); break;
       case 'help': return false;      // the page shows the help, which is the walk's while walking
+      case 'clear': case 'numbers': return false;
       case 'quality': return false;   // the graphics tier: the walk follows it (frame)
       case 'scenes': case 'log': case 'places': case 'challenges': return false;    // the menu: choosing from it ends the walk (scenes.js)
       default:
@@ -802,8 +829,11 @@ export const walk = {
     }
     if (v.down && (v.down.t += dt) >= DOWN_S) v.down = null;
     const foot=ctx.xr?.foot;
-    if(foot?.mode==='pause'){
-      draw(ctx,between(v.prev,v.cur,Math.min(1,v.debt/DT)),Math.min(1,v.debt/DT));
+    const journey=ctx.journey26;
+    if(foot)journey?.panel?.hide();
+    if(foot?.mode==='pause'||(!foot&&journey?.paused&&line26.active)){
+      const f=Math.min(1,v.debt/DT);
+      draw(ctx,line26.view(v,between(v.prev,v.cur,f),f),f);
       return;
     }
     v.desktop16?.();
@@ -827,6 +857,7 @@ export const walk = {
       return;
     }
     const c = foot?foot.controls(dt):hands(ctx,dt);
+    journey?.before(v,c);
     if(v.rescue14 && (wc.o.use===USE.board||wc.o.use===USE.hatch))c.use=false;
     if(c.use && wc.o.use===USE.board)v.arrival?.stop();
     if(ctx.atlas?.box.open) Object.assign(c,{fwd:0,right:0,jump:false,use:false,drop:false,toss:0});
@@ -846,7 +877,11 @@ export const walk = {
     let n = Math.floor(v.debt / DT);
     const cap = Math.max(5, Math.ceil((v.warp * 0.1) / DT));   // past this the debt is dropped, not run
     if (n > cap) { n = cap; v.debt = 0; } else v.debt -= n * DT;
-    if (v.land && outside(wc.o)) v.land.round(wc.o.s, wc.o.c);
+    if (v.land && outside(wc.o)) {
+      if(wc.o.craft&&!v.rescue14&&!v.arrival?.pose&&!v.stage?.arrival?.savedPose)parkedCraft26(ctx);
+      v.land.plan?.sync26?.(v.land);
+      v.land.round(wc.o.s, wc.o.c)
+    }
     if (n > 0) {
       const before = { ...wc.o };
       // out in the open a long run of steps is cut, so that the land is told ahead of whoever walks through it at speed
@@ -865,6 +900,7 @@ export const walk = {
       v.cur = { ...o };
       if (v.play && outside(o)) v.play.watch(o, (text) => say(ctx, text));
     }
+    if(n>0&&journey?.after(v,n))return;
     if (v.terminal && v.stage) { v.terminal.update(dt, v.reading, v.stage.room); v.stage.tube = v.terminal.shine(); }
     if (wc.o.aboard > 0.5) {
       stop(ctx, wc.o.craft > 0.5 ? 'Back aboard, and the craft is as you left it' : 'Back aboard the craft');
@@ -872,15 +908,26 @@ export const walk = {
     }
     if (ctx.sound && ctx.sound.set) {   // the walk's sound: its lift, its footsteps and what they fall on
       const o = wc.o, onFloor = Math.round(o.where) === WHERE.floor;
-      ctx.sound.set('lift', ringLine.active || visit.moving() || moving(o) ? 1 : 0);
-      ctx.sound.set('walk', o.ground > 0.5 ? o.speed : 0);
+      ctx.sound.set('lift', line26.active || ringLine.active || visit.moving() || moving(o) ? 1 : 0);
+      ctx.sound.set('walk', !line26.active&&o.ground > 0.5 ? o.speed : 0);
       ctx.sound.set('surface', outside(o) ? surfaceOn(o, v.place) : onFloor && surfaceAt(o.s, o.c) === 'grass' ? 'grass' : 'paving');
     }
     const arrival=ringLine.update(v,n);
     if(arrival?.message)say(ctx,arrival.message);
     const drawn=ringLine.view(v,between(v.prev,v.cur,Math.min(1,v.debt/DT)),Math.min(1,v.debt/DT));
-    draw(ctx, drawn, Math.min(1, v.debt / DT));
-    if(!foot)hud(ctx,ringLine.active?drawn:wc.o,now);
+    const fraction=Math.min(1,v.debt/DT);
+    const rider=line26.view(v,drawn,fraction);
+    if(line26.active){
+      const air=airAt(ctx.core,rider.h+WALK.eye,rider.c);
+      rider.outsidePa=air.pressure;
+      // Both doors are interlocked while airborne. Keep the platform
+      // sample for the passenger and show actual local pressure separately.
+      // Measured air outside, no open-air breeze through the cabin.
+      // A seated passenger has no running footfalls.
+    }
+    if(journey)journey.rider=line26.active?rider:null;
+    draw(ctx,rider,fraction);
+    if(!foot)hud(ctx,line26.active||ringLine.active?rider:wc.o,now);
     if (v.sayUntil && now > v.sayUntil) {
       const el = document.getElementById('say');
       if (el) el.textContent = '';

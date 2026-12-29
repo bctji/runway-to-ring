@@ -120,8 +120,11 @@ function install(){
   function exterior(p){
     const cam=lens(p),scene=ring.group.parent;
     if(!scene||scene===ctx.far||home.active)throw Error('Missing parked flight scene');
-    const old={open:open.camera,deck:ring.deck.camera,eye:pipeline.eye,target:r.getRenderTarget()};
+    const old={open:open.camera,deck:ring.deck.camera,eye:pipeline.eye,target:r.getRenderTarget(),ppr:sites.ppr};
     try{
+      // An inspection lens replaces the normal cockpit projection.
+      // Tell the detail selector the lens actually being rendered.
+      sites.ppr=r.domElement.height/(2*Math.tan(cam.fov*Math.PI/360));
       open.camera=ring.deck.camera=cam;pipeline.eye=null;
       pipeline.render(()=>{
         cam.near=1e4;cam.far=1e8;cam.updateProjectionMatrix();
@@ -130,7 +133,7 @@ function install(){
         r.render(scene,cam);
       });
     }finally{
-      open.camera=old.open;ring.deck.camera=old.deck;pipeline.eye=old.eye;r.setRenderTarget(old.target);
+      sites.ppr=old.ppr;open.camera=old.open;ring.deck.camera=old.deck;pipeline.eye=old.eye;r.setRenderTarget(old.target);
     }
   }
   function collect(p,mode,draws,camera){
@@ -161,6 +164,11 @@ function install(){
       result.coverage={meshes:meshes.length,materials:materials.size,textures:textures.size,
         drawn:draws.size,drawnMaterials:new Set([...draws.values()].map(d=>d.material)).size};
       result.landmark=landmark(p,root);
+      result.added=site.detail.detail.batches.map(({mesh})=>({
+        id:mesh.uuid,material:mesh.material.uuid,name:mesh.name,buffer:mesh.geometry.uuid,
+        count:mesh.layers.mask?mesh.geometry.drawRange.count:0,drawn:draws.has(mesh.uuid)
+      }));
+      result.detail=site.detail.detail.stats;
       if(camera){
         const mv=camera.matrixWorldInverse.clone().multiply(root.matrixWorld);
         const inv=mv.clone().invert();
@@ -303,6 +311,10 @@ async function compare(p){
   expect(a.group===b.group&&a.root===b.root&&a.parent!==b.parent,p.place+' · distinct property or no scene handoff');
   expect(matrix<.002&&projection<.00001,p.place+' · unmatched lens or tangent transform');
   expect(meshMatch,p.place+' · object, geometry, finish or texture identity changed');
+  for(const shot of [a,b])expect(shot.added.some(d=>d.drawn&&d.count>0),
+    p.place+' · missing progressive detail in '+shot.mode);
+  data.sameFinish=same(a.added,b.added);
+  expect(data.sameFinish,p.place+' · detail geometry, drawn ranges or material changed at identical resolution');
   expect(a.landmark.length===b.landmark.length&&a.landmark.every((part,i)=>{
     const other=b.landmark[i];
     return other.name===part.name&&other.count===part.count&&same(other.wheels,part.wheels)&&
@@ -364,7 +376,10 @@ try{
   proof.returned=await page.evaluate(()=>parity24.bank());
   bankCheck('Return',proof.returned);
   for(const s of proof.returned.sites)expect(s.returned&&s.same,'Return · '+s.id+' was not restored to its station root');
-  for(const p of poses)await capture(p,'Returned');
+  for(const p of poses){
+    const returned=await capture(p,'Returned');
+    expect(same(returned.added,proof.shots[p.title+'Flight'].added),p.place+' · return changed detail');
+  }
   assert.deepEqual(proof.errors,[]);
   assert.deepEqual(proof.failures,[]);
   proof.ok=true;

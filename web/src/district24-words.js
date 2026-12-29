@@ -15,7 +15,7 @@ const l={
  water:['Sprinkler','洒水器','Aspersor'],rc:['Take transmitter','拿起遥控器','Tomar el mando'],release:['Put down radio','放下遥控器','Soltar el mando'],
  demo:['Model circuit','航模绕场','Circuito de vuelo'],launch:['Launch by hand','手动放飞','Despegue manual'],auto:['Auto circuit','自动绕场','Piloto automático'],
  land:['Land the model','航模降落','Aterrizar modelo'],cut:['Motor idle','关闭动力','Motor al mínimo'],retrieve:['Retrieve & charge','收回并充电','Recoger y cargar'],
- model:['Model airplane','遥控飞机','Aeromodelo'],transit:['Ring Line','环线','Línea del Anillo'],gateway:['Back to Gateway','返回门户站','Volver a Gateway'],
+ model:['Model airplane','遥控飞机','Aeromodelo'],transit:['Express train','环线快车','Tren exprés'],gateway:['Back to Gateway','返回门户站','Volver a Gateway'],
  resume:['Resume','继续','Continuar'],menu:['Menu','菜单','Menú'],interact:['Use','操作','Usar'],exit:['Return to station','返回车站','Volver a la estación'],
  cockpit:['Return to ship','返回飞船','Volver a la nave'],language:['English','简体中文','Español'],hide:['Hide displays','隐藏界面','Ocultar paneles'],
  desk:['At the computer','使用电脑','Al ordenador'],radio:['RC flight','遥控飞行','Radiocontrol'],pilot:['Manual','手动','Manual'],hit:['Model down','航模坠落','Accidente'],

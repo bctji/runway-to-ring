@@ -174,6 +174,7 @@ export class NearWorld {
     this.town.sort(eye);
     this.things.move(sky.t);
     this.life.move(this.place, this.frame.matrix, this.at.s, this.at.c, sky.t, { s: at.s, c: at.c, h: at.h || 0, turn: Math.atan2(a.z, a.x), speed: at.speed || 0, step: at.step || 0 });
+    this.far.sites24?.ownership26?.(eye);
     this.trees.sort(e.toArray(), a.toArray(), cos, q.shades[q.shades.length - 1][0]);
     // the land from the air leaves the walker's surroundings to this, for this frame; and for someone on
     // foot the evening is darker than for a craft in the sky, whose picture has the whole lit wheel in it (chosen)

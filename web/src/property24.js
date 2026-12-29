@@ -1,6 +1,7 @@
 // A complete property belongs to the station. For interiors it moves to
 // the near depth pass, then goes back under the same surveyed site root.
 // No second house, sky, desktop, operator, save or simulation clock.
+import {Detail26} from './detail26.js';
 import * as T from 'three';
 import {House24} from './house24.js';
 import {createCourt24,home24} from './court24.js';
@@ -36,6 +37,7 @@ export class Property24{
       for(const p of avenue24)tree24(kit,p.x,p.z,5.48,false);
       this.hotel.group.add(kit.finish())
     }
+    this.detail=new Detail26(id,this.group,compact);
     this.group.traverse(o=>{
       if(!o.material)return;
       for(const m of [o.material].flat()){
@@ -61,7 +63,7 @@ export class Property24{
       this.screen.needsUpdate=true
     }
   }
-  show(parent,s,stationTime,sun,eclipse,visit=false,dt=0,immersive=false){
+  show(parent,s,stationTime,sun,eclipse,visit=false,dt=0,immersive=false,eyeLocal,ppr){
     const g=this.group;
     if(g.parent!==parent)parent.add(g);
     g.visible=true;
@@ -78,11 +80,12 @@ export class Property24{
         if(s.hotel.level!=='roof'&&s.hotel.target!=='roof')this.hotel.water.update(stationTime,null,s.hotel)
       }
     }
+    this.detail.update(eyeLocal,stationTime,ppr);
     g.updateMatrixWorld(true);
     this.lights.update(sun,eclipse)
   }
   dispose(){
-    this.group.removeFromParent();this.lights.dispose();this.materials.clear();
+    this.group.removeFromParent();this.lights.dispose();this.detail.dispose();this.materials.clear();
     this.hotel?.dispose();this.trainer?.dispose();this.court?.dispose();this.house?.dispose();
     this.screen?.dispose();this.group.clear()
   }

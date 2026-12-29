@@ -104,7 +104,7 @@ function blocked(k,x,z){
     }
   }else{
     const area=k==='suite'?suite24:lobby24;
-    if(x<area.x0+radius||x>area.x1-radius||z<(k==='suite'?area.z0:-20.718)+radius)return true;
+    if(x<area.x0+radius||x>area.x1-radius||z<(k==='suite'?area.z0:-21.04)+radius)return true;
     if(z>E.front-radius&&(abs(x-E.x)>E.half-radius&&z<E.front+.285||x<E.left+.316||x>E.right-.316||z>E.back-.34))return true;
     if(k==='lobby'&&z<-10.2&&(x< -9.41||x>7.492))return true;
   }
@@ -223,12 +223,17 @@ export function actRiviera24(h,id,p){
   // The host handles the world transfer after a successful transit action.
   return true;
 }
+// A new hall start may supersede a saved mid-ride visit. The original
+// elevator finishes its paid motion with no passenger in the shaft.
+export function vacantLift26(h,dt){
+  if(h.level===h.target||!(dt>0)||!finite(dt))return;
+  h.elapsed+=dt;
+  if(h.elapsed>=travel(h).duration){h.level=h.target;h.elapsed=0}
+}
 export function stepRiviera24(h,dt,p){
   if(!finite(dt)||dt<=0||!validRiviera24(p,h))return h;
   if(h.level!==h.target){
-    const duration=travel(h).duration;
-    h.elapsed+=dt;
-    if(h.elapsed>=duration){h.level=h.target;h.elapsed=0}
+    vacantLift26(h,dt);
     p.y=rideRiviera24(h).y;
   }else if(h.asleep||h.rest>0){
     h.rest=clip(h.rest+(h.asleep?1:-1)*dt/1.817);

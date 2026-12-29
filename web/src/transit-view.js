@@ -189,6 +189,7 @@ export class RingCar {
     this.group.name='Ring Line';
     this.group.matrixAutoUpdate=false;
     this.guide=track();
+    this.guide.visible=!v.ctx26?.ring?.open?.line26;
     const marker=sign(trip);
     this.group.add(cabin(trip.to.color,trip.direction),this.guide);
     if(marker)this.group.add(marker);

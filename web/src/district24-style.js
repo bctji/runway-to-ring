@@ -24,6 +24,7 @@ body.district24::after,body.district24::before{display:none!important}
 #district24 .d24-id span{display:block;margin-top:3px;font:600 13px/1.35 Consolas,'Ring CJK',monospace}
 #district24 .d24-actions{right:var(--safe);display:flex;justify-content:flex-end;gap:6px;max-width:43vw;flex-wrap:wrap}
 #district24 .d24-actions button{background:var(--base);border-color:#7198b789}
+#district24 .d24-actions [data-home24="enter"]{color:#092637;background:#95ebd2}
 #district24 .d24-actions [data-home24="use"],#district24 button[data-home24="resume"]{background:var(--honey);color:#0a1b27}
 #district24 p{left:50%;top:auto;bottom:20px;transform:translateX(-50%);width:max-content;max-width:90vw;padding:8px 14px;
  font:600 13px/1.45 system-ui,'Ring CJK',sans-serif;margin:0;color:#e2eff8;text-align:center}

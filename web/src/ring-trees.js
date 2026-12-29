@@ -292,7 +292,7 @@ export class Trees {
   // eye: the Ring's frame, m; ahead: the way it looks (unit, the Ring's frame) and its half-angle's cosine, or null:
   // the cells of trees within reach and in sight, each thinned by its distance, the nearest first until the count is met.
   refresh(eye, ahead = null, cos = -1) {
-    const changed=this.close.refresh(eye,this.visitor24);
+    const changed=this.close.refresh(eye,this.borrowed24??this.visitor24);
     const l = this.last;
     if (!changed && l && Math.hypot(eye.x - l.x, eye.y - l.y, eye.z - l.z) < 6 && (!ahead || !l.ahead || ahead.dot(l.ahead) > 0.9993)) return;
     this.last = { x: eye.x, y: eye.y, z: eye.z, ahead: ahead ? ahead.clone() : null };
@@ -311,7 +311,7 @@ export class Trees {
         for (let t = 0; t < limit && n < q.trees; t++) {
           if(t>=to&&!this.close.keep(D[t*STRIDE],D[t*STRIDE+1]))continue;
           const o = t * STRIDE, c = D[o + 1], x0 = D[o] / RF, R = RF - D[o + 2] + 0.25;
-          if ((this.visitor24==='homestead'||this.light24.uVisit24?.value.x)&&parcelAt24(D[o], c)?.id==='brookhaven') continue;
+          if (this.close.courtOwned&&parcelAt24(D[o], c)?.id==='brookhaven') continue;
           const x = R * Math.sin(x0), z = R * Math.cos(x0), dx = x - eye.x, dy = c - eye.y, dz = z - eye.z, d = Math.hypot(dx, dy, dz);
           if (d > far * (0.55 + 0.45 * D[o + 5])) continue;
           if (ahead && d > 60 && dx * ahead.x + dy * ahead.y + dz * ahead.z < d * cos - 20) continue;
@@ -327,7 +327,7 @@ export class Trees {
     // hotel share exactly the same atlas, incidence, fog and shadows.
     this.siteStart24=n;
     for(const p of siteTrees24){
-      if(p.zone===this.visitor24||this.light24.uVisit24?.value[p.zone==='homestead'?'x':'y'])continue;
+      if(p.zone==='homestead'?this.close.courtOwned:this.close.avenueOwned)continue;
       const a=p.s/RF,radius=RF-p.g+.25,x=radius*Math.sin(a),z=radius*Math.cos(a);
       const d=Math.hypot(x-eye.x,p.c-eye.y,z-eye.z);
       if(d>far*(.55+.45*p.own))continue;

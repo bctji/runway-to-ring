@@ -58,6 +58,7 @@ const FRAG_HEAD = /* glsl */ `
   uniform float uSunIn;              // how much of the Sun gets in to where it stands: over the Ring's walls, on its deck
   uniform vec3 uFlow;                // the entry's glowing air: which way it comes from, view space
   uniform vec3 uFlowColour;
+  uniform vec4 uInspection26;         // centre of the pedestrian's local work light, m
   uniform vec3 uFill;                // light from below and about where the sky's is none (a deck's lamps)
   uniform vec3 uSunAt;               // the way to the Sun, the craft's frame
   uniform float uChar;               // how far it has burnt, 0 to 1
@@ -189,7 +190,17 @@ const PAINT = /* glsl */ `
     relief = -0.004 * seen;
   } else if (vZone == 2) {
     // the belly's tiles, laid like bricks, each its own shade, a few newer, the gaps between
-    #if DETAIL > 0
+    #if DETAIL == 0
+      // Resolve the actual heat-tile pattern within arm's reach. Keep
+      // the lean distant shader on low, including in the cockpit.
+      if (uInspection26.w > 0. && dot(vViewPosition,vViewPosition)<36.) {
+        float t=.17, r=floor(q.y/t), xo=q.x+mod(r,2.)*.5*t;
+        float shade=hash(vec2(floor(xo/t),r)+side*5.);
+        float k=1.-smoothstep(2.5,6.,length(vViewPosition));
+        paint=mix(paint,paint*(.65+.76*shade)+vec3(.008,.008,.007),k);
+        seen=k*max(line(near(q.y,t),.0045,px.y),line(near(xo,t),.0045,px.x));
+      }
+    #else
       float t = 0.17, r = floor(q.y / t), xo = q.x + mod(r, 2.0) * 0.5 * t;
       vec2 id = vec2(floor(xo / t), r);
       float h = hash(id + side * 5.0), g = hash(id * 1.7 + 3.1);
@@ -384,6 +395,14 @@ const LIGHT = /* glsl */ `
     float windward = dot(normal, uFlow) * 0.90 + 0.10;
     if (vZone == 9 || vZone == 8) reflectedLight.indirectDiffuse += own * uFlowColour * 0.16 * smoothstep(0.5, 1.5, vAt.y);   // under the canopy: what its windows let in
     else reflectedLight.directDiffuse += own * uFlowColour * max(windward, 0.0) * max(windward, 0.0);
+    // A work light at the shared head pose. Illuminate the real
+    // material and gaps. No effect on a distant aircraft or a replay.
+    if (uInspection26.w > 0.) {
+      vec3 beam=(viewMatrix*vec4(uInspection26.xyz,1.)).xyz-at;
+      float r2=dot(beam,beam), angle=max(0.,dot(normal,beam)*inversesqrt(.001+r2));
+      float falloff=(1.-smoothstep(12.,36.,r2))/(1.35+r2);
+      reflectedLight.directDiffuse += own*vec3(5.7,5.85,6.0)*angle*falloff;
+    }
     reflectedLight.indirectDiffuse += own * uFill * (0.6 - 0.4 * vUp.y);
     #if DETAIL > 0
       if (uCity.w > 0.0 && vZone == 1 && vUp.y > 0.0) reflectedLight.indirectSpecular += 0.32 * cityLight(eyeWay, normal, roughnessFactor);
@@ -435,6 +454,7 @@ export function craftMaterial(detail) {
     uSkin12:{value:new Float32Array(8)},uWear12:{value:new Float32Array(8)},uBias12:{value:0},
     uHot: { value: new THREE.Vector3(0, 0, 0) }, uLamp: { value: Array.from({ length: 6 }, () => new THREE.Vector4(0, 0, -1e4, 1)) },
     uLampColour: { value: Array.from({ length: 6 }, () => new THREE.Vector3()) }, uSunIn: { value: 1 }, uFlow: { value: new THREE.Vector3(0, -1, 0) }, uFlowColour: { value: new THREE.Vector3() },
+    uInspection26: { value: new THREE.Vector4(0,0,0,0) },
     uFill: { value: new THREE.Vector3() }, uNight: { value: 0 }, uPrint: { value: new THREE.Vector4(1, 0.17, 0.2, 0.4) }, uSky: { value: 1 }, uSky2: { value: 1 }, uPanel: { value: blank }, uSunAt: { value: new THREE.Vector3(0, 1, 0) }, uCabin: { value: new THREE.Vector3() }, uChar: { value: 0 },
   };
   if (detail > 0) Object.assign(uniforms, {

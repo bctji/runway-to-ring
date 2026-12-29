@@ -56,7 +56,8 @@ function tangent(axis,a){
 function listener(ctx,i,walk,table){
   const s=ctx.core.s,cockpit=!ctx.spot15&&!i.outside;
   if(walk){
-    const o=walk.v.core.o,axes=ctx.xr?.foot?.listener?.axes;
+    const riding=ctx.journey26?.busy&&ctx.journey26.rider;
+    const o=riding||walk.v.core.o,axes=ctx.xr?.foot?.listener?.axes;
     if(!o.open||o.where!==2||walk.v.rescue14||walk.ringLine?.active)return null;
     if(walk.v.eva?.active){
       const suit=walk.v.eva.pack.o,[x,y,z]=suit.eye;
@@ -66,7 +67,7 @@ function listener(ctx,i,walk,table){
         right:tangent(valid(axes?.right)?axes.right:suit.right,angle),inside:true};
     }
     const yaw=walk.v.look.heading,at=local(o),h=o.h+1.7;
-    const inside=(o.h<HALL.ceiling&&Math.abs(at.x)<HALL.x&&at.z>=HALL.front&&at.z<=HALL.back)||inHall(o.s,o.c);
+    const inside=!!riding||(o.h<HALL.ceiling&&Math.abs(at.x)<HALL.x&&at.z>=HALL.front&&at.z<=HALL.back)||inHall(o.s,o.c);
     return {p:[o.s,o.c,h],density:sigmaIn(table,h),inside,
       right:valid(axes?.right)?tangent(axes.right,o.s/RING.floor):[-Math.sin(yaw),Math.cos(yaw),0]};
   }
