@@ -11,6 +11,8 @@ export function menu29(h,f){
  const m=h.ctx.mem29;
  if(!m||!h.active)return f;
  const {viewer:v,b,a}=m,active=b?.active,list=f.buttons,vr=f.hd;
+ const touch=!vr&&!!(h.ctx.front?.touch||h.ctx.hud?.touch);
+ const compareHint=w(vr?'wrist':touch?'touch':'desk');
  const raw=(id,title,disabled=false)=>({id,title,disabled});
  const enter=raw(vr?'leave':'enter',w24(vr?'leave':'enter'),!vr&&(!h.ctx.xr?.button||h.ctx.xr.button.disabled));
  if(v){
@@ -18,7 +20,8 @@ export function menu29(h,f){
    f.district=w(v.then?'then':'now')+'   /   '+location29(v.row.memory);
    f.info=[w('view'),v.scene.offset?w('position')+' '+v.scene.offset+' m':'',v.then?v.scene.duration?
      (v.playing?'▶  ':'Ⅱ  ')+(v.at-v.scene.mark).toFixed(1)+' s':w('shotOnly'):w('today')].filter(Boolean).join('   ·   ');
-   f.note=v.suspended?w('stale'):w(m.issue);f.help=w(vr?'wrist':'desk');
+   f.note=v.suspended?w('stale'):w(m.issue);
+   f.help=compareHint+(vr&&m.canStay()?'  ·  '+w('rightStick'):vr&&v.scene.duration?'  ·  '+w('leftStick'):'');
    f.mode=w('view');f.clock=time(v.at);f.memory29=true;
    return f
  }
@@ -30,7 +33,7 @@ export function menu29(h,f){
  if(h.tab==='memory29'){
    const item=m.list[m.slot],r=m.row;
    f.trip=null;f.note=m.pending?w('working'):w(m.issue);f.album=true;f.district=w('title');
-   f.help=w('key');f.info=w('protected');
+   f.help=w(vr?'headset':'key');f.info=w('protected');
    list.splice(1,list.length,button('back','',false,false,active?w('dispatch'):w('back')),button('slots','',false,m.page==='slots'),enter,raw('language',w24('language')));
    if(m.page==='slots'){
      f.district=w('slots');f.heading=item?item.name+'   /   '+(m.slot+1)+' · '+m.list.length:w('empty');
@@ -63,7 +66,7 @@ export function menu29(h,f){
    const missing=busy||!r.memory;
    const lead=r.memory?.lead;
    const timing=Number.isFinite(lead)&&lead>0&&lead<6.02?'−'+lead.toFixed(1)+' s   ·   '+w('record'):w('shotOnly');
-   f.info=w('key');f.help=r.memory?w(vr?'wrist':'desk'):w('old');
+   f.info=w(vr?'headset':'key');f.help=r.memory?compareHint:w('old');
    list.push(blank(0),blank(1),button('visit',w('today'),missing),
      blank(2),blank(3),button('relive',timing,missing,true));
    if(m.points.length)list.push(button('branch',w(m.points[0].key),busy||!b.canStart,true));
@@ -76,7 +79,7 @@ export function menu29(h,f){
      list[1]=button('open',w('title'),a.busy,true);
      const tag=location29(m.row.memory);
      if(tag)f.photoText=tag+'   /   T+'+time(m.row.seconds)
-   }else f.help=w(vr?'guideXR':'guide');
+   }else f.help=w(vr?'guideXR':touch?'tapCamera':'guide');
    list[4]=button('slots');
    if(!m.row&&list.length<17)list.push(enter);
    return f

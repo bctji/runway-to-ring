@@ -131,7 +131,19 @@ test('Older prints keep the original options while the memory entry makes no inv
  assert.ok(f.buttons.length<=17);
  for(const lang of ['en','es','zh-Hans'])for(const word of ['visit','relive','title','then','now','branch','slots','stay','guideXR','original'])
    assert.ok(w29(word,lang));
- assert.ok(location29({kind:'moon',site:'near'}))
+ assert.ok(location29({kind:'moon',site:'near'}));
+});
+test('Touch and headset photo panels teach the controls present on that device',async()=>{
+ const {h,mem,ctx}=await fixture('lounge',2);
+ mem.show('info');
+ ctx.front={touch:true};
+ const phone=menu29(h,{buttons:[{}],hd:false});
+ assert.equal(phone.help,w29('touch'));
+ const vr=menu29(h,{buttons:[{}],hd:true});
+ assert.equal(vr.help,w29('wrist'));assert.equal(vr.info,w29('headset'));
+ assert.ok(!/drag|Esc| T /.test(vr.info+' '+vr.help));
+ ctx.front.touch=false;
+ assert.equal(menu29(h,{buttons:[{}],hd:false}).help,w29('desk'))
 });
 
 test('A partly pulled shutter cannot fire on a replacement controller, menu, or lost pose',()=>{

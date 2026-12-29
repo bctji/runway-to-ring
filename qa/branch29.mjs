@@ -145,7 +145,12 @@ async function follow(goal){
   await rest()
 }
 async function gateway(id){
-  await key('b');await look(0,.015);
+  await key('b');
+  // Key acceptance precedes the next painted frame. Drag only when the
+  // paused panel has left and the first-person canvas is actually visible.
+  await wait(()=>!orbitSketch.ctx.home24.paused&&document.querySelector('#district24 .d24-panel')?.hidden&&
+    document.elementFromPoint(innerWidth*.5,innerHeight*.42)===orbitSketch.ctx.renderer.domElement,null,12500);
+  await look(0,.015);
   await p.keyboard.down('Shift');await p.keyboard.down('w');
   try{await wait(()=>!orbitSketch.ctx.home24.active,null,25000)}
   finally{await p.keyboard.up('w');await p.keyboard.up('Shift')}
