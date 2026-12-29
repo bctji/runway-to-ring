@@ -178,7 +178,6 @@ export class XRConsole {
         else if(hit.index>=0)hover.push(hit.index);
       }
     }
-    if(paused&&ctx.pilotHost30?.running){ctx.pilotHost30.ui.xr(this,xr);return}
     if(language){
       const key=language+'|'+hover.join('|');
       if(this.mode==='language'&&this.key===key)return;
@@ -189,6 +188,8 @@ export class XRConsole {
     }
     if(seated&&xr.escape?.active)return;
     if(review){this.reviewDraw(view,now,focus,waiting);return;}
+    // Recorded film owns its own controls and does not have a live flight.
+    if(paused&&ctx.pilotHost30?.running){ctx.pilotHost30.ui.xr(this,xr);return}
     if(lunarMenu){
       this.snapshot=null;
       const data=lunarPanel19(op,xr,waiting),stamp=JSON.stringify([data,hover,op.review,op.labChart,op.labVersion]);
