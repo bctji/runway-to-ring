@@ -1,10 +1,11 @@
 {
   "edition": 21,
-  "tag": "web-21",
-  "source": "b1452084da5976ae61c1cebb9f886cc7824c80cb",
+  "tag": "web-21.1",
+  "maintenance": 1,
+  "source": "fc65f6c4e1417c6288437b4a2d7576489348d37b",
   "game": "index.html",
-  "bytes": 10902725,
-  "sha256": "88834d910b4433904465451a9547c6b0320e87bd00cd4a2a44f162e25a7fc955",
+  "bytes": 10902746,
+  "sha256": "c32fa14cbca552446a437402231a345223ee4e5c702f7c7ac26c7b135bccf907",
   "languages": [
     "en",
     "zh-Hans",
