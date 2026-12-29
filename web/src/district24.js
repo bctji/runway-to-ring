@@ -117,7 +117,7 @@ export class District24 {
  goto(id,fresh26=false){
    const state=this.s;
    if(!id||id==='resume')return false;
-   if((this.inLift||this.sleeping)&&!(id==='foyer'&&fresh26))return false;
+   if((this.inLift||this.sleeping)&&!((id==='foyer'||id==='pool')&&fresh26))return false;
    const room=['roof','pool','suite','lobby','bed','lift','lounger','hotelLounge'].includes(id);
    let p;
    if(room){

@@ -28,13 +28,14 @@ export class Home24{
    const c=this.ctx,w=c.walk,x=c.xr,m=c.moon19?.m;
    if(this.active||c.journey26?.busy||c.moon21?.active||c.pilot22?.active||m?.owns||m?.staging||m?.fueling||c.port17?.d?.open||
      c.port17?.freight?.remote||x?.review?.active||x?.escape?.active||c.direct07?.active||c.s.crashed)return false;
+   if(c.ferry27?.visiting)return true;
    if(w?.v?.on){
      const v=w.v;
-     return !!(v.core?.o.open&&v.core.o.craft&&!v.rescue14&&!v.eva?.active&&!v.down&&w.ringLine?.canBoard(v))
+     return !!(v.core?.o.open&&(v.core.o.craft||c.ferry27?.active)&&!v.rescue14&&!v.eva?.active&&!v.down&&(c.ferry27?.gate?!c.journey26?.busy&&!v.core.o.aboard&&v.core.o.ground&&v.core.o.where===2:w.ringLine?.canBoard(v)))
    }
    return !!(c.core.deck?.onDeck&&c.core.ringAir?.open&&!c.s.auto&&c.s.throttle<=.001);
  }
- open(where='resume',newVisit=false,entry26=null){
+ open(where='resume',newVisit=false,entry26=null,remote=false){
    const c=this.ctx,w=c.walk,x=c.xr;
    if(this.active)return false;
    if(newVisit&&!this.visitable&&!w?.v?.on&&!c.moon19?.m?.owns&&!c.moon19?.m?.staging&&!c.moon19?.m?.fueling){
@@ -43,7 +44,7 @@ export class Home24{
      // equipment profile. A real arrival retains its own hardware.
      if(where==='journey'&&!c.core.systems)c.core.equip(1);
    }
-   if(!this.visitable)return false;
+   if(!this.visitable&&!(remote&&c.ferry27?.active&&c.ferry27.d.failed))return false;
    const acrossHome=coord24('homestead').c;
    const area=entry26&&this.area||new District24(world24((height,across)=>airAt(c.core,Math.max(0,height),across+acrossHome).rho));
    const existed=area===this.area||area.read();
@@ -58,15 +59,16 @@ export class Home24{
      x?.foot?.interrupt('');v.core?.controls?.({fwd:0,right:0,heading:v.look.heading,pitch:v.look.pitch});
    }
    ringView.world(c);
-   this.area=area;this.through26=!!entry26||where==='journey';
+   this.area=area;this.through26=!!entry26||where==='journey'||!!c.ferry27?.active;
    if(!entry26&&(where!=='resume'||!existed)){
      if(existed&&area.sleeping)area.command('bed');
-     area.goto(where==='journey'?'foyer':presets.has(where)?where:'street',where==='journey')
+     area.goto(where==='journey'?'foyer':presets.has(where)?where:'street',where==='journey'||remote)
    }
    if(where==='journey'&&!area.inLift&&!area.sleeping&&area.home)area.p.yaw=Math.PI+Math.atan2(5.64,18.92)-2*Math.PI;
    this.hidden=false;this.tab='homeTab';this.debt=0;this.note='';this.lastAdvance=0;
    this.active=true;this.paused=false;this.warm=4;
    this.audio=c.blockSound24=new BlockSound24(c);
+   this.beacon=c.ferry27?.active?c.ferry27.beacon:null;
    this.pass=new Pass24(c);this.pass.load().catch(()=>{});
    this.ui=new DistrictUI24(this);this.lastSaved=false;
    c.state.warp=0;c.state.running=0;c.state.debt=0;c.input.held.clear();
@@ -76,6 +78,11 @@ export class Home24{
    this.keep();return true
  }
  keep(){
+   if(this.active&&this.ctx.ferry27?.active){
+     const f=this.ctx.ferry27;
+     if(f.ready||f.rebuilding||f.retired)return false;
+     f.keep();if(f.retired)return false
+   }
    if(this.active){this.lastSaved=this.area.save();this.area.lastSave=this.area.s.time}
    return this.lastSaved
  }
@@ -88,6 +95,7 @@ export class Home24{
    if(!this.area)return;
    const {ear,right,frame}=this.observer();
    this.audio?.update(this.area,0,{ear,right,paused:true});
+   this.beacon?.frame(0,{...this.observer(),paused:true});
    this.pass?.frame(0,{ear:frame.ring(ear),right:frame.vector(right),paused:true})
  }
  // Use exactly the outdoor head centre over the last steps, retaining
@@ -115,7 +123,7 @@ export class Home24{
    // Exit by the actual public stop. Keep the same plane and use the
    // standard dry-ground and ownership checks on every handoff.
    const {ctx:c,area:a}=this;
-   if(a.sleeping||a.inLift)return false;
+   if(a.sleeping||a.inLift||this.ctx.ferry27?.active)return false;
    const target=a.s.location,w=c.walk,x=c.xr;
    this.close();
    if(!w.v.on){
@@ -132,7 +140,7 @@ export class Home24{
  close(through=false){
    if(!this.active)return;
    const c=this.ctx,x=c.xr;
-   this.keep();this.active=false;this.pass.dispose();this.audio.dispose();
+   this.keep();this.beacon?.hide();this.beacon=null;this.active=false;this.pass.dispose();this.audio.dispose();
    if(c.blockSound24===this.audio)c.blockSound24=null;
    this.ui.dispose();this.ui=null;
    c.input.held.clear();c.input.commands.length=0;
@@ -158,6 +166,7 @@ export class Home24{
  act(id){
    if(!this.active||!id)return;
    const a=this.area,c=this.ctx,x=c.xr,pass=this.pass;
+   if(c.ferry27?.command(this,id))return;
    if(id==='menu'){this.tab=a.rc?'radioTab':a.pc?'settingsTab':'homeTab';this.interrupt();return}
    if(id==='resume'){this.resume();return}
    if(id==='exit'){this.close();return}
@@ -195,6 +204,19 @@ export class Home24{
    if(!this.active)return;
    const hold=this.paused||input.paused;
    let exit=false;
+   if(c.ferry27?.active){
+     const f=c.ferry27;
+     const exit=f.runArea(this,dt,input,hold);
+     this.lastAdvance=f.lastDT;
+     const observe=this.observer(),paused=hold||f.rebuilding||f.speed>1||f.d.failed;
+     this.audio.update(area,this.lastAdvance,{...observe,paused});
+     if(this.beacon)this.beacon.frame(this.lastAdvance,{...observe,inside:area.sheltered,paused:paused||this.pass.playing});
+     if(this.pass.playing)this.beacon?.hide();
+     if(!paused)f.aim(this);
+     if(this.pass.playing)this.pass.frame(this.lastAdvance,{ear:observe.frame.ring(observe.ear),right:observe.frame.vector(observe.right),inside:area.sheltered,paused});
+     if(exit)c.journey26.exit(this,now);
+     return
+   }
    if(!hold){
      this.debt+=max(0,min(.1,dt));
      let n=0;

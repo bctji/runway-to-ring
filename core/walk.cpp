@@ -1328,6 +1328,24 @@ void oc_walk_reset(int place) {
     walkWriteOut();
 }
 
+// The visitor was already in the Ring when the aircraft arrived. Bind
+// its real deck pose only after station clearance and a positive stop.
+// Do not rebuild the walker, lift cars, ball, air supply or walking clock.
+int oc_walk_accept27(void) {
+    if (!w.started || !w.open || w.aboard || w.craft || eva16::pack.active ||
+        !ringOpen(g) || !craftOnDeck() || !g.gear || g.thr != 0 || g.autoMode != OC_AUTO_OFF)
+        return 0;
+    const double t = timeOf(g);
+    const V3 x = ringRef(t), y = ring.axis, z = cross(x, y), d = g.r - ringPos(t);
+    const V3 local{dot(d, x), dot(d, y), dot(d, z)};
+    // Never introduce a solid around an existing visitor.
+    if (!(dot(w.p - local, w.p - local) >= 26.0 * 26.0)) return 0;
+    findCraft();
+    standCraft();
+    walkWriteOut();
+    return 1;
+}
+
 int oc_walk_put(double s_m, double c_m) {
     if (eva16::pack.active) return 0;
     if (!w.started || w.aboard || !std::isfinite(s_m) || !std::isfinite(c_m)) return 0;

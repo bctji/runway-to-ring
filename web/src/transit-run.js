@@ -28,6 +28,7 @@ function resume(v, look) {
 }
 
 export function refusal(v) {
+  if(v?.ctx26?.ferry27?.gate&&!v.ctx26.ferry27.visiting)return v.ctx26.ferry27.busyText;
   if(v?.ctx26?.journey26?.busy)return v.ctx26.journey26.busyText;
   if(v?.eva?.active)return 'Stow the EVA pack first';
   const o = v?.core?.o;

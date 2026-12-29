@@ -17,6 +17,7 @@ const distance=(a,b)=>length(sub(a,b));
 // The district gates the rest of the flight mix while the camera is away.
 // Its ear shares the game's limiter and volume. A retired engine, hidden
 // scene or missing district bus must never leak into another scene.
+export { monitorInput as monitorInput24 };
 function monitorInput(ctx){
   let output=null,proxy=null;
   return {

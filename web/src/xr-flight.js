@@ -148,7 +148,7 @@ export class XRFlight {
           session.requestAnimationFrame(pump);
           if(session.visibilityState && session.visibilityState!=='visible'){this.ctx.state.last=now;return;}
           const pose=frame.getViewerPose(ref);
-          if(!pose?.views?.length||!tracked(pose.transform)||this.overlay25&&pose.emulatedPosition){
+          if(!pose?.views?.length||!tracked(pose.transform)||(this.overlay25||this.ctx.ferry27?.active)&&pose.emulatedPosition){
             this.reset('Head tracking interrupted. Choose Fly when ready.',true,'head');
             this.ctx.state.last=now;return;
           }

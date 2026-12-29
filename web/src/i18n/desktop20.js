@@ -58,6 +58,7 @@ export const desktop20 = [
   ["Copilot","副驾驶","Copiloto"],
   ["Copilot at Pad 2","2 号坪 · 副驾驶","Copiloto en la plataforma 2"],
   ["Copilot · Shift+F2","副驾驶 · Shift+F2","Copiloto · Shift+F2"],
+  ["Call Zero-One home","召回零一号","Trae a Cero Uno"],
   ["Walk the Ring","漫步环城","Recorre el Anillo"],
   ["Homestead","家园区","Hogar"],
   ["Moon pilot","月球驾驶","Pilotaje lunar"],

@@ -72,6 +72,7 @@ export class FootSession11 {
     this.clearInput();
     this.v.debt=0;
     this.v.arrival?.audio?.stop();
+    this.xr.ctx?.ferry27?.beacon?.quiet();
     this.note=note||'Paused';this.until=Infinity;
   }
   modeTo(mode,now,reason=''){
@@ -112,7 +113,7 @@ export class FootSession11 {
   }
   hasWatch(){
     const v=this.v;
-    return !this.ctx?.journey26?.busy&&!v.eva?.active&&!v.earth14&&(!v.rescue14||v.arrival?.clock?.duration>0);
+    return !this.ctx?.ferry27?.gate&&!this.ctx?.journey26?.busy&&!v.eva?.active&&!v.earth14&&(!v.rescue14||v.arrival?.clock?.duration>0);
   }
   packInfo(){
     const v=this.v,e=v.eva;
@@ -383,6 +384,7 @@ export class FootSession11 {
     this.v.look.pitch=0;
     this.v.debt=0;this.v.useHeld=false;this.v.usePulse=false;
     this.v.arrival?.audio?.stop();
+    this.xr.ctx?.ferry27?.beacon?.quiet();
     this.lift?.dispose();
     this.marker.dispose();
     this.ui.dispose();

@@ -1,5 +1,6 @@
 oc_walk_reset
 oc_walk_put
+oc_walk_accept27
 oc_walk_controls
 oc_walk_ball
 oc_walk_step

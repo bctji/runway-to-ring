@@ -33,6 +33,7 @@ function axes(p,v){
   return [p.z*v[0]-p.x*v[2],v[1],-p.x*v[0]-p.z*v[2]];
 }
 
+export { emission as arrivalEmission };
 function emission(track,t,table,c,previous) {
   const a=track.read(t);
   if(!a || a.inAir===false)return null;

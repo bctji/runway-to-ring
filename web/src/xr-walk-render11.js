@@ -178,6 +178,7 @@ export function drawWalk11(ctx,v,view,opts){
       position(rig,cam,e.eye,e.right,e.up,e.fwd);
       if(ctx.ring?.open)ctx.ring.open.camera=cam;
       lens(cam,e,.05,16000);
+      if(open&&!observed)opts.beacon?.beforeWalk(renderer,cam,vp);
       if(observed&&open){
         // Depth for the arrival volume uses this eye's projection and
         // actual pixel origin. Consume it before the next eye reuses it.

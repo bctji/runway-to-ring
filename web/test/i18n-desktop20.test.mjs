@@ -143,11 +143,11 @@ test('language buttons stay inside their own panels and never forward command cl
 });
 
 test('pilot addendum targets the selected handbooks and pinned language links', () => {
-  const doc = readFileSync(new URL('../../docs/play-26.md', import.meta.url),'utf8');
+  const doc = readFileSync(new URL('../../docs/play-27.md', import.meta.url),'utf8');
   const archive = readFileSync(new URL('../../docs/play-20.md', import.meta.url),'utf8');
   for (const lang of ['en','zh-Hans','es']) {
     assert.ok(doc.includes('(' + bookURL(lang) + ')'));
-    assert.ok(doc.includes('https://bctji.github.io/runway-to-ring/web-26/?vr&lang=' + lang + ')'));
+    assert.ok(doc.includes('https://bctji.github.io/runway-to-ring/web-27/?vr&lang=' + lang + ')'));
     assert.ok(archive.includes('https://bctji.github.io/runway-to-ring/web-20/?vr&lang=' + lang + ')'));
   }
   assert.equal(archive.split('(./play-19.md)').length - 1,3);

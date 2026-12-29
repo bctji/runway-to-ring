@@ -211,7 +211,7 @@ export const fx = {
     if (inside && drawn) craft.group.visible = true;
     const pilot = Math.round(s.auto) === ctx.AUTO.off, h = ctx.input.hands;
     const separated = core.separated13 || (ctx.xr?.escape?.active && !ctx.cinema?.playing && (!ctx.xr?.review?.active || ctx.core===ctx.xr.ctx?.core));
-    craft.move({ aboard: inside || separated ? 1 : 0, lever: s.throttle, stick: pilot ? [h.pitch, h.roll] : [core.craft.turnY, core.craft.turnX] });
+    craft.move({ aboard: inside || separated || ctx.ferry27?.active ? 1 : 0, lever: s.throttle, stick: pilot ? [h.pitch, h.roll] : [core.craft.turnY, core.craft.turnX] });
     craft.glass.visible = !separated;
     this.depth.uniforms.uClear.value = inside ? 2.6 : 0;
     const eye = this.group.worldToLocal(new THREE.Vector3(0, 0, 0)).toArray();

@@ -334,6 +334,9 @@ void oc_walk_breeze(double t, double s_m, double c_m, double* out2);
    nothing changed and 0 returned, where the floor is not free: in a block, the canal, a wall, on the flight
    deck or in its bulkheads. For tests and for looking round. */
 int oc_walk_put(double s_m, double c_m);
+/* A one-time attachment of a stationary aircraft to a live visitor.
+   Only after clearance. Zero if unavailable, unsafe or already present. */
+int oc_walk_accept27(void);
 
 /* What the walker means to do: fwd and right, each -1..1, along and across the heading, at a walk or a
    run; heading, radians, turning from spinward (0) toward the axis (pi/2); pitch, the look's elevation;

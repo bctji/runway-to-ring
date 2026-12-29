@@ -1,5 +1,17 @@
 # Runway to Ring
 
+## Web 27 · Zero-One Comes Home
+
+**[Play](<https://bctji.github.io/runway-to-ring/web-27/>)** · [Quest 3](https://bctji.github.io/runway-to-ring/web-27/?vr) · [Call Zero-One home](https://bctji.github.io/runway-to-ring/web-27/?homecoming) · [Download](https://github.com/bctji/runway-to-ring/releases/tag/web-27)
+
+Call Zero-One from the Riviera rooftop pool. Watch it take off in Dallas and fly home. Follow its approach from the water, then take the train to board it at Gateway.
+
+[Controls in three languages](docs/play-27.md) · [Build and test notes](docs/build-27.md) · [Flight desk](https://bctji.github.io/runway-to-ring/web-27/guide/)
+
+[English · PDF](https://github.com/bctji/runway-to-ring/releases/download/web-26/Runway-to-Ring-Quest-3-Master-Pilots-Handbook-26.pdf) · [简体中文 · PDF](https://github.com/bctji/runway-to-ring/releases/download/web-26/Runway-to-Ring-Quest-3-Master-Pilots-Handbook-26-zh-Hans.pdf) · [Español · PDF](https://github.com/bctji/runway-to-ring/releases/download/web-26/Runway-to-Ring-Quest-3-Master-Pilots-Handbook-26-es.pdf)
+
+---
+
 ## Web 26 · Walk the Ring
 
 **[Play](<https://bctji.github.io/runway-to-ring/web-26/>)** · [Quest 3](https://bctji.github.io/runway-to-ring/web-26/?vr) · [Open the front door](https://bctji.github.io/runway-to-ring/web-26/?journey) · [Download](https://github.com/bctji/runway-to-ring/releases/tag/web-26)

@@ -22,6 +22,7 @@ import { districtAt } from './districts.js';
 import { onStreet } from './city-lanes.js';
 import {words26} from './journey26-words.js';
 import {parkedCraft26} from './fx-now.js';
+import {withHold27} from './clear27-deck.js';
 import {withClearance26} from './clearance26.js';
 import {withLine26} from './line26-plan.js';
 import {line26} from './line26.js';
@@ -215,7 +216,7 @@ function start(ctx, place, rescue=null) {
     return false;
   }
   v.arrival?.destroy();v.arrival=null;
-  if(!rescue)ctx.blackbox?.pinArrival?.();
+  if(!rescue&&!ctx.ferry27?.gate)ctx.blackbox?.pinArrival?.();
   visit.reset();
   const o = v.core.reset(place), open = o.open > 0.5;
   if (v.world && v.worldOpen !== open) leaveWorld(ctx);   // the last walk was in the other world
@@ -227,7 +228,7 @@ function start(ctx, place, rescue=null) {
     v.play.clear();
     if(o.craft&&!rescue)parkedCraft26(ctx);
     const floor=withLine26(withVisit(withDeck(v.world.plan,()=>ctx.port17?.freight)));
-    v.land = new LandTeller(v.core, floor?withClearance26(floor,v.core,ctx.craft,ctx):null);
+    v.land = new LandTeller(v.core, floor?withHold27(withClearance26(floor,v.core,ctx.craft,ctx),ctx):null);
     if(site){
       const seat=besideCell14(v,site);
       if(!seat)return false;
@@ -236,7 +237,7 @@ function start(ctx, place, rescue=null) {
     v.core.step(0);
   }
   if(open&&!rescue&&typeof ctx.core.m._oc_eva_arm==='function')v.eva=new Suit16(ctx,v,visit,ringLine,()=>again(ctx));
-  v.step14=(ds,dc,commit)=>!line26.active&&!ctx.home24?.active&&!v.eva?.active&&move14(v,visit,gait,ds,dc,commit);
+  v.step14=(ds,dc,commit)=>!line26.active&&!ctx.ferry27?.gate&&!ctx.home24?.active&&!v.eva?.active&&move14(v,visit,gait,ds,dc,commit);
   watch(ctx);
   v.look = { heading: o.heading, pitch: o.pitch };
   v.prev = { ...v.core.o };
@@ -266,6 +267,7 @@ function start(ctx, place, rescue=null) {
 const stillness = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 function stop(ctx, text) {
+  if(ctx.ferry27?.active&&!ctx.ferry27.gate)ctx.ferry27.release();
   ctx.journey26?.reset(v);
   v.evaBody?.dispose();v.evaBody=null;
   v.evaScene?.dispose();v.evaScene=null;v.eva=null;
@@ -593,6 +595,11 @@ function draw(ctx, o, f) {
     aimSky();   // as it was, should the sky have turned it (its telescope is the flight's)
   }
   aimWalk(eye, view.fwd, lean, fov, aspect);
+  const beacon=open&&!observed&&!ctx.service25?.active&&!v.eva?.active&&ctx.ferry27?.live?ctx.ferry27.beacon:null;
+  if(beacon){
+    beacon.walk(ctx.dt,view,{inside:line26.active||!!inHall(o.s,o.c),paused:!ctx.dt||v.warp!==1||!!ctx.xr?.menu||!!ctx.journey26?.paused||ctx.xr?.foot?.mode==='pause'});
+    beacon.drawWalk(ctx,v,view)
+  }else if(ctx.ferry27?.live){ctx.ferry27.beacon?.quiet?.();ctx.ferry27.beacon?.hide()}
   if (open) v.play.seen(eye);
   if(observed&&!ctx.xr?.foot)v.stage.arrival?.before(renderer,v.cam);
   if (v.world.before) v.world.before(renderer, v.cam);   // what it draws for itself first: its shadows, its mirrors
@@ -611,7 +618,7 @@ function draw(ctx, o, f) {
   // half-float picture that glows where it is brighter than white and is tone-mapped once (pipeline.js)
   if(ctx.xr?.foot||ctx.xr?.active&&ctx.service25?.active){
     if(!ctx.service25?.active)ctx.xr.foot.draw(ctx.now,view);
-    drawWalk11(ctx,v,view,{open,near,enclosed,observed,o,sunSite,alt,rel,now:ctx.now});
+    drawWalk11(ctx,v,view,{open,near,enclosed,observed,beacon,o,sunSite,alt,rel,now:ctx.now});
     return;
   }
   const passes = () => { drawPasses(ctx, { open, near, enclosed, camera, rel, alt, eye, sunSite, fov, aspect }); };
@@ -831,7 +838,7 @@ export const walk = {
     const foot=ctx.xr?.foot;
     const journey=ctx.journey26;
     if(foot)journey?.panel?.hide();
-    if(foot?.mode==='pause'||(!foot&&journey?.paused&&line26.active)){
+    if(foot?.mode==='pause'||(!foot&&journey?.paused&&(line26.active||ctx.ferry27?.active))){
       const f=Math.min(1,v.debt/DT);
       draw(ctx,line26.view(v,between(v.prev,v.cur,f),f),f);
       return;
@@ -858,7 +865,9 @@ export const walk = {
     }
     const c = foot?foot.controls(dt):hands(ctx,dt);
     journey?.before(v,c);
+    if(ctx.ferry27?.active&&(wc.o.use===USE.hatch||ctx.ferry27.gate&&wc.o.use===USE.board))c.use=false;
     if(v.rescue14 && (wc.o.use===USE.board||wc.o.use===USE.hatch))c.use=false;
+    if(c.use&&wc.o.use===USE.board&&ctx.ferry27?.active&&!ctx.ferry27.ownsJournal())return;
     if(c.use && wc.o.use===USE.board)v.arrival?.stop();
     if(ctx.atlas?.box.open) Object.assign(c,{fwd:0,right:0,jump:false,use:false,drop:false,toss:0});
     // the hangar's screen: E leans in to it, E again leans out
@@ -873,6 +882,14 @@ export const walk = {
     wc.controls(c);
     if (c.drop || c.toss) letBallGo(c.toss);
     // the steps: both cores, the same number, so the ring turns as the walker walks; the land told first, ahead of the feet
+    if(v.warp>1&&ctx.ferry27?.airborne){
+      // Walking and the train keep their own controls. Stop an accelerated
+      // approach once before the landing so a visitor can see touchdown.
+      const trip=ctx.ferry27;
+      if(!trip.slowWalk&&trip.time>=trip.spec.touch-12){
+        v.warp=1;v.debt=0;trip.slowWalk=true
+      }
+    }
     v.debt += dt * v.warp;
     let n = Math.floor(v.debt / DT);
     const cap = Math.max(5, Math.ceil((v.warp * 0.1) / DT));   // past this the debt is dropped, not run
@@ -885,24 +902,32 @@ export const walk = {
     if (n > 0) {
       const before = { ...wc.o };
       // out in the open a long run of steps is cut, so that the land is told ahead of whoever walks through it at speed
-      const coupled=!!(ctx.port17?.freight?.enabled&&wc.o.open&&!v.rescue14);
+      const trip=ctx.ferry27?.active?ctx.ferry27:null;
+      const coupled=!!trip||!!(ctx.port17?.freight?.enabled&&wc.o.open&&!v.rescue14);
       const most = coupled?1:v.land ? 100 : n;
       let o = before;
       for (let left = n; left > 0; left -= most) {
         o = visit.step(wc,v.land,Math.min(left, most));
-        if(coupled)ctx.core.step(1);
+        if(trip){
+          if(!trip.walkStep()||trip.d.failed){n=n-left+1;break}
+        }else if(coupled)ctx.core.step(1);
         if (left > most && outside(o)&&(!coupled||(left%30===0)))v.land.round(o.s,o.c);
       }
       // A rescue walk explores the landing outcome. The aircraft branch
       // and its final recorder frame stay sealed, even after a hull loss.
-      if(!v.rescue14){if(!coupled)ctx.core.step(n);ctx.traffic15?.stationStep(ctx.core);}
+      if(!v.rescue14&&!trip){if(!coupled)ctx.core.step(n);ctx.traffic15?.stationStep(ctx.core);}
       v.prev = n > 1 ? between(before, o, (n - 1) / n) : before;
       v.cur = { ...o };
       if (v.play && outside(o)) v.play.watch(o, (text) => say(ctx, text));
     }
+    if(n>0&&ctx.ferry27?.active){
+      ctx.ferry27.afterWalk(v,n);
+      if(ctx.home24?.active)return
+    }
     if(n>0&&journey?.after(v,n))return;
     if (v.terminal && v.stage) { v.terminal.update(dt, v.reading, v.stage.room); v.stage.tube = v.terminal.shine(); }
     if (wc.o.aboard > 0.5) {
+      if(ctx.ferry27?.active)ctx.ferry27.release(true);
       stop(ctx, wc.o.craft > 0.5 ? 'Back aboard, and the craft is as you left it' : 'Back aboard the craft');
       return;
     }

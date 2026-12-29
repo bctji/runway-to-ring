@@ -13,6 +13,7 @@ export class DistrictView24{
    this.ctx=ctx;this.v=new LunarView19(ctx);this.v.enter();
    this.vapor=new Vapor24(this.v.near);this.site=new T.Group();this.v.near.add(this.site);
    this.wheel=new DistrictRing24(ctx);this.city=this.wheel.scene;
+   this.finder=null;
    // Draw a private aircraft against the real buildings' depth, not on
    // top of a nearer tower. The court remains the near interior pass.
    this.city.add(ctx.craft.group,this.v.plumes.mesh,this.vapor.root);
@@ -22,9 +23,31 @@ export class DistrictView24{
    this.sun=this.v.light.key.position.clone().normalize();
    this.v.near.fog=new T.FogExp2(0x597181,.00011);
  }
+ frameTarget27(host,eye){
+   const f=this.ctx.ferry27,b=host.beacon,t=b?.track;
+   if(this.finder)this.finder.visible=false;
+   if(!f?.focus||!f.airborne||!t?.visible||t.range>12000||!this.ctx.xr?.active||
+      !t.local||host.paused||host.hidden||host.area.sheltered||host.pass.playing)return;
+   if(!this.finder){
+     const points=[];
+     for(const i of [-1,1])for(const j of [-1,1]){
+       points.push(V(i,j,0),V(i*.60,j,0),V(i,j,0),V(i,j*.60,0))
+     }
+     const m=new T.LineBasicMaterial({color:0xffd17e,transparent:true,opacity:.9,depthWrite:false,toneMapped:false});
+     this.finder=new T.LineSegments(new T.BufferGeometry().setFromPoints(points),m);
+     this.finder.name='Zero-One · visual acquisition';
+     this.city.add(this.finder);
+   }
+   const o=host.observer().ear;
+   this.finder.position.set(o.x-eye.x,o.y-eye.y,o.z-eye.z).add(V(...t.local));
+   this.finder.lookAt(0,0,0);
+   this.finder.scale.setScalar(max(23,t.range*.030));
+   this.finder.visible=true;
+ }
  displayShip(host,eye,time){
    const {v,ctx,frame}=this,pose=host.pass?.pose;
    this.vapor.root.visible=false;
+   if(host.beacon&&!host.pass?.playing){host.beacon.draw(this,eye,time);return}
    if(!pose){ctx.craft.group.visible=false;v.plumes.mesh.visible=false;ctx.fx.eyeDepth=false;return}
    const p=V(...frame.point(pose.at)),range=p.distanceTo(eye);
    const r=hypot(pose.at[0],pose.at[2]);
@@ -49,6 +72,7 @@ export class DistrictView24{
    camera.position.set(0,0,0);camera.up.set(0,1,0);
    camera.lookAt(V(sin(yaw)*cos(pitch),sin(pitch),-cos(yaw)*cos(pitch)));
    camera.aspect=ctx.camera.aspect;camera.fov=hd?xr.viewFov:a.pc?max(22,31/camera.aspect):min(99,53+max(0,1.38-camera.aspect)*36);
+   if(!hd&&ctx.ferry27?.active&&!a.sheltered)camera.fov=ctx.ferry27.zoom?26:Math.max(69,camera.fov);
    if(!hd){
      const wide=min(100,max(60,360*Math.atan(Math.tan(37.5*Math.PI/180)/camera.aspect)/Math.PI));
      camera.fov+=(wide-camera.fov)*approach26(a)
@@ -66,6 +90,7 @@ export class DistrictView24{
    ctx.ring.open.paths26.borrow(s.location,this.site);
    ctx.ring.open.line26.borrow(s.location,this.site);
    this.displayShip(host,eye,time);
+   this.frameTarget27(host,eye);
    host.ui.draw(host,camera,time*1000,extras);
    const near=.038,far=15400;
    if(hd)return xr.draw(v.far,[{scene:this.city,near:1.8,far},{scene:v.near,near,far}],camera,ctx.now);
@@ -76,6 +101,7 @@ export class DistrictView24{
    })
  }
  dispose(){
+   if(this.finder){this.finder.removeFromParent();this.finder.geometry.dispose();this.finder.material.dispose()}
    this.vapor.dispose();
    this.wheel.dispose();this.site.removeFromParent();this.v.dispose()
  }

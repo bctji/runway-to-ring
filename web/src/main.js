@@ -1,6 +1,7 @@
 import { offerBook20 } from './i18n/kneeboard20.js';
 import { install20 } from './i18n/dom20.js';
 import {installTools25,fence25,requested25} from './tools25.js';
+import {Homecoming27} from './homecoming27.js';
 import {Journey26} from './journey26.js';
 import {lineBoxes26} from './line26-plan.js';
 import {Home24} from './district24-host.js';
@@ -449,6 +450,13 @@ async function main() {
 
   function command(c, now) {
     if(ctx.service25?.active||ctx.advice25?.active)return;
+    if(ctx.ferry27?.active&&!ctx.home24?.active&&ctx.walk?.v?.on){
+      if(c==='menu'){ctx.ferry27.goMenu();return}
+      // A running visitor can press Shift+G or Shift+F. Those keys
+      // belong to the pedestrian, even when Guard or flight bindings
+      // are registered ahead of the walk command handler.
+      if(!ctx.ferry27.acceptWalkCommand(c))return
+    }
     if(ctx.home24?.active||ctx.pilot22?.active||ctx.moon21?.active||ctx.moon19?.m.owns)return;
     if(c==='menu'||c==='reset'||c.startsWith('scene-')||c.startsWith('job-')||c.startsWith('tour'))ctx.moon19?.clear();
     if(c==='slower'||c==='faster'||c==='crew'||c==='help'||c==='black-box')ctx.moon19?.interrupt();
@@ -660,6 +668,9 @@ async function main() {
       const saved = previousQuality;
       setQuality(saved.tier, saved.choice, saved.why);
       state.held = null;
+      if(ctx.ferry27?.leavingVR){
+        ctx.ferry27.goMenu();schedule();return
+      }
       if(ctx.service25?.active||ctx.advice25?.active){
         Object.assign(state,{debt:0,running:0,skipping:false,last:performance.now(),warp:0});
         schedule();return
@@ -757,6 +768,13 @@ async function main() {
           if(ahead&&state.whole)warmer.step(now);
           field.draw(now);ctx.walk.drawService25();
           if(!state.whole&&warmer.first(asides()))begin();
+          schedule();return
+        }
+        if(field===ctx.home24&&ctx.ferry27?.feed){
+          if(surfaceView)surfaceView.dispose();
+          surfaceOwner=surfaceView=null;
+          field.ui.draw(field,camera,now,field.details(now));
+          drawFrame(ctx,now,immersive,false,true);
           schedule();return
         }
         surfaceOwner=field;
@@ -929,20 +947,21 @@ async function main() {
     return drawFrame(ctx,now,immersive,false);
   }
 
-  function drawFrame(ctx,now,immersive,film){
+  function drawFrame(ctx,now,immersive,film,feed27=false){
     const {core,s,state,input,dt}=ctx;
     const player=film && immersive ? xr.review.player : undefined;
-    const visual=film ? ctx.cinema.views(FEATURES,player) :
+    const visual=feed27?FEATURES.filter(isScenery):film ? ctx.cinema.views(FEATURES,player) :
       immersive && (xr.menu||xr.foot?.v.earth14) ? FEATURES.filter(isScenery) : FEATURES;
     const P = [s.siteE, s.siteN, s.siteU];
     const up = unit(add(P, [0, 0, RE]));
     const axes = bodyAxes([s.qw, s.qx, s.qy, s.qz]);
-    let pose = player ? xr.review.mount(player,ctx.groundUnder) : film ? ctx.cinema.pose(ctx) : cameraPose(s, axes, P, up);
+    const travel27=feed27?ctx.ferry27.camera(P,up,axes):null;
+    let pose = feed27?travel27:player ? xr.review.mount(player,ctx.groundUnder) : film ? ctx.cinema.pose(ctx) : cameraPose(s, axes, P, up);
     // The desktop pose hooks also calculate the reference frame for
     // flight and navigation. Only the headset mount controls the XR view.
-    if(!film&&!xr.escape.active)for (const f of visual) if (f!==ctx.cinema && f.pose) pose = f.pose(ctx, pose, { axes, P, up }) || pose;
+    if(!feed27&&!film&&!xr.escape.active)for (const f of visual) if (f!==ctx.cinema && f.pose) pose = f.pose(ctx, pose, { axes, P, up }) || pose;
     if (immersive) {
-      if(!film){
+      if(!feed27&&!film){
         // Track the same moving horizon even from the cockpit, so a switch
         // made mid-loop or during the Ring turn starts with a settled camera.
         if(state.cut)chaseXR.reset();
@@ -959,7 +978,7 @@ async function main() {
       camera.fov = xr.viewFov;
       camera.updateProjectionMatrix();
     }
-    if (!film && !immersive && VIEWS[state.view] !== 'cockpit') {
+    if (!feed27 && !film && !immersive && VIEWS[state.view] !== 'cockpit') {
       pose = city.hit ? city.impactPose(core,pose,P,axes) : city.camera(core, pose, P);
     }
     if(immersive&&!film&&!xr.foot&&!xr.escape.active&&ctx.port17?.freight?.remote){
@@ -1090,7 +1109,7 @@ async function main() {
     earth.update(camera, renderer.domElement.height, rel([0, 0, -RE]), alt, sun, toEcef);
     skyline15.update(ctx);
     traffic15.draw(ctx,daylight,film);
-    if(!film)board15.update(ctx);
+    if(!film&&!feed27)board15.update(ctx);
     if (state.whole === false) {
       if (!warmer.first(asides())) { schedule(); return; }
       begin();
@@ -1124,6 +1143,7 @@ async function main() {
       for (const f of visual) if (f.over) f.over(ctx);   // drawn over the finished scenes, the frame's own target still bound
     });
 
+    if(feed27)return;
     if(film){gpuTime.end();schedule();return;}
     // where the craft is going (as a feature has it, over the Ring's floor; relative to the Ring when it is near; or through the
     // air) and the Ring
@@ -1201,6 +1221,7 @@ async function main() {
     intro.hidden=false;intro.addEventListener('click',openPort);
     if(params.has('port')&&!params.has('vr'))port.start(params.get('port'));
     installTools25(ctx,recorder,params);
+    ctx.ferry27=new Homecoming27(ctx);ctx.ferry27.install(params);
   }
   window.orbitSketch = { core, renderer, earth, ring, craft, state, ctx, quality, pipeline, governor, gpuTime, warmer, hands, command: (c) => command(c, performance.now()) };   // for tests
   statusEl.textContent = core.note || '';

@@ -47,6 +47,7 @@ export function releasePads25(c){
 }
 
 export function pauseOwner25(c){
+  if(c.ferry27?.active)c.ferry27.beacon?.quiet();
   const {service25,home24,moon21,pilot22,moon19,xr}=c;
   if(service25?.active)service25.interrupt();
   else if(home24?.active){

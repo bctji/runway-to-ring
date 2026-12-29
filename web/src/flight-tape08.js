@@ -67,7 +67,7 @@ export class FlightTape08{
  }
  recording(){
    const c=this.ctx;
-   return this.enabled&&!this.sealed&&!c.front?.first&&!c.cinema?.playing&&!c.replay?.playing&&!c.walk?.v?.on&&!c.autoland?.film?.on;
+   return this.enabled&&!this.sealed&&!c.front?.first&&!c.cinema?.playing&&!c.replay?.playing&&(!c.walk?.v?.on||c.ferry27?.airborne)&&!c.autoland?.film?.on;
  }
  input(h){
    // Capture exactly the inputs given to the flight core, including any
@@ -115,10 +115,10 @@ export class FlightTape08{
    const front=!!(has?u[ptr+11]:guard?.flying),back=!!city?.active;
    const autopilot=has?u[ptr+14]:s.auto,crew=autopilot!==AUTO.off;
    const demo=route?.active&&route.demo;
-   const actor=front?3:back?(city.message?.startsWith('Airport')?5:4):C.cruise?.active?6:C.sonic?.active?7:crew?1:demo?2:C.xr?.escape?.active?8:0;
+   const actor=front?3:back?(city.message?.startsWith('Airport')?5:4):C.cruise?.active?6:C.sonic?.active?7:C.ferry27?.airborne?8:crew?1:demo?2:C.xr?.escape?.active?8:0;
    const intervention=actor>=3&&actor<=5;
    const stage=route?.active?stages[route.j?.phase]??0:C.cruise?.active?8:C.sonic?.active?9:C.loopPractice||C.padGuide?.active?7:d?.onDeck?6:s.auto===7?5:0;
-   const h=C.input?.hands||this.submitted, request=demo||C.cruise?.active||crew||C.xr?.escape?.active?null:h;
+   const h=C.ferry27?.airborne?this.submitted:C.input?.hands||this.submitted, request=C.ferry27?.airborne||demo||C.cruise?.active||crew||C.xr?.escape?.active?null:h;
    if((C.cinema?.panel||C.recordVisuals)&&c.blocks){
      this.movie??=new RecordedView08(c);
      this.movie.take(c,h,ts);
@@ -160,7 +160,8 @@ export class FlightTape08{
    if(this.fields===fields12)writeSystems12(c.systems,buf,k,ts);
    this.last=ts;this.next=(this.next+1)%this.capacity;this.count=Math.min(this.capacity,this.count+1);
    if(initial){
-     this.label=route?.active?(route.initial==='transfer'?'Orbit practice':'DFW to Pad 2'):C.cruise?.active?'Ring cruise':C.sonic?.active?'Mach 1 pass':!s.prop?'Dry tank':C.loopPractice?'Loop practice':C.padGuide?.active?'Pad 2 practice':rel?'Ring flight':frame===1?'Orbital flight':'Earth flight';
+     if(C.ferry27?.airborne)this.flight=C.ferry27.d.id;
+     this.label=C.ferry27?.airborne?'Zero-One · 17C → Gateway':route?.active?(route.initial==='transfer'?'Orbit practice':'DFW to Pad 2'):C.cruise?.active?'Ring cruise':C.sonic?.active?'Mach 1 pass':!s.prop?'Dry tank':C.loopPractice?'Loop practice':C.padGuide?.active?'Pad 2 practice':rel?'Ring flight':frame===1?'Orbital flight':'Earth flight';
      this.event('Start',this.label+' · '+OWNERS[actor]);
    }else{
      // Missing on both ticks is unchanged, including unsubscribed blocks.
@@ -242,7 +243,11 @@ export class FlightTape08{
  store(cause){
    if(!this.count||!this.enabled)return;
    const clip=this.snapshot(cause);
-   if(this.save)this.save(clip);
+   const ferry=this.ctx.ferry27;
+   if(ferry?.active&&cause==='Parked')clip.id=ferry.d.id+'-park';
+   if(ferry?.rebuilding){
+     if(cause==='Parked')ferry.recoveredFilm=clip;
+   }else if(this.save)this.save(clip);
    return clip;
  }
  bookmark(){

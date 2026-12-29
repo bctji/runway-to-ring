@@ -34,8 +34,8 @@ const scripts=src=>Array.from(src.matchAll(/<script>\n([\s\S]*?)\n<\/script>/g),
 const dir=join(root,'build-web-core');
 mkdirSync(dir,{recursive:true});
 const names=['orbit_core.js','orbit_core_plain.js'].map(s=>join(root,'web','generated',s));
-const complete=src=>['_oc_service17','_oc_lunar19_begin','_oc_lunar19_return','_oc_lunar19_forfeit'].every(symbol=>src.includes(symbol));
-for (const name of names)if(!complete(readFileSync(name,'utf8')))throw Error('Rebuild both Edition 19 flight factories first.');
+const complete=src=>['_oc_walk_accept27','_oc_service17','_oc_lunar19_begin','_oc_lunar19_return','_oc_lunar19_forfeit'].every(symbol=>src.includes(symbol));
+for (const name of names)if(!complete(readFileSync(name,'utf8')))throw Error('Rebuild both Edition 27 flight factories first.');
 execFileSync(process.execPath,[join(root,'web/tools/build.mjs'),'--out',out,'--core',names[0],'--core-js',names[1]],{cwd:root,stdio:'inherit'});
 const published=readFileSync(join(out,'index.html'));
 const built=scripts(published.toString('utf8'));

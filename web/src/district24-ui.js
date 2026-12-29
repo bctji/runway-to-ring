@@ -1,5 +1,7 @@
 // The same labelled positions and command gates drive both eyes, touch
 // and mouse. The headset shows an instrument attached to the user’s hand.
+import {menu27} from './board27.js';
+import {panel27,style27,show27} from './pool27-display.js';
 import * as T from 'three';
 import {HomeControls24,tileHome24,tabs24,pointHome24} from './district24-controls.js';
 import {PANEL} from './xr-seat.js';
@@ -67,8 +69,8 @@ export function desk24(h,lock=''){
     if(buttons.length<17)buttons.push(id('exit',w(h.foot?'exit':'cockpit')));
  }
  const primary=a.pc?'ok':a.rc?'release':act[0]||'menu';
- return {buttons,district,mode,info,heading,help,clock:clock(s.time),note,model,flyby,
-    primary:primary==='menu'?null:meaning(primary),sound,hd,lang:locale(),active:h.active,paused:h.paused}
+ return menu27(h,{buttons,district,mode,info,heading,help,clock:clock(s.time),note,model,flyby,
+    primary:primary==='menu'?null:meaning(primary),sound,hd,lang:locale(),active:h.active,paused:h.paused})
 }
 function make(group,width,height,x,y,z,w,h){
  const canvas=document.createElement('canvas');canvas.width=width;canvas.height=height;
@@ -92,7 +94,7 @@ function sheet(g,a,hot){
  for(const [i,k] of a.buttons.entries()){
    const t=tileHome24(i),on=hot.includes(k.id)&&!k.disabled,col=on?gold:k.chosen?'#237365':k.disabled?'#122839':'#183c51';
    box(g,t.x,t.y,t.w,t.h,col,14);
-   write(g,k.title,t.x+22,t.y+t.h*(k.info?.35:.5),i?33:32,on?navy:k.disabled?'#829eae':paper,t.w-44);
+   write(g,k.title,t.x+22,t.y+t.h*(k.info?.35:.5),i?33:32,on?navy:k.disabled&&!k.id?.startsWith('log-row-')?'#829eae':paper,t.w-44);
    if(k.info)write(g,k.info,t.x+22,t.y+t.h*.716,25,on?navy:blue,t.w-44)
  }
  write(g,a.help,48,922,29,blue,1336);
@@ -120,10 +122,21 @@ class Glass24{
      if(this.key!==key){sheet(this.panel.g,a,hot);this.panel.map.needsUpdate=true;this.key=key}
    }
    this.hands.draw(x,h.paused?'pause':'walk',hits);
-   const sig=[a.lang,a.info,a.note,a.primary,a.clock,a.help,a.district].join('/');
+   const sig=[a.trip?.state,a.trip?.range,a.trip?.eta,a.trip?.cue,a.trip?.feed,a.trip?.speed,a.lang,a.info,a.note,a.primary,a.clock,a.help,a.district].join('/');
    if(sig===this.sig)return;
    this.sig=sig;
    const wrist=this.hands.g,c=h.area.s;
+   const m=a.trip;
+   if(m&&!m.suppressed&&!h.area.pc&&!h.area.rc){
+     box(wrist,0,0,512,320,navy);write(wrist,'01   /   '+m.state,21,49,33,ice,468);
+     write(wrist,m.clock,22,126,56,gold,285,true);write(wrist,m.speed,351,125,38,paper,142,true);
+     write(wrist,m.range+'    '+m.fuel,24,193,32,paper,463,true);
+     write(wrist,m.cue,24,259,32,m.aim?gold:blue,459);this.hands.map.needsUpdate=true;
+     const g=this.bar.g;g.clearRect(0,0,1080,112);box(g,0,0,1080,112,'rgba(4,20,33,.93)');
+     write(g,m.issue||[m.feed?'◉  01':m.state,m.cue,m.aim?m.range:m.ready?m.hint:m.status].filter((s,i,a)=>s&&a.indexOf(s)===i).join('   /   '),29,32,31,ice,1001);
+     write(g,[a.primary?'A  '+a.primary:'','R3  '+m.view,'B  '+w('menu')].filter(Boolean).join('     '),29,80,29,paper,1003);
+     this.bar.map.needsUpdate=true;return
+   }
    box(wrist,0,0,512,320,navy);write(wrist,a.district,21,49,39,ice,471);write(wrist,a.clock,22,126,66,gold,295,true);
    write(wrist,n(c.model.charge*100)+'%',340,128,42,paper,149,true);
    write(wrist,a.mode,25,202,38,blue,460);write(wrist,a.flyby||a.model,25,271,29,paper,466);this.hands.map.needsUpdate=true;
@@ -144,8 +157,8 @@ export class DistrictUI24{
  constructor(host){
   const el=this.el=document.createElement('div');this.group=new T.Group();this.host=host;
   el.id='district24';el.setAttribute('data-i18n-skip','');
-  el.innerHTML='<style>'+homeTheme24+'</style><div class="d24-live"><div class="d24-id"><strong></strong><span></span></div><div class="d24-actions">'+
-   b('enter')+b('audio')+b('use')+b('menu')+'</div><p></p><div class="d24-touch">'+ctrl('KeyW','KeyA','KeyS','KeyD')+
+  el.innerHTML='<style>'+homeTheme24+style27+'</style><div class="d24-live"><div class="d24-id"><strong></strong><span></span></div><div class="d24-actions">'+
+   b('enter')+b('audio')+b('use')+b('menu')+'</div>'+panel27+'<p></p><div class="d24-touch">'+ctrl('KeyW','KeyA','KeyS','KeyD')+
    '<div>'+d('KeyR','R')+d('KeyF','F')+'</div>'+ctrl('ArrowUp','ArrowLeft','ArrowDown','ArrowRight')+'</div></div>'+
    '<div class="d24-panel"><article><header><div><small></small><h2></h2></div>'+b('resume')+'</header><nav></nav><h3></h3><main></main><footer></footer></article></div>';
   document.body.classList.add('district24');document.body.append(el);this.controls=new HomeControls24(host,el)
@@ -156,6 +169,7 @@ export class DistrictUI24{
  draw(host,camera,time,a){
    const e=this.el,x=k=>e.querySelector(k),set=(selector,value)=>label(x(selector),value);
    e.hidden=!!a.hd;
+   show27(e,host,a,camera);
    if(a.hd){
     this.glass??=new Glass24(this.group);
     this.glass.draw(host,a,this.controls);return
@@ -185,7 +199,7 @@ export class DistrictUI24{
    key('enter').hidden=!host.through26||!vr?.button||vr.button.disabled||vr.busy||vr.active;
    label(key('enter'),w('enter'));
    label(key('audio'),w(a.sound?'audio':'muted'));label(key('menu'),'B   '+w('menu'));
-   key('use').hidden=!a.primary;
+   key('use').hidden=!a.primary||!!(a.trip?.primary&&a.primary===a.trip.primary);
    if(a.primary)label(key('use'),(host.area.pc?'↵  ':'E   ')+a.primary);
    set(live+'p',a.note||a.help)
  }

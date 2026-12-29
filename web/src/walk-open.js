@@ -4,6 +4,7 @@
 // the plates (walk-shade.js); and, where the near world (walk-world.js) does not draw the open Ring itself, the Ring as the
 // flight sees it (ring.js) round them. It is a scene of its own, under lights of its own, drawn over the near world's. MIT.
 
+import {holdLights27,clearLights27} from './clear27-deck.js';
 import * as THREE from 'three';
 import { RING } from './core.js';
 import { WALK } from './walk-core.js';
@@ -75,6 +76,7 @@ export class OpenStage {
       this.scene.add(ctx.ring.group);
       ctx.ring.group.visible = true;
     }
+    holdLights27(this,ctx);
     this.sinkRing(ctx);
     ctx.traffic15?.drawStation(ctx,this.scene,view.eye);
     ctx.ring?.deck?.onFoot(true);
@@ -219,6 +221,7 @@ export class OpenStage {
 
   // The walk is over: the flight's things as the flight has them.
   leave(ctx) {
+    clearLights27(this);
     this.arrival?.dispose();this.arrival=null;
     if (ctx.craft?.uniforms?.uInspection26)ctx.craft.uniforms.uInspection26.value.w=0;
     if (this.casters) for (const [twin] of this.twins) this.casters.remove(twin);

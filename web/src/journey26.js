@@ -11,7 +11,7 @@ import {direction26,destinations26,route26} from './way26.js';
 import {JourneyPanel26} from './journey26-panel.js';
 const codes={w:'KeyW',a:'KeyA',s:'KeyS',d:'KeyD',Shift:'ShiftLeft',
  ArrowLeft:'ArrowLeft',ArrowRight:'ArrowRight'};
-const outside=v=>v?.on&&!v.earth14&&v.core?.o?.craft&&v.core.o.open&&!v.rescue14&&
+const outside=v=>v?.on&&!v.earth14&&(v.core?.o?.craft||v.ctx26?.ferry27?.active)&&v.core.o.open&&!v.rescue14&&
  !v.down&&!v.eva?.active&&!v.reading&&!v.readingOn&&!v.arrival?.clock?.playing;
 export class Journey26{
   constructor(ctx){
@@ -68,7 +68,8 @@ export class Journey26{
        x?.active&&(!x.pose||x.pose.emulatedPosition||x.exiting))return;
     const dest=toFloor26(a.s.location,a.p);
     const fresh=!v.on;
-    if(fresh&&!w.start(PLACE.craft)){this.blocked=true;return}
+    if(c.ferry27?.gate&&c.core.deck?.onDeck){this.blocked=true;return}
+    if(fresh&&!w.start(c.ferry27?.gate?PLACE.floor:PLACE.craft)){this.blocked=true;return}
     if(v.rescue14||v.eva?.active||!place26(v,dest)){
       if(fresh)w.stop('');
       this.blocked=true;

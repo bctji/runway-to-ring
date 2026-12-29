@@ -87,7 +87,12 @@ export class HomeControls24{
    if(k==='Escape')return host.act('back');
    if(moves[k]&&(!(k.startsWith('Arrow'))||a.s.desktop.flight.mode!=='fly'))return host.act(moves[k])
   }else{
-   const cmd={KeyE:'use',Enter:'use',KeyH:'hide',KeyP:'show',KeyI:'demo',KeyM:a.rc?'release':'rc',
+       const ferry=host.ctx.ferry27;
+    if(ferry?.active&&!a.rc){
+     const trip={KeyV:'camera27',KeyL:'follow27',KeyZ:'scope27',KeyF:'dispatch27',Period:'rate27',Comma:'normal27'}[k];
+     if(trip)return host.act(trip)
+    }
+    const cmd={KeyE:'use',Enter:'use',KeyH:'hide',KeyP:'show',KeyI:'demo',KeyM:a.rc?'release':'rc',
     KeyL:'land',Space:a.rc?'cut':''}[k];
    if(cmd)return host.act(cmd)
   }
@@ -144,7 +149,11 @@ export class HomeControls24{
     }
     return {bank:x,pitch:y,power:-v}
   }
-  if(R.secondary)return choose('menu');
+    if(R.secondary)return choose('menu');
+  if(!a.rc&&host.ctx.ferry27?.active){
+    if(R.thumb)return choose('camera27');
+    if(L.thumb)return choose('rate27')
+  }
   if(L.primary)return choose('hide');
   if(a.rc){
     if(R.primary)return choose('auto');
