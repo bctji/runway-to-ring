@@ -5594,7 +5594,7 @@ body.surface21 #moon21{visibility:visible!important}
     for(int i=0;i<4;i++){
       q=(p-plots[i].xy)/16.+.5;
       if(plots[i].w>.5&&all(lessThan(abs(q-.5),vec2(.5))))
-        shade=max(shade,texture2D(masks,q*.25+vec2(.25*float(i),.75)).r);
+        shade=max(shade,textureLod(masks,q*.25+vec2(.25*float(i),.75),0.0).r);
     }
     return shade;
   }
