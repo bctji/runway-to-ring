@@ -36,9 +36,13 @@ export function verifiedPhoto29(row,m){
 }
 export function earlyKeys29(e){
  const q=installed,h=q?.h,c=q?.ctx;
- if(!q||c.xr?.active||e.target?.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(e.target?.nodeName)||
+ if(!q||c.pilotHost30?.running||c.xr?.active||e.target?.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(e.target?.nodeName)||
     e.ctrlKey||e.metaKey||e.altKey)return;
  const code=e.code,down=e.type==='keydown',v=q.viewer;
+ if(v?.scene.valid30){
+   const act={KeyV:'camera',KeyF:'source',KeyL:'speed',Comma:'prev',Period:'next'}[code];
+   if(act){e.preventDefault();e.stopImmediatePropagation();if(down)h.act('p30-'+act);return}
+ }
  const op=v?({KeyT:'toggle',KeyB:'leave',Escape:'leave',KeyG:'leave',KeyR:'restart',KeyH:'hide',Space:'play',Enter:'stay'})[code]:
    code==='F8'?'shutter':h.active&&h.area.pc&&!h.paused&&h.area.s.desktop.app==='album'&&code==='KeyG'?'pc':'';
  if(!op||op==='shutter'&&!h.active&&!q.eligible())return;
@@ -224,7 +228,7 @@ export class Memories29{
    }
    if(!op){
      if(this.pending){if(id==='resume'){this.pending=false;this.epoch++}else return true}
-     if(id==='resume'&&this.pc){h.area.focus='pc';this.pc=false}
+     if(id==='resume'&&this.pc){if(h.area.home&&h.area.actions().includes('pc'))h.area.focus='pc';this.pc=false}
      if(id==='resume'||id==='hide'||id==='a28-take')this.staged=false;
      if(id.startsWith('a28-')&&h.tab==='memory29'&&id==='a28-enlarge'){
         this.a.open('photo');this.a.large=true;return true
@@ -295,7 +299,7 @@ export class Memories29{
    }catch(e){if(valid())this.issue=e.message==='unavailableNow'?'unavailableNow':'invalid'}
    finally{scene?.dispose();if(epoch===this.epoch)this.pending=false}
  }
- canStay(){const v=this.viewer;return v?.kind==='district'&&!v.then&&!v.holding&&!this.ctx.ferry27?.gate&&
+ canStay(){const v=this.viewer;return v?.kind==='district'&&v.scene.stay30!==false&&!v.then&&!v.holding&&!this.ctx.ferry27?.gate&&
    !this.h.area.inLift&&!this.h.area.sleeping&&!v.scene.area.inLift&&!v.scene.area.sleeping}
  release(){
    const v=this.viewer;if(!v)return;
@@ -309,7 +313,7 @@ export class Memories29{
  suspend(){
    this.requested=null;this.armed=this.awaitEdge=false;
    if(this.viewer){
-     this.hold(false);this.viewer.suspended=true;this.viewer.playing=false;this.viewer.dt=0;
+     this.hold(false);this.viewer.controls30=false;this.viewer.suspended=true;this.viewer.playing=false;this.viewer.dt=0;
      this.h.hidden=false;this.viewer.scene.quiet?.()
    }
  }
@@ -332,10 +336,10 @@ export class Memories29{
    const v=this.viewer;
    if(!v)return;
    v.dt=0;
-   if(v.suspended||this.h.paused||input.paused)return;
+   if(v.suspended||v.controls30||this.h.paused||input.paused)return;
    dt=Math.min(.12,Math.max(0,dt));v.dt=dt;
    if(v.then&&v.playing){
-     v.at=Math.min(v.scene.duration,v.at+dt);
+     v.at=Math.min(v.scene.duration,v.at+dt*(v.rate30||1));
      if(v.at>=v.scene.duration)v.playing=false
    }
    if(v.kind==='district'){

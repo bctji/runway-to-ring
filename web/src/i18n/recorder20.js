@@ -275,7 +275,7 @@ export const report20=[
   // Portable reader. Keep code keys and SI symbols intact.
   ["Flight recorder","飞行记录器","Registrador de vuelo"],
   ["Flight recorder / Web 20","飞行记录器 / Web 20","Registrador de vuelo / Web 20"],
-  ["Flight recorder / Web 29","飞行记录器 / Web 29","Registrador de vuelo / Web 29"],
+  ["Flight recorder / Web 30","飞行记录器 / Web 30","Registrador de vuelo / Web 30"],
   ["Flight recorder / Web 23","飞行记录器 / Web 23","Registrador de vuelo / Web 23"],
   ["Flight recorder / Web 22","飞行记录器 / Web 22","Registrador de vuelo / Web 22"],
   ["Flight recorder / Web 21","飞行记录器 / Web 21","Registrador de vuelo / Web 21"],

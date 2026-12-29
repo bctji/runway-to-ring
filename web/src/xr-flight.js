@@ -124,7 +124,7 @@ export class XRFlight {
         // The session can end before its first headset frame. Mark that
         // transition now so closing Copilot cannot restore desktop warp.
         if(this.ctx.advice25?.active)this.ctx.advice25.display?.();
-      }else if(this.ctx.home24?.active||this.ctx.pilot22?.active||this.ctx.moon21?.active){
+      }else if(this.ctx.pilotHost30?.running||this.ctx.home24?.active||this.ctx.pilot22?.active||this.ctx.moon21?.active){
         this.reset('');this.moonPage=false;
       }else if(resumeLunar19(this.ctx.moon19)){
         this.moonPage=true;
@@ -263,6 +263,7 @@ export class XRFlight {
   }
 
   reset(note,interrupted=true,reason=''){
+    if(this.ctx?.pilotHost30?.running&&interrupted)this.ctx.pilotHost30.interrupt();
     if(this.overlay25){this.interrupt25();return;}
     if(this.ctx?.home24?.active)this.ctx.home24.interrupt();
     if(this.ctx?.moon21?.active)this.ctx.moon21.interrupt();
@@ -566,6 +567,7 @@ export class XRFlight {
     const d=this.ctx.direct07, c=this.ctx.core;
     this.readCount++;
     this.adviceClosed25=false;
+    if(this.ctx.pilotHost30?.running){this.ctx.pilotHost30.readXR(this,frame,now);return}
     if(this.overlay25||this.release25){
       this.lastRead=now;
       this.sample(frame,false);

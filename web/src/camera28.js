@@ -87,7 +87,18 @@ export function updatePrint28(site,recorded){
   // Fit a matte to the photograph. A square headset view stays square.
   g.fillStyle='#988e7d';g.fillRect(x-3,y-3,canvas.width-2*x+6,canvas.height-2*y+6);
   g.fillStyle='#514e47';g.fillRect(x-1,y-1,canvas.width-2*x+2,canvas.height-2*y+2);
-  fit28(g,photo,x,y,canvas.width-2*x,canvas.height-2*y);
+  if(house&&current.second?.image){
+    const mid=canvas.height/2;
+    g.fillStyle='#e7ddc7';g.fillRect(0,0,canvas.width,canvas.height);
+    for(const [i,img]of [photo,current.second.image].entries()){
+      const factor=Math.min(590/img.naturalWidth,(canvas.height-76)/img.naturalHeight);
+      const w=img.naturalWidth*factor,h=img.naturalHeight*factor;
+      const a=(i?948:332)-w/2,b=mid-h/2;
+      g.fillStyle='#978976';g.fillRect(a-4,b-4,w+8,h+8);
+      g.fillStyle='#292928';g.fillRect(a-2,b-2,w+4,h+4);
+      fit28(g,img,a,b,w,h)
+    }
+  }else fit28(g,photo,x,y,canvas.width-2*x,canvas.height-2*y);
   const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;
   const m=new T.Mesh(new T.PlaneGeometry(width,height),new T.MeshBasicMaterial({map,toneMapped:false}));
   m.name='Flight album · '+slot;

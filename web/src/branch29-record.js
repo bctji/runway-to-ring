@@ -3,7 +3,7 @@
 // flight pose, clearance, fuel value or event history from a picture.
 import {ticket27,stamp27,Ledger27} from './registry27.js';
 import {START17,STORE17} from './surface17.js';
-import {validPath29} from './branch29-walk.js';
+import {validPath29,path29 as pathForPhoto30} from './branch29-walk.js';
 import {w29} from './words29.js';
 
 const {abs,round}=Math;
@@ -19,13 +19,14 @@ const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 
 // A cheap corruption check for the local JSON, including the photo linkage.
 // The independent check of the flight is the physical reconstruction below.
-function check(data){
+export function check29(data){
   const s=JSON.stringify(data);
   let h=2166136261;
   for(let i=0;i<s.length;i++)h=Math.imul(h^s.charCodeAt(i),16777619);
   return h>>>0
 }
 
+const check=check29;
 export function stores29(d){
   return {initial:d.initial,stock:d.stock,cargo:d.cargo,pumped:d.pumped,received:d.received,
     target:d.target,reservations:[...d.reservations],serials:{...d.freight?.fleet?.serials}}
@@ -71,7 +72,7 @@ export function validAccount29(x){
     a.sum===check([x.id,x.state,x.base29,a.final])
 }
 
-function world29(f){
+export function world29(f){
   const {core:c,traffic15:t}=f.ctx,a=t.station,d=c.depot17,freight=d.freight;
   // DFW surveillance can stop once the crew clears the departure. The
   // station's authoritative roster and grants continue on the flight clock.
@@ -117,7 +118,7 @@ export function validBranch29(row){
 export class Earlier29{
   constructor(base){
     this.base=base;
-    this.samples=new Map()
+    this.samples=new Map();this.milestones=new Map()
   }
   // Keep ten-second checkpoints for ten minutes, plus the most recent
   // eleven seconds at one-second spacing and the actual release at 17C.
@@ -131,6 +132,17 @@ export class Earlier29{
     const data=f.d.snapshot(a.s);
     if(data&&data.state.tick===t)this.samples.set(t,structuredClone(checkpoint29(f,data,path)))
   }
+  // The pilot can take control at a real orbital or terminal milestone.
+  // Keep these observations out of the ordinary visitor start list.
+  mark30(f,key,path){
+    if(this.milestones.has(key)||!f.atSite||f.rebuilding||!f.airborne)return;
+    const a=f.ctx.home24.area;
+    if(a.rc||a.pc||a.inLift||a.sleeping)return;
+    const event=key==='orbit'?'orbit':'atc-corridor';
+    if(!f.d.events.some(e=>e.kind===event&&e.tick===f.d.tick))return;
+    const data=f.d.snapshot(a.s);
+    if(data)this.milestones.set(key,structuredClone(checkpoint29(f,data,path)))
+  }
   photo(f,photo){
     const shot=round(f.time*50),d=f.d;
     const ticks=[Math.floor((shot-30000)/500)*500,Math.floor((shot-500)/50)*50,0];
@@ -141,6 +153,15 @@ export class Earlier29{
     }
     if(!points.length)return null;
     const body={v:29,photo,source:d.id,shot,route:d.route,engine:d.engine,base:this.base,points};
+    // Leave enough room for a Web 29 reader to validate the entire
+    // original branch (64 KiB). A longer transcript drops extra points.
+    const add=(key,data)=>{
+      if(!data||data.state.tick>shot||!data.world)return;
+      const next=[...(body.pilot30||[]),{key,data}];
+      if(JSON.stringify({...body,pilot30:next}).length<65000)body.pilot30=next
+    };
+    add('shutter',checkpoint29(f,d.snapshot(f.ctx.home24.area.s),pathForPhoto30(f.ctx)));
+    for(const [key,data] of this.milestones)add(key,data);
     const branch=structuredClone({...body,sum:check(body)});
     return validBranch29({kind:'photo',id:photo,stamp:d.id,seconds:f.time,branch})?branch:null
   }

@@ -34,13 +34,19 @@ const reflection=`
     reflected+=vec3(.61,1.05,2.4)*outlet27.w*step(0.,behind27)*exp(-.29*dot(miss27,miss27));
   }
 `;
+// Live, historical and shutter views can borrow the same rooftop surface.
+// All variants derive from the property's one untouched water material.
+// Releasing either owner first must never resurrect a disposed overlay.
+const surfaces27=new WeakMap();
 export class Ripple27 {
   bind(room,plan){
     if(this.room===room&&this.surface&&this.plan===plan)return;
     this.release();
     const surface=room?.children?.find(m=>m.material?.defines?.FREE_SURFACE);
     if(!surface||!plan)return;
-    const src=surface.material,at='vec3 reflected=panorama24(R,undulation);';
+    let layer=surfaces27.get(surface);
+    if(!layer){layer={base:surface.material,owners:[]};surfaces27.set(surface,layer)}
+    const src=layer.base,at='vec3 reflected=panorama24(R,undulation);';
     if(!src.fragmentShader.includes(at))return;
     this.room=room;this.plan=plan;this.surface=surface;this.original=src;
     const uniforms=this.uniforms={
@@ -55,7 +61,7 @@ export class Ripple27 {
       transparent:src.transparent,depthWrite:src.depthWrite,side:src.side
     });
     this.overlay.userData.must=true;
-    surface.material=this.overlay;
+    layer.owners.push(this);surface.material=this.overlay;
   }
   dim(){
     if(this.uniforms)this.uniforms.target27.value.w=0;
@@ -72,7 +78,12 @@ export class Ripple27 {
     outlet27.value.set(...outlet,throttle**.75);
   }
   release(){
-    if(this.surface?.material===this.overlay&&this.surface)this.surface.material=this.original;
+    const surface=this.surface,layer=surface&&surfaces27.get(surface);
+    if(layer){
+      const i=layer.owners.indexOf(this);if(i>=0)layer.owners.splice(i,1);
+      if(surface.material===this.overlay)surface.material=layer.owners.at(-1)?.overlay??layer.base;
+      if(!layer.owners.length)surfaces27.delete(surface)
+    }else if(surface?.material===this.overlay&&surface)surface.material=this.original;
     this.overlay?.dispose();
     this.surface=this.original=this.overlay=this.room=this.plan=this.uniforms=null;
   }

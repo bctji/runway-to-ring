@@ -141,6 +141,11 @@ export class Pass24 {
     }catch{return this.reject('unavailable')}
   }
   begin(at,paused){
+    // A completed screening releases the mixer and its field. A new
+    // seek from the same picture must rebuild it before the first sample.
+    if(!this.ctx||!this.track)return false;
+    if(this.audio.track!==this.track||!this.audio.field)
+      this.audio.attach(this.track,this.audio.prepare(this.track));
     this.audio.silence();
     this.error='';
     this.at=at||0;
@@ -154,7 +159,6 @@ export class Pass24 {
   }
   replay(){
     if(!this.ctx||!this.track)return false;
-    if(this.audio.track!==this.track)this.audio.attach(this.track,this.audio.prepare(this.track));
     this.pass=closestPass(this.track,this.listener);
     return this.begin(-this.delay,false);
   }

@@ -98,7 +98,7 @@ export class Album28{
   }
   async refresh(){
     try{
-      await this.library.list();this.error='';
+      await this.library.list();this.error='';this.ctx.gallery30?.refreshed();
       const film=this.row('film');
       if(film&&this.select.film!==film.id){
         this.select.film=film.id;this.mark=film.peak>=1?'sonic':'closest'
@@ -129,11 +129,15 @@ export class Album28{
     for(const key of rooms28)if(gallery28[key]?.id!==book.walls[key])gallery28[key]=null;
     for(const key of rooms28){
       const row=book.rows.find(q=>q.id===book.walls[key]);
-      if(!row||row.id===gallery28[key]?.id)continue;
+      const pair=book.duet30;
+      const second=key==='homestead'&&row&&pair?.main===row.id&&pair.second===book.walls.riviera&&
+        book.rows.find(v=>v.id===pair.second&&v.pair30?.source===row.id);
+      if(!row||row.id===gallery28[key]?.id&&gallery28[key]?.second?.id===(second?.id||undefined))continue;
       try{
         const data=row.id===this.card.id?this.card:await this.loadPicture(row);
+        const mate=second?(second.id===this.card.id?this.card:await this.loadPicture(second)):null;
         if(seq!==this.wallSeq)return;
-        gallery28[key]=data
+        gallery28[key]={id:data.id,image:data.image,blob:data.blob,second:mate?{id:mate.id,image:mate.image}:null}
       }catch{if(seq===this.wallSeq)this.flash('invalid')}
     }
   }
@@ -166,7 +170,7 @@ export class Album28{
   async commit(cmd,notice){
     await this.library.change(cmd);
     if(cmd.op==='add')this.select[cmd.row.kind]=cmd.row.id;
-    this.ctx.mem29?.updated?.(cmd);
+    this.ctx.mem29?.updated?.(cmd);this.ctx.gallery30?.refreshed();
     if(cmd.op==='remove'&&this.waiting?.id===cmd.id)this.stop();
     if(cmd.op==='remove'&&this.films.length&&this.select.film===cmd.id){
       this.select.film=this.films[0].id;this.mark=this.films[0].peak>=1?'sonic':'closest'

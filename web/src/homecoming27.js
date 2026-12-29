@@ -149,6 +149,7 @@ export class Homecoming27{
     this.ctx.home24.resume();return true;
   }
   catchUp(){
+    if(this.branch.pilot.active)return this.branch.pilot.catchUp()
     const h=this.ctx.home24,x=this.rebuild;
     const started=mono();let total=0;
     while(this.time+.01<x.state.tick*tick&&total++<720){
@@ -182,6 +183,7 @@ export class Homecoming27{
     return total
   }
   ownsJournal(){
+    if(this.branch.pilot.active)return this.branch.pilot.owns()
     if(this.retired)return false;
     if(this.ledger.current()&&(!this.branch.active||!this.ledger.issue||this.ledger.issue==='checkpoint'))return true;
     this.branch.finishReplay(false);
@@ -195,6 +197,7 @@ export class Homecoming27{
     return false
   }
   keep(replace=false,status){
+    if(this.branch.pilot.active)return this.branch.pilot.save()
     const h=this.ctx.home24;
     if(!this.active||this.ready||this.rebuilding||this.retired||this.branch.switching||!h?.area)return false;
     if(!this.ownsJournal())return false;
@@ -218,7 +221,7 @@ export class Homecoming27{
   next(){
     const c=this.ctx,d=this.d;
     if(!d||d.ready||d.failed||d.closed)return false;
-    const pre=this.time,leg=d.pilot.phase;
+    const pre=this.time,leg=d.pilot.phase,corridor=d.tower.protected;
     if(d.parked){
       if(!d.supports()){d.parked=false;return d.abort('parking')}
       c.core.step(1);
@@ -237,6 +240,10 @@ export class Homecoming27{
     }
     if(Math.abs(this.time-pre-tick)>1e-6)return d.abort('clock');
     if(this.beacon)this.beacon.step();
+    if(!this.rebuilding&&this.branch.earlier){
+      if(d.pilot.mode==='orbit')this.branch.mark30('orbit');
+      if(!corridor&&d.tower.protected)this.branch.mark30('rendezvous')
+    }
     if(d.failed){this.reason=d.issue;this.setRate(1)}
     if(leg!==d.pilot.phase&&d.pilot.phase==='hold')this.setRate(1);
     return true

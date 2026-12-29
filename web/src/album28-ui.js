@@ -157,17 +157,18 @@ export const cameraKeys28='<div class="camera28">'+
  '<button type="button" data-home24="a28-take"><svg viewBox="0 0 24 22"><path d="M2 6h5l2-3h6l2 3h5v13H2Z"/><circle cx="12" cy="12" r="4"/></svg><span></span></button>'+
  '<button type="button" data-home24="a28-open"><svg viewBox="0 0 24 22"><rect x="4" y="2" width="16" height="18" rx="2"/><path d="M8 2v18m3-13h6m-6 4h5"/></svg><span></span></button></div>';
 function title28(host,el,branch=false){
+  const pilot=branch==='pilot',target=pilot?host.ctx.gallery30:host.ctx.mem29;
   const u=host.album,form=document.createElement('form');
   form.className='entry28';
   const field=document.createElement('input');
   field.type='text';field.autocomplete='off';field.maxLength=36;
-  field.value=branch?host.ctx.mem29.title:u.row(u.page)?.name||'';field.setAttribute('aria-label',w('custom'));
+  field.value=branch?target.title:u.row(u.page)?.name||'';field.setAttribute('aria-label',w('custom'));
   field.dataset.edit28='true';form.append(field);
   const b=document.createElement('button');b.type='submit';b.textContent=w('save');
   const cancel=document.createElement('button');cancel.type='button';cancel.textContent=w('cancel');
-  cancel.onclick=()=>host.act(branch?'m29-cancel':'a28-cancel');
+  cancel.onclick=()=>host.act(pilot?'p30-cancel':branch?'m29-cancel':'a28-cancel');
   field.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();cancel.click()}});
-  form.onsubmit=e=>{e.preventDefault();branch?host.ctx.mem29.custom(field.value):u.rename(field.value)};
+  form.onsubmit=e=>{e.preventDefault();branch?target.custom(field.value):u.rename(field.value)};
   form.append(b,cancel);el.append(form);
   field.focus();field.select()
 }
@@ -186,7 +187,7 @@ export function paint28(host,el,a){
 }
 export function panel28(host,el,a){
  const u=host.album;
- if(a.edit28){el.replaceChildren();title28(host,el,a.edit28==='branch');return}
+ if(a.edit28){el.replaceChildren();title28(host,el,a.edit28==='pilot'?'pilot':a.edit28==='branch');return}
  if(!a.preview28)return;
  const figure=document.createElement('figure'),canvas=document.createElement('canvas'),desc=document.createElement('figcaption');
  const img=pictureState(u);

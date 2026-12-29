@@ -178,6 +178,7 @@ export class XRConsole {
         else if(hit.index>=0)hover.push(hit.index);
       }
     }
+    if(paused&&ctx.pilotHost30?.running){ctx.pilotHost30.ui.xr(this,xr);return}
     if(language){
       const key=language+'|'+hover.join('|');
       if(this.mode==='language'&&this.key===key)return;
@@ -299,7 +300,7 @@ export class XRConsole {
       const transit=mission&&(mission.staging||mission.fueling)?
         op.panel().title+'   ·   '+(op.fast?'FAST':'1×')+'   ·   B   Lunar':
         mission?.message?mission.message+'   ·   B   Lunar':'';
-      const text=ctx.cityGuard?.hit?'COLLISION   /   B   New flight':s.crashed>0?'B   Choose a fresh start':warning?'GUARD   /   Recovering':service||transit||sonic||(xr.noteDevice!=='desktop'&&xr.note)||ctx.fdAssist?.text||phase;
+      const text=ctx.pilotHost30?.running?ctx.pilotHost30.ui.labelXR():ctx.cityGuard?.hit?'COLLISION   /   B   New flight':s.crashed>0?'B   Choose a fresh start':warning?'GUARD   /   Recovering':service||transit||sonic||(xr.noteDevice!=='desktop'&&xr.note)||ctx.fdAssist?.text||phase;
       label(g,text,244,34,26,amber,'left',600,510);
       label(g,'POWER   '+Math.round((manual&&!warning?input.hands.throttle:s.throttle)*100)+'%'+(onFinal?'    V/S  '+d.vertical.toFixed(1)+' m/s':Number.isFinite(cue?.throttle)?'    FD   '+Math.round(cue.throttle*100)+'%':''),244,80,24,ink);
       label(g,ctx.core.systems?'SYS   '+systemCondition12(ctx.core.systems)+'  ·  '+Math.round(ctx.core.systems.maxSkinK)+' K':(!xr.left?'L missing':active.gripL?'L throttle held':'L squeeze for power')+'    /    '+(!xr.right?'R missing':active.gripR?'R stick held':'R squeeze to fly'),244,123,20,mint,'left',500,511);

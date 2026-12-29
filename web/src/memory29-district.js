@@ -5,6 +5,10 @@ import {frame24} from './district24-horizon.js';
 import {gallery28} from './camera28.js';
 import {Pass24} from './pass24.js';
 import {traffic29,validTraffic29,WorldTraffic29} from './memory29-world-traffic.js';
+import {optics30} from './alternate30-render.js';
+import {profile30,validProfiles30} from './alternate30-body.js';
+import {Comparison30} from './alternate30-review.js';
+import {decode30,validLens30} from './alternate30-track.js';
 import {thaw28} from './reel28.js';
 
 const {abs,min,max,hypot}=Math;
@@ -54,18 +58,22 @@ export class HomeTrail29{
  capture(h,camera=null){
    this.sample(h,true);
    const a=h.area,eye=camera?.matrixWorld?.elements;
-   const lens=eye?{fov:h.ctx.xr?.active?75:camera.fov,
+   const lens=eye?{fov:camera.fov||75,optics30:optics30(camera),
      yaw:Math.atan2(-eye[8],eye[10]),pitch:Math.atan2(-eye[9],hypot(eye[8],eye[10]))}:null;
    const traffic=traffic29(h.ctx,'ring',frame24(a.s.location).ring(a.view),null);
-   return {v:1,kind:'district',lens,traffic,site:a.s.location,rows:this.rows.slice(),
+   const tick=Math.round(h.ctx.core.s.t*50),profile=profile30(h.ctx.core,tick);
+   return {v:1,kind:'district',lens,traffic,site:a.s.location,
+     profile30:validProfiles30([profile],tick,tick)?profile:undefined,rows:this.rows.slice(),
      t:h.ctx.core.s.t,view:a.home?'house':a.s.hotel.level,
-     wall:gallery28[a.s.location]?.id||null,
+     wall:gallery28[a.s.location]?.id||null,mate30:gallery28[a.s.location]?.second?.id||null,
      event:h.pass.playing?'screen':h.ctx.ferry27?.airborne?'arrival':'visit'}
  }
 }
 export function validHome29(m){
  if(m?.v!==1||m.kind!=='district'||!['homestead','riviera'].includes(m.site)||
     !Array.isArray(m.rows)||m.rows.length<1||m.rows.length>53||!real(m.t))return false;
+ if(m.profile30!==undefined&&!validProfiles30([m.profile30],Math.round(m.t*50),Math.round(m.t*50)))return false;
+ if(!validLens30(m.lens)||m.alternate30&&!decode30(m))return false;
   if(m.traffic&&!validTraffic29(m.traffic)||m.lens&&(!real(m.lens.fov)||m.lens.fov<1||m.lens.fov>170||
     !real(m.lens.yaw)||abs(m.lens.yaw)>Math.PI||!real(m.lens.pitch)||abs(m.lens.pitch)>Math.PI/2))return false;
  let time=-1;
@@ -158,6 +166,7 @@ export class RoomMemory29{
     this.adapter=Object.create(h);
     Object.assign(this.adapter,{area:this.area,beacon:null,pass:this.silent,album:null,
       lastAdvance:0,lens29:m.lens,record29:null,paused:false});
+    this.pilot30=m.alternate30?decode30(m):null;
     this.track=track(m,this.mark);this.base=0;this.last=null;
   }
   async prepare(photo){
@@ -167,15 +176,27 @@ export class RoomMemory29{
       const row=h.album.photos.find(v=>v.id===m.wall);
       if(row)try{this.art=await h.album.loadPicture(row)}catch{}
     }
+    if(this.art){
+      const mate=h.album.photos.find(q=>q.id===m.mate30&&q.pair30?.source===m.wall);
+      let second=null;
+      if(mate)try{second=await h.album.loadPicture(mate)}catch{}
+      this.art={...this.art,second}
+    }
     const film=h.album.films.find(f=>photo.stamp&&f.actor===photo.stamp&&f.source===photo.stamp+'-park');
-    if(film&&m.event==='arrival'){
+    let matched=null;
+    if(film&&(m.event==='arrival'||this.pilot30)){
       try{
         const full=thaw28(await h.album.library.read(film.id)),at=photo.seconds-full.first*.02;
         if(full&&full.id===film.source&&at>=this.mark&&at<full.duration){
-          this.base=at-this.mark;this.track=full;
+          matched=full;this.base=at-this.mark;this.track=full;
           this.duration=this.mark+min(5,full.duration-at);
         }
       }catch{} // The photograph still owns its own surroundings and observed poses.
+    }
+    if(this.pilot30){
+      const rows=m.rows.map((row,i)=>({...row,craft:this.pilot30.reference[i]}));
+      this.review30=new Comparison30(this,this.pilot30,track({rows},this.mark),matched);
+      return this
     }
     if(this.mark>0&&m.rows.some(q=>q.craft)){
       const ear=frame24(m.site).ring(this.area.view);
@@ -185,11 +206,21 @@ export class RoomMemory29{
     }
     return this
   }
+  get valid30(){return !!this.review30}
+  get stay30(){return this.review30?.stay??true}
+  get source30(){return this.review30?.mode}
+  get covered30(){return this.review30?.covered??false}
+  get camera30(){return this.review30?.view}
+  get count30(){return this.pilot30?.count??0}
+  compare30(mode){return this.review30?.select(mode)??false}
+  angle30(view){return this.review30?.angle(view)??false}
   canCompare(then){
+    if(!this.stay30)return true;
     const state=then?this.m.rows.at(-1).s:this.present;
     return !state||!!setAt(state,this.m.site,this.pos,state.hotel)
   }
   move(dt,input,then){
+    if(this.review30?.turn(dt,input))return;
     const a=this.area,p={...this.pos};
     const frozen=a.s;
     const {historyPrint29,...walk}=a.s;
@@ -203,6 +234,7 @@ export class RoomMemory29{
   frame(v,dt){
     const {m,adapter,area,home}=this;
     const then=v.then,row=stateAt(m,v.at),s=then?row.s:this.present;
+    if(this.review30)return this.review30.render(v,dt,row);
     if(!s)throw Error('unavailable');
     area.s={...s,p:{...this.pos}};
     if(then)area.s.historyPrint29=this.art||null;
@@ -228,7 +260,7 @@ export class RoomMemory29{
   quiet(){this.past.audio?.silence();this.home.audio?.update(this.area,0,{...this.adapter.observer(),paused:true})}
   enter(){
     const h=this.home;
-    if(!this.present||h.area.inLift||h.area.sleeping||this.ctx.ferry27?.gate)return false;
+    if(!this.stay30||!this.present||h.area.inLift||h.area.sleeping||this.ctx.ferry27?.gate)return false;
     const s=setAt(h.area.s,this.m.site,this.pos,this.present.hotel);
     if(!s)return false;
     h.area.s=s;h.area.focus='walk';h.area.speed=0;

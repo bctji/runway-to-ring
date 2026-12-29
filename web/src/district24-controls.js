@@ -82,6 +82,7 @@ export class HomeControls24{
     return
   }
   if(e.repeat)return;
+  if(k==='KeyT'&&a.pc&&!host.paused)return host.act('p30-timeline');
   if(!a.pc&&!a.rc&&host.album){
     if(k==='KeyG')return host.act(host.album.on?'resume':'a28-open');
     if(!host.paused&&k==='KeyC')return host.act(e.shiftKey?'a28-shutterDelay':'a28-take');
@@ -138,7 +139,14 @@ export class HomeControls24{
   const choose=id=>{if(id){this.require=true;host.act(id)}return {paused:true}};
   const x=axis(r.axes[0]),y=axis(r.axes[1]),u=axis(l.axes[0]),v=axis(l.axes[1]);
   if(L.secondary)return choose('center');
+  if(host.ctx.mem29?.viewer?.controls30){
+    this.frame??=frame21(xr);
+    if(R.secondary||L.primary)return choose('p30-close');
+    if(R.trigger||L.trigger)return choose(pointHome24(R.trigger?r:l,this.frame,fields)?.id);
+    return {paused:true}
+  }
   if(host.ctx.mem29?.viewer){
+    if(L.primary&&host.ctx.mem29.viewer.scene.valid30)return choose('p30-transport');
     if(R.secondary)return choose('m29-leave');
     if(R.primary)return choose('m29-toggle');
     if(R.trigger)return choose('m29-play');
@@ -160,6 +168,7 @@ export class HomeControls24{
   if(a.pc&&!host.ctx.mem29?.viewer){
     if(R.secondary)return choose('back');
     if(L.primary)return choose('menu');
+    if(L.thumb)return choose('p30-timeline');
     if(L.trigger&&a.s.desktop.app==='album')return choose('m29-pc');
     if(R.primary||R.trigger)return choose('ok');
     if(a.s.desktop.flight.mode!=='fly'){

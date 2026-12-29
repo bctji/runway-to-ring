@@ -19,7 +19,7 @@ test('language links take precedence, respect scripts, and do not invent a langu
   assert.equal(chooseLanguage('?vr',null,['zh-TW','zh-MO','ja']),'en');
   assert.equal(chooseLanguage('?vr',null,['zh']),'zh-Hans');
   for(const raw of ['zh-Hant','broken//','zh-TW','<b>','constructor','__proto__','',null,42])assert.equal(resolveLanguage(raw),null);
-  for(const key of Object.keys(languages))assert.match(bookURL(key),new RegExp('web-28/Runway-to-Ring-Quest-3-Master-Pilots-Handbook-28'+languages[key].suffix+'\\.pdf$'));
+  for(const key of Object.keys(languages))assert.match(bookURL(key),new RegExp('web-30/Runway-to-Ring-Quest-3-Master-Pilots-Handbook-30'+languages[key].suffix+'\\.pdf$'));
 });
 test('preference storage failure is harmless, and a link never rewrites unrelated flags',async()=>{
   const prev=Object.getOwnPropertyDescriptor(globalThis,'window');

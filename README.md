@@ -1,5 +1,21 @@
 # Runway to Ring
 
+## Web 30 · The Flight That Might Have Been
+
+**[Play](https://bctji.github.io/runway-to-ring/web-30/)** · [Photograph a homecoming](https://bctji.github.io/runway-to-ring/web-30/?homecoming) · [Quest 3](https://bctji.github.io/runway-to-ring/web-30/?homecoming&vr) · [Open the album](https://bctji.github.io/runway-to-ring/web-30/?memories) · [Latest downloads](https://github.com/bctji/runway-to-ring/releases/tag/web-30)
+
+Photograph Zero-One from the water at Riviera. Choose **Enter photo → Branch as pilot** and take control of the real flight before the pass. The camera stays in the pool and fires again at the same instant. Compare the two tracks, replay your inputs with Guard, and put both photographs over the sofa at Brookhaven.
+
+[Interactive comparison and guide](https://bctji.github.io/runway-to-ring/web-30/guide/) · [Three-language controls and manuals](docs/play-30.md) · [Build and verification](docs/build-30.md)
+
+### Master pilot’s handbooks · 164 pages
+
+[English](https://github.com/bctji/runway-to-ring/releases/download/web-30/Runway-to-Ring-Quest-3-Master-Pilots-Handbook-30.pdf) · [简体中文](https://github.com/bctji/runway-to-ring/releases/download/web-30/Runway-to-Ring-Quest-3-Master-Pilots-Handbook-30-zh-Hans.pdf) · [Español](https://github.com/bctji/runway-to-ring/releases/download/web-30/Runway-to-Ring-Quest-3-Master-Pilots-Handbook-30-es.pdf)
+
+### Web 29–30 field updates · 16 pages
+
+[English](https://github.com/bctji/runway-to-ring/releases/download/web-30/Runway-to-Ring-Field-Update-29-30.pdf) · [简体中文](https://github.com/bctji/runway-to-ring/releases/download/web-30/Runway-to-Ring-Field-Update-29-30-zh-Hans.pdf) · [Español](https://github.com/bctji/runway-to-ring/releases/download/web-30/Runway-to-Ring-Field-Update-29-30-es.pdf)
+
 ## Web 29 · Then & Now
 
 **[Play](https://bctji.github.io/runway-to-ring/web-29/)** · [Call Zero-One home](https://bctji.github.io/runway-to-ring/web-29/?homecoming) · [Quest 3](https://bctji.github.io/runway-to-ring/web-29/?homecoming&vr) · [Open your photographs](https://bctji.github.io/runway-to-ring/web-29/?memories) · [Downloads](https://github.com/bctji/runway-to-ring/releases/tag/web-29)

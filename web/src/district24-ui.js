@@ -1,5 +1,6 @@
 // The same labelled positions and command gates drive both eyes, touch
 // and mouse. The headset shows an instrument attached to the user’s hand.
+import {style30,buttons30,panel30,live30,sheet30} from './gallery30.js';
 import {menu29,paint29,style29,controls29} from './memory29-ui.js';
 import {speech27} from './words27.js';
 import {albumMenu28,paint28,panel28,sheet28,cameraKeys28,style28} from './album28-ui.js';
@@ -122,7 +123,7 @@ class Glass24{
        const hit=hits[k]=pointHome24(x[k],f,a.buttons);if(hit?.id)hot.push(hit.id)
      }
      const key=JSON.stringify([a,hot,h.album?.card?.id]);
-     if(this.key!==key){sheet(this.panel.g,a,hot);sheet28(this.panel.g,a,h.album);this.panel.map.needsUpdate=true;this.key=key}
+     if(this.key!==key){sheet(this.panel.g,a,hot);sheet28(this.panel.g,a,h.album);sheet30(this.panel.g,a,h.ctx.gallery30);this.panel.map.needsUpdate=true;this.key=key}
    }
    this.hands.draw(x,a.paused?'pause':'walk',hits);
    const sig=[a.trip?.state,a.trip?.range,a.trip?.eta,a.trip?.cue,a.trip?.feed,a.trip?.speed,a.lang,a.info,a.note,a.primary,a.clock,a.help,a.district].join('/');
@@ -160,8 +161,8 @@ export class DistrictUI24{
  constructor(host){
   const el=this.el=document.createElement('div');this.group=new T.Group();this.host=host;
   el.id='district24';el.setAttribute('data-i18n-skip','');
-  el.innerHTML='<style>'+homeTheme24+style27+style28+style29+'</style><div class="d24-live"><div class="d24-id"><strong></strong><span></span></div><div class="d24-actions">'+
-   b('enter')+b('audio')+b('use')+b('menu')+cameraKeys28+controls29+'</div><div class="notice28" role="status" hidden></div>'+panel27+'<p></p><div class="d24-touch">'+ctrl('KeyW','KeyA','KeyS','KeyD')+
+  el.innerHTML='<style>'+homeTheme24+style27+style28+style29+style30+'</style><div class="d24-live"><div class="d24-id"><strong></strong><span></span></div><div class="d24-actions">'+
+   b('enter')+b('audio')+b('use')+b('menu')+cameraKeys28+controls29+'<button type="button" class="time30" data-home24="p30-timeline" hidden></button></div><div class="notice28" role="status" hidden></div>'+panel27+buttons30+'<p></p><div class="d24-touch">'+ctrl('KeyW','KeyA','KeyS','KeyD')+
    '<div>'+d('KeyR','R')+d('KeyF','F')+'</div>'+ctrl('ArrowUp','ArrowLeft','ArrowDown','ArrowRight')+'</div></div>'+
    '<div class="d24-panel"><article><header><div><small></small><h2></h2></div>'+b('resume')+'</header><nav></nav><h3></h3><main></main><footer></footer></article></div>';
   // Cold entry builds the shared Ring before drawing the first
@@ -177,7 +178,7 @@ export class DistrictUI24{
   document.body.classList.add('district24');document.body.append(el);this.controls=new HomeControls24(host,el)
  }
  reset(){this.controls.reset();this.last=''}
- fields(){return desk24(this.host,this.controls.lock)}
+ fields(){const f=desk24(this.host,this.controls.lock);return this.host.ctx.gallery30?.menu(f)??f}
  read(now){return this.controls.read(now,this.fields().buttons)}
  draw(host,camera,time,a){
    const e=this.el,x=k=>e.querySelector(k),set=(selector,value)=>label(x(selector),value);
@@ -188,11 +189,11 @@ export class DistrictUI24{
     this.glass??=new Glass24(this.group);
     this.glass.draw(host,a,this.controls);return
    }
-   paint28(host,e,a);paint29(host,e,a);
+   paint28(host,e,a);paint29(host,e,a);live30(e,host,a);
    x('.d24-live').hidden=a.paused||host.hidden;
    x('.d24-panel').hidden=!a.paused;
    if(a.paused){
-     const sig=JSON.stringify([a.buttons,a.lang,a.edit28,a.preview28,a.photoText,host.album?.card?.id]);
+     const sig=JSON.stringify([a.buttons,a.lang,a.edit28,a.preview28,a.photoText,a.timeline30,a.ver30,a.pair30,a.flip30,host.album?.card?.id]);
      if(this.last!==sig){
        const sections=[x('nav'),x('main')];sections.forEach(el=>el.replaceChildren());
        for(const [i,k] of a.buttons.entries()){
@@ -204,9 +205,10 @@ export class DistrictUI24{
          item.className=k.chosen?'chosen':''
        }
        if(a.album)panel28(host,sections[1],a);
+       panel30(host,sections[1],a);
        this.last=sig;
      }
-     set('header small',(a.album?'ZERO-ONE    /    29':'HOMESTEAD   /   '+a.clock));set('h2',a.district);set('h3',a.note||a.heading);set('footer',a.help);return
+     set('header small',(a.album?'ZERO-ONE    /    30':'HOMESTEAD   /   '+a.clock));set('h2',a.district);set('h3',a.note||a.heading);set('footer',a.help);return
    }
    const live='.d24-live ';
    set(live+'strong',a.district);set(live+'span',a.info);

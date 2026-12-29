@@ -1,6 +1,8 @@
 import { offerBook20 } from './i18n/kneeboard20.js';
 import { install20 } from './i18n/dom20.js';
 import {installTools25,fence25,requested25} from './tools25.js';
+import {PilotHost30,pilotKey30} from './sortie30.js';
+import {Gallery30} from './gallery30.js';
 import {Memories29,earlyKeys29} from './memories29.js';
 import {Homecoming27} from './homecoming27.js';
 import {Journey26} from './journey26.js';
@@ -450,6 +452,10 @@ async function main() {
   };
 
   function command(c, now) {
+    if(ctx.pilotHost30?.running&&!ctx.ferry27.branch.switching){
+      if(c==='sound'){sound.command('sound',ctx);return}
+      ctx.pilotHost30.action(c);return
+    }
     if(ctx.service25?.active||ctx.advice25?.active)return;
     if(ctx.ferry27?.active&&!ctx.home24?.active&&ctx.walk?.v?.on){
       if(c==='menu'){ctx.ferry27.goMenu();return}
@@ -669,6 +675,10 @@ async function main() {
       const saved = previousQuality;
       setQuality(saved.tier, saved.choice, saved.why);
       state.held = null;
+      if(ctx.pilotHost30?.running){
+        ctx.pilotHost30.interrupt();Object.assign(state,{view:1,warp:0,debt:0,last:performance.now(),cut:true});
+        schedule();return
+      }
       if(ctx.ferry27?.leavingVR){
         ctx.ferry27.goMenu();schedule();return
       }
@@ -723,8 +733,9 @@ async function main() {
     if (xr.active !== immersive) return;
     if(immersive)renderer.info.reset();
     if(immersive&&xr.adviceClosed25){state.last=now;return}
+    ctx.pilotHost30?.refresh();
     ctx.mem29?.refresh(now);
-    requested25(ctx);
+    if(!ctx.pilotHost30?.running)requested25(ctx);
     if(ctx.advice25?.active){
       if(!immersive)raf=0;
       ctx.now=now;ctx.dt=0;state.last=now;state.debt=0;
@@ -742,6 +753,11 @@ async function main() {
     if(field?.active) {
       if(!immersive)raf=0;
       releaseLunar();
+      // Shader warm-up can skip district-control reads for many XR frames.
+      // Discard their button history and require a fresh neutral sample.
+      // A true pose loss is still paused by XRFlight.reset and never resumed here.
+      if(immersive&&field===ctx.home24&&ctx.ferry27?.rebuilding&&
+        (!state.whole&&warmer.wanted||state.held||ring.stale&&ahead))field.ui?.reset();
       if(state.held){if(!state.held.until()){state.last=now;schedule();return}state.held=null}
       // A visit needs the same open station as a flight, including a
       // cold start directly at the house. Yield between builds on XR.
@@ -764,6 +780,10 @@ async function main() {
       input.held.clear();input.commands.length=0;
       if(immersive)xr.poll(elapsed);
       field.advance(elapsed,now);
+      if(ctx.pilotHost30?.running){
+        surfaceView?.dispose();surfaceView=surfaceOwner=null;
+        s=core.s;state.last=now;schedule();return
+      }
       if(field.active){
         renderer.info.reset();
         if(field===ctx.service25){
@@ -796,9 +816,9 @@ async function main() {
     const street24=document.getElementById('street24');
     if(street24)street24.hidden=immersive||!ctx.home24?.visitable;
     if(!moon?.m.owns)releaseLunar();
-    desk19?.update(now,immersive);
-    ctx.equipment?.update(now,immersive);
-    ctx.port17?.update(now,immersive);
+    if(!ctx.pilotHost30?.running)desk19?.update(now,immersive);
+    if(!ctx.pilotHost30?.running)ctx.equipment?.update(now,immersive);
+    if(!ctx.pilotHost30?.running)ctx.port17?.update(now,immersive);
     if(!immersive && (recorder.dialog.open||ctx.equipment?.dialog.open)){ctx.loopPractice?.suspend();raf=0;state.last=now;schedule();return;}
     if (!immersive) raf = 0;
     if (state.held) {
@@ -818,6 +838,14 @@ async function main() {
     const dt = Math.min(0.25, Math.max(0, (now - state.last) / 1000));
     if (!immersive&&!moon?.m.owns) govern(now - state.last);
     state.last = now;
+    if(ctx.pilotHost30?.running){
+      if(!immersive)gpuTime.begin();
+      if(!ctx.pilotHost30.frame(dt,now,immersive)){
+        if(!immersive)gpuTime.end();schedule();return
+      }
+      s=core.s;
+      return drawFrame(ctx,now,immersive,false)
+    }
     if (immersive) xr.poll(dt);
     else {
       gpuTime.begin();
@@ -957,10 +985,13 @@ async function main() {
     return drawFrame(ctx,now,immersive,false);
   }
 
+  // Do not let rolling recorders, challenge scores or UI assistants write
+  // the ordinary world while a separately verified pilot owns the core.
+  const private30=new Set(['cinema','front','game','quick07','direct07','log','tour','replay','challenges','opening','walk','scenes','pads','jobLine']);
   function drawFrame(ctx,now,immersive,film,feed27=false){
     const {core,s,state,input,dt}=ctx;
     const player=film && immersive ? xr.review.player : undefined;
-    const visual=ctx.world29?ctx.cinema.views(FEATURES,ctx.world29):feed27?FEATURES.filter(isScenery):film ? ctx.cinema.views(FEATURES,player) :
+    const visual=ctx.pilotHost30?.running?FEATURES.filter(f=>!private30.has(f.name)):ctx.world29?ctx.cinema.views(FEATURES,ctx.world29):feed27?FEATURES.filter(isScenery):film ? ctx.cinema.views(FEATURES,player) :
       immersive && (xr.menu||xr.foot?.v.earth14) ? FEATURES.filter(isScenery) : FEATURES;
     const P = [s.siteE, s.siteN, s.siteU];
     const up = unit(add(P, [0, 0, RE]));
@@ -1119,7 +1150,7 @@ async function main() {
     earth.update(camera, renderer.domElement.height, rel([0, 0, -RE]), alt, sun, toEcef);
     skyline15.update(ctx);
     (ctx.world29?ctx.traffic15:traffic15).draw(ctx,daylight,film);
-    if(!film&&!feed27)board15.update(ctx);
+    if(!film&&!feed27&&!ctx.pilotHost30?.running)board15.update(ctx);
     if (state.whole === false) {
       if (!warmer.first(asides())) { schedule(); return; }
       begin();
@@ -1171,7 +1202,7 @@ async function main() {
     }
     ctx.going = vel;   // for a feature that draws about that mark, a frame on
     const moving = length(vel) > 0.5 && (s.tas > 5 || s.ringRange < 2e5);
-    hud.draw(s, { warp: ctx.direct07.ready||ctx.sonic.active&&ctx.sonic.ready ? 1 : state.skipping ? 'MAX' : Math.round(state.running ?? state.warp), view: VIEWS[state.view], hands: input.hands, from: ctx.game && ctx.game.from, ground: ctx.groundUnder ? ctx.groundUnder(P) : 0, over: ctx.heightOver }, {
+    hud.draw(s, { warp: ctx.direct07.ready||ctx.sonic.active&&ctx.sonic.ready ? 1 : state.skipping ? 'MAX' : Math.round(state.running ?? state.warp), view: VIEWS[state.view], hands: input.hands, from: ctx.pilotHost30?.running?0:ctx.game && ctx.game.from, ground: ctx.groundUnder ? ctx.groundUnder(P) : 0, over: ctx.heightOver }, {
       velocity: moving ? screenOf(scale(three(unit(vel)), 1e4)) : null,
       ring: screenOf(ringRel),
     }, now, {
@@ -1237,6 +1268,8 @@ async function main() {
     if(params.has('port')&&!params.has('vr'))port.start(params.get('port'));
     installTools25(ctx,recorder,params);
     ctx.ferry27=new Homecoming27(ctx);ctx.ferry27.install(params);
+    ctx.gallery30=new Gallery30(ctx);
+    ctx.pilotHost30=new PilotHost30(ctx);
     neighborhood.album.install(params);
     ctx.mem29.install(params);
   }
@@ -1250,6 +1283,7 @@ if (inWorker) serve(globalThis);
 else {
   window.addEventListener('error', (e) => fail(e.message || String(e)));
   window.addEventListener('unhandledrejection', (e) => fail(e.reason?.message || String(e.reason)));
+  for(const kind of ['keydown','keyup'])window.addEventListener(kind,pilotKey30,true);
   for(const kind of ['keydown','keyup'])window.addEventListener(kind,earlyKeys29,true);
   for(const kind of ['keydown','keyup'])window.addEventListener(kind,fence25,true);
   install20();

@@ -72,7 +72,7 @@ export class Home24{
    this.active=true;this.paused=false;this.warm=4;
    this.audio=c.blockSound24=new BlockSound24(c);
    this.beacon=c.ferry27?.active?c.ferry27.beacon:null;
-   c.mem29?.entered?.(this);
+   c.mem29?.entered?.(this);c.gallery30?.reset();
    this.album.enter();this.pass=new Pass24(c);this.pass.load().catch(()=>{});
    this.ui=new DistrictUI24(this);this.lastSaved=false;
    c.state.warp=0;c.state.running=0;c.state.debt=0;c.input.held.clear();
@@ -124,7 +124,7 @@ export class Home24{
  }
  resume(){
    // Only actual play may commit a fresh visit from the title's photo hub.
-   if(this.ctx.mem29&&!this.ctx.mem29.viewer)this.ctx.mem29.staged=false;
+   if(this.ctx.mem29&&!this.ctx.mem29.viewer){this.ctx.mem29.staged=false;this.ctx.mem29.pc=false}
    this.paused=false;this.note='';this.ui.reset()
  }
  connect(){
@@ -174,6 +174,7 @@ export class Home24{
  act(id){
    if(!this.active||!id)return;
    const a=this.area,c=this.ctx,x=c.xr,pass=this.pass;
+   if(c.gallery30?.command(id))return;
    if(c.mem29?.command(id))return;
    if(this.album?.command(id))return;
    if(c.ferry27?.command(this,id))return;

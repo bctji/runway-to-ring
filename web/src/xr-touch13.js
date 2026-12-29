@@ -102,7 +102,7 @@ export class Touch13 {
       reason='Wait for the cover';
    }else if(cut||id==='tie'){
       const key=cut?(was.active?'run':'cut')+sideId:direction==='open'?'tieOpen':direction==='auto'?'tieAuto':c.systems.tieOpen?'tieAuto':'tieOpen';
-      ok=c.equipmentAction(key);
+      ok=ctx.pilotHost30?.running?ctx.pilotHost30.action(key):c.equipmentAction(key);
       if(cut)this.covers[sideId]=false;
       if(!ok)reason='Protection refused this request';
    }else{

@@ -59,10 +59,11 @@ export class Property24{
       this.screen.anisotropy=4;this.house.setScreen(this.screen)
     }
     const print=Object.hasOwn(s,'historyPrint29')?s.historyPrint29:computer29.item;
-    const t=s.time,pc=s.desktop,key=[pc.app,pc.flight.mode,locale(),immersive,print?.id].join('/');
+    const roll=Object.hasOwn(s,'historyPrint29')?null:computer29.roll;
+    const t=s.time,pc=s.desktop,key=[pc.app,pc.flight.mode,locale(),immersive,print?.id,roll?.[0]?.id,roll?.[1]?.id].join('/');
     if(this.screenStamp!==key||t<this.lastFrame||t>=this.lastFrame+.035){
       this.lastFrame=t;this.screenStamp=key;
-      drawDesktop24(this.screen.image.getContext('2d'),pc,{print:print?.image,lang:locale(),model:s.model,house:s.house,xr:immersive});
+      drawDesktop24(this.screen.image.getContext('2d'),pc,{roll,print:print?.image,lang:locale(),model:s.model,house:s.house,xr:immersive});
       this.screen.needsUpdate=true
     }
   }

@@ -9,6 +9,9 @@ const {sin,cos,abs,round,max,min,PI}=Math;
 const white='#fffdf3',navy='#132952',cyan='#96f0f2',amber='#ffca61',mint='#a5ecaf',red='#ff9274';
 const catalog={
   flyer:['Prairie Flyer','草原飞行','Vuelo texano'],
+  chronology:['Timeline','时间线','Cronología'],
+  pilot:['Pilot','飞行员','Piloto'],
+  crew:['Crew','机组','Tripulación'],
   latest:['My photos','我的照片','Mis fotos'],
   album:['Our album','家庭相册','Álbum'],
   notes:['Chores','家务清单','Tareas'],
@@ -101,7 +104,7 @@ function taskbar(c,s,q) {
   bevel(c,535,431,87,34,chrome,true);
   label(c,clock24(s),578,450,20,73,ink,'center','bold',true);
 }
-function desktop(c,s,q) {
+function desktop(c,s,q,opts) {
   const {word}=q;
   for(let i=0;i<3;i++) {
     const y=32+i*126,active=i===s.icon;
@@ -127,6 +130,25 @@ function desktop(c,s,q) {
   rect(c,x+10,38,8,8,'#bd4828');
   label(c,word('summer'),x+99,49,22,152,ink,'center');
   label(c,word('best')+'  '+Math.max(...s.best)+' / 100',x+94,71,16,164,navy,'center','bold',true);
+  // A live view of this profile's photographs. The three original desktop
+  // programs and their keyboard focus order are deliberately preserved.
+  if(opts.roll?.length){
+    const rows=opts.roll.slice(0,2),origin=rows.length>1?264:423,width=rows.length>1?346:186;
+    const y=204;
+    rect(c,origin+5,y+5,width,171,'#1b2a42');bevel(c,origin,y,width,171);
+    rect(c,origin+5,y+5,width-10,32,ocean);
+    label(c,word('chronology'),origin+15,y+21,18,width-70,white);
+    bevel(c,origin+width-50,y+9,38,23,'#e1ded3');
+    label(c,opts.xr?'L3':'T',origin+width-31,y+20,15,33,ink,'center');
+    for(const [i,row] of rows.entries()){
+      const x=origin+14+i*160;
+      bevel(c,x,y+45,158,94,white,true);
+      const img=row.image,k=Math.min(152/img.naturalWidth,88/img.naturalHeight);
+      const pw=img.naturalWidth*k,ph=img.naturalHeight*k;
+      c.drawImage(img,x+(158-pw)/2,y+92-ph/2,pw,ph);
+      label(c,row.role?word(row.role):row.name,x+79,y+153,15,156,navy,'center')
+    }
+  }
 }
 function window24(c,title,n) {
   rect(c,38,34,577,371,'#1b2a42');
@@ -307,7 +329,7 @@ export function drawDesktop24(c,s,opts={}) {
     if(s.app==='flight') flyer(c,s,q);
     else {
       albumArt24(c,s.wallpaper,0,0,640,480);
-      if(s.app==='desk') desktop(c,s,q);
+      if(s.app==='desk') desktop(c,s,q,opts);
       if(s.app==='album') album(c,s,q,opts);
       if(s.app==='notes') notebook(c,s,q,opts);
       taskbar(c,s,q);

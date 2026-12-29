@@ -74,7 +74,9 @@ export class Tower27 {
   signal(){
     const t=this.traffic,c=this.core,d=c.depot17;
     if(this.disposed||this.ctx.core!==c||d?.generation!==this.generation)return 'state';
-    if(c.s.crashed||c.guard?.on!==1||c.ringAir?.open!==1||this.ctx.cityGuard?.hit)return 'guard';
+    // A manual alternate can disarm Guard for a comparison without
+    // changing clock authority. Only a re-armed, stable stop earns credit.
+    if(c.s.crashed||c.guard?.on!==1&&!(this.manual30?.()&&c.guard?.on===0)||c.ringAir?.open!==1||this.ctx.cityGuard?.hit)return 'guard';
     if(!t?.enabled||this.ctx.traffic15!==t||!this.station||t.station!==this.station||
        !t.airportStep||!t.stationStep||!t.airport?.runwayStatus||
        !t.freight?.enabled||t.freight!==d?.freight||!Array.isArray(t.freight.actors)||
@@ -129,7 +131,7 @@ export class Tower27 {
       const reason=this.stationCheck();
       if(this.cleared&&reason)return this.lost(reason);
     }
-    if(!this.protected||!this.occupied||!supported27(c))this.stable=0;
+    if(!this.protected||!this.occupied||c.guard?.on!==1||!supported27(c))this.stable=0;
     else if(fresh)this.stable++;
     return this.status();
   }
@@ -175,7 +177,7 @@ export class Tower27 {
   park(){
     this.observe();
     if(this.arrival==='lost'||this.disposed||this.arrival==='parked')return this.answer('park',this.reason||'state');
-    const reason=this.signal()||(!this.cleared||!this.protected||this.stable<150?'state':'')||
+    const reason=this.signal()||(this.core.guard?.on!==1||!this.cleared||!this.protected||this.stable<150?'state':'')||
       this.stationCheck();
     if(reason)return this.answer('park',reason);
     const result=this.answer('park');

@@ -1,5 +1,6 @@
 // One active 17C crew. The primary journal and depot stay outside a
 // continuation. Restores always use Homecoming27's accepted 50 Hz steps.
+import {Pilot30} from './pilot30.js';
 import {identity27,ticket27} from './registry27.js';
 import {Depot17} from './surface17.js';
 import {Booster18} from './booster18.js';
@@ -18,7 +19,7 @@ const clean=c=>{
 
 export class Branch29{
   constructor(owner){
-    this.f=owner;this.active=null;this.issue='';this.switching=false;
+    this.f=owner;this.pilot=new Pilot30(this);this.active=null;this.issue='';this.switching=false;
     this.earlier=null;this.parent=null
   }
   get canStart(){
@@ -46,6 +47,9 @@ export class Branch29{
   }
   observe(t){
     if(this.earlier&&t%50===0)this.earlier.observe(this.f,t,path29(this.f.ctx))
+  }
+  mark30(key){
+    if(this.earlier&&!this.earlier.milestones.has(key))this.earlier.mark30(this.f,key,path29(this.f.ctx))
   }
   capture(id){
     const f=this.f,h=f.ctx.home24;
@@ -115,7 +119,10 @@ export class Branch29{
     return true
   }
   bind(area){
-    if(this.active&&area)area.storage=()=>this.privateHome
+    if(this.active&&area){
+      const disk=this.privateHome;
+      area.storage=()=>disk
+    }
   }
   // Keep the port's object graph intact. Both the native stepper and the
   // freight controller must transact with exactly the same private depot.
@@ -176,8 +183,15 @@ export class Branch29{
       let value=h.area.disk;
       this.privateHome={getItem:()=>value,setItem:(_,s)=>{value=s}};
       if(f.active)f.retired=true;
-      else h.area.storage=()=>this.privateHome;
-      h.close();f.release();
+      // Even an already committed live parent can stay temporarily
+      // reachable as Journey26.away during the same XR scene transition.
+      // Bind that outgoing reference to this specific isolated disk.
+      const disk=this.privateHome;
+      h.area.storage=()=>disk;
+      // The seated headset stays in this XR session while the role changes.
+      // Preserve its source identities. The new controls still require a
+      // neutral sample before accepting any held trigger.
+      h.close(!!c.xr?.active);f.release();
       this.earlier=null;this.active={...ledger.slot(),finished:false};
       value=JSON.stringify(x.visitor);
       this.temporary(primary,x.meta.base);
@@ -252,9 +266,10 @@ export class Branch29{
     return true
   }
   detach(){
+    if(this.pilot.active)this.pilot.leave()
     const f=this.f,c=f.ctx,p=this.parent;
     f.retired=true;
-    c.home24.close();f.release();
+    c.home24.close(!!c.xr?.active);f.release();
     if(c.xr?.foot){
       c.xr.foot.dispose();c.xr.foot=c.xr.footUI=null;
       c.xr.wasAirborne=false;c.xr.outcome=null
@@ -275,6 +290,7 @@ export class Branch29{
     c.front.home(c)
   }
   original(){
+    if(this.pilot.active)return this.pilot.original()
     this.issue='';
     const f=this.f,c=f.ctx,p=this.parent;
     if(!this.active||!p||this.switching||c.xr?.active&&!c.home24?.active&&c.xr?.foot?.mode!=='pause')return this.refuse('busy');

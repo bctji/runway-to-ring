@@ -4,6 +4,8 @@ import {approach26} from './threshold26.js';
 import * as T from 'three';
 import {LunarView19} from './lunar-view19.js';
 import {frame24,DistrictRing24,sky24} from './district24-horizon.js';
+import {Trace30,project30,ReplayPanel30} from './alternate30-render.js';
+import {AircraftView30,bodyReading30} from './alternate30-body.js';
 import {Vapor24} from './district24-vapor.js';
 const V=(...v)=>new T.Vector3(...v);
 const {sin,cos,max,min,hypot}=Math;
@@ -47,6 +49,14 @@ export class DistrictView24{
  displayShip(host,eye,time){
    const {v,ctx,frame}=this,pose=host.pass?.pose;
    this.vapor.root.visible=false;
+   if(!pose||!host.mount30?.cockpit)this.instruments30?.release();
+   if(host.airframe30&&pose&&!host.mount30?.cockpit){
+     this.flight30??=new AircraftView30(ctx);
+     const body=bodyReading30(pose,host.record29.clock,host.airframe30);
+     this.flight30.display(this,eye,body);
+     return
+   }
+   this.flight30?.hide();
    if(host.beacon&&!host.pass?.playing){host.beacon.draw(this,eye,time);return}
    if(!pose){ctx.craft.group.visible=false;v.plumes.mesh.visible=false;ctx.fx.eyeDepth=false;return}
    const p=V(...frame.point(pose.at)),range=p.distanceTo(eye);
@@ -59,15 +69,23 @@ export class DistrictView24{
      throttle:pose.throttle||0,nozzle:(pose.nozzle||0)*Math.PI/180};
    if(range>12500){ctx.craft.group.visible=false;v.plumes.mesh.visible=false;ctx.fx.eyeDepth=false;return}
    v.vehicle({camera:'observer',pilotOutside:true},vehicle,eye.clone().sub(p),b,up,this.sun,this.dark,time);
+   if(host.mount30?.cockpit){
+     this.instruments30??=new ReplayPanel30();
+     this.instruments30.draw(ctx.craft,pose,time)
+   }
    this.vapor.place(p.sub(eye),b,pose,host.pass.at)
  }
  draw(host,input,time,extras){
    const {ctx,v}=this,{xr,pipeline,renderer}=ctx;
    const a=host.area,s=a.s,look=a.view,dt=host.lastAdvance||0;
    if(this.location!==s.location){this.location=s.location;this.frame=frame24(s.location)}
-   const hd=!!xr?.active;
-   const camera=v.camera,eye=V(look.x,look.y,look.z);
+   const still=host.shutter30,mount=host.mount30,hd=!!xr?.active&&!still;
+   const camera=v.camera,eye=still?.eye??mount?.eye??V(look.x,look.y,look.z);
    const yaw=look.yaw,pitch=hd?0:look.pitch;
+   // A detached aircraft view sees the hotel from outside. Its exterior
+   // shares the aircraft depth pass, so it cannot overlay the cockpit.
+   const parent=mount?this.city:v.near;
+   if(this.site.parent!==parent)parent.add(this.site);
    this.site.position.copy(eye).negate();
    camera.position.set(0,0,0);camera.up.set(0,1,0);
    camera.lookAt(V(sin(yaw)*cos(pitch),sin(pitch),-cos(yaw)*cos(pitch)));
@@ -78,8 +96,16 @@ export class DistrictView24{
      camera.fov+=(wide-camera.fov)*approach26(a);
      if(host.lens29)camera.fov=host.lens29.fov
    }
-   ctx.ring.open.sites24.ppr=hd?920:renderer.domElement.height/(2*Math.tan(camera.fov*Math.PI/360));
-   camera.near=1e4;camera.far=1e8;camera.updateProjectionMatrix();camera.updateMatrixWorld(true);
+   ctx.ring.open.sites24.ppr=hd?920:(still?.height??renderer.domElement.height)/(2*Math.tan(camera.fov*Math.PI/360));
+   if(mount){
+     camera.up.copy(mount.up);camera.lookAt(mount.dir);
+     if(!hd)camera.fov=mount.fov
+   }
+   if(still){
+     camera.position.copy(still.camera.position);camera.quaternion.copy(still.camera.quaternion);
+     camera.fov=still.camera.fov;camera.aspect=still.camera.aspect
+   }
+   project30(camera,1e4,1e8,still&&host.lens29);camera.updateMatrixWorld(true);
    const stamp=host.record29?.clock??ctx.core.s;
    const globe=sky24(stamp,this.frame,eye);
    v.skyView(globe,globe,globe.sun,globe.earth,globe.eclipse);
@@ -88,24 +114,38 @@ export class DistrictView24{
    v.light.key.position.copy(this.sun);
    v.light.key.intensity=globe.eclipse?0:2.52;
    v.light.fill.intensity=globe.eclipse ? .84 : 1.59;
-   ctx.ring.open.sites24.borrow(s.location,this.site,a,stamp.t,globe,dt,hd,hd?host.observer().ear:look);
+   ctx.ring.open.sites24.borrow(s.location,this.site,a,stamp.t,globe,dt,hd,mount?.eye??(hd?host.observer().ear:look));
    ctx.ring.open.paths26.borrow(s.location,this.site);
    ctx.ring.open.line26.borrow(s.location,this.site);
    this.displayShip(host,eye,host.record29?stamp.t:time);
+   if(this.trace30&&this.trace30.mesh.geometry!==ctx.craft.mesh?.geometry){
+     this.trace30.dispose();this.trace30=null
+   }
+   if(host.trace30&&ctx.craft.mesh)this.trace30??=new Trace30(this.city,ctx.craft);
+   this.trace30?.place(this.frame,eye,host.trace30);
+   if(still){
+     still.draw(()=>{
+       renderer.render(v.far,camera);renderer.clearDepth();
+       project30(camera,1.8,15400,host.lens29);renderer.render(this.city,camera);renderer.clearDepth();
+       project30(camera,.038,15400,host.lens29);renderer.render(v.near,camera)
+     });
+     return
+   }
    this.frameTarget27(host,eye);
    host.ui.draw(host,camera,time*1000,extras);
    const near=.038,far=15400;
-   if(hd)return xr.draw(v.far,[{scene:this.city,near:1.8,far},{scene:v.near,near,far}],camera,ctx.now);
+   const nearCity=mount?.cockpit ? .042 : mount ? .42 : 1.8;
+   if(hd)return xr.draw(v.far,[{scene:this.city,near:nearCity,far},{scene:v.near,near,far}],camera,ctx.now);
    pipeline.eye=null;pipeline.render(()=>{
      renderer.render(v.far,camera);renderer.clearDepth();
-     camera.near=1.8;camera.far=far;camera.updateProjectionMatrix();renderer.render(this.city,camera);renderer.clearDepth();
+     camera.near=nearCity;camera.far=far;camera.updateProjectionMatrix();renderer.render(this.city,camera);renderer.clearDepth();
      camera.near=near;camera.far=far;camera.updateProjectionMatrix();renderer.render(v.near,camera)
    });
    if(host.album?.request)host.album.expose(renderer,null,null,camera)
  }
  dispose(){
    if(this.finder){this.finder.removeFromParent();this.finder.geometry.dispose();this.finder.material.dispose()}
-   this.vapor.dispose();
+   this.flight30?.dispose();this.instruments30?.dispose();this.trace30?.dispose();this.vapor.dispose();
    this.wheel.dispose();this.site.removeFromParent();this.v.dispose()
  }
 }

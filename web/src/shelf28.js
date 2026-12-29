@@ -41,6 +41,20 @@ export function edit28(book,cmd){
         rows.splice(rows.indexOf(old),1);
         for(const k of rooms28)if(walls[k]===old.id)walls[k]='';
         break;
+      case 'place30':
+        if(old.kind!=='photo'||!old.pair30||cmd.slot!==old.pair30.slot||old.pair30.source!==cmd.source||
+           !cmd.memory||!cmd.badge||cmd.badge.kind!=='district')fail('changed');
+        if(!Number.isSafeInteger(cmd.count)||cmd.count<old.pair30.count)fail('changed');
+        old.memory=cmd.badge;old.pair30.count=cmd.count;
+        break;
+      case 'pair30':{
+        const origin=rows.find(r=>r.id===old.pair30?.source);
+        if(!origin||origin.kind!=='photo'||old.kind!=='photo'||origin.id!==cmd.source||old.id===origin.id)fail('invalid');
+        if(old.stamp!==origin.stamp||Math.round(old.seconds*50)!==Math.round(origin.seconds*50)||Math.abs(old.seconds-origin.seconds)>1e-7)fail('invalid');
+        walls.homestead=origin.id;walls.riviera=old.id;
+        if(cmd.together)out.duet30={main:origin.id,second:old.id};else delete out.duet30;
+        break
+      }
       case 'hang':
         if(old.kind!=='photo'||!rooms28.includes(cmd.room))fail('invalid');
         for(const k of rooms28)if(walls[k]===old.id)walls[k]='';
@@ -51,11 +65,22 @@ export function edit28(book,cmd){
       default:fail('invalid');
     }
   }
+  if(out.duet30&&(out.walls.homestead!==out.duet30.main||out.walls.riviera!==out.duet30.second))delete out.duet30;
   out.serial++;
   if(!valid28(out))fail('invalid');
   return out
 }
 
+export function currentSource30(book,cmd){
+  const link=cmd.link;
+  if(!link||!link.owner())return false;
+  const source=book.rows.find(q=>q.id===link.source&&q.kind==='photo');
+  const row=cmd.op==='add'?cmd.row:book.rows.find(q=>q.id===cmd.id);
+  return !!source&&!!row&&source.branch?.sum===link.signature&&source.branch?.shot===link.tick&&
+    source.stamp===link.stamp&&row.stamp===source.stamp&&row.pair30?.source===source.id&&
+    row.pair30.tick===link.tick&&cmd.memory?.alternate30?.id===row.id&&
+    cmd.memory.alternate30.source===source.id&&cmd.memory.alternate30.shot===link.tick
+}
 export class Shelf28{
   constructor(factory=null){
     this.factory=factory;this.book=empty28();
@@ -84,14 +109,17 @@ export class Shelf28{
           if(!valid28(book))fail('invalid');
           if(writing){
             if(this.book.serial!==book.serial)fail('changed');
+            if((cmd.op==='place30'||cmd.op==='add'&&cmd.row?.pair30)&&!currentSource30(book,cmd))fail('changed');
             result=edit28(book,cmd);
             if(cmd.op==='add'){
               if(!cmd.data)fail('invalid');
+              if(cmd.row?.pair30&&book.rows.some(k=>k.pair30?.slot===cmd.row.pair30.slot&&k.pair30.attempt===cmd.row.pair30.attempt))fail('changed');
               store.add(cmd.data,cmd.id)
               // Web 28 still reads the original JPEG. Commit the bounded
               // optional observer record with the shot, outside the index.
               if(cmd.memory!=null)store.add(cmd.memory,'@place/'+cmd.id)
             }
+            if(cmd.op==='place30')store.put(cmd.memory,'@place/'+cmd.id);
             if(cmd.op==='remove'){store.delete(cmd.id);store.delete('@place/'+cmd.id)}
             store.put(result,'@index')
           }else result=book
