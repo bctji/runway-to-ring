@@ -104,7 +104,7 @@ export class XRFlight {
       this.outcome=this.manual=this.trim=undefined;
       this.hooks.enter();
       this.ctx.front.leave();
-      if(this.ctx.moon21?.active){
+      if(this.ctx.pilot22?.active||this.ctx.moon21?.active){
         this.reset('');this.moonPage=false;
       }else if(resumeLunar19(this.ctx.moon19)){
         this.moonPage=true;
@@ -231,6 +231,7 @@ export class XRFlight {
 
   reset(note,interrupted=true,reason=''){
     if(this.ctx?.moon21?.active)this.ctx.moon21.interrupt();
+    if(this.ctx?.pilot22?.active)this.ctx.pilot22.interrupt();
     this.languagePage=this.languageRelease=false;
     this.noteDevice='xr';
     this.recoveryReason=reason;
@@ -471,8 +472,9 @@ export class XRFlight {
   read(frame,now) {
     const d=this.ctx.direct07, c=this.ctx.core;
     this.readCount++;
-    const outside=this.ctx.moon21?.active;
-    if(outside)this.menu=this.ctx.moon21.paused;
+    const field=this.ctx.pilot22?.active?this.ctx.pilot22:this.ctx.moon21;
+    const outside=field?.active;
+    if(outside)this.menu=field.paused;
     const lunar=!!this.ctx.moon19?.m?.owns;
     if(lunar&&!this.moonOwned&&!outside){
       this.wasAirborne=false;this.outcome=null;
@@ -609,7 +611,7 @@ export class XRFlight {
     const ctx=this.ctx,{state,core,input}=ctx;
     if(this.readCount===this.consumed && !this.menu)this.reset('Waiting for fresh controller poses.');
     this.consumed=this.readCount;
-    if(ctx.moon21?.active)return;
+    if(ctx.pilot22?.active||ctx.moon21?.active)return;
     state.view=this.escape.active||this.liveView==='chase'?0:1;
     state.skipping=false;
     state.warp=this.menu?0:1;
@@ -651,7 +653,7 @@ export class XRFlight {
       renderer.render(scene,eye);
     };
     const earthFoot=this.foot?.v.earth14&&this.foot;
-    const suit=this.ctx.moon21?.active&&this.ctx.moon21.ui;
+    const suit=this.ctx.pilot22?.active?this.ctx.pilot22.ui:this.ctx.moon21?.active&&this.ctx.moon21.ui;
     if(!earthFoot&&!suit)panel.draw(this.ctx,this,now,waiting);
     try {
       renderer.setRenderTargetFramebuffer(target,layer.framebuffer);

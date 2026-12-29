@@ -140,6 +140,7 @@ export class MoonArt21 {
     const origin=options.ship??shipPosition;
     const [x,y,z]=origin.isVector3?origin.toArray():origin;
     this.ground.aircraft.set(x,y,z,options.pitch??0);
+    this.ground.attitude.set(options.yaw??0,options.roll??0);
     this.ladder.visible=!replay;
     const open=s.grounded&&s.mode==='walk'&&Math.abs(s.x-10)<.46&&s.z> -4.1&&s.z< -2.2;
     this.ladder.children[0].position.x=open?-1.06*smooth(s.y,.25,1.51):0;

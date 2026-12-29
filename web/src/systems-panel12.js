@@ -81,7 +81,7 @@ export class SystemPanel12 {
     dialog.addEventListener('close',()=>{ctx.state.last=performance.now();ctx.input.held.clear();});
     window.addEventListener('keydown',e=>{
       if(dialog.open){e.stopImmediatePropagation();return;}
-      if(!ctx.moon21?.active&&e.code==='KeyE'&&e.shiftKey&&!e.ctrlKey&&!e.altKey&&!ctx.xr?.active&&!ctx.walk?.v.on&&!document.querySelector('dialog[open]')){
+      if(!ctx.pilot22?.active&&!ctx.moon21?.active&&e.code==='KeyE'&&e.shiftKey&&!e.ctrlKey&&!e.altKey&&!ctx.xr?.active&&!ctx.walk?.v.on&&!document.querySelector('dialog[open]')){
         e.preventDefault();e.stopImmediatePropagation();if(!e.repeat)this.toggle();
       }
     },true);

@@ -1,5 +1,7 @@
 import { offerBook20 } from './i18n/kneeboard20.js';
 import { install20 } from './i18n/dom20.js';
+import {Landing22} from './landing22.js';
+import {PilotView22} from './pilot22-view.js';
 import {Field21} from './field21.js';
 import {SurfaceView21} from './surface-view21.js';
 import {LunarSound19} from './lunar-sound19.js';
@@ -441,7 +443,7 @@ async function main() {
   };
 
   function command(c, now) {
-    if(ctx.moon21?.active||ctx.moon19?.m.owns)return;
+    if(ctx.pilot22?.active||ctx.moon21?.active||ctx.moon19?.m.owns)return;
     if(c==='menu'||c==='reset'||c.startsWith('scene-')||c.startsWith('job-')||c.startsWith('tour'))ctx.moon19?.clear();
     if(c==='slower'||c==='faster'||c==='crew'||c==='help'||c==='black-box')ctx.moon19?.interrupt();
     if(c==='menu'||c==='reset'||c.startsWith('scene-')){
@@ -617,9 +619,10 @@ async function main() {
     if (!xr.active && !raf) raf = requestAnimationFrame(frame);
   };
   const chaseXR = new XRChase10();
-  let lunarView=null,desk19=null,lunarSound=null,surfaceView=null;
+  let lunarView=null,desk19=null,lunarSound=null,surfaceView=null,surfaceOwner=null;
   function releaseSurface(){
-    surfaceView?.dispose();surfaceView=null;
+    surfaceView?.dispose();surfaceView=null;surfaceOwner=null;
+    if(ctx.pilot22?.active)ctx.pilot22.interrupt();
     if(ctx.moon21?.active)ctx.moon21.interrupt();
   }
   function releaseLunar(){
@@ -666,7 +669,7 @@ async function main() {
       title.textContent = escaped?'Rescue cell · Session ended':(error || 'VR ended') + (onFoot?' · Walk paused':' · Flight paused');
       dialog.append(title, document.createElement('br'));
       for (const [label, target] of [['Continue on screen','resume'], ['Black box','review'], ['Main menu','home']]) {
-        if((ctx.moon19?.m.owns||ctx.moon21?.active)&&target!=='resume')continue;
+        if((ctx.moon19?.m.owns||ctx.moon21?.active||ctx.pilot22?.active)&&target!=='resume')continue;
         if((onFoot&&target==='review')||(escaped&&target==='resume'))continue;
         const button = document.createElement('button');
         button.textContent = label;
@@ -695,8 +698,10 @@ async function main() {
   function frame(now, immersive = false) {
     if (xr.active !== immersive) return;
     if(immersive)renderer.info.reset();
-    const moon=ctx.moon19,field=ctx.moon21;
-    if(surfaceView&&!field?.active)releaseSurface();
+    const moon=ctx.moon19,field=ctx.pilot22?.active?ctx.pilot22:ctx.moon21;
+    if(surfaceView&&(!field?.active||field!==surfaceOwner)){
+      surfaceView.dispose();surfaceView=surfaceOwner=null
+    }
     if(field?.active) {
       if(!immersive)raf=0;
       releaseLunar();
@@ -712,10 +717,11 @@ async function main() {
       field.advance(elapsed,now);
       if(field.active){
         renderer.info.reset();
-        surfaceView??=new SurfaceView21(ctx);
+        surfaceOwner=field;
+        surfaceView??=field===ctx.pilot22?new PilotView22(ctx):new SurfaceView21(ctx);
         surfaceView.draw(field,field.lastInput,now/1000,field.details(now));
         if(!state.whole&&warmer.first())begin()
-      }else releaseSurface();
+      }else if(surfaceView){surfaceView.dispose();surfaceView=surfaceOwner=null}
       schedule();return
     }
     if(!moon?.m.owns)releaseLunar();
@@ -1113,6 +1119,7 @@ async function main() {
   if(port.d){
     const op=ctx.moon19=new MoonOps19(ctx);
     const field=ctx.moon21=new Field21(ctx);
+    const pilot22=ctx.pilot22=new Landing22(ctx);
     desk19=new LunarDesk19(op,params);
     const practice=()=>{
       if(!op.fresh('land'))return;
@@ -1122,6 +1129,17 @@ async function main() {
     const firstEVA=document.getElementById('surface-intro');
     firstEVA.hidden=false;firstEVA.onclick=practice;
     if(params.has('surface')&&!params.has('vr')&&!params.has('moon'))practice();
+    const quickFlight=kind=>{
+      if(!op.fresh('land'))return;
+      if(params.get('site')==='far')op.m.select({site:'far'});
+      if(kind==='launch')return pilot22.open('lift');
+      if(kind==='guard'||kind==='unarmed')return pilot22.open('danger',{guard:kind==='guard'});
+      return pilot22.open('practice',{pilot:['manual','crew'].includes(kind)?kind:'assist',guard:params.get('guard')!=='off'})
+    };
+    const choosePilot=document.getElementById('pilot-intro');
+    choosePilot.hidden=false;choosePilot.onclick=()=>quickFlight('assist');
+    if(params.has('nav22')&&!params.has('vr')){op.fresh('free');op.act('nav22-study')}
+    if(params.has('pilot22')&&!params.has('vr')&&!params.has('moon')&&!params.has('surface'))quickFlight(params.get('pilot22'));
     const openPort=()=>port.start('stand');
     const intro=document.getElementById('port-intro');
     intro.hidden=false;intro.addEventListener('click',openPort);

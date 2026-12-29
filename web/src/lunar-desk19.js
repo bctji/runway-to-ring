@@ -2,7 +2,7 @@
 const theme=`
 #moon19,#m19-hud,#m19-map{position:fixed;z-index:17;color:#f2f7fb;box-sizing:border-box;font:14px/1.35 system-ui,sans-serif;text-align:left;--ink:#aad1df;--sea:#80e5ce;--sun:#ffcd70;--hair:#344e63;--glass:#0b1b29f7}
 #moon19[hidden],#m19-map[hidden],#m19-hud[hidden],#moon-tab[hidden],#moon-intro[hidden],body.first #moon19,body:has(dialog[open]) #moon19,body:has(dialog[open]) #m19-hud,body:has(dialog[open]) #m19-map,body.lunar19>#hud,body.lunar19>#equipment12,body.lunar19>#port17{display:none!important}
-body.lunar19> :not(#view,#moon21,#moon19,#m19-hud,#m19-map,dialog,style,script){visibility:hidden!important}
+body.lunar19> :not(#view,#pilot22,#moon21,#moon19,#m19-hud,#m19-map,dialog,style,script){visibility:hidden!important}
 #moon-tab,#moon-intro{color:#9ce8df!important}
 #moon19{width:min(365px,calc(100vw - 28px));top:77px;right:16px;max-height:calc(100dvh - 95px);overflow:auto;overscroll-behavior:contain;padding:18px 17px 14px;background:linear-gradient(160deg,#132f43f7,var(--glass) 58%);border:1px solid #7391a66b;box-shadow:0 14px 42px #0006;border-radius:15px;pointer-events:auto}
 body.lunar19 #moon19{top:18px;max-height:calc(100dvh - 36px)}
@@ -67,7 +67,7 @@ export class LunarDesk19{
    this.keys=new Map();
    this.links={run:'Space',camera:'V',next:'N',map:'M'};
    const key=e=>{
-     if(!op.m.owns||op.ctx.moon21?.active||op.ctx.xr?.active||e.ctrlKey||e.metaKey||e.altKey||document.querySelector('dialog[open]'))return;
+     if(!op.m.owns||op.ctx.pilot22?.active||op.ctx.moon21?.active||op.ctx.xr?.active||e.ctrlKey||e.metaKey||e.altKey||document.querySelector('dialog[open]'))return;
      if(e.key==='Tab'||['Enter',' '].includes(e.key)&&e.target.closest('button,summary'))return;
      e.preventDefault();e.stopImmediatePropagation();
      if(e.type!=='keydown'||e.repeat)return;
@@ -80,7 +80,8 @@ export class LunarDesk19{
  }
  press(id){
    const op=this.op;
-   if(['collapse','expand'].includes(id))op.show(id==='expand');
+   if(op.lab22&&id==='collapse')op.act('nav-close');
+   else if(['collapse','expand'].includes(id))op.show(id==='expand');
    else{
      op.act(id);
      if(op.lastOK&&id==='camera'&&op.m.camera!=='chart')op.show(false);
@@ -92,7 +93,7 @@ export class LunarDesk19{
    const {op,el,hud,map,trigger}=this,{m,ctx:c}=op;
    const live=m.owns,block=immersive||c.xr?.active||!!c.front?.first||!!c.walk?.v?.on||!!c.cinema?.playing||!!c.replay?.playing||!!c.autoland?.film?.on||c.direct07?.active;
    if(c.port17.open&&!live)op.show(false);
-   const chart=live?m.camera==='chart':op.open&&op.review;
+   const chart=!!op.lab22||(live?m.camera==='chart':op.open&&op.review);
    document.body.classList.toggle('lunar19',live);
    document.body.classList.toggle('has-chart19',!!chart&&!block);
    trigger.hidden=block||live;trigger.setAttribute('aria-expanded',String(op.open));
@@ -139,7 +140,7 @@ export class LunarDesk19{
    }
    for(const id of old){this.keys.get(id).remove();this.keys.delete(id);}
    el.querySelector('details').hidden=options===0;
-   label(el.querySelector('footer'),live?'Space to play or pause · N next event · V camera · M chart. Crew flies a planar transfer.':
+   label(el.querySelector('footer'),op.lab22?p.note:live?'Space to play or pause · N next event · V camera · M chart. Crew flies a planar transfer.':
      m.returning?'Earth entry preserves the return speed and aligns the approach with Dallas.':
      m.fueling||m.departing?'All burns, deliveries and refueling use the flight clock.':
      (m.route==='land'?'Full load · measured peak thrust 99.91%. ':'')+'Planar transfer. The crew checks fuel again after lift-off. Earth return aligns with the Dallas entry corridor.');

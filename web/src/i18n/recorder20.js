@@ -275,6 +275,7 @@ export const report20=[
   // Portable reader. Keep code keys and SI symbols intact.
   ["Flight recorder","飞行记录器","Registrador de vuelo"],
   ["Flight recorder / Web 20","飞行记录器 / Web 20","Registrador de vuelo / Web 20"],
+  ["Flight recorder / Web 22","飞行记录器 / Web 22","Registrador de vuelo / Web 22"],
   ["Flight recorder / Web 21","飞行记录器 / Web 21","Registrador de vuelo / Web 21"],
   ["Read-only recording","只读记录","Grabación de solo lectura"],
   ["E-01 · Rescue cell events","E-01 · 救生舱事件","E-01 · Eventos de la cápsula"],

@@ -217,7 +217,7 @@ export function mountBox08(ctx){
  dialog.addEventListener('close',()=>{if(!dialog.open){++generation;if(!returnFromReplay)clear();}});
  const trap=e=>{
    if(dialog.open){e.stopImmediatePropagation();if(e.type==='keydown'&&e.key==='Escape'){e.preventDefault();dismiss();}return;}
-   if(ctx.moon21?.active||!e.shiftKey||e.altKey||e.metaKey||e.ctrlKey||!['KeyK','KeyM'].includes(e.code)||ctx.xr?.active||ctx.cinema?.playing||ctx.atlas?.box?.open||e.target?.matches?.('input,select,textarea'))return;
+   if(ctx.pilot22?.active||ctx.moon21?.active||!e.shiftKey||e.altKey||e.metaKey||e.ctrlKey||!['KeyK','KeyM'].includes(e.code)||ctx.xr?.active||ctx.cinema?.playing||ctx.atlas?.box?.open||e.target?.matches?.('input,select,textarea'))return;
    e.preventDefault();e.stopImmediatePropagation();
    if(e.type==='keydown'&&!e.repeat){
      if(e.code==='KeyK')api.open();

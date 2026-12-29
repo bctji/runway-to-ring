@@ -1,3 +1,4 @@
+import {p22} from './pilot22-labels.js';
 import {ink20} from './xr-text20.js';
 import {drawEntry20} from './xr-language20.js';
 // One seat-relative plane serves the flight panel, mission controls and chart.
@@ -52,6 +53,13 @@ export function pressLunar19(xr,L,R,now){
   const op=xr.ctx.moon19,m=op.m;
   const hit=(R.trigger?xr.right:L.trigger?xr.left:null)?.hit;
   if(R.secondary||L.secondary||hit?.lunar&&hit.index===BACK)cancelConfirm19(op);
+  if(op.lab22){
+    if(L.secondary)xr.dispatch('center',now);
+    else if(R.secondary||hit?.lunar&&hit.index===BACK){op.act(op.labChart?'nav-show':'nav-close');xr.note=''}
+    else if(!op.labChart&&hit?.lunar&&hit.index>=0&&!lunarLock19(xr)){
+      const key=op.panel().keys[hit.index];if(key?.enabled)op.act(key.id)
+    }return
+  }
   if(!m.owns&&op.review){
     if(L.secondary)xr.dispatch('center',now);
     else if(R.secondary||hit?.lunar&&hit.index===BACK){op.act('map');xr.note='';}
@@ -81,7 +89,7 @@ export function pressLunar19(xr,L,R,now){
   if(lock){xr.message(lock,now);return;}
   const msg=op.act(id);
   if(op.lastOK){
-    if(xr.ctx.moon21?.active)return;
+    if(xr.ctx.moon21?.active||xr.ctx.pilot22?.active)return;
     if(id==='end'&&!m.owns){
       xr.moonOwned=xr.moonPage=xr.wasAirborne=false;
       xr.outcome=null;xr.reset(msg||'Flight ended');return;
@@ -124,6 +132,14 @@ export function lunarPanel19(op,xr,waiting){
 }
 export function drawLunarPanel19(g,p,hover,op){
   g.clearRect(0,0,1440,1024);
+  if(op.lab22&&op.labChart){
+    box(g,4,0,1432,126,'#0b2133','#688a9e',20);
+    text(g,p.title,40,55,32,587,mint,mono);
+    text(g,p22('labHint'),40,99,20,782,dim);
+    drawKey(g,{id:'nav-show',name:p22('labBack'),sub:'',enabled:true},BACK,hover);
+    g.save();try{g.translate(0,142);op.chart(g,1440,840)}finally{g.restore()}
+    return
+  }
   if(!p.owns&&op.review){
     box(g,2,2,1436,128,'#0b2133','#688a9e',20);
     text(g,op.m.result?'LUNAR   /   FLIGHT LOG':'LUNAR   /   PREVIEW',32,64,30,474,mint,mono);
@@ -140,7 +156,7 @@ export function drawLunarPanel19(g,p,hover,op){
   text(g,'LUNAR',32,48,29,135,mint,mono,700);
   text(g,p.title,192,48,36,846,white,sans,700);
   text(g,p.sub+'    /    Paused',33,96,26,1006,dim);
-  drawKey(g,p.owns?{id:'view',name:'RETURN TO VIEW',sub:'B   Close panel',enabled:!p.lock}:
+  drawKey(g,op.lab22?{id:'nav-close',name:p22('returnLab'),sub:p22('labBack'),enabled:true}:p.owns?{id:'view',name:'RETURN TO VIEW',sub:'B   Close panel',enabled:!p.lock}:
     {id:'off',name:'FLIGHT PANEL',sub:'Back to controls',enabled:true},BACK,hover);
   box(g,30,132,1380,92,'#081d2c','#31526a');
   p.heads.slice(0,4).forEach(([k,v],i)=>{
@@ -150,9 +166,9 @@ export function drawLunarPanel19(g,p,hover,op){
   });
   text(g,p.notice,33,254,26,1370,p.lock?warn:gold);
   p.keys.forEach((key,i)=>drawKey(g,key,i,hover));
-  text(g,p.owns?'A   Next event      X   Camera      Right stick click   Play / pause':
+  text(g,op.lab22?p22('labHint'):p.owns?'A   Next event      X   Camera      Right stick click   Play / pause':
     'Aim with either controller and squeeze the index trigger',31,936,26,986,white,sans);
-  text(g,'B   Return to view      ·      Y   Recenter seat',31,980,25,986,mint);
+  text(g,op.lab22?p22('labBack'):'B   Return to view      ·      Y   Recenter seat',31,980,25,986,mint);
   drawEntry20(g,'lunar',hover.includes('language-open'));
 }
 

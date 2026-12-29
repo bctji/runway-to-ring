@@ -55,7 +55,7 @@ export class Field21{
   const previous=same||this.store.read(site);
   this.practice=practice;
   this.mission=practice?practice21[site]:m;
-  this.film=practice?this.mission.frames:this.tape.film(m.flight);
+  this.film=practice?this.mission.frames:(m.landingFilm22||this.tape.film(m.flight));
   this.replayTime=null;
   const resume=practice?previous:null;
   this.s=resume&&resume.mode!=='boarded'&&resume.elapsed<resume.limit?resume:create21(site,same||previous);

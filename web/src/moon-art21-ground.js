@@ -135,6 +135,8 @@ const fragment=`
   uniform vec3 sun, observer, basalt;
   uniform vec4 walker, car, plots[4];
   uniform vec4 aircraft;
+  uniform vec2 attitude;
+  uniform float onFoot;
   uniform float carYaw, inCar, stepping, pallet;
   varying vec3 vSite,vNormal,vStone;
   vec3 sampleRock(vec2 p,mat2 m) {
@@ -178,11 +180,17 @@ const fragment=`
     // Red channel, 1024 square atlas. Upper half for the whole ship,
     // including its swept fins and the ladder. Lower rows for each kit.
     // Slide the projected silhouette over the ground as the recorded
-    // approach descends. Invert the pitch shear at the centreline plane.
-    vec2 d=p-aircraft.xz-ray*aircraft.y;
-    float nose=d.x/max(.12,cos(aircraft.w)+sin(aircraft.w)*ray.x);
-    float right=d.y-nose*sin(aircraft.w)*ray.y;
-    vec2 uv=(vec2(nose,right)+ray*3.+vec2(22.,11.))/vec2(52.,26.);
+    // approach descends. Invert the two projected body axes at the
+    // centreline plane. The cached atlas uses the original sun direction.
+    mat2 turn=localAxes(attitude.x);
+    vec2 d=turn*(p-aircraft.xz-ray*aircraft.y);
+    vec2 light=turn*ray;
+    float c=cos(aircraft.w),s=sin(aircraft.w),r=sin(attitude.y);
+    vec2 f=vec2(c,0.)+s*light;
+    vec2 b=vec2(s*r,cos(attitude.y))-c*r*light;
+    float det=f.x*b.y-f.y*b.x;
+    vec2 local=vec2(d.x*b.y-d.y*b.x,d.y*f.x-d.x*f.y)/(det<0.?min(-.045,det):max(.045,det));
+    vec2 uv=(local+ray*3.+vec2(22.,11.))/vec2(52.,26.);
     if(all(lessThan(abs(uv-.5),vec2(.5))))shade=texture2D(masks,uv*vec2(1.,.5)).r
       *(1.-smoothstep(29.,64.,aircraft.y));
     vec2 q=(p-vec2(18.,-10.))/12.+.5;
@@ -228,9 +236,12 @@ const fragment=`
     vec2 plane=p+ray*vSite.y;
     float shade=max(1.-vStone.y,equipment(plane,ray));
     float ao=1.;
+    vec2 foot=localAxes(attitude.x)*(p-aircraft.xz);
+    if(abs(foot.x)<19.&&abs(foot.y)<12.){
+      float wheel=min(length(foot-vec2(10.,0.)),length(vec2(foot.x+3.,abs(foot.y)-3.5)));
+      ao*=1.-.76*(1.-smoothstep(.06,1.,wheel))*(1.-smoothstep(3.,3.4,aircraft.y-vSite.y));
+    }
     if(abs(p.x)<19.&&abs(p.y)<12.){
-      float wheel=min(length(p-vec2(10.,0.)),length(vec2(p.x+3.,abs(p.y)-3.5)));
-      ao*=1.-.76*(1.-smoothstep(.06,1.,wheel))*(1.-smoothstep(3.,3.4,aircraft.y));
       // The three light scour centres remain after shutdown.
       float plume=min(length(p-vec2(6.48,0.)),length(vec2(p.x+16.5,abs(p.y)-1.35)));
       albedo*=1.-.16*(1.-smoothstep(.43,4.,plume));
@@ -245,7 +256,7 @@ const fragment=`
       shade=max(shade,1.-smoothstep(.1,.24,contact));
     }
     q=plane-(walker.xz+ray*walker.y);
-    if(inCar<.5&&dot(q,q)<36.)
+    if(onFoot>.5&&inCar<.5&&dot(q,q)<36.)
       shade=max(shade,1.-smoothstep(-edge,edge,crew(q,ray)));
     vec3 light=vec3(.06,.069,.084)+vec3(1.26,1.186,1.08)*reflectance*(1.-shade);
     gl_FragColor=vec4(albedo*light*ao,1.);
@@ -262,7 +273,7 @@ export function terrain21(parent,site,masks,carMask,sunlight) {
     observer:{value:new THREE.Vector3()},basalt:{value:new THREE.Color(...(far?[.38,.371,.36]:[.321,.321,.33]))},
     walker:{value:new THREE.Vector4()},car:{value:new THREE.Vector4()},aircraft:{value:new THREE.Vector4()},
     plots:{value:Array.from({length:4},()=>new THREE.Vector4(0,0,0,0))},
-    stepping:{value:0},inCar:{value:0},carYaw:{value:0},pallet:{value:1},
+    attitude:{value:new THREE.Vector2()},onFoot:{value:1},stepping:{value:0},inCar:{value:0},carYaw:{value:0},pallet:{value:1},
   };
   const material=new THREE.ShaderMaterial({vertexShader:vertex,fragmentShader:fragment,uniforms:u});
   const sheets=[.5,1,2,4,8,16,32,64].map(step=>
@@ -273,6 +284,7 @@ export function terrain21(parent,site,masks,carMask,sunlight) {
     for(const b of sheets){inner=b.update(s.x,s.z,inner);changed||=inner.moved;}
     u.observer.value.fromArray(eye);u.sun.value.copy(sun);
     u.walker.value.set(s.x,s.y,s.z,s.yaw);
+    u.onFoot.value=+(s.mode!=='flight'&&s.mode!=='indoors');
     u.stepping.value=s.grounded?min(.26,Math.hypot(s.vx,s.vz)*.112)*sin(s.elapsed*8):0;
     u.inCar.value=+(s.mode==='rover');
     u.pallet.value=+!s.rover;
@@ -290,5 +302,5 @@ export function terrain21(parent,site,masks,carMask,sunlight) {
     }
     return height21(x,z,site);
   }
-  return {update,y,plots:u.plots.value,paint:u.soil,aircraft:u.aircraft.value,release:stone.release};
+  return {update,y,plots:u.plots.value,paint:u.soil,aircraft:u.aircraft.value,attitude:u.attitude.value,release:stone.release};
 }

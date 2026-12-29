@@ -56,6 +56,8 @@ export class Expedition19 {
    this.rate=0;this.camera='chase';this.map='system';this.follow=false;
    this.departing=false;this.returning=false;this.running=false;this.lost=false;this.plan=this.flight=this.window=this.result=null;
    this.fueling=false;this.message='';this.memo=null;this.trace=[];this.log=[];this.confirm=false;
+   this.landingFilm22=null;
+   if(this.ctx.pilot22)this.ctx.pilot22.armed=false;
    this.guardGeneration=this.core.depot17?.generation;return true;
  }
  get owns(){return !!this.flight&&!this.returning;}
@@ -112,6 +114,7 @@ export class Expedition19 {
      this.plan=planLunar19({...this.plan,...opt});
      this.result=this.read();
    }
+   if(this.ctx.pilot22&&opt.route!=='land')this.ctx.pilot22.armed=false;
    this.route=opt.route;this.site=opt.site;this.correct=opt.correct;this.bias=opt.bias;this.entryMode=opt.entryMode;
    this.confirm=false;this.memo=null;this.message='';
    return true;
@@ -206,7 +209,7 @@ export class Expedition19 {
    return this.rate||flightRate19(this.result);
  }
  advance(seconds){
-   if(!this.owns||this.lost||!(seconds>0)||!Number.isFinite(seconds))return this.result;
+   if(this.ctx.pilot22?.active||!this.owns||this.lost||!(seconds>0)||!Number.isFinite(seconds))return this.result;
    if(this.wait>0){
      const spend=Math.min(this.wait,seconds);this.wait-=spend;seconds-=spend;
      if(this.wait>0||seconds<=1e-7){
@@ -215,7 +218,10 @@ export class Expedition19 {
        return this.result;
      }
    }
+   const cockpit=this.ctx.pilot22;
+   if(cockpit)seconds=cockpit.limit(this,seconds);
    this.result=advanceLunar19(this.flight,seconds,this.ctx.moon21?.record);this.observe();
+   cockpit?.detect(this);
    const r=this.result;
    if(r.done){
      this.running=false;
@@ -227,7 +233,7 @@ export class Expedition19 {
    return r;
  }
  next(){
-   if(!this.owns||this.lost||this.result.done)return false;
+   if(this.ctx.pilot22?.active||!this.owns||this.lost||this.result.done)return false;
    this.running=false;this.message='';
    if(this.wait>0){this.advance(this.wait);return true;}
    const r=this.result;
@@ -275,7 +281,9 @@ export class Expedition19 {
  }
  abandon(){
    if(!this.owns||this.core.m._oc_lunar19_forfeit()!==1)return false;
-   this.log.push({event:'Flight ended',t:this.result.t,remaining:this.result.prop});this.flight=null;
+   const branch=this.ctx.pilot22;
+   const held=branch?.active&&branch.mark?.flight===this.flight?branch.s:null;
+   this.log.push({event:'Flight ended',t:this.result.t+(held?.elapsed||0),remaining:held?.prop??this.result.prop});this.flight=null;
    this.running=false;this.message='Flight ended';return true;
  }
 }

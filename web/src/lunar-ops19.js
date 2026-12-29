@@ -1,5 +1,8 @@
 // A single action surface for two eyes or a desktop. UI is never the clock.
 // There is one real tank while the spacecraft is on either native leg. MIT.
+import {createNav22,actionNav22,panelNav22,drawNav22} from './nav22.js';
+import {locale} from './i18n/registry.js';
+import {p22} from './pilot22-labels.js';
 import {word21} from './field21-labels.js';
 import {Expedition19,ROUTES19,CAMERAS19,elapsed19,label19,EVENTS19} from './expedition19.js';
 import {drawLog19} from './lunar-log19.js';
@@ -26,7 +29,7 @@ export class MoonOps19 {
  get fast(){return this.accelerate&&(this.m.staging||this.m.fueling);}
  show(on=true){
    this.open=on;
-   if(!on){this.warned=null;this.m.confirm=false;return;}
+   if(!on){this.lab22=null;this.labChart=false;this.warned=null;this.m.confirm=false;return;}
    const c=this.ctx;
    c.port17.toggle(false);c.board15?.close();if(c.equipment)c.equipment.fold=true;
    if(typeof document!=='undefined'&&document.body.classList.contains('controls-open'))document.getElementById('btn-controls')?.click();
@@ -36,7 +39,7 @@ export class MoonOps19 {
  }
  clear(){
    if(this.m.owns)return;
-   this.interrupt();this.open=this.review=false;this.warned=null;
+   this.lab22=null;this.labChart=false;this.interrupt();this.open=this.review=false;this.warned=null;
    this.m.reset();
  }
  fresh(route='free'){
@@ -109,7 +112,30 @@ export class MoonOps19 {
  act(id){
    const {m,d,ctx:c}=this;this.lastOK=false;
    const success=(msg='')=>{this.lastOK=true;return msg;};
-   if(c.moon21?.active)return '';
+   if(c.moon21?.active||c.pilot22?.active)return '';
+   if(id==='nav22'||id==='nav22-study'){
+     if(m.staging||m.fueling||m.lost||m.owns&&['failed','surface','entry'].includes(m.result.phase))return '';
+     this.interrupt();this.review=false;
+     this.lab22=createNav22(id==='nav22-study'&&!m.owns?{site:m.site}:{snapshot:m.owns?m.result:null,plan:m.plan||m.preview(),window:m.owns?m.window:null,start:c.START,site:m.site});
+     this.labChart=false;this.labVersion=1;
+     return success()
+   }
+   if(this.lab22){
+     if(id==='nav-close'||id==='off'){this.lab22=null;this.labChart=false;return success()}
+     if(id==='nav-show'){this.labChart=!this.labChart;return success()}
+     if(actionNav22(this.lab22,id)){++this.labVersion;return success()}
+     return ''
+   }
+   const pilot=c.pilot22;
+   if(pilot&&['pilot22','guard22','ascent22','hand22'].includes(id)){
+     if(id==='hand22'){
+       if(!pilot.arm())return p22('unavailable');
+       return success(p22(pilot.armed?'armed':'armOff'));
+     }
+     const kind=id==='ascent22'?'depart':id==='guard22'?'danger':'practice';
+     if(pilot.open(kind,id==='guard22'?{guard:true}:{}))return success('');
+     return p22('unavailable')
+   }
    if(id==='eva21'||id==='practice21')return c.moon21?.start(id==='practice21')?success():'';
    if(id!=='end')m.confirm=false;
    if(this.warned!==id)this.warned=null;
@@ -164,6 +190,7 @@ export class MoonOps19 {
  }
  chart(g,width,height){
    const m=this.m;
+   if(this.lab22)return drawNav22(g,{lab:this.lab22,lang:locale(),width,height,snapshot:m.owns?m.result:null});
    if(m.result&&m.window&&(!m.owns||m.map==='log'))return drawLog19(g,{m,width,height});
    drawChart19(g,{width,height,plan:m.plan||m.preview(),snapshot:m.owns?m.result:null,mode:m.map,paused:!m.running||!!this.ctx.xr?.menu});
  }
@@ -171,6 +198,12 @@ export class MoonOps19 {
    const {m,d,freight:f,ctx:c}=this;
    const busy=m.staging||m.fueling;
    const s=m.s,r=m.result,live=m.owns;
+   if(this.lab22){
+    const a=panelNav22(this.lab22,locale(),live?r:null);
+    a.keys.push(c.xr?.active?key('nav-show',p22('chart'),p22('lab'),true,true):key('nav-close',p22('returnLab'),p22('labHint'),true,true));
+    return a
+   }
+   const labKey=key('nav22',p22('nav'),p22('lab'));
    const spare=this.wanted-s.prop;
    const q=f.actor('tanker'),waiting=m.fueling&&!d.open;
    const routeName=ROUTES19[m.route];
@@ -195,6 +228,9 @@ export class MoonOps19 {
         key('rate','Time',m.rate?m.rate+'×':'Adaptive',!r.done),key('map','Chart',m.camera==='chart'?maps[next(Object.keys(maps),m.map)]:maps[m.map]),
         key('end',m.confirm?'Confirm end':'End flight','Forfeit fuel'),...routes,site,...controls];
      if(c.moon21?.landed)keys.push(key('eva21',word21('explore'),word21('outside'),true,true));
+     if(c.pilot22?.canArm)keys.push(key('hand22',choice(c.pilot22.armed,p22('start')),p22('hand'),true,true));
+     if(c.pilot22?.canLaunch)keys.push(key('ascent22',p22('flight'),p22('fly'),true));
+     if(c.pilot22&&!m.lost&&!r.done&&r.phase!=='surface')keys.push(labKey);
      return {title,sub:routeName,heads,note,keys};
    }
    if(m.staging||m.fueling||m.log.length&&m.message==='17C · stopped'&&c.core.ret?.stopped){
@@ -217,6 +253,12 @@ export class MoonOps19 {
    const keys=[...routes,!m.ok?start:d.open?key('stop','Stop load','Disconnect'):fuel,depart,key('normal','Depart at 1×','Crew flies',!block),
      site,key('bias','Injection',m.bias?(m.bias>0?'+':'')+m.bias+' m/s':'Nominal'),...controls,key('map',this.review?'Hide chart':'Chart','Preview')];
    if(c.moon21?.canPractice)keys.push(key('practice21',word21('practice'),word21(m.site==='far'?'practiceFar':'practiceNear'),true));
+   if(c.pilot22&&c.moon21?.canPractice){
+    keys.push(key('pilot22',p22('title'),p22('practice'),true,true));
+    if(c.pilot22.canArm)keys.push(key('hand22',choice(c.pilot22.armed,p22('start')),p22('hand'),true,true));
+    else keys.push(key('guard22',p22('guard'),p22('proof')));
+   }
+   if(c.pilot22)keys.push(labKey);
    const fault=m.entryMode==='direct'?'Direct entry tests heating only. No runway handoff.':m.bias&&!m.correct?'Correction disabled · a miss may end the flight.':'';
    return {title:routeName,sub:'Ring to Moon',heads:[['TANK',tons(s.prop)],['DEPOT',tons(d.stock)],['NEED',tons(p.required||0)],['DURATION',elapsed19(p.duration)]],keys,
      note:this.warned?'Select again to confirm a possible loss of Zero-One.':c.moon21?.returnNote||m.message||fault||(!m.ok?'Choose Pad 2 to start a new parked flight.':block||(s.prop>29999?'Full tank · measured 99.91% peak thrust. Check power.':'Ready to depart · 500 kg minimum at entry.'))};

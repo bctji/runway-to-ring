@@ -31,6 +31,6 @@ export function atFilm21(shots,t){
  if(!shots||!Number.isFinite(t)||t<shots[0][0]||t>0)return null;
  let j=1;while(j<shots.length-1&&shots[j][0]<t)j++;
  const a=shots[j-1],b=shots[j],p=(t-a[0])/(b[0]-a[0]||1);
- const [,x,y,pitch,nozzle,throttle,gear]=a.map((v,i)=>v+p*(b[i]-v));
- return {x,y,pitch,nozzle,throttle,gear}
+ const [,x,y,pitch,nozzle,throttle,gear,z=0,yaw=0,roll=0,gimbalPitch=0,gimbalYaw=0]=a.map((v,i)=>v+p*(i===8?wrap(b[i]-v):(b[i]-v)));
+ return a.length>7?{x,y,pitch,nozzle,throttle,gear,z,yaw,roll,gimbalPitch,gimbalYaw}:{x,y,pitch,nozzle,throttle,gear}
 }

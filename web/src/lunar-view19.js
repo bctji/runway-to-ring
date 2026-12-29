@@ -177,7 +177,10 @@ function instruments(view,s,now) {
     view.panel.colorSpace=THREE.SRGBColorSpace;
     view.panel.anisotropy=4;
   }
-  if(view.refresh>now&&view.phase===s.phase)return;
+  if(s.glass22!=null){
+    if(view.glass22===s.glass22)return;
+    view.glass22=s.glass22;
+  }else if(view.refresh>now&&view.phase===s.phase)return;
   view.refresh=now+.12;view.phase=s.phase;
   const g=view.panel.image.getContext('2d');
   const lunar=s.moonAlt<6.5e7;
@@ -305,11 +308,11 @@ export class LunarView19 {
 
   vehicle(m,s,eye,body,up,sun,shade,now) {
     const {craft,fx,renderer,xr}=this.ctx,inside=m.camera==='cockpit';
-    const jet=sat(sin(s.nozzle)*5);
+    const jet=sat(sin(s.nozzle)*5),gimbalPitch=s.gimbalPitch||0,gimbalYaw=s.gimbalYaw||0;
     craft.group.visible=craft.glass.visible=true;
     craft.update(eye.clone().negate().toArray(),body.f.toArray(),body.u.toArray(),body.r.toArray(),
       s,s.absoluteTime,renderer.getPixelRatio());
-    craft.move({...REST,legs:null,wreck:null,gear:s.gear,jet,swivel:s.nozzle,lever:s.throttle,aboard:+(inside||m.pilotOutside)});
+    craft.move({...REST,legs:null,wreck:null,gear:s.gear,jet,gimbalPitch,gimbalYaw,compress:s.compress||[0,0,0],swivel:s.nozzle,lever:s.throttle,aboard:+(inside||m.pilotOutside)});
     const u=craft.uniforms,g=u.uGlow.value,t=u.uGlowTint.value;
     if(inside){instruments(this,s,now);if(this.panel)u.uPanel.value=this.panel;}
     else if(this.panel)u.uPanel.value=this.panel;
@@ -322,7 +325,7 @@ export class LunarView19 {
     u.uFill.value.set(.082,.083,.09);u.uHot.value.set(275,275,275);u.uFlowColour.value.setScalar(0);
     u.uSky.value=1;u.uSky2.value=.075;u.uPrint.value.x=1.08;
     u.uCabin.value.set(.054,.09,.116);craft.shared.uDaylight.value=+!shade;
-    const jets=jetsNow({throttle:s.throttle,swivel:s.nozzle,jet});
+    const jets=jetsNow({throttle:s.throttle,swivel:s.nozzle,jet,gimbalPitch,gimbalYaw});
     const slab=s.moonAlt<320?{up:local(up,body),w:-s.moonAlt}:null;
     const p=this.plumes;
     p.mesh.position.copy(craft.group.position);p.mesh.quaternion.copy(craft.group.quaternion);

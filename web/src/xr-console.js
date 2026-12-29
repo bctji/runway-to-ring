@@ -190,7 +190,7 @@ export class XRConsole {
     if(review){this.reviewDraw(view,now,focus,waiting);return;}
     if(lunarMenu){
       this.snapshot=null;
-      const data=lunarPanel19(op,xr,waiting),stamp=JSON.stringify([data,hover,op.review]);
+      const data=lunarPanel19(op,xr,waiting),stamp=JSON.stringify([data,hover,op.review,op.labChart,op.labVersion]);
       if(this.mode==='lunar-menu'&&this.key===stamp)return;
       this.mode='lunar-menu';this.key=stamp;
       drawLunarPanel19(this.menu.g,data,hover,op);
