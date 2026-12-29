@@ -262,7 +262,9 @@ function horizontal(s,x,z) {
     notify(s,'edge');
     return false;
   }
-  if (ladderHeight21(x,z)>s.y+.09) return false;
+  // Off the ladder zero is a sentinel. Local terrain may be below it.
+  const rung=ladderHeight21(x,z);
+  if (rung>0 && rung>s.y+.09) return false;
   return barrier(s,x,z,BOOT)<=s.y+1e-8;
 }
 

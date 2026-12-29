@@ -1,6 +1,8 @@
 # Runway to Ring
 
-**[Play Web 21 · First Footprints](https://bctji.github.io/runway-to-ring/)** · [Quest 3](https://bctji.github.io/runway-to-ring/web-21/?vr) · [Surface guide · EN / 中文 / ES](https://bctji.github.io/runway-to-ring/web-21/guide/) · [Downloads and source](https://github.com/bctji/runway-to-ring/releases/tag/web-21)
+**[Play Web 21 · First Footprints](https://bctji.github.io/runway-to-ring/)** · [Quest 3](https://bctji.github.io/runway-to-ring/web-21/?vr) · [Surface guide · EN / 中文 / ES](https://bctji.github.io/runway-to-ring/web-21/guide/) · [Downloads and source](https://github.com/bctji/runway-to-ring/releases/tag/web-21.1)
+
+**Web 21.1** fixes walking on ground below the landing apron, including the approach to the habitat after leaving the rover. Earlier surveys are compatible. [Original Web 21 release](https://github.com/bctji/runway-to-ring/releases/tag/web-21)
 
 ## Step outside Zero-One
 

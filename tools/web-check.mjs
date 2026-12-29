@@ -15,7 +15,7 @@ const corePath = '../build-web-core/orbit_core.js';
 // Deliberately explicit. Several otherwise mathematical suites start a browser or look
 // up system packages on import. Export fixtures, all-job rehearsals and load tests stay out.
 const suites = `
-  surface21 moon21-surface moon21-visit moon-ui21-controls moon-ui21-display moon-art21
+  boots21 surface21 moon21-surface moon21-visit moon-ui21-controls moon-ui21-display moon-art21
   language20 i18n-signs20 xr-language20 i18n-desktop20 i18n-reports20
   lunar-log19 rubber-handoff19 deck-strike19 xr-suit19 arrival-slot19 lunar-sound19 lunar19 lunar-entry19 lunar-window19 lunar-correction19 selenography19 trajectory-chart19 xr-lunar19 expedition19
   booster18 booster-view18 booster-native18 booster-return18 freight-host18
