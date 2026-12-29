@@ -1,5 +1,18 @@
-// Structure-borne suit audio. Tap only the existing player-selected audio device.
+// Structure-borne suit and cabin audio. Tap only the existing player-selected audio device.
 // A silent external observer in vacuum must never receive a passing engine. MIT.
+// The pressure suit hears its own hardware. Only a connected cabin
+// contributes ventilation, door motor and pressure equalization.
+export function machinery23(h){
+ if(!h||h.where==='outside')return {air:0,valve:0,motor:0,hz:90};
+ const lock=h.where==='lock';
+ const turning=h.powered&&h.pump&&!h.leak&&lock;
+ const filling=turning&&h.cycleTime>=2&&h.cycleTime<4;
+ const fan=h.powered&&h.pump;
+ return {air:fan?(lock?.019:.032):0,
+   valve:filling?.122:h.leak?Math.min(1,h.pressureKPa/70)*.043:0,
+   motor:turning&&!filling?.048:fan?.012:0,
+   hz:turning&&!filling?141+24*Math.sin(h.cycleTime*Math.PI):96+(h.heaterW||0)/115}
+}
 export class Helmet21{
  constructor(ctx){this.ctx=ctx}
  close(){
@@ -36,9 +49,10 @@ export class Helmet21{
    source.connect(a);a.connect(g);g.gain.value=0;g.connect(this.root);return g.gain
   };
   this.breath=band(src,890,1.05);this.step=band(src,133,.67);this.roll=band(motor,181,.68);
+  this.vent=band(src,346,1.18);this.valve=band(src,1540,.81);
   src.start();motor.start();this.lastSteps=-1
  }
- update(s,playing){
+ update(s,playing,h){
   const m=this.ctx.sound,e=m?.engine;
   if(this.e&&this.e!==e)this.close();
   if(!e?.noiseBuf||this.failed)return;
@@ -51,8 +65,10 @@ export class Helmet21{
     ramp(this.root.gain,.78,.008);this.root.gain.setTargetAtTime(0,now+.16,.014);
     const speed=Math.hypot(s.vx,s.vz);
     ramp(this.breath,.023+.038*(.5+.5*Math.sin(s.elapsed*1.68))**2+.07*s.thrust,.075);
-    const rover=s.mode==='rover';
-    ramp(this.motor.frequency,90+16*speed);ramp(this.roll,rover?.008+.002*speed:.0015);
+    const rover=s.mode==='rover',env=machinery23(h);
+    ramp(this.vent,env.air,.13);ramp(this.valve,env.valve,.055);
+    ramp(this.motor.frequency,rover?90+16*speed:env.hz);
+    ramp(this.roll,rover?.008+.002*speed:env.motor);
     if(!rover&&s.grounded&&(!this.ground||(speed>.27&&s.elapsed-this.lastSteps>Math.max(.34,.86/speed)))){
       this.step.cancelScheduledValues(now);this.step.setValueAtTime(.39,now);ramp(this.step,0,.057);this.lastSteps=s.elapsed
     }

@@ -279,12 +279,12 @@ export function terrain21(parent,site,masks,carMask,sunlight) {
   const sheets=[.5,1,2,4,8,16,32,64].map(step=>
     band(step,step===32?104:step===64?80:48,site,material,sunlight));
   for(const b of sheets)parent.add(b.surface);
-  function update(s,eye,sun) {
+  function update(s,eye,sun,indoors=false) {
     let inner=null, changed=false;
     for(const b of sheets){inner=b.update(s.x,s.z,inner);changed||=inner.moved;}
     u.observer.value.fromArray(eye);u.sun.value.copy(sun);
     u.walker.value.set(s.x,s.y,s.z,s.yaw);
-    u.onFoot.value=+(s.mode!=='flight'&&s.mode!=='indoors');
+    u.onFoot.value=+(s.mode!=='flight'&&!indoors);
     u.stepping.value=s.grounded?min(.26,Math.hypot(s.vx,s.vz)*.112)*sin(s.elapsed*8):0;
     u.inCar.value=+(s.mode==='rover');
     u.pallet.value=+!s.rover;

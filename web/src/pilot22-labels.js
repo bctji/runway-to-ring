@@ -1,5 +1,7 @@
 import {locale} from './i18n/registry.js';
 const notes={
+ workshop:['Homestead One','月球家园一号','Homestead Uno'],
+ installed:['Habitat practice','居住舱训练','Práctica de hábitat'],
  title:['Moon pilot','月球驾驶','Pilotaje lunar'],
  practice:['Landing practice','着陆练习','Práctica de descenso'],
  start:['Hand fly final','手动着陆','Pilotar descenso'],

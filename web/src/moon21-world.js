@@ -113,11 +113,24 @@ function solids(site) {
   return [cache,...rocks,...obstacles21(site)].map(p => ({...p,top:p.h+height21(p.x,p.z,site)}));
 }
 let nearSolids, farSolids;
+// The live outpost owns these footprints. Keep derived surfaces out of
+// both the Web 21 JSON wire format and the immutable site generator.
+const installations=new WeakMap();
+export function occupy23(s,solids){
+  if(solids?.length)installations.set(s,solids);else installations.delete(s);
+}
+export function attached23(s){return installations.get(s)||[]}
 export function barrier(s,x,z,r,driving=false) {
   let top = ship(x,z,r);
   const rocks=s.site==='far' ? (farSolids??=solids('far')) : (nearSolids??=solids('near'));
   for (const p of rocks) {
     if (nearObject(x,z,p,p.r+r)) top = Math.max(top,p.top);
+  }
+  const extras=installations.get(s);
+  if(extras)for(const p of extras)if(nearObject(x,z,p,p.r+r)){
+    if(p.reserved){
+      if(driving)return Infinity;
+    }else top=Math.max(top,p.y+p.h)
   }
   for (const p of s.builds) {
     const k = KIT[p.id];

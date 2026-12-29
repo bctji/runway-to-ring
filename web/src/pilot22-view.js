@@ -99,10 +99,10 @@ export class PilotView22 extends SurfaceView21{
   state.groundAlt=host.ui.reading?.agl??state.groundAlt;
   v.vehicle({camera:host.camera},state,viewer.clone().sub(ship.clone().applyMatrix4(basis)),body,up,sun,false,time);
   if(down){ctx.craft.group.visible=false;v.plumes.mesh.visible=false;ctx.fx.eyeDepth=false}
-  const ground=this.sceneData??=(host.props||create21(s.site));
+  const ground=host.props?{...host.props}:(this.sceneData??=create21(s.site));
   Object.assign(ground,{x:s.x,y:s.y,z:s.z,yaw:s.yaw,elapsed:s.elapsed,mode:'flight',grounded:false,thrust:0});
   art.group.quaternion.setFromRotationMatrix(basis);art.group.position.copy(viewer).negate();
-  art.update(ground,s.elapsed,{immersive:!!xr?.active,low:ctx.quality.tier==='low',eye:eye.toArray(),sun:[sun.dot(front),sun.dot(up),sun.dot(right)],
+  this.outpost.draw(art,host.station,ground,s.elapsed,0,{immersive:!!xr?.active,low:ctx.quality.tier==='low',eye:eye.toArray(),sun:[sun.dot(front),sun.dot(up),sun.dot(right)],
    replay:true,plume:s.throttle,pitch:s.pitch,yaw:s.yaw,roll:s.roll,nozzle:s.nozzle,ship:ship.toArray()});
   this.aim.mark(s);
   this.aim.ring.visible=s.mode!=='crashed';

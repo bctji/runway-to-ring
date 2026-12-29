@@ -20,6 +20,7 @@ export class MoonUI21 {
     if(this.active)this.close();
     this.active=true;
     this.paused=false;
+    this.page=undefined;
     this.mode=s.mode;
     this.group.visible=false;
     this.reset();
@@ -48,6 +49,16 @@ export class MoonUI21 {
   }
   act(id,now){
     if(!this.active||!id||this.field?.buttons[id]?.disabled)return;
+    const h=this.field?.hab;
+    if(id==='resume'&&h?.panel)id='hab-close';
+    if(id==='use'&&h?.intent)id='hab-'+h.intent;
+    if(id.startsWith('hab-')){
+      const key=id.slice(4),button=h&&Object.hasOwn(h.buttons,key)&&h.buttons[key];
+      if(!button||button.disabled||key==='open'&&h.panel||!h.panel&&key!=='open'&&key!==h.intent)return;
+      // A press that changes the set of targets cannot select the next page.
+      this.pad.neutral=true;
+      this.desk?.reset();
+    }
     if(id==='comfort'){
       this.pad.smooth=!this.pad.smooth;
       this.hintUntil=now+2200;
@@ -62,7 +73,7 @@ export class MoonUI21 {
     this.display();
     if(!this.immersive)return this.desk?.read(s,dt,paused)??neutral21(paused);
     const before=s.mode;
-    const command=this.pad.read(this.ctx.xr,s,paused,now,h=>hit21(h,this.frame));
+    const command=this.pad.read(this.ctx.xr,s,paused,now,h=>hit21(h,this.frame,this.field?.hab));
     if(command.action)this.act(command.action,now);
     if(!this.active||before!==s.mode)return neutral21();
     return command;
@@ -78,10 +89,20 @@ export class MoonUI21 {
     }
     if(!this.immersive||!paused)this.frame=null;
     else this.frame??=frame21(xr);
-    const lang=extras.lang||locale();
+    const lang=extras.lang||locale(),h=extras.hab;
+    const page=h?(extras.panel23?'housing':h.where):'';
+    if(this.page!==undefined&&this.page!==page){
+      this.pad.neutral=true;
+      this.desk?.reset();
+    }
+    this.page=page;
     const signal=[revision(),lang,paused,s.note,s.mode,s.builds.length,s.samples,s.inspected,!!s.rover,
       extras.canReplay,extras.replaying,extras.saved,extras.saveError,extras.practice,extras.tip,
-      this.pad.lock,this.pad.smooth].join('|');
+      this.pad.lock,this.pad.smooth,page,h?.note,h?.safe,h?.work,h?.cycle,h?.cargo?.stage,
+      extras.status23,extras.confirm23,extras.action23,extras.command23,
+      extras.nearDoor,extras.nearCargo,extras.targetName23,extras.expansionOK,extras.dispatchOK,
+      extras.landedClear,extras.canShift23,extras.shift23?.remaining,
+      extras.shift23?.batteryWhDelta,extras.shift23?.oxygenKgDelta].join('|');
     // Keep poses, laser targets and hover fresh at headset rate. Telemetry
     // uses bounded display cadence and invalidates on any mode or alert.
     if(signal!==this.signal||now<this.lastPaint||now-this.lastPaint>=75){

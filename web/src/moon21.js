@@ -1,7 +1,7 @@
 // First Footprints. One local excursion, detached from the flight integrator.
 // Only accepted, unpaused time advances life support and vehicle charge. MIT.
 import {STAY} from './lunar-surface19.js';
-import {ladderHeight21,BOOT,CAR,KIT,RANGE,APRON,G,barrier,clamp,distance,height21,sites21,support} from './moon21-world.js';
+import {occupy23,attached23,ladderHeight21,BOOT,CAR,KIT,RANGE,APRON,G,barrier,clamp,distance,height21,sites21,support} from './moon21-world.js';
 export {height21,obstacles21,sites21} from './moon21-world.js';
 
 const PI = Math.PI, TRACKS = 320, CEILING = 42;
@@ -262,7 +262,6 @@ function horizontal(s,x,z) {
     notify(s,'edge');
     return false;
   }
-  // Off the ladder zero is a sentinel. Local terrain may be below it.
   const rung=ladderHeight21(x,z);
   if (rung>0 && rung>s.y+.09) return false;
   return barrier(s,x,z,BOOT)<=s.y+1e-8;
@@ -325,17 +324,31 @@ function suit(s,input,h) {
   if (s.grounded && s.y===ground) imprint(s,Math.hypot(s.x-x0,s.z-z0),false);
 }
 
-function service(s,h) {
+function service(s,h,covered=0,outlet=null) {
   if (s.heat>=1) return retrieve(s,'reserve',true);
   const solar=building(s,'solar'), shelter=building(s,'habitat');
   const range=building(s,'beacon') ? 16 : 8;
   const plugged=solar && s.grounded && close(s,solar,range) && Math.hypot(s.vx,s.vz)<.3;
   const cooled=shelter && s.grounded && close(s,shelter,8);
   const r=s.rover;
-  if (r && solar && !r.speed && close(r,solar,range)) r.power=unit(r.power+h*.012);
+  const car=r && solar && !r.speed && close(r,solar,range);
   const work=s.mode==='walk' ? Math.hypot(s.vx,s.vz)/3.45 : 0;
-  s.oxygen=unit(s.oxygen-h*(1+.44*work+.15*s.thrust)/2300);
-  s.power=unit(s.power+h*((plugged ? .018 : 0)-.00049-.0024*s.thrust-.00019*work));
+  s.oxygen=unit(s.oxygen-h*(1-covered+.44*work+.15*s.thrust)/2300);
+  const draw=h*(.00049+.0024*s.thrust+.00019*work);
+  if(outlet){
+    // The survey array's charging leads share any surplus after life
+    // support. Keep suit and rover energy in Wh until the final credit.
+    const boot=plugged?Math.min(1-s.power+draw,h*.018)*20:0;
+    const vehicle=car?Math.min(1-r.power,h*.012)*120:0;
+    const fraction=Math.min(1,Math.min(outlet.room,h*outlet.watts/3600)/Math.max(boot+vehicle,1e-10));
+    const used=(boot+vehicle)*fraction;
+    outlet.room=Math.max(0,outlet.room-used);outlet.used+=used;
+    s.power=unit(s.power-draw+boot*fraction/20);
+    if(car)r.power=unit(r.power+vehicle*fraction/120)
+  }else{
+    if(car)r.power=unit(r.power+h*.012);
+    s.power=unit(s.power+h*(plugged?.018:0)-draw);
+  }
   s.heat=unit(s.heat+h*((.22-s.heat)*.009+.0043*work+.013*s.thrust-(cooled ? .02 : 0)));
   if (s.revisit && close(s,building(s,'beacon'),9)) s.revisit=false;
   if (emergency(s)) return;
@@ -348,7 +361,7 @@ function emergency(s) {
   if (!s.oxygen || !s.power || s.heat>=1) return retrieve(s,'reserve',true);
   return false;
 }
-export function step21(s,input={},dt=0) {
+export function step21(s,input={},dt=0,covered=0,outlet=null) {
   if (s.mode==='boarded' || !Number.isFinite(dt) || dt<=0 || emergency(s)) return s;
   const cmd={forward:axis(input.forward),right:axis(input.right),vertical:axis(input.vertical),
     turn:axis(input.turn),brake:!!input.brake,fast:!!input.fast};
@@ -361,14 +374,15 @@ export function step21(s,input={},dt=0) {
     s.elapsed=i===n-1 ? end : s.elapsed+h;
     if (s.mode==='rover') drive(s,cmd,h);
     else suit(s,cmd,h);
-    service(s,h);
+    service(s,h,unit(covered),outlet);
   }
   return s;
 }
 
 function clone(s) {
-  return {...s,rover:s.rover ? {...s.rover} : null,picked:[...s.picked],
+  const next={...s,rover:s.rover ? {...s.rover} : null,picked:[...s.picked],
     builds:s.builds.map(b=>({...b})),tracks:s.tracks.map(t=>({...t}))};
+  occupy23(next,attached23(s));return next;
 }
 
 export function snapshot21(s) {

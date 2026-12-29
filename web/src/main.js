@@ -1118,17 +1118,20 @@ async function main() {
   const port=ctx.port17=new Port17(ctx,params);
   if(port.d){
     const op=ctx.moon19=new MoonOps19(ctx);
+    // A dedicated practice save keeps the preassembled field exercise
+    // separate even from another player's ordinary Moon walk practice.
+    ctx.workshop23=params.get('habitat')==='far'?'far':params.has('habitat')?'near':null;
     const field=ctx.moon21=new Field21(ctx);
     const pilot22=ctx.pilot22=new Landing22(ctx);
     desk19=new LunarDesk19(op,params);
     const practice=()=>{
       if(!op.fresh('land'))return;
-      if(params.get('surface')==='far')op.m.select({site:'far'});
+      if(params.get('surface')==='far'||ctx.workshop23==='far')op.m.select({site:'far'});
       field.start(true);
     };
     const firstEVA=document.getElementById('surface-intro');
     firstEVA.hidden=false;firstEVA.onclick=practice;
-    if(params.has('surface')&&!params.has('vr')&&!params.has('moon'))practice();
+    if((params.has('surface')||ctx.workshop23)&&!params.has('vr')&&!params.has('moon'))practice();
     const quickFlight=kind=>{
       if(!op.fresh('land'))return;
       if(params.get('site')==='far')op.m.select({site:'far'});

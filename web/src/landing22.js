@@ -9,6 +9,7 @@ import {locale,setLocale} from './i18n/registry.js';
 import {practice21} from './reference21.js';
 import {LunarSound19} from './lunar-sound19.js';
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+const cachedSite=(ctx,site,practice)=>ctx.moon21.flyover23?.(site,practice)??null;
 const cameraNames=['chase','cockpit','down','map'];
 const sample=s=>[s.elapsed,s.x,s.y,s.pitch,s.nozzle,s.throttle,s.gear,s.z,s.yaw,s.roll,s.gimbalPitch,s.gimbalYaw];
 export class Landing22{
@@ -60,10 +61,12 @@ export class Landing22{
   }else this.mark=null;
   this.armed=false;this.kind=kind;this.options={...options};
   const site=m.site;
+  this.station=cachedSite(ctx,site,this.practice);
+  this.props=this.station?.s;
   this.mission=this.practice?practice21[site]:m;
   // A guard comparison always starts at the same vertical state.
   const risk=kind==='danger'?{x:0,y:47,z:0,vy:-16,pilot:'manual',throttle:0}:null;
-  this.initial={site,pilot:'assist',guard:!!ctx.core.guard?.on,...options,...risk};
+  this.initial={site,structures:this.station?.flightObstacles(),pilot:'assist',guard:!!ctx.core.guard?.on,...options,...risk};
   if(!this.practice){
    const r=this.mark.start;
    const setup=this.release?{site,landed:true,prop:r.prop}:r;

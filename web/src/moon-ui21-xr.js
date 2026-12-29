@@ -6,6 +6,8 @@ import {WalkHands11} from './xr-walk-hands11.js';
 import {ink20} from './xr-text20.js';
 import {revision} from './i18n/registry.js';
 import {panelIds21} from './moon-ui21-fields.js';
+import {point23} from './cabin-ui23.js';
+import {launcher23,sheet23,strip23} from './cabin-ui23-glass.js';
 
 export function tile21(id){
   if(id==='resume')return {x:1100,y:26,w:308,h:92};
@@ -24,7 +26,7 @@ export function frame21(xr){
   const yaw=Math.hypot(x,z)>.12?Math.atan2(x,-z):0;
   return {pos,yaw,cos:Math.cos(yaw),sin:Math.sin(yaw)};
 }
-export function hit21(hand,frame){
+export function hit21(hand,frame,hab=null){
   if(!hand?.ray)return null;
   const {pos,quat}=hand.ray;
   if(!pos||!quat)return null;
@@ -37,6 +39,10 @@ export function hit21(hand,frame){
   }
   const hit=surfaceHit(origin,vector,PANEL);
   if(!hit)return null;
+  if(hab){
+    const id=point23(hit.x,hit.y,hab.panel);
+    if(id||hab.panel)return {...hit,id};
+  }
   const tile=tiles.find(b=>hit.x>=b.x&&hit.x<b.x+b.w&&hit.y>=b.y&&hit.y<b.y+b.h);
   return {...hit,id:tile?.id};
 }
@@ -55,6 +61,7 @@ function box(g,x,y,w,h,fill,stroke,r=14){
 function bar(g,x,y,w,h,color){
   g.fillStyle=color;g.fillRect(x,y,w,h);
 }
+const paint23={text,bar,box,dark,glass,aqua,ink,sky,edge,gold,danger,teal,mono};
 function compass(g,x,y,r,b){
   const a=b.degrees*Math.PI/180;
   g.beginPath();g.arc(x,y,r,0,2*Math.PI);g.strokeStyle=edge;g.lineWidth=3;g.stroke();
@@ -81,14 +88,16 @@ function gauges(g,meter,x,y,w,size){
   });
 }
 function sheet21(g,f,hot){
+  if(f.hab?.panel)return sheet23(g,f,hot,paint23);
   const l=f.labels;
   g.clearRect(0,0,1440,1024);
   box(g,2,2,1436,1020,dark,edge,30);
   bar(g,34,34,6,74,gold);
-  text(g,l.panel,61,52,41,625);
-  text(g,f.site+'   /   '+l.paused,62,94,26,628,aqua);
-  text(g,l.left,1062,44,24,288,sky,'right');
-  text(g,f.clock,1062,89,48,288,f.alert?danger:ink,'right',mono);
+  if(f.hab)launcher23(g,f.hab,hot,paint23);
+  text(g,l.panel,61,52,41,f.hab?449:625);
+  text(g,f.site+'   /   '+l.paused,62,94,26,f.hab?449:628,aqua);
+  text(g,l.left,1062,44,24,f.hab?265:288,sky,'right');
+  text(g,f.clock,1062,89,48,f.hab?265:288,f.alert?danger:ink,'right',mono);
   button(g,f,'resume',hot);
   box(g,32,134,1376,83,'#10293a');
   gauges(g,f.meter,55,164,1347,27);
@@ -104,6 +113,7 @@ function sheet21(g,f,hot){
   text(g,l.navBuild,33,982,25,1374,sky);
 }
 function strip21(g,f){
+  if(f.hab?.occupied)return strip23(g,f,paint23);
   const l=f.labels;
   g.clearRect(0,0,1080,170);
   box(g,2,2,1076,166,glass,edge,24);
@@ -162,8 +172,8 @@ export class MoonGlass21 {
     this.strip.mesh.visible=!paused;
     this.frame.visible=paused;
     for(const side of ['left','right']){
-      const hit=paused&&hit21(xr[side],frame);
-      if(hit?.id&&f.buttons[hit.id]?.disabled)hit.id=null;
+      const hit=paused&&hit21(xr[side],frame,f.hab);
+      if(hit?.id&&(hit.id.startsWith('hab-')?f.hab.buttons[hit.id.slice(4)]?.disabled:f.buttons[hit.id]?.disabled))hit.id=null;
       if(hit?.id)hot.push(hit.id);
       hits[side]=hit;
     }
@@ -171,11 +181,13 @@ export class MoonGlass21 {
     const signature=[revision(),f.mode,f.clock,f.alert,f.supplies,...f.meter.map(m=>m.value)].join('|');
     paint(this.hands,signature,watch21,f);
     const key=[signature,f.status,f.title,f.primary,f.target.direction,f.target.range,
-      f.ladder.direction,f.ladder.range,f.site,f.replaying].join('|');
+      f.ladder.direction,f.ladder.range,f.site,f.replaying,f.hab?.where,f.hab?.compact,f.hab?.alert].join('|');
     if(paused){
       this.frame.position.fromArray(frame?.pos||[0,0,0]);
       this.frame.rotation.y=-(frame?.yaw||0);
-      const code=key+'|'+f.turn+'|'+hot.join()+'|'+JSON.stringify(f.buttons);
+      const p=f.hab;
+      const content=p?.panel?[p.buttons,p.meters,p.notice,p.health,p.line,p.stores,p.losses,p.status,p.forecast]:f.buttons;
+      const code=key+'|'+f.turn+'|'+hot.join()+'|'+JSON.stringify(content);
       paint(this.sheet,code,sheet21,f,hot);
     }else{
       this.strip.mesh.position.y=f.riding?-.235:-.405;

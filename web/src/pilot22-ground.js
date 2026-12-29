@@ -42,7 +42,9 @@ for(const k of [-1,1]) hard.push(
 export function footprint22(s) {
   const {f,u,r}=basis22(s);
   const wheels=[];
-  const nearby=rocks(s.site).filter(p=>abs(p.x-s.x)<23&&abs(p.z-s.z)<23);
+  const close=p=>abs(p.x-s.x)<23&&abs(p.z-s.z)<23;
+  const nearby=rocks(s.site).filter(close);
+  if(s.structures)for(const p of s.structures)if(close(p))nearby.push(p);
   let first=null,highest=-Infinity,clear=Infinity,rock=Infinity,low=Infinity;
   function test(a,b,c,radius,part,compression=0) {
     const x=s.x+f[0]*a+u[0]*b+r[0]*c, z=s.z+f[2]*a+u[2]*b+r[2]*c;
@@ -83,8 +85,8 @@ export function footprint22(s) {
 
 // Target surveys assume an upright, gear-locked final with the forward axis
 // aligned to the apron. The real touchdown is measured again at actual pose.
-export function survey22(site,x,z) {
-  const q=footprint22({site,x,y:3,z,pitch:0,yaw:0,roll:0,nozzle:Math.PI/2,gear:1});
+export function survey22(site,x,z,structures) {
+  const q=footprint22({site,x,y:3,z,structures,pitch:0,yaw:0,roll:0,nozzle:Math.PI/2,gear:1});
   const rest=q.low+q.spread;
   const hazard=q.rock<=rest+.10 ? 'rock' :
     q.slope>LIMIT22.slope || q.spread>LIMIT22.spread || q.clear<=rest+.10 ? 'slope' : '';

@@ -2,6 +2,7 @@
 import {moonStyle21} from './moon-ui21-style.js';
 import {panelIds21} from './moon-ui21-fields.js';
 import {neutral21,radial21} from './moon-ui21-controls.js';
+import {HousingDesk23} from './cabin-ui23-desktop.js';
 
 const clamp=(n,lo,hi)=>Math.max(lo,Math.min(hi,n));
 const button=(id,key='')=>'<button type="button" data-eva21="'+id+'">'+
@@ -62,9 +63,9 @@ export class MoonDesk21 {
     on(node,'contextmenu',e=>e.preventDefault());
     on(node,'click',e=>{
       stop(e);
-      const b=e.target.closest('button[data-eva21]');
+      const b=e.target.closest('button[data-eva21],button[data-hab23]');
       if(!b||b.disabled||node.hidden||!node.contains(b))return;
-      const id=b.dataset.eva21;
+      const id=b.dataset.hab23?'hab-'+b.dataset.hab23:b.dataset.eva21;
       if(['rise','descend','brake'].includes(id))return;
       if(e.detail)b.blur();
       this.send(id);
@@ -169,8 +170,11 @@ export class MoonDesk21 {
     hide(this.node,false);hide(u.panel,!paused);hide(u.hud,paused);
     this.node.lang=lang;
     this.node.setAttribute('aria-label',l.panel);
+    if(f.hab)this.housing??=new HousingDesk23(this.node);
+    this.housing?.draw(f,paused);
+    if(f.hab?.panel)return;
     const touch=this.node.hasAttribute('data-touch');
-    const hint=touch?l.touchHelp:f.riding?l.driveKey:l.moveHelp+'  ·  '+(f.flying?l.jetKey:l.walkHelp);
+    const hint=touch?l.touchHelp:f.hab?.occupied?l.moveHelp:f.riding?l.driveKey:l.moveHelp+'  ·  '+(f.flying?l.jetKey:l.walkHelp);
     if(paused){
       text(u['sheet .m21-tag'],f.site+'   /   '+l.paused+'   ·   '+f.clock);
       text(u['sheet h2'],l.panel);

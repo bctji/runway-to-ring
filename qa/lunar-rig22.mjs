@@ -21,7 +21,13 @@ page.on('pageerror',e=>{errors.push(e.message);console.log(e.stack?.slice(0,570)
 page.on('console',m=>{if(m.type()==='error'&&!m.location().url.endsWith('/favicon.ico'))errors.push(m.text().slice(0,430))});
 const view=()=>page.evaluate(()=>{
  const {ctx,core}=orbitSketch,v=ctx.moon21,s=v?.s,x=ctx.xr,a=ctx.pilot22,b=a.s,m=ctx.moon19.m;
- return {pilot:a?.active,readyFlight:a?.armed,kind:a?.kind,blocked:a?.ui?.pad?.lock,regime:b?.mode,
+ const base=v.station,h=base?.h;
+ const home=h?{clock:h.elapsed,room:h.where,deck:base.panel,pending:base.pending,at:base.at,
+   ok:h.safe,pressure:h.pressureKPa,watts:h.loadW,oxygen:h.oxygenKPa,total:h.ledger.usedO2Kg,gas:h.tank.o2,cell:h.batteryWh,
+   pose:v.world.feet,stage:h.cargo.stage,fall:h.cargo.vy,serial:h.cargo.id,contact:h.cargo.x,claims:h.stock.claimed,
+   flights:h.stock.boosters,cycle:h.cycle,annex:h.expanded,work:h.work,units:h.modules,parts:h.kits,alert:h.note,
+   target:base.extras(false).target23}:null;
+ return {home,pilot:a?.active,readyFlight:a?.armed,kind:a?.kind,blocked:a?.ui?.pad?.lock,regime:b?.mode,
   pilotT:b?.elapsed,pilotProp:b?.prop,select:b?.pilot,arm:b?.guard,authority:b?.taken,pilotMenu:a?.paused,pilotCamera:a?.camera,
   pilotPose:b&&[b.x,b.y,b.z,b.pitch,b.roll,b.yaw],pilotTarget:b?.target,guardLog:a.alerts?.map(e=>e.t),
   film:v?.film?.length,roll:b?.roll,gear:b?.gearDown,sink:b?.contact?.sink,reason:b?.reason,
@@ -68,14 +74,14 @@ const stick=async(x,y,n,side='L',brake=0)=>page.evaluate(([x,y,n,side,brake])=>n
 }),[x,y,n,side,brake]);
 const until=fn=>page.waitForFunction(fn,null,{timeout:145000});
 export {view,frames,shot,press,aim,moon,stick,until,tile21};
-export async function enter(){
+export async function enter(extra=''){
  await page.addInitScript(rig);
  const ms=Number(process.env.RING_THROTTLE||0);
  if(ms)await page.addInitScript(n=>{
    const raf=requestAnimationFrame.bind(window);
    window.requestAnimationFrame=fn=>raf(()=>setTimeout(()=>fn(performance.now()),n))
  },ms);
- await page.goto(from+'?vr&q=low&lang='+lang);
+ await page.goto(from+'?vr&q=low&lang='+lang+extra);
  await until(()=>window.orbitSketch?.state.whole&&!orbitSketch.state.held);
  await page.evaluate(()=>{rig.deny=false;rig.stepMS=80});
  await page.click('#enter-vr');

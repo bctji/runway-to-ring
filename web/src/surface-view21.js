@@ -1,5 +1,6 @@
 // The existing lunar sky and craft, rendered from a tracked local ground observer. MIT.
 import * as T from 'three';
+import {StationView23} from './station23-view.js';
 import {MoonArt21} from './moon-art21.js';
 import {basis22} from './pilot22-ground.js';
 import {atFilm21} from './descent21.js';
@@ -11,16 +12,16 @@ export class SurfaceView21{
   this.ctx=ctx;
   this.v=new LunarView19(ctx);this.v.enter();
   this.art=new MoonArt21();this.v.near.add(this.art.group);
-  this.basis=new T.Matrix4();
+  this.basis=new T.Matrix4();this.outpost=new StationView23();
  }
- dispose(){this.art.group.removeFromParent();this.art.dispose();this.v.dispose()}
+ dispose(){this.outpost.dispose();this.art.group.removeFromParent();this.art.dispose();this.v.dispose()}
  draw(host,input,time,extras){
   const {ctx,v,art}=this,{renderer,xr,pipeline}=ctx,camera=v.camera;
-  const m=host.mission,r=m.result,s=host.s;
+  const m=host.mission,r=m.result,s=host.station?.location()??host.s;
   const up=orientation(Math.atan2(r.y-r.my,r.x-r.mx)),right=V(0,1,0),front=up.clone().cross(right);
   const basis=this.basis.makeBasis(front,up,right);
   const position=(x,y,z)=>V(x,y,z).applyMatrix4(basis);
-  const head=s.mode==='rover'?1.5:1.68;
+  const head=host.station?.occupied?1.55:s.mode==='rover'?1.5:1.68;
   const eye=position(s.x,s.y+head,s.z);
   const yaw=s.yaw+(input.lookYaw||0);
   const pitch=xr?.active?0:Math.min(1.48,Math.max(-1.48,input.pitch||0));
@@ -41,7 +42,7 @@ export class SurfaceView21{
   const state={...r,gimbalPitch:pose.gimbalPitch,gimbalYaw:pose.gimbalYaw,moonAlt:pose.y,nozzle:pose.nozzle,throttle:pose.throttle,gear:pose.gear};
   v.vehicle({camera:'chase',pilotOutside:true},state,eye.clone().sub(ship),body,up,sun,false,time);
   art.group.quaternion.setFromRotationMatrix(basis);art.group.position.copy(eye).negate();
-  art.update(s,s.elapsed,{immersive:!!xr?.active,low:ctx.quality.tier==='low',seat:s.mode==='rover',eye:[s.x,s.y+head,s.z],
+  this.outpost.draw(art,host.station,s,s.elapsed,host.delta23||0,{immersive:!!xr?.active,low:ctx.quality.tier==='low',seat:s.mode==='rover',eye:[s.x,s.y+head,s.z],
     sun:[sun.dot(front),sun.dot(up),sun.dot(right)],replay:!!film,plume:pose.throttle,pitch:pose.pitch,yaw:pose.yaw,roll:pose.roll,nozzle:pose.nozzle,ship:[pose.x,pose.y,pose.z||0]});
   host.ui.draw(s,camera,time*1000,extras);
   const slices=[{scene:v.near,near:.035,far:3600}];

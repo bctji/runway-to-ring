@@ -136,6 +136,7 @@ export class MoonOps19 {
      if(pilot.open(kind,id==='guard22'?{guard:true}:{}))return success('');
      return p22('unavailable')
    }
+   if(id==='workshop23')return c.moon21?.start(true,true)?success():'';
    if(id==='eva21'||id==='practice21')return c.moon21?.start(id==='practice21')?success():'';
    if(id!=='end')m.confirm=false;
    if(this.warned!==id)this.warned=null;
@@ -252,6 +253,9 @@ export class MoonOps19 {
    const depart=key('depart','Depart','Fast to hold',!block,true);
    const keys=[...routes,!m.ok?start:d.open?key('stop','Stop load','Disconnect'):fuel,depart,key('normal','Depart at 1×','Crew flies',!block),
      site,key('bias','Injection',m.bias?(m.bias>0?'+':'')+m.bias+' m/s':'Nominal'),...controls,key('map',this.review?'Hide chart':'Chart','Preview')];
+   if(!site.enabled&&c.moon21?.canPractice&&c.moon21.workshopStore){
+     keys[keys.indexOf(site)]=key('workshop23',p22('workshop'),p22('installed'),true,true);
+   }
    if(c.moon21?.canPractice)keys.push(key('practice21',word21('practice'),word21(m.site==='far'?'practiceFar':'practiceNear'),true));
    if(c.pilot22&&c.moon21?.canPractice){
     keys.push(key('pilot22',p22('title'),p22('practice'),true,true));

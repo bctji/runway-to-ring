@@ -131,7 +131,7 @@ export class MoonArt21 {
     }
     const eye=options.eye??[s.x,s.y+1.68,s.z];
     const replay=!!options.replay;
-    const changed=this.ground.update(s,eye.isVector3?eye.toArray():eye,this.sun);
+    const changed=this.ground.update(s,eye.isVector3?eye.toArray():eye,this.sun,options.occupied23);
     if(changed)this.stones.adjust(this.ground.y);
     const p=this.previous;
     const seek=!p||s.elapsed<p.t||hypot(s.x-p.x,s.z-p.z)>2;
@@ -166,7 +166,18 @@ export class MoonArt21 {
         m.scale.y=1;
       }
     }
-    this.shade.update(this.sun,this.ladder,this.cache.body,this.pallet,this.ground.plots,this.structures);
+    let casters=this.structures;
+    const i=casters.findIndex(o=>o.name==='habitat'),proxy=options.shadow23;
+    if(i>=0){
+      if(proxy!==this.lastProxy23)this.ground.plots[i].w=0;
+      this.lastProxy23=proxy;
+      if(proxy){
+        const orig=casters[i];
+        proxy.position.copy(orig.position);proxy.rotation.copy(orig.rotation);
+        proxy.visible=orig.visible;casters=casters.slice();casters[i]=proxy
+      }
+    }
+    this.shade.update(this.sun,this.ladder,this.cache.body,this.pallet,this.ground.plots,casters);
     for(const m of this.structures)if(m.visible)m.scale.y=.18+.82*progress(m.name);
     this.lamps.update(s,this.cache.body,this.samples);
     this.group.visible=s.mode!=='boarded';

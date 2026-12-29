@@ -1,6 +1,7 @@
 // Shared readings, labels and actions for both surfaces. Stable ids never go
 // through the language layer. Read current supplies, never estimate future ones.
 import {closeEnough21} from './moon21.js';
+import {housing23} from './cabin-ui23.js';
 const words={
   near:['Near side','月球正面','Cara visible'],far:['Far side','月球背面','Cara oculta'],
   practice:['Practice','练习','Práctica'],mission:['Expedition','任务','Expedición'],
@@ -148,7 +149,33 @@ export function field21(s,extras,{nav,home,use,look=0,smooth,lock}){
       id==='jump'&&s.mode!=='walk'||id==='jet'&&riding,
     done:built.has(id),main:id==='resume'||id==='use'||id===navId&&!approach
   }]));
-  return {labels,site,clock,alert:seconds<=120||meter.some(m=>m.alert),mode:w(s.mode),riding,flying,
+  const field={labels,site,clock,alert:seconds<=120||meter.some(m=>m.alert),mode:w(s.mode),riding,flying,
     meter,target,ladder,navId,title,primary,buttons,status,supplies,speed,vertical,practice,replaying,approach,
     turn:w(smooth?'smooth':'snap'),controls:w(riding?'xrRover':flying?'xrJet':'xrWalk')};
+  if(!extras.hab)return field;
+  const hab=field.hab=housing23(extras,seconds);
+  const nearItem=['rover','sample','cache','board'].includes(use)&&closeEnough21(s,use);
+  const door=extras.nearDoor&&s.mode==='walk'&&s.grounded&&!nearItem;
+  if(extras.action23||hab.occupied||door){
+    field.primary=buttons.use.name=extras.action23||hab.t.housing;
+    hab.intent=extras.action23?(extras.command23||''):'open';
+    field.approach=false;
+  }
+  const target23=extras.target23;
+  if(target23&&Number.isFinite(target23.x)&&Number.isFinite(target23.z)){
+    hab.hasTarget=true;
+    field.target=bearing21(s,target23,look);
+    field.title=extras.targetName23||hab.t.housing;
+  }
+  if(hab.occupied){
+    field.mode=hab.whereName;
+    field.controls=hab.compact;
+    field.title=extras.targetName23||hab.whereName;
+    for(const id of ['jump','jet','rover','cache','sample','board','replay','science','solar','beacon','habitat']){
+      buttons[id].disabled=true;
+    }
+  }
+  hab.notice=w(lock)||extras.status23||extras.tip||(saveError?w('saveError'):'');
+  field.status=hab.notice||hab.cycle||(hab.occupied?'':field.status);
+  return field;
 }

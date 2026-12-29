@@ -29,7 +29,7 @@ function notice(s,code) {
 
 function retarget(s,x,z) {
   s.target={x,z};
-  s.siteSurvey=survey22(s.site,x,z);
+  s.siteSurvey=survey22(s.site,x,z,s.structures);
 }
 
 export function create22(o={}) {
@@ -42,7 +42,7 @@ export function create22(o={}) {
   const throttle=clamp(finite(o.throttle,sample.throttle??0),0,1);
   const x=finite(o.x,sample.x??0),z=finite(o.z);
   const s={
-    site,x,z,y:finite(o.y,sample.y??(height21(x,z,site)+3)),
+    site,structures:Array.isArray(o.structures)?o.structures.map(p=>({...p})):[],x,z,y:finite(o.y,sample.y??(height21(x,z,site)+3)),
     vx:finite(o.vx,sample.vx??0),vy:finite(o.vy,sample.vy??0),vz:finite(o.vz),
     pitch:finite(o.pitch,sample.pitch??0),yaw:finite(o.yaw),roll:finite(o.roll),
     pitchRate:finite(o.pitchRate),yawRate:finite(o.yawRate),rollRate:finite(o.rollRate),
