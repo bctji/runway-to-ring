@@ -69,6 +69,29 @@ try{
  assert.ok(trace.delta.difference<14&&Math.abs(trace.delta.bias)<6,JSON.stringify(trace.delta));
  await press(5);await frames(5);await click('settingsTab');await click('a28-open');
  const album=await snap('Album');assert.equal(album.heading,'album28');
+ if(process.argv.includes('--compare')){
+   const inspect=()=>page.evaluate(()=>{
+     const c=orbitSketch.ctx,v=c.mem29.viewer;
+     return {mode:v?.then,mark:v?.scene.mark,p:v?.scene.pos,core:c.core.hash(),home:JSON.stringify(c.home24.area.s)}
+   });
+   const baseline=await inspect();
+   await click('m29-open');await snap('Compare');
+   await click('m29-relive');
+   await page.waitForFunction(()=>orbitSketch.ctx.mem29.viewer?.then,null,{timeout:9000});
+   const one=await snap('Then');assert.equal(one.book.serial,q.book.serial);
+   const then=await inspect();
+   assert.equal(then.home,baseline.home);assert.equal(then.core,baseline.core);
+   await press(4);await snap('Now');
+   const present=await inspect();
+   assert.equal(present.mode,false);assert.deepEqual(present.p,then.p);
+   await page.evaluate(()=>rig.L.gamepad.buttons[0].pressed=true);await frames(6);
+   assert.equal((await inspect()).mode,true);
+   await page.evaluate(()=>rig.L.gamepad.buttons[0].pressed=false);await frames(6);
+   assert.equal((await inspect()).mode,false);
+   await press(5);await frames(6);await click('m29-back');
+   assert.deepEqual(await inspect(),baseline);
+   trace.comparison={held:true,mark:then.mark,hash:then.core}
+ }
  await click('a28-enlarge');await snap('Large');await click('a28-shrink');
  await click('a28-cycle');await saved();await click('a28-home');await saved();
  const mounted=await snap('Framed');assert.equal(mounted.book.walls.homestead,q.shown);

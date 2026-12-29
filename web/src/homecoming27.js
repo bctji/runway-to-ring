@@ -2,6 +2,8 @@
 // translation, progress displays and storage cannot supply flight state.
 import {Dispatch27,crew27,route27} from './dispatch27.js';
 import {Ledger27} from './registry27.js';
+import {Branch29} from './branch29.js';
+import {BranchControls29} from './branch29-controls.js';
 import {Beacon27} from './beacon27.js';
 import {restoreVisit24} from './district24.js';
 import {ringView} from './ring-view.js';
@@ -18,6 +20,7 @@ const mono=()=>performance.now();
 export class Homecoming27{
   constructor(ctx){
     this.ctx=ctx;this.ledger=new Ledger27();
+    this.branch=new Branch29(this);
     this.d=null;this.feed=false;this.choice='scenic';this.idle();
   }
   install(params){
@@ -28,6 +31,7 @@ export class Homecoming27{
       button.onclick=()=>this.start()
     }
     if(typeof window!=='undefined'){
+      if(c.journey26?.panel)this.branch.controls=new BranchControls29(this.branch,c.journey26.panel);
       const save=()=>{if(this.active)this.keep()};
       window.addEventListener('pagehide',save);
       window.addEventListener('storage',()=>{
@@ -77,7 +81,7 @@ export class Homecoming27{
     const c=this.ctx,h=c.home24;
     if(!this.safeStart)return false;
     if(h.active)h.close();
-    this.idle();
+    this.idle();this.branch.earlier=null;
     const old=this.ledger.read();
     this.choice=selected.has(chosen)?chosen:'scenic';
     c.front?.leave?.();
@@ -100,6 +104,7 @@ export class Homecoming27{
       this.visiting=false;this.d.dispose();this.d=null;return false
     }
     const p=h.area.p;
+    this.branch.bind(h.area);
     p.yaw=-.39;p.pitch=.39;
     this.homeTime=h.area.s.time;
     this.beacon=h.beacon=new Beacon27(c);
@@ -125,6 +130,7 @@ export class Homecoming27{
     if(!this.d.call()){this.reason=this.d.issue;return false}
     this.prompt=this.reason='';this.lastEvent=0;
     this.homeTime=this.ctx.home24.area.s.time;
+    this.branch.record();
     this.ctx.home24.resume();this.keep(replace);
     return true;
   }
@@ -133,10 +139,12 @@ export class Homecoming27{
     const x=this.ledger.read();
     if(!x||!this.ledger.open){this.prompt='';return false}
     if(x.engine!==this.d.engine){this.reason='engine';return false}
+    if(!this.branch.prepare(x)){this.reason='checkpoint';return false}
     this.d.dispose();
     this.d=new Dispatch27(this.ctx,x.route,x.id);
-    if(!this.d.call()){this.reason=this.d.issue;return false}
+    if(!this.d.call()){this.branch.finishReplay(false);this.reason=this.d.issue;return false}
     this.rebuild=x;this.rebuilding=true;this.reason=this.prompt='';
+    this.branch.record(x);
     this.speed=1;this.feed=false;
     this.ctx.home24.resume();return true;
   }
@@ -148,13 +156,13 @@ export class Homecoming27{
       if(total%5===0&&mono()-started>(this.ctx.xr?.active?6:21))break
     }
     if(this.d.failed||round(this.time*50)>=x.state.tick){
-      const ok=this.d.restored(x);
+      const ok=this.branch.verified(x);
       this.rebuilding=false;this.rebuild=null;
       if(!ok){this.recoveredFilm=null;this.d.abort('checkpoint');this.reason='checkpoint';this.retired=true}
       else{
         // A separate house visit may have advanced between flights.
         // Retain newer furnishings, model, PC and visits where safe.
-        const prior=restoreVisit24(h.area.disk),saved=restoreVisit24(x.visitor);
+        const prior=!this.branch.active&&restoreVisit24(h.area.disk),saved=restoreVisit24(x.visitor);
         if(prior&&prior.time>saved.time){
           const merged=restoreVisit24({...prior,location:saved.location,p:saved.p,
             hotel:saved.location==='riviera'?saved.hotel:prior.hotel});
@@ -163,16 +171,20 @@ export class Homecoming27{
         h.area.focus='walk';h.area.speed=0;
         this.homeTime=h.area.s.time-this.time;
         if(this.d.parked)this.publishTrack();
-        this.loaded=true;this.lastSave=round(this.time*50);
+        this.loaded=true;this.lastSave=round(this.time*50);this.lastEvent=this.d.events.length;
         this.ctx.journey26?.entered(h,null);
+        if(this.branch.restored(x))return total
       }
-      h.interrupt();h.tab='dispatch27'
+      // The exact recovered snapshot is already on disk. Opening its
+      // controls must not count as a new edit or advance a journal serial.
+      h.paused=true;h.interrupt();h.tab='dispatch27'
     }
     return total
   }
   ownsJournal(){
     if(this.retired)return false;
-    if(this.ledger.current())return true;
+    if(this.ledger.current()&&(!this.branch.active||!this.ledger.issue||this.ledger.issue==='checkpoint'))return true;
+    this.branch.finishReplay(false);
     this.retired=true;this.rebuilding=false;this.recoveredFilm=this.rebuild=null;
     this.reason='otherTab';this.d.abort(this.reason);
     this.ctx.home24.area.bad=true;this.speed=1;
@@ -184,14 +196,16 @@ export class Homecoming27{
   }
   keep(replace=false,status){
     const h=this.ctx.home24;
-    if(!this.active||this.ready||this.rebuilding||this.retired||!h?.area)return false;
+    if(!this.active||this.ready||this.rebuilding||this.retired||this.branch.switching||!h?.area)return false;
     if(!this.ownsJournal())return false;
     const data=this.d.snapshot(h.area.s,status);
     if(!data)return false;
     data.away=!!(this.ctx.walk?.v?.on&&!h.active);
-    const ok=this.ledger.write(data,replace);
+    const receipt=this.branch.receipt(data);
+    if(!receipt)return false;
+    const ok=this.ledger.write(receipt,replace);
     if(!ok&&this.ledger.issue==='otherTab')this.ownsJournal();
-    if(ok)this.lastSave=data.state.tick;
+    if(ok){this.lastSave=data.state.tick;this.branch.saved(data)}
     return ok
   }
   progress(){
@@ -228,6 +242,7 @@ export class Homecoming27{
     return true
   }
   publishTrack(){
+    if(this.branch.active)return;
     const c=this.ctx;
     const first=c.blackbox?.pinArrival?.(this.recoveredFilm);
     this.recoveredFilm=null;
@@ -343,6 +358,7 @@ export class Homecoming27{
         turn:(input.turn||0)/scale,look:(input.look||0)/scale,
         snap:first?this.pending?.snap:0,tilt:first?this.pending?.tilt:0});
       else a.step(tick,{});
+      if(this.branch.earlier&&this.airborne&&this.d.tick%50===0)this.branch.observe(this.d.tick);
       if(first)this.pending=null;
       if(!this.feed&&!this.ready&&c.journey26?.leaving(a,input)){
         exit=true;break
@@ -380,6 +396,8 @@ export class Homecoming27{
   // A real boarding or an explicit end of this visit is the only transfer.
   release(boarded=false){
     if(!this.active)return;
+    if(this.branch.active&&!this.branch.switching)return;
+    if(this.rebuilding)this.branch.finishReplay(false);
     if(boarded){
       const v=this.ctx.walk?.v;
       if(!this.settled||!this.ownsJournal()||!v?.on||!v.core?.o?.aboard||!v.core.o.craft)return;
@@ -406,6 +424,10 @@ export class Homecoming27{
       this.leavingVR=true;this.keep();c.xr.end();return
     }
     this.leavingVR=false;
+    if(this.branch.active){
+      this.keep();
+      this.branch.menu();return
+    }
     h.close();this.release();
     if(c.walk.v.on)c.walk.stop('');
     c.front.home(c)
@@ -421,6 +443,7 @@ export class Homecoming27{
     return 'wait27'
   }
   command(h,id){
+    if(this.branch.active?.finished&&!['cancel27','leave27','dispatch27','leave','language','audio'].includes(id))return true;
     if(id==='new27'){
       if(!this.safeStart)return true;
       if(h.tab!=='confirm27'){h.tab='confirm27';return true}
@@ -449,6 +472,7 @@ export class Homecoming27{
       }
       return true
     }
+    if(this.branch.active&&['show','original','local'].includes(id))return true;
     if(['pc','demo','rc','launch','bed'].includes(id)&&this.gate)return true;
     if(id==='use'&&this.gate&&['pc','demo','rc','launch','bed','transit'].includes(h.area.actions()[0])){
       h.tab='dispatch27';h.interrupt();return true

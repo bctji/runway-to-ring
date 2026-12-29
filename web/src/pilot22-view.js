@@ -6,9 +6,9 @@ import {SurfaceView21} from './surface-view21.js';
 import {siteSun21} from './lunar-view19.js';
 import {create21,height21} from './moon21.js';
 import {basis22} from './pilot22-ground.js';
-import {EYE} from './craft-shape.js';
+import {pilotLens29} from './memory29-moon-lens.js';
 const V=(...a)=>new T.Vector3(...a);
-const {sin,cos,PI,hypot,max,min}=Math;
+const {sin,cos,PI}=Math;
 const dir=a=>V(cos(a),0,-sin(a));
 const paint=(color)=>new T.MeshBasicMaterial({color,side:T.DoubleSide,depthWrite:false,transparent:true,opacity:.94});
 function targetRing(){
@@ -51,35 +51,11 @@ export class PilotView22 extends SurfaceView21{
   const up=dir(a),right=V(0,1,0),front=up.clone().cross(right);
   basis.makeBasis(front,up,right);
   const site=(x,y,z)=>V(x,y,z).applyMatrix4(basis);
-  const axes=basis22(s),F=V(...axes.f),U=V(...axes.u),R=V(...axes.r);
+  const axes=basis22(s);
   const ship=V(s.x,s.y,s.z),body={f:site(...axes.f),u:site(...axes.u),r:site(...axes.r)};
-  const c=cos(s.yaw),d=sin(s.yaw);
-  const chase=host.camera==='chase',seat=host.camera==='cockpit',down=host.camera==='down';
-  const localF=V(c,0,d),localR=V(-d,0,c);
-  let eye,look,level;
-  const portrait=xr?.active?1:max(1,1/ctx.camera.aspect);
-  if(seat){
-    eye=ship.clone().addScaledVector(F,EYE[0]).addScaledVector(U,EYE[1]);
-    look=F.clone().addScaledVector(U,xr?.active?0:-.16);level=U
-  }else if(chase){
-    const offset=localF.clone().multiplyScalar(-38*portrait).addScaledVector(localR,13*portrait);
-    offset.y=11+min(26,max(s.y-3,0)*.15);
-    eye=ship.clone().add(offset);eye.y=max(eye.y,height21(eye.x,eye.z,s.site)+4);
-    const b=min(.19,14/max(1,Math.hypot(s.x-s.target.x,s.z-s.target.z)));
-    look=ship.clone().lerp(V(s.target.x,s.siteSurvey.ground,s.target.z),b).sub(eye);
-    level=V(0,1,0)
-  }else if(down){
-    eye=ship.clone().addScaledVector(localF,1.25);
-    eye.y=Math.max(s.y-2.43,height21(s.x,s.z,s.site)+.38);
-    level=localF;look=V(0,-1,0)
-  }else{
-    const target=V(s.target.x,s.siteSurvey.ground,s.target.z);
-    const middle=target.clone().lerp(ship,.61);
-    const size=max(84*portrait,hypot(ship.x-target.x,ship.z-target.z)*1.79*portrait);
-    eye=V(middle.x,max(s.y,0)+size,middle.z);look=V(0,-1,0);level=V(1,0,0)
-  }
+  const {eye,look,up:level,fov,near,far}=pilotLens29(ctx,s,host.camera,axes);
   camera.aspect=ctx.camera.aspect;
-  camera.fov=xr?.active?xr.viewFov:seat?72:down?86:61;
+  camera.fov=fov;
   camera.position.set(0,0,0);camera.up.copy(level).applyMatrix4(basis);
   camera.lookAt(look.applyMatrix4(basis));camera.updateMatrixWorld(true);
   const viewer=eye.clone().applyMatrix4(basis),sun=siteSun21(demo,r);
@@ -98,15 +74,14 @@ export class PilotView22 extends SurfaceView21{
   state.glass22=host.ui.version;
   state.groundAlt=host.ui.reading?.agl??state.groundAlt;
   v.vehicle({camera:host.camera},state,viewer.clone().sub(ship.clone().applyMatrix4(basis)),body,up,sun,false,time);
-  if(down){ctx.craft.group.visible=false;v.plumes.mesh.visible=false;ctx.fx.eyeDepth=false}
+  if(host.camera==='down'){ctx.craft.group.visible=false;v.plumes.mesh.visible=false;ctx.fx.eyeDepth=false}
   const ground=host.props?{...host.props}:(this.sceneData??=create21(s.site));
   Object.assign(ground,{x:s.x,y:s.y,z:s.z,yaw:s.yaw,elapsed:s.elapsed,mode:'flight',grounded:false,thrust:0});
   art.group.quaternion.setFromRotationMatrix(basis);art.group.position.copy(viewer).negate();
   this.outpost.draw(art,host.station,ground,s.elapsed,0,{immersive:!!xr?.active,low:ctx.quality.tier==='low',eye:eye.toArray(),sun:[sun.dot(front),sun.dot(up),sun.dot(right)],
    replay:true,plume:s.throttle,pitch:s.pitch,yaw:s.yaw,roll:s.roll,nozzle:s.nozzle,ship:ship.toArray()});
   this.aim.mark(s);
-  this.aim.ring.visible=s.mode!=='crashed';
-  const near=seat?.042:down?.095:.27,far=max(4200,hypot(...eye.toArray())+3700);
+  this.aim.ring.visible=s.mode!=='crashed'&&!ctx.mem29?.requested;
   try{
     if(!r.earthVisible)globe.visible=false;
     if(xr?.active)return xr.draw(v.far,[{scene:v.near,near,far}],camera,ctx.now);

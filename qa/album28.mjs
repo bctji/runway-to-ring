@@ -146,6 +146,28 @@ async function trip(){
  await album();
  const exhibit=await shot('Linked');
  assert.equal(exhibit.book.rows.find(r=>r.kind==='photo').stamp,parked.actor);
+ if(process.argv.includes('--compare')){
+   await tap('m29-open');await shot('Door');
+   await tap('m29-relive');await wait(()=>orbitSketch.ctx.mem29.viewer?.then,12000);
+   const info=()=>p.evaluate(()=>{
+     const v=orbitSketch.ctx.mem29.viewer,s=v.scene;
+     return {at:v.at,print:s.mark,length:s.duration,poses:s.m.rows.filter(q=>q.craft).length,
+       fleet:s.m.rows.at(-1).ships.length,ear:s.adapter.observer().ear,match:s.hasTrack,roll:s.track.id,
+       live:orbitSketch.core.hash(),home:JSON.stringify(orbitSketch.ctx.home24.area.s),
+       lens:s.m.lens,heading:s.pos.yaw,source:s.m.event,contacts:s.past.shocks?.length}
+   });
+   const old=report.history=await info();
+   assert.ok(old.match&&old.print>=5.5&&old.poses>6);
+   assert.equal(old.roll,row.source);assert.equal(old.fleet,2);
+   await tap('m29-mark');const then=await shot('Then');
+   assert.ok(then.framed);await tap('m29-toggle');await shot('Now');
+   const present=await info();assert.equal(present.live,old.live);assert.equal(present.home,old.home);
+   assert.deepEqual(present.ear,old.ear);await tap('m29-restart');
+   await wait(()=>{const v=orbitSketch.ctx.mem29.viewer;return v&&v.at>v.scene.mark+1.8},25000);
+   const last=await info();report.shocks29=last.contacts;
+   if(circuit)assert.ok(last.contacts>=2);
+   await tap('m29-leave');await tap('m29-back');assert.equal((await read()).hash,exhibit.hash)
+ }
  await tap('a28-revisit');await wait(()=>orbitSketch.ctx.home24.album.showing,12000);
  const returned=await shot('Moment');
  assert.equal(returned.loaded,row.source);assert(returned.swim>.75);

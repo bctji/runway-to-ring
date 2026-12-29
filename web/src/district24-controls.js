@@ -138,6 +138,17 @@ export class HomeControls24{
   const choose=id=>{if(id){this.require=true;host.act(id)}return {paused:true}};
   const x=axis(r.axes[0]),y=axis(r.axes[1]),u=axis(l.axes[0]),v=axis(l.axes[1]);
   if(L.secondary)return choose('center');
+  if(host.ctx.mem29?.viewer){
+    if(R.secondary)return choose('m29-leave');
+    if(R.primary)return choose('m29-toggle');
+    if(R.trigger)return choose('m29-play');
+    if(L.primary)return choose('hide');
+    if(L.thumb)return choose('m29-restart');
+    if(R.thumb)return choose('m29-stay');
+    if(L.trigger)host.ctx.mem29.hold(true);
+    if(!l.trigger)host.ctx.mem29.hold(false);
+    if(host.paused)return {paused:true}
+  }
   if(host.paused){
     this.frame??=frame21(xr);
     if(x||y||u||v||l.rawSqueeze||r.rawSqueeze){this.lock='focus';this.require=true;return {paused:true}}
@@ -146,9 +157,10 @@ export class HomeControls24{
     return {paused:true}
   }
   this.frame=null;
-  if(a.pc){
+  if(a.pc&&!host.ctx.mem29?.viewer){
     if(R.secondary)return choose('back');
     if(L.primary)return choose('menu');
+    if(L.trigger&&a.s.desktop.app==='album')return choose('m29-pc');
     if(R.primary||R.trigger)return choose('ok');
     if(a.s.desktop.flight.mode!=='fly'){
       if(Math.max(Math.abs(x),Math.abs(y))>.58)return choose(Math.abs(x)>Math.abs(y)?x>0?'right':'left':y>0?'down':'up');
@@ -157,8 +169,8 @@ export class HomeControls24{
     return {bank:x,pitch:y,power:-v}
   }
     if(R.secondary)return choose('menu');
-  if(!a.rc&&host.album&&L.trigger)return choose('a28-take');
-  if(!a.rc&&host.ctx.ferry27?.active){
+  if(!host.ctx.mem29?.viewer&&!a.rc&&host.album&&L.trigger)return choose('a28-take');
+  if(!host.ctx.mem29?.viewer&&!a.rc&&host.ctx.ferry27?.active){
     if(R.thumb)return choose('camera27');
     if(L.thumb)return choose('rate27')
   }

@@ -9,6 +9,7 @@ const {sin,cos,abs,round,max,min,PI}=Math;
 const white='#fffdf3',navy='#132952',cyan='#96f0f2',amber='#ffca61',mint='#a5ecaf',red='#ff9274';
 const catalog={
   flyer:['Prairie Flyer','草原飞行','Vuelo texano'],
+  latest:['My photos','我的照片','Mis fotos'],
   album:['Our album','家庭相册','Álbum'],
   notes:['Chores','家务清单','Tareas'],
   open:['Open','打开','Abrir'],exit:['Leave desk','离开书桌','Salir'],back:['Desktop','桌面','Escritorio'],
@@ -137,7 +138,7 @@ function window24(c,title,n) {
   segment(c,571,44,585,58,ink,3);
   segment(c,585,44,571,58,ink,3);
 }
-function album(c,s,q) {
+function album(c,s,q,opts) {
   const {word}=q;
   window24(c,word('album')+'    '+(s.photo+1)+' / 3',1);
   bevel(c,48,90,351,283,'#fff9e7',true);
@@ -154,7 +155,13 @@ function album(c,s,q) {
     bevel(c,415,270,172,36,'#efdeae');
     label(c,word('photo'),501,289,19,160,ink,'center');
   }
-  for(let j=0;j<3;j++) disk(c,471+j*30,346,j===s.photo?7:5,j===s.photo?ocean:'#8f9187');
+  if(opts.print){
+    bevel(c,411,319,180,59,'#f3dfa5');
+    const img=opts.print,k=Math.min(75/img.naturalWidth,49/img.naturalHeight),pw=k*img.naturalWidth,ph=k*img.naturalHeight;
+    c.drawImage(img,454-pw/2,349-ph/2,pw,ph);
+    label(c,opts.xr?'LT':'G',540,337,18,80,navy,'center','bold');
+    label(c,word('latest'),540,358,16,83,navy,'center');
+  }else for(let j=0;j<3;j++) disk(c,471+j*30,346,j===s.photo?7:5,j===s.photo?ocean:'#8f9187');
 }
 function notebook(c,s,q,opts) {
   const {word}=q;
@@ -301,7 +308,7 @@ export function drawDesktop24(c,s,opts={}) {
     else {
       albumArt24(c,s.wallpaper,0,0,640,480);
       if(s.app==='desk') desktop(c,s,q);
-      if(s.app==='album') album(c,s,q);
+      if(s.app==='album') album(c,s,q,opts);
       if(s.app==='notes') notebook(c,s,q,opts);
       taskbar(c,s,q);
     }

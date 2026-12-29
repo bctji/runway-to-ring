@@ -1,6 +1,6 @@
 // Loaded with the EVA overlay only. Preserve the desktop flight layout on close.
 export const moonStyle21=`
-body.surface21> :not(#view,#moon21,dialog,style,script){display:none!important}
+body.surface21> :not(#view,#shutter29,#moon21,dialog,style,script){display:none!important}
 body.surface21::before,body.surface21::after{display:none!important}
 body.surface21 #moon21{visibility:visible!important}
 #moon21{--ink:#f2f8ff;--cool:#80efda;--warm:#ffc375;--dim:#b5cedd;--edge:#69889d80;

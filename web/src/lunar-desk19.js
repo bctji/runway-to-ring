@@ -2,7 +2,7 @@
 const theme=`
 #moon19,#m19-hud,#m19-map{position:fixed;z-index:17;color:#f2f7fb;box-sizing:border-box;font:14px/1.35 system-ui,sans-serif;text-align:left;--ink:#aad1df;--sea:#80e5ce;--sun:#ffcd70;--hair:#344e63;--glass:#0b1b29f7}
 #moon19[hidden],#m19-map[hidden],#m19-hud[hidden],#moon-tab[hidden],#moon-intro[hidden],body.first #moon19,body:has(dialog[open]) #moon19,body:has(dialog[open]) #m19-hud,body:has(dialog[open]) #m19-map,body.lunar19>#hud,body.lunar19>#equipment12,body.lunar19>#port17{display:none!important}
-body.lunar19> :not(#view,#pilot22,#moon21,#moon19,#m19-hud,#m19-map,dialog,style,script){visibility:hidden!important}
+body.lunar19> :not(#view,#shutter29,#pilot22,#moon21,#moon19,#m19-hud,#m19-map,dialog,style,script){visibility:hidden!important}
 #moon-tab,#moon-intro{color:#9ce8df!important}
 #moon19{width:min(365px,calc(100vw - 28px));top:77px;right:16px;max-height:calc(100dvh - 95px);overflow:auto;overscroll-behavior:contain;padding:18px 17px 14px;background:linear-gradient(160deg,#132f43f7,var(--glass) 58%);border:1px solid #7391a66b;box-shadow:0 14px 42px #0006;border-radius:15px;pointer-events:auto}
 body.lunar19 #moon19{top:18px;max-height:calc(100dvh - 36px)}

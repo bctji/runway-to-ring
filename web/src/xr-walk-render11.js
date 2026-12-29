@@ -112,7 +112,7 @@ function scissorFor(box,e,vp){
   return b>a&&d>c?[vp.x+a,vp.y+c,b-a,d-c]:null;
 }
 
-function skyPass(ctx,v,view,e,vp,opts,rig,box){
+function skyPass(ctx,v,view,e,vp,opts,rig,box,to=ctx.xr.target){
   if(!box)return;
   const clip=scissorFor(box,e,vp);
   if(!clip)return;
@@ -128,13 +128,13 @@ function skyPass(ctx,v,view,e,vp,opts,rig,box){
   const hidden=[ctx.ring?.group,ctx.craft?.group].filter(g=>g?.visible&&g.parent===ctx.far);
   for(const g of hidden)g.visible=false;
   try{
-    xr.target.scissor.set(...clip);
-    renderer.setRenderTarget(xr.target);
+    to.scissor.set(...clip);
+    renderer.setRenderTarget(to);
     renderer.render(ctx.far,cam);
   }finally{
     for(const g of hidden)g.visible=true;
-    xr.target.scissor.copy(xr.target.viewport);
-    renderer.setRenderTarget(xr.target);
+    to.scissor.copy(to.viewport);
+    renderer.setRenderTarget(to);
   }
 }
 
@@ -174,24 +174,33 @@ export function drawWalk11(ctx,v,view,opts){
       renderer.setRenderTarget(target);
       renderer.clear(true,true,false);
       const box=opening(v,e,opts);
-      skyPass(ctx,v,view,e,vp,opts,rig,box);
-      position(rig,cam,e.eye,e.right,e.up,e.fwd);
-      if(ctx.ring?.open)ctx.ring.open.camera=cam;
-      lens(cam,e,.05,16000);
-      if(open&&!observed)opts.beacon?.beforeWalk(renderer,cam,vp);
-      if(observed&&open){
-        // Depth for the arrival volume uses this eye's projection and
-        // actual pixel origin. Consume it before the next eye reuses it.
-        stage.arrival?.before(renderer,cam,vp);
-      }
-      for(const far of [true,false]){
-        renderer.clearDepth();
-        lens(cam,e,far?SPLIT:.05,far?16000:SPLIT+.5);
-        if(!open||near)worldSlice(renderer,world,cam);
-        if(!open)continue;
-        stage.render(renderer,cam,far&&count===0);
-        renderer.render(v.play.scene,cam);
-        if(!far&&v.terminal&&lengthBelow(v.terminal.pose.at,e.eye,SPLIT))renderer.render(v.terminal.scene,cam);
+      const scene29=(vp,to)=>{
+        skyPass(ctx,v,view,e,vp,opts,rig,box,to);
+        position(rig,cam,e.eye,e.right,e.up,e.fwd);
+        if(ctx.ring?.open)ctx.ring.open.camera=cam;
+        lens(cam,e,.05,16000);
+        if(open&&!observed)opts.beacon?.beforeWalk(renderer,cam,vp);
+        if(observed&&open){
+          // Depth for the arrival volume uses this eye's projection and
+          // actual pixel origin. Consume it before the next eye reuses it.
+          stage.arrival?.before(renderer,cam,vp);
+        }
+        for(const far of [true,false]){
+          renderer.clearDepth();
+          lens(cam,e,far?SPLIT:.05,far?16000:SPLIT+.5);
+          if(!open||near)worldSlice(renderer,world,cam);
+          if(!open)continue;
+          stage.render(renderer,cam,far&&count===0);
+          renderer.render(v.play.scene,cam);
+          if(!far&&v.terminal&&lengthBelow(v.terminal.pose.at,e.eye,SPLIT))renderer.render(v.terminal.scene,cam);
+        }
+      };
+      scene29(vp,target);
+      if(ctx.mem29?.requested&&count===0&&ctx.mem29.walk){
+        ctx.mem29.expose(renderer,cam,ctx.mem29.walk,vp,()=>{
+          const q=renderer.getRenderTarget();
+          scene29({x:0,y:0,width:q.width,height:q.height},q)
+        })
       }
       const visor=ctx.service25?.active?ctx.service25.ui.group:xr.footUI?.scene;
       if(visor){

@@ -1,5 +1,6 @@
 // The same labelled positions and command gates drive both eyes, touch
 // and mouse. The headset shows an instrument attached to the user’s hand.
+import {menu29,paint29,style29,controls29} from './memory29-ui.js';
 import {speech27} from './words27.js';
 import {albumMenu28,paint28,panel28,sheet28,cameraKeys28,style28} from './album28-ui.js';
 import {menu27} from './board27.js';
@@ -71,8 +72,8 @@ export function desk24(h,lock=''){
     if(buttons.length<17)buttons.push(id('exit',w(h.foot?'exit':'cockpit')));
  }
  const primary=a.pc?'ok':a.rc?'release':act[0]||'menu';
- return albumMenu28(h,menu27(h,{buttons,district,mode,info,heading,help,clock:clock(s.time),note,model,flyby,
-    primary:primary==='menu'?null:meaning(primary),sound,hd,lang:locale(),active:h.active,paused:h.paused}))
+ return menu29(h,albumMenu28(h,menu27(h,{buttons,district,mode,info,heading,help,clock:clock(s.time),note,model,flyby,
+    primary:primary==='menu'?null:meaning(primary),sound,hd,lang:locale(),active:h.active,paused:h.paused})))
 }
 function make(group,width,height,x,y,z,w,h){
  const canvas=document.createElement('canvas');canvas.width=width;canvas.height=height;
@@ -111,10 +112,10 @@ class Glass24{
  }
  draw(h,a,controls){
    const x=h.ctx.xr;
-   this.panel.mesh.visible=this.frame.visible=h.paused;
-   this.bar.mesh.visible=!h.paused&&!h.hidden&&(!h.area.pc||!!a.note);
+   this.panel.mesh.visible=this.frame.visible=a.paused;
+   this.bar.mesh.visible=!a.paused&&!h.hidden&&(!h.area.pc||!!a.note);
    const hits={},hot=[];
-   if(h.paused){
+   if(a.paused){
      const f=controls.frame??=frame21(x);
      this.frame.position.fromArray(f?.pos||[0,0,0]);this.frame.rotation.y=-(f?.yaw||0);
      for(const k of ['left','right']){
@@ -123,7 +124,7 @@ class Glass24{
      const key=JSON.stringify([a,hot,h.album?.card?.id]);
      if(this.key!==key){sheet(this.panel.g,a,hot);sheet28(this.panel.g,a,h.album);this.panel.map.needsUpdate=true;this.key=key}
    }
-   this.hands.draw(x,h.paused?'pause':'walk',hits);
+   this.hands.draw(x,a.paused?'pause':'walk',hits);
    const sig=[a.trip?.state,a.trip?.range,a.trip?.eta,a.trip?.cue,a.trip?.feed,a.trip?.speed,a.lang,a.info,a.note,a.primary,a.clock,a.help,a.district].join('/');
    if(sig===this.sig)return;
    this.sig=sig;
@@ -159,8 +160,8 @@ export class DistrictUI24{
  constructor(host){
   const el=this.el=document.createElement('div');this.group=new T.Group();this.host=host;
   el.id='district24';el.setAttribute('data-i18n-skip','');
-  el.innerHTML='<style>'+homeTheme24+style27+style28+'</style><div class="d24-live"><div class="d24-id"><strong></strong><span></span></div><div class="d24-actions">'+
-   b('enter')+b('audio')+b('use')+b('menu')+cameraKeys28+'</div><div class="notice28" role="status" hidden></div>'+panel27+'<p></p><div class="d24-touch">'+ctrl('KeyW','KeyA','KeyS','KeyD')+
+  el.innerHTML='<style>'+homeTheme24+style27+style28+style29+'</style><div class="d24-live"><div class="d24-id"><strong></strong><span></span></div><div class="d24-actions">'+
+   b('enter')+b('audio')+b('use')+b('menu')+cameraKeys28+controls29+'</div><div class="notice28" role="status" hidden></div>'+panel27+'<p></p><div class="d24-touch">'+ctrl('KeyW','KeyA','KeyS','KeyD')+
    '<div>'+d('KeyR','R')+d('KeyF','F')+'</div>'+ctrl('ArrowUp','ArrowLeft','ArrowDown','ArrowRight')+'</div></div>'+
    '<div class="d24-panel"><article><header><div><small></small><h2></h2></div>'+b('resume')+'</header><nav></nav><h3></h3><main></main><footer></footer></article></div>';
   // Cold entry builds the shared Ring before drawing the first
@@ -187,7 +188,7 @@ export class DistrictUI24{
     this.glass??=new Glass24(this.group);
     this.glass.draw(host,a,this.controls);return
    }
-   paint28(host,e,a);
+   paint28(host,e,a);paint29(host,e,a);
    x('.d24-live').hidden=a.paused||host.hidden;
    x('.d24-panel').hidden=!a.paused;
    if(a.paused){
@@ -205,7 +206,7 @@ export class DistrictUI24{
        if(a.album)panel28(host,sections[1],a);
        this.last=sig;
      }
-     set('header small',(a.album?'ZERO-ONE    /    28':'HOMESTEAD   /   '+a.clock));set('h2',a.district);set('h3',a.note||a.heading);set('footer',a.help);return
+     set('header small',(a.album?'ZERO-ONE    /    29':'HOMESTEAD   /   '+a.clock));set('h2',a.district);set('h3',a.note||a.heading);set('footer',a.help);return
    }
    const live='.d24-live ';
    set(live+'strong',a.district);set(live+'span',a.info);

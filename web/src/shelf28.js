@@ -88,8 +88,11 @@ export class Shelf28{
             if(cmd.op==='add'){
               if(!cmd.data)fail('invalid');
               store.add(cmd.data,cmd.id)
+              // Web 28 still reads the original JPEG. Commit the bounded
+              // optional observer record with the shot, outside the index.
+              if(cmd.memory!=null)store.add(cmd.memory,'@place/'+cmd.id)
             }
-            if(cmd.op==='remove')store.delete(cmd.id);
+            if(cmd.op==='remove'){store.delete(cmd.id);store.delete('@place/'+cmd.id)}
             store.put(result,'@index')
           }else result=book
         }catch(e){reason=e;tx.abort()}
@@ -103,5 +106,6 @@ export class Shelf28{
   }
   list(){return this.io()}
   read(id){return this.io({id})}
+  memory(id){return this.read('@place/'+id)}
   change(cmd){return this.io(cmd)}
 }

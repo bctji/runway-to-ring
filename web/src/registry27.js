@@ -42,15 +42,19 @@ export function ticket27(text){
     return {...a,visitor}
   }catch{return null}
 }
+function primary27(text){
+  const x=ticket27(text);
+  return x?.meta?.v===29?null:x
+}
 export class Ledger27{
-  constructor(storage=()=>globalThis.localStorage){
-    this.storage=storage;this.read()
+  constructor(storage=()=>globalThis.localStorage,key=SLOT,decode=primary27){
+    this.storage=storage;this.key=key;this.decode=decode;this.read()
   }
   read(){
     this.text=this.saved=null;this.issue='';
     try{
-      this.text=this.storage().getItem(SLOT);
-      this.saved=ticket27(this.text);
+      this.text=this.storage().getItem(this.key);
+      this.saved=this.decode(this.text);
       if(this.text!==null&&!this.saved)this.issue='unreadable'
     }catch{this.issue='storage'}
     return this.saved;
@@ -58,7 +62,7 @@ export class Ledger27{
   current(){
     if(this.issue==='otherTab')return false;
     try{
-      if(this.storage().getItem(SLOT)!==this.text){
+      if(this.storage().getItem(this.key)!==this.text){
         this.issue='otherTab';return false
       }
     }catch{this.issue='storage'}
@@ -74,8 +78,8 @@ export class Ledger27{
     if(this.issue!=='storage')return false;
     try{
       const d=this.storage();
-      if(d.getItem(SLOT)!==this.text)return false;
-      d.removeItem(SLOT);this.read();
+      if(d.getItem(this.key)!==this.text)return false;
+      d.removeItem(this.key);this.read();
       return !this.open
     }catch{return false}
   }
@@ -83,13 +87,13 @@ export class Ledger27{
     if(this.issue&&!replace&&this.issue!=='checkpoint')return false;
     try{
       const d=this.storage();
-      if(d.getItem(SLOT)!==this.text){this.issue='otherTab';return false}
+      if(d.getItem(this.key)!==this.text){this.issue='otherTab';return false}
       if(this.open&&this.open.id!==o.id&&!replace)return false;
       const serial=this.saved?.id===o.id?this.saved.serial+1:1;
       const text=JSON.stringify({...o,serial,schema:27});
-      const saved=ticket27(text);
+      const saved=this.decode(text);
       if(!saved){this.issue='checkpoint';return false}
-      d.setItem(SLOT,text);this.text=text;this.saved=saved;this.issue='';
+      d.setItem(this.key,text);this.text=text;this.saved=saved;this.issue='';
       return true
     }catch{this.issue='storage';return false}
   }

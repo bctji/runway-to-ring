@@ -1,4 +1,5 @@
 import {words26} from './journey26-words.js';
+import {w29} from './words29.js';
 import {ink20} from './xr-text20.js';
 import {revision} from './i18n/index.js';
 import {languageHit20,drawLanguage20,drawEntry20} from './xr-language20.js';
@@ -49,6 +50,7 @@ export function walkTargets11(model) {
       ];
     }
     const actions=['resume'];
+    if(model.branch)actions.push('original29');
     if(model.eva?.available&&!model.rescue&&!model.earth)actions.push('pack');
     // Keep End walk in place when a stored clip finishes loading.
     if(model.watch!==false||model.archive)actions.push('watch');
@@ -57,7 +59,7 @@ export function walkTargets11(model) {
     if(model.visit24)actions.push('home24');
     const row=(names,y,h)=>names.map((id,i)=>{
       const width=(1356+18)/names.length;
-      const enabled=id==='resume'?allow:id==='watch'?allow&&model.watch!==false:true;
+      const enabled=id==='resume'||id==='original29'?allow:id==='watch'?allow&&model.watch!==false:true;
       return target(id,42+i*width,y,width-18,h,enabled);
     });
     return [...row(actions,186,131),
@@ -220,6 +222,7 @@ function pausePanel(g,m,targets,hot) {
     m.watch===false?'':'X',false,!!a.playing);
   if(t.delivery)button(g,t.delivery,hot,m.delivery.label,m.delivery.detail,'',false,!!m.delivery.next);
   if(t.home24)button(g,t.home24,hot,'HOMESTEAD','House · Pool');
+  if(t.original29)button(g,t.original29,hot,w29('original'),clean(m.branch));
   if(t.finish)button(g,t.finish,hot,'End walk','Back to rescue panel');
   text(g,'WALK SETTINGS',44,358,24,MINT,350,'left',MONO);
   lineRule(g,300,1398,359);
@@ -662,7 +665,7 @@ export class XRWalkPanel11 {
       model.delivery?.detail,model.grab,model.stickRoll,model.grabbing,model.rollWait,pack&&e.planNote,pack&&e.planBlocked,e?.snag,
       e?.law,e?.assist,e?.guided,e?.protect,e?.guard,e?.route,e?.failed,e?.grounded,e?.line>0,
       flying&&packAlarm(e),pack&&e.estimate?.arrivalKg,pack&&e.estimate?.reserveKg,(pack||flying)&&e.note,
-      model.basis,model.teleport,model.rescue,model.earth,model.watch,model.archive,model.hop?.label,
+      model.basis,model.teleport,model.rescue,model.earth,model.watch,model.archive,model.branch,model.hop?.label,
       model.route26?.choices,model.route26?.inspect,model.route26?.speed,model.route26?.exit,
       model.guide?.label,model.action,model.visit24,model.audio,...hot,a.id,a.items?.length,a.title,a.notice,a.valid,
       a.playing,a.paused,a.duration,a.touch,a.lead,a.mode]);

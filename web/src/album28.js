@@ -3,7 +3,7 @@
 import {onChange} from './i18n/registry.js';
 import {words28 as w,shortTime28} from './words28.js';
 import {Shelf28,rooms28,newId28,LIMIT28} from './shelf28.js';
-import {gallery28,image28,flat28,leftEye28} from './camera28.js';
+import {computer29,gallery28,image28,flat28,leftEye28} from './camera28.js';
 import {Cue28,freeze28,thaw28,moment28} from './reel28.js';
 import {frame24} from './district24-horizon.js';
 import {site24,local24,restoreVisit24} from './district24.js';
@@ -50,7 +50,7 @@ export class Album28{
   get gated(){return !!this.ctx.ferry27?.gate}
   get blocked(){
     const f=this.ctx.ferry27,a=this.h.area;
-    return !this.h.active||!!(a?.pc||a?.rc||a?.sleeping||f?.active&&(f.rebuilding||f.d?.failed))
+    return !this.h.active||!!this.ctx.mem29?.viewer||!!this.ctx.ferry27?.branch?.active||!!(a?.pc||a?.rc||a?.sleeping||f?.active&&(f.rebuilding||f.d?.failed))
   }
   get on(){return this.h.active&&this.h.paused&&this.h.tab==='album28'}
   get showing(){return !!(this.current&&this.current===this.h.pass?.track&&this.h.pass.playing)}
@@ -117,11 +117,11 @@ export class Album28{
   async preview(){
     const row=this.row('photo'),seq=++this.imageSeq;
     if(this.card.id===row?.id)return;
-    this.card={};
+    this.card={};computer29.item=null;
     if(!row)return;
     try{
       const item=rooms28.map(k=>gallery28[k]).find(p=>p?.id===row.id)||await this.loadPicture(row);
-      if(seq===this.imageSeq)this.card=item
+      if(seq===this.imageSeq)this.card=computer29.item=item
     }catch{if(seq===this.imageSeq)this.flash('invalid')}
   }
   async walls(){
@@ -166,6 +166,7 @@ export class Album28{
   async commit(cmd,notice){
     await this.library.change(cmd);
     if(cmd.op==='add')this.select[cmd.row.kind]=cmd.row.id;
+    this.ctx.mem29?.updated?.(cmd);
     if(cmd.op==='remove'&&this.waiting?.id===cmd.id)this.stop();
     if(cmd.op==='remove'&&this.films.length&&this.select.film===cmd.id){
       this.select.film=this.films[0].id;this.mark=this.films[0].peak>=1?'sonic':'closest'
@@ -181,7 +182,7 @@ export class Album28{
     if(this.h.paused)this.h.resume();
     return true
   }
-  expose(renderer,v,draw){
+  expose(renderer,v,draw,eyeCamera=null){
     const req=this.request;
     if(!req||req.visit!==this.generation)return;
     this.request=null;
@@ -195,10 +196,14 @@ export class Album28{
     const pose=view==='pool'?{...h.area.p}:null;
     const eye=v?'left':'screen';
     const stamp=ctx.ferry27?.active?ctx.ferry27.d.id:null;
+    const memory=ctx.mem29?.captureHome(id,eyeCamera);
+    const branch=ctx.ferry27?.branch?.capture(id);
     this.task(async()=>{
       const blob=await (v?leftEye28(renderer,v,draw):flat28(renderer));
       const row={kind:'photo',id,created,site,name,seconds,time,eye,view,stamp,pose,bytes:blob.size};
-      return this.commit({op:'add',id,row,data:blob},'shot')
+      if(branch)row.branch=branch;
+      if(memory)row.memory=ctx.mem29.label(memory,id);
+      return this.commit({op:'add',id,row,data:blob,memory},'shot')
     })
   }
   async pin(){
@@ -338,6 +343,7 @@ export class Album28{
       return false
     }
     if(this.blocked)return true;
+    if(id==='a28-open')this.ctx.mem29?.resetPages();
     const op=id.slice(4),kind=this.page==='film'?'film':'photo',current=this.row(kind);
     if(op==='open'){
       if(this.showing||this.remaining?.action==='screen')this.open('film');

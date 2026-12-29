@@ -44,18 +44,19 @@ export class DistrictRing24{
    ctx.walk?.v?.world?.low?.giveBack();
    scene.add(g);g.visible=true;g.scale.setScalar(1)
  }
- place(frame,eye,camera,globe){
+ place(frame,eye,camera,globe,moment=null){
    const {ring,renderer,quality,core}=this.ctx;
    const {origin,axis,ref}=placement24(frame,eye),sun=globe.sun;
    const earth=new T.Vector3(...frame.vector(globe.earth)).normalize();
-   const daylight=globe.eclipse?0:1,t=core.s.t;
+   const daylight=globe.eclipse?0:1,t=moment?.clock?.t??core.s.t;
    this.key.position.copy(sun);this.key.intensity=daylight*3.2;
    this.scene.userData.shadows(quality.shadowMap>0);
    // Just one OpenRing and RingCity. The virtual flyby has no physical
    // pad occupancy, floodlights or authority over the live vehicle.
    ring.scene={earth,t,craft:null,dim:this.ctx.game?.job?.dark ? .3 : 1};
    ring.update(origin,axis,ref,t,sun.toArray(),daylight,renderer.getPixelRatio());
-   this.ctx.traffic15?.drawStation(this.ctx,ring.spin,frame.ring(eye));
+   if(moment?.fleet)moment.fleet.drawStation(this.ctx,ring.spin,frame.ring(eye),null,t);
+   else this.ctx.traffic15?.drawStation(this.ctx,ring.spin,frame.ring(eye),moment?.ships);
    ring.open.camera=camera;
    if(ring.open.sites24&&ring.open.sites24.visitor!==frame.location){
      ring.open.sites24.returnVisit?.();

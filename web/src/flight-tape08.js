@@ -241,7 +241,7 @@ export class FlightTape08{
      parked:prior.parked,landing:prior.landing,submitted:prior.submitted,movie:prior.movie});
  }
  store(cause){
-   if(!this.count||!this.enabled)return;
+   if(!this.count||!this.enabled||this.ctx.ferry27?.branch?.active)return;
    const clip=this.snapshot(cause);
    const ferry=this.ctx.ferry27;
    if(ferry?.active&&cause==='Parked')clip.id=ferry.d.id+'-park';

@@ -108,13 +108,14 @@ export class Traffic15 {
       this.drawStation(ctx,ring.spin,eye.toArray());
     }
   }
-  drawStation(ctx,scene,eye){
+  drawStation(ctx,scene,eye,historical=null,t=ctx.core.s.t){
     this.ringView.root.visible=false;
     if(!this.enabled||!this.station)return;
-    const t=ctx.core.s.t;
-    const ships=this.rt===t?this.ships:this.station.preview(t,ctx.core.deck,ctx.core.s);
-    if(this.rt<0)this.ships=ships;
-    this.freight?.draw(ctx,scene,eye);
+    const ships=historical??(this.rt===t?this.ships:this.station.preview(t,ctx.core.deck,ctx.core.s));
+    if(!historical){
+      if(this.rt<0)this.ships=ships;
+      this.freight?.draw(ctx,scene,eye)
+    }else this.freight?.view?.hide?.();
     this.ringView.start(scene);
     for(const a of ships){
       const r=RF-a.h,u=a.s/RF;

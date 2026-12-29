@@ -16,6 +16,7 @@ const valid=h=>{
     (!pad?.buttons||[0,1].every(i=>pad.buttons[i]&&inRange(pad.buttons[i])));
 };
 const analog=(h,i)=>{
+  if(!i&&h?.photo29)return 0;
   const b=h?.source?.gamepad?.buttons?.[i];
   const down=i?h?.rawSqueeze||h?.squeeze:h?.trigger;
   return finite(b?.value)&&b.value>0?Math.min(1,b.value):down||b?.pressed?1:0;

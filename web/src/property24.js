@@ -12,6 +12,7 @@ import {kit24} from './court24-kit.js';
 import {tree24} from './court24-gardens.js';
 import {buildModel24} from './model24-view.js';
 import {model24Wind} from './model24.js';
+import {computer29} from './camera28.js';
 import {drawDesktop24} from './desktop24.js';
 import {locale} from './i18n/registry.js';
 import {bindLight24} from './property24-light.js';
@@ -57,10 +58,11 @@ export class Property24{
       this.screen.minFilter=T.LinearFilter;this.screen.magFilter=T.LinearFilter;this.screen.generateMipmaps=false;
       this.screen.anisotropy=4;this.house.setScreen(this.screen)
     }
-    const t=s.time,pc=s.desktop,key=[pc.app,pc.flight.mode,locale(),immersive].join('/');
+    const print=Object.hasOwn(s,'historyPrint29')?s.historyPrint29:computer29.item;
+    const t=s.time,pc=s.desktop,key=[pc.app,pc.flight.mode,locale(),immersive,print?.id].join('/');
     if(this.screenStamp!==key||t<this.lastFrame||t>=this.lastFrame+.035){
       this.lastFrame=t;this.screenStamp=key;
-      drawDesktop24(this.screen.image.getContext('2d'),pc,{lang:locale(),model:s.model,house:s.house,xr:immersive});
+      drawDesktop24(this.screen.image.getContext('2d'),pc,{print:print?.image,lang:locale(),model:s.model,house:s.house,xr:immersive});
       this.screen.needsUpdate=true
     }
   }
@@ -81,7 +83,7 @@ export class Property24{
         if(s.hotel.level!=='roof'&&s.hotel.target!=='roof')this.hotel.water.update(stationTime,null,s.hotel)
       }
     }
-    updatePrint28(this);
+    updatePrint28(this,visit?s.historyPrint29:undefined);
     this.detail.update(eyeLocal,stationTime,ppr);
     g.updateMatrixWorld(true);
     this.lights.update(sun,eclipse)

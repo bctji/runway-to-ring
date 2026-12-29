@@ -12,6 +12,7 @@ import { sourceText } from './i18n/dom20.js';
 
 import * as THREE from 'three';
 import {DT} from './core.js';
+import {sampleWalk29} from './memory29-world-path.js';
 import {XREvaBody16} from './xr-eva16-body.js';
 import {Suit16} from './eva16.js';
 import {EvaScene16} from './eva-scene16.js';
@@ -216,7 +217,7 @@ function start(ctx, place, rescue=null) {
     return false;
   }
   v.arrival?.destroy();v.arrival=null;
-  if(!rescue&&!ctx.ferry27?.gate)ctx.blackbox?.pinArrival?.();
+  if(!rescue&&!ctx.ferry27?.gate&&!ctx.ferry27?.branch?.active)ctx.blackbox?.pinArrival?.();
   visit.reset();
   const o = v.core.reset(place), open = o.open > 0.5;
   if (v.world && v.worldOpen !== open) leaveWorld(ctx);   // the last walk was in the other world
@@ -267,7 +268,7 @@ function start(ctx, place, rescue=null) {
 const stillness = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 function stop(ctx, text) {
-  if(ctx.ferry27?.active&&!ctx.ferry27.gate)ctx.ferry27.release();
+  if(ctx.ferry27?.active&&!ctx.ferry27.gate&&!ctx.ferry27.branch?.active)ctx.ferry27.release();
   ctx.journey26?.reset(v);
   v.evaBody?.dispose();v.evaBody=null;
   v.evaScene?.dispose();v.evaScene=null;v.eva=null;
@@ -616,8 +617,10 @@ function draw(ctx, o, f) {
   }
   // the passes, through the page's pipeline: at low straight to the canvas, above it into a multisampled
   // half-float picture that glows where it is brighter than white and is tone-mapped once (pipeline.js)
+  sampleWalk29(ctx,v.cam,{o,open});
   if(ctx.xr?.foot||ctx.xr?.active&&ctx.service25?.active){
     if(!ctx.service25?.active)ctx.xr.foot.draw(ctx.now,view);
+    if(ctx.mem29?.requested)ctx.mem29.walk={o,view,open,fov};
     drawWalk11(ctx,v,view,{open,near,enclosed,observed,beacon,o,sunSite,alt,rel,now:ctx.now});
     return;
   }
@@ -628,6 +631,7 @@ function draw(ctx, o, f) {
     renderer.clear();
     passes();
   }
+  if(ctx.mem29?.requested)ctx.mem29.expose(renderer,v.cam,{o,view,open,fov});
 }
 const HALL_EXPOSURE = 1.4;   // the page's own (main.js)
 const SEEN = new Set(['sky', 'ringView', 'flightDeck']);   // the features whose update is of what is seen, whoever looks
@@ -837,6 +841,7 @@ export const walk = {
     if (v.down && (v.down.t += dt) >= DOWN_S) v.down = null;
     const foot=ctx.xr?.foot;
     const journey=ctx.journey26;
+    if(ctx.ferry27?.branch?.active)ctx.ferry27.branch.controls?.paint();
     if(foot)journey?.panel?.hide();
     if(foot?.mode==='pause'||(!foot&&journey?.paused&&(line26.active||ctx.ferry27?.active))){
       const f=Math.min(1,v.debt/DT);
@@ -920,13 +925,18 @@ export const walk = {
       v.cur = { ...o };
       if (v.play && outside(o)) v.play.watch(o, (text) => say(ctx, text));
     }
-    if(n>0&&ctx.ferry27?.active){
+    // A continuation owns the physical cabin cursor as well as the ship.
+    // Commit only after both have consumed this same batch of steps.
+    const alternate=ctx.ferry27?.branch?.active&&!ctx.ferry27.d.failed;
+    if(n>0&&ctx.ferry27?.active&&!alternate){
       ctx.ferry27.afterWalk(v,n);
       if(ctx.home24?.active)return
     }
     if(n>0&&journey?.after(v,n))return;
+    if(n>0&&alternate)ctx.ferry27.afterWalk(v,n);
     if (v.terminal && v.stage) { v.terminal.update(dt, v.reading, v.stage.room); v.stage.tube = v.terminal.shine(); }
     if (wc.o.aboard > 0.5) {
+      if(ctx.ferry27?.branch?.board(v))return;
       if(ctx.ferry27?.active)ctx.ferry27.release(true);
       stop(ctx, wc.o.craft > 0.5 ? 'Back aboard, and the craft is as you left it' : 'Back aboard the craft');
       return;

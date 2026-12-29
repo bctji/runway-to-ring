@@ -5,7 +5,7 @@ export const compact22=Object.freeze({maxWidth:480,maxHeight:680,inset:6,
   header:40,caption:52,gap:5,pad:88,instrument:160,actions:46});
 const n=compact22;
 export const style22=`
-body.lunar22> :not(#view,#pilot22,dialog,script,style){display:none!important}
+body.lunar22> :not(#view,#shutter29,#pilot22,dialog,script,style){display:none!important}
 body.lunar22::after,body.lunar22::before{display:none!important}
 body.lunar22 #pilot22{visibility:visible!important}
 #pilot22{--mint:#87efcd;--blue:#79d9ff;--amber:#ffc47c;--red:#ff9c8b;--ink:#f0f7fc;--dim:#aec7d9;

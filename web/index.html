@@ -513,7 +513,12 @@
     #cruise-tools {transition:none}
     .mark, #first, #first button, #first .landing svg, #first .ways button::before { transition: none; }
   }
+
+body #shutter29:not([hidden]){display:flex!important;align-items:center;gap:5px;position:fixed;right:max(11px,env(safe-area-inset-right));top:37%;z-index:119;color:#e8fff9;background:#071d2ed9;padding:8px;border:1px solid #85e5ce91;border-radius:8px;font:600 12px system-ui;cursor:pointer;pointer-events:auto}
+body #shutter29:hover{color:#ffcf87}
+body #shutter29[hidden]{display:none!important}
 </style>
+
 <!--BODY-->
 <canvas id="view" aria-label="The view from the spaceplane"></canvas>
 <div id="hud">
@@ -585,7 +590,7 @@
         <path d="M11 22a14 14 0 1 1 5 8M8 29l32-17M3 30l11-6" stroke-width="2"/>
         <path d="M10 29 44 9 25 29l-1-7Z" fill="currentColor" stroke="none"/>
       </svg>
-      <span>Web &nbsp;/&nbsp; 28 · Flight album</span><span>KDFW &nbsp;17C</span>
+      <span>Web &nbsp;/&nbsp; 29 · Memories</span><span>KDFW &nbsp;17C</span>
     </div>
     <div class="tools">
       <button type="button" id="welcome-sound" aria-pressed="false" disabled>
@@ -627,6 +632,8 @@
     <button type="button" id="homecoming-intro" hidden style="color:#a1eddc" data-i18n-skip>
       <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24"><path d="M2 21h20M12 2l9 13-9-4-9 4zM9 15l-1 3m7-3 1 3"/></svg>Call Zero-One home
     </button>
+    <button type="button" id="memories-intro" hidden style="color:#a1eddc" data-i18n-skip>
+      <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24"><path d="M12 1v22M8 4H2v16h6M16 4h6v16h-6M3 17l5-6 3 3m3 1 3-4 4 5"/></svg>Then &amp; Now</button>
     <button type="button" id="album-intro" hidden style="color:#ffd28a" data-i18n-skip>
       <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24"><path d="M2 7h5l2-3h6l2 3h5v13H2Z"/><circle cx="12" cy="13" r="4"/></svg>Flight album
     </button>

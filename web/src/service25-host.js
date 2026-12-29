@@ -13,7 +13,7 @@ const dt25=.02,clampDt=.1;
 const changes=new Set(['walk','drone','home','kit','lamp','aim','cancel','scan','probe','seal','calibrate']);
 const nextLanguage={en:'zh-Hans','zh-Hans':'es',es:'en'};
 const clock=ctx=>Number.isFinite(ctx.now)?ctx.now:performance.now();
-const views=c=>c.ferry27?.gate||c.journey26?.busy||c.xr?.review?.active||c.xr?.review?.player||c.walk?.v?.arrival?.clock?.playing||
+const views=c=>c.ferry27?.gate||c.ferry27?.branch?.active||c.journey26?.busy||c.xr?.review?.active||c.xr?.review?.player||c.walk?.v?.arrival?.clock?.playing||
   c.walk?.v?.eva?.active||c.walk?.v?.rescue14||c.pilot22?.active||c.moon21?.active||
   c.home24?.active||c.moon19?.m?.staging||c.moon19?.m?.fueling||c.moon19?.m?.returning;
 const guide=c=>c.direct07?.active&&!c.direct07.j?.finished||c.cruise?.active||c.sonic?.active;

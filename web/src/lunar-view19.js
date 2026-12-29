@@ -11,6 +11,7 @@ import { inertialToEcef, siteAxes } from './frames.js';
 import { RE, RM, RATE } from './lunar-dynamics19.js';
 import { makeMoon19, makeSurface19 } from './selenography19.js';
 import { sky } from './sky.js';
+import { framing29 } from './memory29-moon-lens.js';
 
 const {PI,cos,sin,atan2,asin,min,max}=Math;
 const V=(...p)=>new THREE.Vector3(...p), N=V(0,1,0);
@@ -44,6 +45,7 @@ function worldAxes(ctx,m,clock) {
   return {x:ecef(b.radial),y:ecef(b.normal),z:ecef(b.prograde.map(x=>-x))};
 }
 function starFrame(m) {
+  if(m.stars29)return frame(...m.stars29.map(a=>V(...a)));
   const b=m.window?.basis, k=sky.k;
   if(!b||!k)return frame(V(1,0,0),V(0,0,-1),N);
   const axis=l=>{
@@ -51,6 +53,12 @@ function starFrame(m) {
     return V(v.dot(V(...b.radial)),v.dot(V(...b.normal)),-v.dot(V(...b.prograde)));
   };
   return frame(axis('X'),axis('Y'),axis('Z'));
+}
+// The core's J2000 site axes change as Earth turns. A release basis by
+// itself would rotate the historical catalogue whenever a save is opened.
+export function lunarStars29(m){
+  const matrix=starFrame(m);
+  return [0,1,2].map(i=>V().setFromMatrixColumn(matrix,i).toArray())
 }
 
 // Use a fixed light in the mission frame. It rakes across the chosen site
@@ -142,6 +150,16 @@ function mount(ctx,m,s,body,earth,moon,camera) {
   }
   camera.up.copy(up);camera.lookAt(ray);camera.updateMatrixWorld(true);
   return eye;
+}
+
+// Read the actual mount, including the flight drawer offset, without
+// borrowing or modifying a live camera or advancing the expedition.
+export function lunarLens29(ctx,m){
+  const s=m.result,camera=new THREE.PerspectiveCamera();
+  const eye=mount(ctx,m,s,orientation(s),V(-s.x,0,s.y),V(s.mx-s.x,0,s.y-s.my),camera);
+  const shift=camera.view?.enabled?camera.view.offsetX/camera.view.fullWidth:0;
+  return {eye,look:camera.getWorldDirection(V()),up:camera.up.clone().normalize(),shift,
+    fov:camera.fov,near:m.camera==='cockpit'?.042:.45,far:eye.length()+300}
 }
 
 function studio(scene) {
@@ -348,15 +366,20 @@ export class LunarView19 {
     }
   }
 
-  draw(m,now) {
-    if(!m.owns||!m.result){this.leave();return;}
+  draw(m,now,observation=null) {
+    if((!m.owns&&!observation)||!m.result){this.leave();return;}
     if(!this.saved)this.enter();
     const {xr,renderer,pipeline}=this.ctx, camera=this.camera;
     const s=m.result,body=orientation(s),sun=sunlight(m,s);
     const earth=V(-s.x,0,s.y),moon=V(s.mx-s.x,0,s.y-s.my);
     const up=direction(nearMoon(s));
     const shade=blocked(earth,sun,RE)||blocked(moon,sun,RM);
-    const eye=mount(this.ctx,m,s,body,earth,moon,camera);
+    const lens=observation?.lens;
+    const eye=lens?.eye??mount(this.ctx,m,s,body,earth,moon,camera);
+    if(lens){
+      framing29(camera,lens,this.ctx);
+      camera.up.copy(lens.up);camera.lookAt(lens.look);camera.updateMatrixWorld(true)
+    }
     earth.sub(eye);moon.sub(eye);
     const range=(n,f)=>{camera.near=n;camera.far=f;camera.updateProjectionMatrix();};
     range(1e4,1e8);
@@ -367,7 +390,9 @@ export class LunarView19 {
       lamp.key.position.copy(sun);
       lamp.fill.position.copy(up);
     }
-    this.vehicle(m,s,eye,body,up,sun,shade,now);
+    if(observation?.vacant){
+      this.ctx.craft.group.visible=false;this.plumes.mesh.visible=false;this.ctx.fx.eyeDepth=false
+    }else this.vehicle(m,s,eye,body,up,sun,shade,now);
 
     const slices=[];
     const site=m.plan.siteLongitude;
@@ -386,6 +411,8 @@ export class LunarView19 {
       cap.quaternion.setFromRotationMatrix(frame(direction(nearMoon(s)-PI/2),up,N));
       cap.position.copy(eye).negate().addScaledVector(up,-s.moonAlt);
       cap.update(s,site);
+      // An unoccupied observation has no contact shadow or exhaust.
+      if(observation?.vacant)cap.children[0].material.uniforms.uShip19.value.y=64;
       slices.push({scene:this.land,near:max(.18,(s.moonAlt+eye.dot(up)-1300)*.12),far:2e6});
     }else{
       // The native Earth pass alpha-composites over a more distant Moon.

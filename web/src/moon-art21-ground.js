@@ -136,7 +136,7 @@ const fragment=`
   uniform vec4 walker, car, plots[4];
   uniform vec4 aircraft;
   uniform vec2 attitude;
-  uniform float onFoot;
+  uniform float onFoot,aircraftPresent;
   uniform float carYaw, inCar, stepping, pallet;
   varying vec3 vSite,vNormal,vStone;
   vec3 sampleRock(vec2 p,mat2 m) {
@@ -191,7 +191,7 @@ const fragment=`
     float det=f.x*b.y-f.y*b.x;
     vec2 local=vec2(d.x*b.y-d.y*b.x,d.y*f.x-d.x*f.y)/(det<0.?min(-.045,det):max(.045,det));
     vec2 uv=(local+ray*3.+vec2(22.,11.))/vec2(52.,26.);
-    if(all(lessThan(abs(uv-.5),vec2(.5))))shade=texture2D(masks,uv*vec2(1.,.5)).r
+    if(aircraftPresent>.5&&all(lessThan(abs(uv-.5),vec2(.5))))shade=texture2D(masks,uv*vec2(1.,.5)).r
       *(1.-smoothstep(29.,64.,aircraft.y));
     vec2 q=(p-vec2(18.,-10.))/12.+.5;
     if(all(lessThan(abs(q-.5),vec2(.5))))shade=max(shade,texture2D(masks,q*.25+vec2(0.,.5)).r);
@@ -237,7 +237,7 @@ const fragment=`
     float shade=max(1.-vStone.y,equipment(plane,ray));
     float ao=1.;
     vec2 foot=localAxes(attitude.x)*(p-aircraft.xz);
-    if(abs(foot.x)<19.&&abs(foot.y)<12.){
+    if(aircraftPresent>.5&&abs(foot.x)<19.&&abs(foot.y)<12.){
       float wheel=min(length(foot-vec2(10.,0.)),length(vec2(foot.x+3.,abs(foot.y)-3.5)));
       ao*=1.-.76*(1.-smoothstep(.06,1.,wheel))*(1.-smoothstep(3.,3.4,aircraft.y-vSite.y));
     }
@@ -271,7 +271,7 @@ export function terrain21(parent,site,masks,carMask,sunlight) {
   const u={
     soil:stone.uniforms.uSoil19,masks:{value:masks},carMask:{value:carMask},sun:{value:new THREE.Vector3()},
     observer:{value:new THREE.Vector3()},basalt:{value:new THREE.Color(...(far?[.38,.371,.36]:[.321,.321,.33]))},
-    walker:{value:new THREE.Vector4()},car:{value:new THREE.Vector4()},aircraft:{value:new THREE.Vector4()},
+    walker:{value:new THREE.Vector4()},car:{value:new THREE.Vector4()},aircraft:{value:new THREE.Vector4()},aircraftPresent:{value:1},
     plots:{value:Array.from({length:4},()=>new THREE.Vector4(0,0,0,0))},
     attitude:{value:new THREE.Vector2()},onFoot:{value:1},stepping:{value:0},inCar:{value:0},carYaw:{value:0},pallet:{value:1},
   };
@@ -302,5 +302,5 @@ export function terrain21(parent,site,masks,carMask,sunlight) {
     }
     return height21(x,z,site);
   }
-  return {update,y,plots:u.plots.value,paint:u.soil,aircraft:u.aircraft.value,attitude:u.attitude.value,release:stone.release};
+  return {update,y,plots:u.plots.value,paint:u.soil,aircraft:u.aircraft.value,aircraftPresent:u.aircraftPresent,attitude:u.attitude.value,release:stone.release};
 }

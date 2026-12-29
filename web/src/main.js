@@ -1,6 +1,7 @@
 import { offerBook20 } from './i18n/kneeboard20.js';
 import { install20 } from './i18n/dom20.js';
 import {installTools25,fence25,requested25} from './tools25.js';
+import {Memories29,earlyKeys29} from './memories29.js';
 import {Homecoming27} from './homecoming27.js';
 import {Journey26} from './journey26.js';
 import {lineBoxes26} from './line26-plan.js';
@@ -215,11 +216,11 @@ async function main() {
     ring.setEnvMap(env.out.texture, 1);
     if (craft.setEnvMap) craft.setEnvMap(env.out.texture, 1);
   }
-  function updateEnv() {
+  function updateEnv(time=s.t) {
     // every few frames, and at once when the flight's clock has jumped (skipping ahead, a high warp)
-    const jumped = env && Math.abs(s.t - (env.t ?? -1e9)) > 30;
+    const jumped = env && Math.abs(time - (env.t ?? -1e9)) > 30;
     if (!env || (env.drawn && ++env.n % env.every !== 0 && !jumped)) return;
-    env.t = s.t;
+    env.t = time;
     env.drawn = true;
     const autoClear = renderer.autoClear;
     renderer.autoClear = true;
@@ -722,6 +723,7 @@ async function main() {
     if (xr.active !== immersive) return;
     if(immersive)renderer.info.reset();
     if(immersive&&xr.adviceClosed25){state.last=now;return}
+    ctx.mem29?.refresh(now);
     requested25(ctx);
     if(ctx.advice25?.active){
       if(!immersive)raf=0;
@@ -770,6 +772,12 @@ async function main() {
           if(!state.whole&&warmer.first(asides()))begin();
           schedule();return
         }
+        if(field===ctx.home24&&ctx.mem29?.viewer){
+          if(surfaceView)surfaceView.dispose();
+          surfaceOwner=surfaceView=null;
+          ctx.mem29.draw(now,drawFrame);
+          schedule();return
+        }
         if(field===ctx.home24&&ctx.ferry27?.feed){
           if(surfaceView)surfaceView.dispose();
           surfaceOwner=surfaceView=null;
@@ -780,6 +788,7 @@ async function main() {
         surfaceOwner=field;
         surfaceView??=field===ctx.home24?new DistrictView24(ctx):field===ctx.pilot22?new PilotView22(ctx):new SurfaceView21(ctx);
         surfaceView.draw(field,field.lastInput,now/1000,field.details(now));
+        if(!immersive&&field!==ctx.home24&&ctx.mem29?.requested)ctx.mem29.expose(renderer);
         if(!state.whole&&warmer.first())begin()
       }else if(surfaceView){surfaceView.dispose();surfaceView=surfaceOwner=null}
       schedule();return
@@ -833,6 +842,7 @@ async function main() {
       state.running=ctx.dt&&moon.m.running?moon.m.rateNow():0;
       desk19.update(now,immersive);
       lunarView.draw(moon.m,now/1000);
+      if(!immersive&&ctx.mem29?.requested)ctx.mem29.expose(renderer);
       // Resuming in another display tier bypasses the native flight's
       // drawFrame. Mark the lunar scenes ready from their own first draw.
       if(!state.whole&&warmer.first())begin();
@@ -950,7 +960,7 @@ async function main() {
   function drawFrame(ctx,now,immersive,film,feed27=false){
     const {core,s,state,input,dt}=ctx;
     const player=film && immersive ? xr.review.player : undefined;
-    const visual=feed27?FEATURES.filter(isScenery):film ? ctx.cinema.views(FEATURES,player) :
+    const visual=ctx.world29?ctx.cinema.views(FEATURES,ctx.world29):feed27?FEATURES.filter(isScenery):film ? ctx.cinema.views(FEATURES,player) :
       immersive && (xr.menu||xr.foot?.v.earth14) ? FEATURES.filter(isScenery) : FEATURES;
     const P = [s.siteE, s.siteN, s.siteU];
     const up = unit(add(P, [0, 0, RE]));
@@ -991,7 +1001,7 @@ async function main() {
       camera.fov=ctx.spot15==='apron'?31:['atlas','gateway','17c'].includes(ctx.spot15)?40:48;
       camera.updateProjectionMatrix();
     }
-    if(!spot&&!immersive&&!film)restoreLens15();
+    if(!ctx.world29&&!spot&&!immersive&&!film)restoreLens15();
     if(!film)state.cut = false;   // set by a start at another place (scenes.js): its first picture is its own, with no going over from the last
     const cam = pose.eye;
     const rel = (p) => three(sub(p, cam));
@@ -1017,7 +1027,7 @@ async function main() {
 
     const craftRel = rel(P);
     craft.update(craftRel, three(axes.fwd), three(scale(axes.down, -1)), three(axes.right), s, now / 1000, renderer.getPixelRatio(), three(up));
-    craft.group.visible = !!spot || VIEWS[state.view] !== 'cockpit';
+    craft.group.visible = ctx.world29?ctx.world29.visible:!!spot || VIEWS[state.view] !== 'cockpit';
     const craftNear = length(craftRel) < NEAR;
     (craftNear ? near : far).add(craft.group);
     const R = [s.ringE, s.ringN, s.ringU];
@@ -1038,7 +1048,7 @@ async function main() {
     ring.group.visible = ringSeen;
     // The field is drawn flat, level at the start point; the ground is round, and lies 0.3 m under that level 2 km down the
     // runway: near the ground the field is lowered to meet it where the craft is, or wheels and shadow would sink in it.
-    const groundEye=immersive&&xr.foot?.v.earth14?cam:P;
+    const groundEye=ctx.world29?.groundEye??(immersive&&xr.foot?.v.earth14?cam:P);
     const out2=groundEye[0]**2+groundEye[1]**2, low=Math.min(1,Math.max(0,(2000-heightOf(groundEye))/1400));
     airport.group.position.set(...rel([0, 0, out2 < 1.5e8 ? low * (Math.sqrt(RE * RE - out2) - RE) : 0]));
     // the field, drawn without the air in front of it, gives way to the Earth's own ground well above it
@@ -1046,7 +1056,7 @@ async function main() {
     airport.update({ x: cam[0], y: cam[2], z: -cam[1] }, s.t);
 
     // the near slices: the Ring in one of its own where nothing near shares its depths
-    const baseNear = immersive ? 0.055 : VIEWS[state.view] === 'cockpit' ? 0.2 : 0.5;
+    const baseNear = ctx.world29?.near??(immersive ? 0.055 : VIEWS[state.view] === 'cockpit' ? 0.2 : 0.5);
     let slices = [{ scene: near, near: baseNear, far: NEAR * 1.2 }];
     if (ringNear && ring.group.visible) {
       const c = scale(ringRel, -1), ay = dot(c, ringAxis);
@@ -1108,20 +1118,20 @@ async function main() {
     camera.updateProjectionMatrix();
     earth.update(camera, renderer.domElement.height, rel([0, 0, -RE]), alt, sun, toEcef);
     skyline15.update(ctx);
-    traffic15.draw(ctx,daylight,film);
+    (ctx.world29?ctx.traffic15:traffic15).draw(ctx,daylight,film);
     if(!film&&!feed27)board15.update(ctx);
     if (state.whole === false) {
       if (!warmer.first(asides())) { schedule(); return; }
       begin();
     } else if (ahead) {
-      partsAhead();
+      if(!ctx.world29)partsAhead();
       warmer.step(now);
     }
     if (immersive) {
       xr.draw(far, slices, camera, now);
       return;
     }
-    updateEnv();
+    updateEnv(s.t);
     const sky = skySeen();
     pipeline.render(() => {
       camera.near = 1e4;
@@ -1144,9 +1154,10 @@ async function main() {
     });
 
     if(feed27){
-      if(!immersive&&ctx.home24.album?.request)ctx.home24.album.expose(renderer);
+      if(!ctx.world29&&!immersive&&ctx.home24.album?.request)ctx.home24.album.expose(renderer,null,null,camera);
       return
     }
+    if(!film&&!immersive&&ctx.mem29?.requested)ctx.mem29.expose(renderer,camera);
     if(film){gpuTime.end();schedule();return;}
     // where the craft is going (as a feature has it, over the Ring's floor; relative to the Ring when it is near; or through the
     // air) and the Ring
@@ -1192,6 +1203,7 @@ async function main() {
     const field=ctx.moon21=new Field21(ctx);
     const pilot22=ctx.pilot22=new Landing22(ctx);
     const neighborhood=ctx.home24=new Home24(ctx);
+    ctx.mem29=new Memories29(ctx);
     ctx.journey26=new Journey26(ctx);
     desk19=new LunarDesk19(op,params);
     const practice=()=>{
@@ -1226,6 +1238,7 @@ async function main() {
     installTools25(ctx,recorder,params);
     ctx.ferry27=new Homecoming27(ctx);ctx.ferry27.install(params);
     neighborhood.album.install(params);
+    ctx.mem29.install(params);
   }
   window.orbitSketch = { core, renderer, earth, ring, craft, state, ctx, quality, pipeline, governor, gpuTime, warmer, hands, command: (c) => command(c, performance.now()) };   // for tests
   statusEl.textContent = core.note || '';
@@ -1237,6 +1250,7 @@ if (inWorker) serve(globalThis);
 else {
   window.addEventListener('error', (e) => fail(e.message || String(e)));
   window.addEventListener('unhandledrejection', (e) => fail(e.reason?.message || String(e.reason)));
+  for(const kind of ['keydown','keyup'])window.addEventListener(kind,earlyKeys29,true);
   for(const kind of ['keydown','keyup'])window.addEventListener(kind,fence25,true);
   install20();
   main().catch((e) => fail(e.message || String(e)));

@@ -16,7 +16,7 @@ function live(h){
     [0,1,3,4,5].every(i=>p.buttons?.[i]&&
       (p.buttons[i].value===undefined||Number.isFinite(p.buttons[i].value)&&p.buttons[i].value>=0&&p.buttons[i].value<=1));
 }
-const held=(h,i)=>h.source.gamepad.buttons[i].pressed||h.source.gamepad.buttons[i].value>.08;
+const held=(h,i)=>!(i===0&&h.photo29)&&(h.source.gamepad.buttons[i].pressed||h.source.gamepad.buttons[i].value>.08);
 const grip=h=>held(h,1)||h.rawSqueeze||h.squeeze;
 const moved=h=>Math.hypot(...h.axes)>.14;
 const busy=h=>held(h,0)||h.trigger||h.primary||h.thumb||h.secondary;

@@ -63,6 +63,8 @@ export async function image28(blob){
 
 // Existing wood surrounds in the living room and suite. The framed card
 // replaces the picture surface, not the room or its exterior projection.
+// Current device-local print on the Prairie computer. Never serialized into a home.
+export const computer29={item:null};
 export const gallery28={homestead:null,riviera:null};
 export function fit28(g,img,x,y,w,h){
   const scale=Math.min(w/img.naturalWidth,h/img.naturalHeight);
@@ -70,9 +72,9 @@ export function fit28(g,img,x,y,w,h){
   g.drawImage(img,x+(w-a)/2,y+(h-b)/2,a,b)
 }
 
-export function updatePrint28(site){
+export function updatePrint28(site,recorded){
   const house=!!site.house,slot=house?'homestead':'riviera';
-  const current=gallery28[slot];
+  const current=recorded===undefined?gallery28[slot]:recorded;
   if(site.picture28?.current===current||!current&&!site.picture28)return;
   removePrint28(site);
   if(!current)return;

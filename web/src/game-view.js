@@ -102,6 +102,7 @@ export const game = {
   update(ctx) {
     const n = this.n, byHand = Math.round(ctx.s.auto) === AUTO.off;
     for (const e of this.news.look(n, this.calls)) {
+      if (ctx.ferry27?.branch?.active) continue;
       if (e.act) this.called(e);
       else this.ended(e);
     }

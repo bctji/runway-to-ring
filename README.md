@@ -1,5 +1,13 @@
 # Runway to Ring
 
+## Web 29 · Then & Now
+
+**[Play](https://bctji.github.io/runway-to-ring/web-29/)** · [Call Zero-One home](https://bctji.github.io/runway-to-ring/web-29/?homecoming) · [Quest 3](https://bctji.github.io/runway-to-ring/web-29/?homecoming&vr) · [Open your photographs](https://bctji.github.io/runway-to-ring/web-29/?memories) · [Downloads](https://github.com/bctji/runway-to-ring/releases/tag/web-29)
+
+Take a picture at the rooftop pool. Hang it above the sofa. Step back inside the scene, turn around and see what you missed. Switch between then and now from the same spot. For a verified automatic arrival, try a separate afternoon where you catch the train and meet the ship at Gateway. Your original afternoon is still there.
+
+[Illustrated guide](https://bctji.github.io/runway-to-ring/web-29/guide/) · [Controls in three languages](docs/play-29.md) · [Build and test](docs/build-29.md) · [Master handbooks](docs/play-29.md#master-handbooks--web-28)
+
 ## Web 28 · The Flight You Keep
 
 **[Play](https://bctji.github.io/runway-to-ring/web-28/)** · [Call Zero-One from the pool](https://bctji.github.io/runway-to-ring/web-28/?homecoming) · [Quest 3](https://bctji.github.io/runway-to-ring/web-28/?homecoming&vr) · [Flight album](https://bctji.github.io/runway-to-ring/web-28/?album) · [Downloads](https://github.com/bctji/runway-to-ring/releases/tag/web-28)

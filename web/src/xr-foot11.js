@@ -1,4 +1,5 @@
 import {readLanguage20} from './xr-language20.js';
+import {w29} from './words29.js';
 // In-headset mode switch. Keep flight, walking, and seated film controls
 // disjoint even across stale triggers, tracking loss and context changes.
 import {seatOrigin} from './xr-seat.js';
@@ -113,7 +114,7 @@ export class FootSession11 {
   }
   hasWatch(){
     const v=this.v;
-    return !this.ctx?.ferry27?.gate&&!this.ctx?.journey26?.busy&&!v.eva?.active&&!v.earth14&&(!v.rescue14||v.arrival?.clock?.duration>0);
+    return !this.ctx?.ferry27?.gate&&!this.ctx?.ferry27?.branch?.active&&!this.ctx?.journey26?.busy&&!v.eva?.active&&!v.earth14&&(!v.rescue14||v.arrival?.clock?.duration>0);
   }
   packInfo(){
     const v=this.v,e=v.eva;
@@ -138,7 +139,8 @@ export class FootSession11 {
         range:Math.hypot(along,across,o.h-(target.h||0))};
     }
     const freight=ctx.port17?.freight;
-    const delivery=(!v.rescue14&&!v.earth14&&!eva?.active&&o.open&&o.craft)?freight?.visitor():null;
+    const branch=ctx.ferry27?.branch?.active?.name;
+    const delivery=(!branch&&!v.rescue14&&!v.earth14&&!eva?.active&&o.open&&o.craft)?freight?.visitor():null;
     if(delivery&&this.followFreight&&this.atRail&&!c?.playing){
       const a=RF*wrapPi((delivery.s-o.s)/RF),z=delivery.c-o.c;
       guide={...guide,label:delivery.stand+' · '+delivery.name,
@@ -149,17 +151,17 @@ export class FootSession11 {
     if(route26)guide=route26;
     const tip=this.note&&now<this.until?this.note:'';
     const action=eva?.active||v.earth14||this.aim?.busy?'':o.use===USE.screen?'Screen only':guide?.action||'';
-    return {route26,visit24:!!ctx.home24?.visitable,mode:this.mode,turn:this.turn,nav:this.nav,guide,action,delivery,
+    return {route26,branch,visit24:!!ctx.home24?.visitable,mode:this.mode,turn:this.turn,nav:this.nav,guide,action,delivery,
       eva,pack,pending,panelYaw:this.panelYaw,rolling:this.suit.rolling,waiting:!!eva?.active&&this.suit.neutral,
       grab:this.suit.layout.grab,stickRoll:this.suit.layout.stickRoll,
       grabbing:!!this.suit.origin,rollWait:this.suit.waitHorizontal,
-      rescue:!!v.rescue14,earth:!!v.earth14,watch:this.hasWatch(),archive:!v.earth14&&!!w,
+      rescue:!!v.rescue14,earth:!!v.earth14,watch:this.hasWatch(),archive:!branch&&!v.earth14&&!!w,
       basis:this.basis,teleport:this.teleport&&!ctx.journey26?.busy,hop:this.aim?.target??null,aiming:!!this.aim?.busy,
       lock:pack&&(this.mode!=='walk'||this.suit.neutral)?packLock16(xr,!!pending||this.mode==='walk'):
         this.mode==='walk'?'':walkLock11(xr),
       title:guide?.label||(v.rescue14?'E-01 recovery':'Ring promenade'),
       hint:eva?.active?'B · Pack controls':action?'A or trigger · '+action:v.rescue14?'B · Rescue options':
-        eva?'B · Pack flight':'X · Watch my arrival',
+        eva?'B · Pack flight':branch?'B · '+branch:'X · Watch my arrival',
       note:tip,audio:!!ctx.sound?.on,
       arrival:{valid:!!w?.ready,notice:w?.notice||'',title:c?.track?.title||'',items:w?.items||[],id:c?.track?.id??null,
         playing:!!c?.playing,paused:!!c?.paused,at:c?.time||0,duration:c?.duration||0,
@@ -235,7 +237,18 @@ export class FootSession11 {
       return;
     }
     if(id==='home24'&&this.mode==='pause'&&!walkLock11(xr)){ctx.home24?.open('resume');return}
-    if(id==='delivery'&&this.mode==='pause'&&!v.eva?.active){
+    if(id==='original29'&&this.mode==='pause'&&!walkLock11(xr)){
+      const branch=ctx.ferry27?.branch,id=branch?.active?.id;
+      if(!id)return;
+      this.clearInput();
+      // Finish the current paused XR frame before relinquishing its walker.
+      queueMicrotask(()=>{
+        if(xr.foot===this&&this.mode==='pause'&&branch.active?.id===id&&!branch.original())
+          this.message(w29(branch.issue),performance.now())
+      });
+      return
+    }
+    if(id==='delivery'&&!ctx.ferry27?.branch?.active&&this.mode==='pause'&&!v.eva?.active){
       const f=ctx.port17?.freight,a=f?.visitor();
       if(!a)return;
       if(a.next&&!f.offer(a.next,ctx.core.s.t))this.message('Waiting for a stand',now);

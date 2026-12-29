@@ -49,6 +49,7 @@ export class Home24{
    if(!this.visitable&&!(remote&&c.ferry27?.active&&c.ferry27.d.failed))return false;
    const acrossHome=coord24('homestead').c;
    const area=entry26&&this.area||new District24(world24((height,across)=>airAt(c.core,Math.max(0,height),across+acrossHome).rho));
+   c.ferry27?.branch?.bind(area);
    const existed=area===this.area||area.read();
    if(entry26&&!area.arrive26(entry26))return false;
    if(document.pointerLockElement)document.exitPointerLock();
@@ -71,6 +72,7 @@ export class Home24{
    this.active=true;this.paused=false;this.warm=4;
    this.audio=c.blockSound24=new BlockSound24(c);
    this.beacon=c.ferry27?.active?c.ferry27.beacon:null;
+   c.mem29?.entered?.(this);
    this.album.enter();this.pass=new Pass24(c);this.pass.load().catch(()=>{});
    this.ui=new DistrictUI24(this);this.lastSaved=false;
    c.state.warp=0;c.state.running=0;c.state.debt=0;c.input.held.clear();
@@ -80,6 +82,7 @@ export class Home24{
    this.keep();return true
  }
  keep(){
+   if(this.ctx.mem29?.staged||this.ctx.mem29?.viewer)return false;
    if(this.active&&this.ctx.ferry27?.active){
      const f=this.ctx.ferry27;
      if(f.ready||f.rebuilding||f.retired)return false;
@@ -95,6 +98,7 @@ export class Home24{
  }
  quiet(){
    if(!this.area)return;
+   this.ctx.mem29?.suspend?.();
    const {ear,right,frame}=this.observer();
    this.audio?.update(this.area,0,{ear,right,paused:true});
    this.beacon?.frame(0,{...this.observer(),paused:true});
@@ -119,6 +123,8 @@ export class Home24{
    return {ear,right,heading,frame:frame24(a.s.location)}
  }
  resume(){
+   // Only actual play may commit a fresh visit from the title's photo hub.
+   if(this.ctx.mem29&&!this.ctx.mem29.viewer)this.ctx.mem29.staged=false;
    this.paused=false;this.note='';this.ui.reset()
  }
  connect(){
@@ -142,7 +148,7 @@ export class Home24{
  close(through=false){
    if(!this.active)return;
    const c=this.ctx,x=c.xr;
-   this.album.leave();this.keep();this.beacon?.hide();this.beacon=null;this.active=false;this.pass.dispose();this.audio.dispose();
+   this.album.leave();this.keep();this.ctx.mem29?.closed();this.beacon?.hide();this.beacon=null;this.active=false;this.pass.dispose();this.audio.dispose();
    if(c.blockSound24===this.audio)c.blockSound24=null;
    this.ui.dispose();this.ui=null;
    c.input.held.clear();c.input.commands.length=0;
@@ -168,6 +174,7 @@ export class Home24{
  act(id){
    if(!this.active||!id)return;
    const a=this.area,c=this.ctx,x=c.xr,pass=this.pass;
+   if(c.mem29?.command(id))return;
    if(this.album?.command(id))return;
    if(c.ferry27?.command(this,id))return;
    if(id==='menu'){this.tab=a.rc?'radioTab':a.pc?'settingsTab':'homeTab';this.interrupt();return}
@@ -203,13 +210,19 @@ export class Home24{
    const c=this.ctx,x=c.xr,area=this.area;
    if(document.hidden||x?.active&&dt>.45){this.interrupt();return}
    if(this.warm>0){dt=0;this.warm--}
+   const observer=c.mem29?.viewer;
    const input=this.ui.read(now);this.lastInput=input;
-   if(!this.active)return;
+   if(!this.active||area!==this.area)return;
+   if(observer||c.mem29?.viewer){
+     if(observer&&observer===c.mem29.viewer)c.mem29.advance(dt,input);
+     c.state.running=0;return
+   }
    const hold=this.paused||input.paused;
    let exit=false;
    if(c.ferry27?.active){
      const f=c.ferry27;
      const exit=f.runArea(this,dt,input,hold);
+     if(!this.active||area!==this.area)return;
      this.lastAdvance=f.lastDT;
      this.album.frame(this.lastAdvance,hold||f.rebuilding||f.speed>1||f.d.failed);
      const observe=this.observer(),paused=hold||f.rebuilding||f.speed>1||f.d.failed;
@@ -218,6 +231,7 @@ export class Home24{
      if(this.pass.playing)this.beacon?.hide();
      if(!paused)f.aim(this);
      if(this.pass.playing)this.pass.frame(this.lastAdvance,{ear:observe.frame.ring(observe.ear),right:observe.frame.vector(observe.right),inside:area.sheltered,paused});
+     if(this.lastAdvance)c.mem29?.trail.sample(this);
      if(exit)c.journey26.exit(this,now);
      return
    }
@@ -238,6 +252,7 @@ export class Home24{
      }
    }
    if(!this.lastAdvance&&!hold){c.state.running=1;return}
+   if(this.lastAdvance)c.mem29?.trail.sample(this);
    this.album.frame(this.lastAdvance,hold);
    const {ear,right,frame}=this.observer();
    this.audio.update(area,this.lastAdvance,{ear,right,paused:hold});

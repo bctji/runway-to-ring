@@ -75,21 +75,23 @@ export class DistrictView24{
    if(!hd&&ctx.ferry27?.active&&!a.sheltered)camera.fov=ctx.ferry27.zoom?26:Math.max(69,camera.fov);
    if(!hd){
      const wide=min(100,max(60,360*Math.atan(Math.tan(37.5*Math.PI/180)/camera.aspect)/Math.PI));
-     camera.fov+=(wide-camera.fov)*approach26(a)
+     camera.fov+=(wide-camera.fov)*approach26(a);
+     if(host.lens29)camera.fov=host.lens29.fov
    }
    ctx.ring.open.sites24.ppr=hd?920:renderer.domElement.height/(2*Math.tan(camera.fov*Math.PI/360));
    camera.near=1e4;camera.far=1e8;camera.updateProjectionMatrix();camera.updateMatrixWorld(true);
-   const globe=sky24(ctx.core.s,this.frame,eye);
+   const stamp=host.record29?.clock??ctx.core.s;
+   const globe=sky24(stamp,this.frame,eye);
    v.skyView(globe,globe,globe.sun,globe.earth,globe.eclipse);
-   this.wheel.place(this.frame,eye,camera,globe);
+   this.wheel.place(this.frame,eye,camera,globe,host.record29);
    this.sun.copy(globe.sun);this.dark=globe.eclipse;
    v.light.key.position.copy(this.sun);
    v.light.key.intensity=globe.eclipse?0:2.52;
    v.light.fill.intensity=globe.eclipse ? .84 : 1.59;
-   ctx.ring.open.sites24.borrow(s.location,this.site,a,ctx.core.s.t,globe,dt,hd,hd?host.observer().ear:look);
+   ctx.ring.open.sites24.borrow(s.location,this.site,a,stamp.t,globe,dt,hd,hd?host.observer().ear:look);
    ctx.ring.open.paths26.borrow(s.location,this.site);
    ctx.ring.open.line26.borrow(s.location,this.site);
-   this.displayShip(host,eye,time);
+   this.displayShip(host,eye,host.record29?stamp.t:time);
    this.frameTarget27(host,eye);
    host.ui.draw(host,camera,time*1000,extras);
    const near=.038,far=15400;
@@ -99,7 +101,7 @@ export class DistrictView24{
      camera.near=1.8;camera.far=far;camera.updateProjectionMatrix();renderer.render(this.city,camera);renderer.clearDepth();
      camera.near=near;camera.far=far;camera.updateProjectionMatrix();renderer.render(v.near,camera)
    });
-   if(host.album?.request)host.album.expose(renderer)
+   if(host.album?.request)host.album.expose(renderer,null,null,camera)
  }
  dispose(){
    if(this.finder){this.finder.removeFromParent();this.finder.geometry.dispose();this.finder.material.dispose()}

@@ -558,6 +558,7 @@ export class XRFlight {
       if(!sample.squeeze)this.blocked.delete(k);
       if(this.blocked.has(k))sample.squeeze=false;
     }
+    this.ctx.mem29?.controller(this);
     return v;
   }
 
@@ -753,7 +754,7 @@ export class XRFlight {
     const suit=overlay||(this.ctx.home24?.active?this.ctx.home24.ui:this.ctx.pilot22?.active?this.ctx.pilot22.ui:this.ctx.moon21?.active&&this.ctx.moon21.ui);
     if(!earthFoot&&!suit)panel.draw(this.ctx,this,now,waiting);
     const ring=this.ctx.ring?.open;
-    const shift=far&&this.origin&&this.ctx.home24?.active&&this.ctx.home24.shift26?.(inSeat(this.pose.transform,this.origin).pos);
+    const shift=far&&this.origin&&!this.ctx.mem29?.viewer&&this.ctx.home24?.active&&this.ctx.home24.shift26?.(inSeat(this.pose.transform,this.origin).pos);
     const scenePos=pos=>shift?pos.map((n,i)=>n+shift[i]):pos;
     try {
       if(far&&ring?.stereoCenter26&&this.origin&&camera){
@@ -794,7 +795,9 @@ export class XRFlight {
           renderWorld();
           const home=this.ctx.home24;
           if(view.eye!=='right'&&home?.active&&home.album?.request&&suit===home.ui)
-            home.album.expose(renderer,v,renderWorld);
+            home.album.expose(renderer,v,renderWorld,eye);
+          else if(view.eye!=='right'&&this.ctx.mem29?.requested&&!home?.active)
+            this.ctx.mem29.expose(renderer,eye,null,v,renderWorld);
         }
         // An instrument fixed to the seat, never stuck to the face.
         eye=this.hudEye;eye.projectionMatrix.fromArray(view.projectionMatrix);

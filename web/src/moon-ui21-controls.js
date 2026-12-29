@@ -14,13 +14,16 @@ function valid(h){
       (p.buttons[i].value===undefined||finite(p.buttons[i].value)));
 }
 const pull=(h,i)=>{
+  // The camera owns the entire index stroke. The analog gamepad can
+  // still report pressure after its digital trigger edge was consumed.
+  if(i===0&&h.photo29)return 0;
   const b=h.source.gamepad.buttons[i];
   return Math.max(0,Math.min(1,b.value||((i?h.rawSqueeze||h.squeeze:h.trigger)||b.pressed?1:0)));
 };
 const axis=(v,d=.16)=>Math.sign(v)*Math.min(1,Math.max(0,(Math.abs(v)-d)/(1-d)));
 const still=h=>Math.hypot(...h.axes)<=.14;
 const free=h=>!h.rawSqueeze&&!h.squeeze&&pull(h,1)<=.08;
-const open=h=>!h.trigger&&pull(h,0)<=.08&&!h.thumb&&!h.primary&&!h.secondary;
+const open=h=>!h.photo29&&!h.trigger&&pull(h,0)<=.08&&!h.thumb&&!h.primary&&!h.secondary;
 const buttons=h=>({primary:h.primary,secondary:h.secondary,trigger:h.trigger,thumb:h.thumb,source:h.source});
 export function neutral21(paused=true){
   return {forward:0,right:0,vertical:0,turn:0,fast:false,brake:false,jump:false,

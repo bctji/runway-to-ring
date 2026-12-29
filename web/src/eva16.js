@@ -26,7 +26,7 @@ export class Suit16 {
  get active(){return this.pack.o.active;}
  get available(){
    const v=this.v,w=v.core.o;
-   return !!(v.on&&!v.ctx26?.ferry27?.gate&&!v.ctx26?.journey26?.busy&&!v.ctx26?.home24?.active&&!v.rescue14&&!v.earth14&&w.open&&w.where===WHERE.floor&&!w.aboard&&!this.transit?.active);
+   return !!(v.on&&!v.ctx26?.ferry27?.gate&&!v.ctx26?.ferry27?.branch?.active&&!v.ctx26?.journey26?.busy&&!v.ctx26?.home24?.active&&!v.rescue14&&!v.earth14&&w.open&&w.where===WHERE.floor&&!w.aboard&&!this.transit?.active);
  }
  get canArm(){
    const v=this.v,w=v.core.o;
