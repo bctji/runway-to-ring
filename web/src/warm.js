@@ -64,7 +64,25 @@ export class Warmer {
   watch(scene, camera, drawn = null) {
     if (!this.scenes.some((s) => s.scene === scene)) this.scenes.push({ scene, camera, drawn });
   }
-  unwatch(scene) { this.scenes = this.scenes.filter((s) => s.scene !== scene); }
+  unwatch(scene) {
+    this.scenes = this.scenes.filter((s) => s.scene !== scene);
+    for (const key of ['queue', 'waiting', 'wanted']) if (this[key]) this[key] = this[key].filter(w => {
+      if (w.scene !== scene) return true;
+      this.known.get(w.thing)?.delete(scene);
+      return false;
+    });
+  }
+
+  // A film can retire a mesh, a whole subtree, or just the material on it
+  // between compile and upload. Never warm a new owner via an old request.
+  current({ thing, scene, material }) {
+    const m = thing.material;
+    if (m === material || (Array.isArray(m) && m.includes(material))) {
+      for (let p = thing; p; p = p.parent) if (p === scene) return true;
+    }
+    this.known.get(thing)?.get(scene)?.delete(material);
+    return false;
+  }
 
   // What is drawn in passes of its own and may be wanted later: [thing, camera, screen], its shaders asked for in their turn.
   also(asides) { for (const [root, camera, screen] of asides) root.traverse((o) => { if (o.material) for (const material of [o.material].flat()) this.queue.push({ thing: o, scene: root, camera, material, screen, aside: true }); }); }
@@ -97,7 +115,14 @@ export class Warmer {
   ready(material, thing = null) {
     const by = this.asked.get(material), e = by && (thing ? by[KIND(thing)] : by.last);
     if (!e || !this.fresh(e, material)) return false;
-    if (!e.there) { e.there = true; for (const program of this.renderer.properties.get(material).programs.values()) if (!program.isReady()) e.there = false; }
+    // Three deletes the map on dispose. Even a ready material can later
+    // reacquire a different map at the same material.version.
+    const programs = this.renderer.properties.get(material).programs;
+    if (!programs || programs !== by.programs) {
+      this.asked.set(material, null); // schedule even previously known meshes on reuse
+      return false;
+    }
+    if (!e.there) { e.there = true; for (const program of programs.values()) if (!program.isReady()) e.there = false; }
     return e.there;
   }
   // And whatever the thing draws of itself first, in passes of its own (userData.needs: their materials).
@@ -135,9 +160,10 @@ export class Warmer {
     r.setRenderTarget(aside ? (screen ? null : this.anywhere()) : this.target());
     try { r.compile(thing, camera, scene); } finally { thing.children = children; r.setRenderTarget(was); }
     for (const material of [thing.material].flat()) {
-      if (!r.properties.get(material).programs) continue;
+      const programs = r.properties.get(material).programs;
+      if (!programs) continue;
       let by = this.asked.get(material);
-      if (!by) this.asked.set(material, by = {});
+      if (by?.programs !== programs) this.asked.set(material, by = { programs });
       by.last = by[KIND(thing)] = { version: material.version, there: false, twice: material.transparent && material.side === THREE.DoubleSide && !material.forceSinglePass };
     }
   }
@@ -160,7 +186,17 @@ export class Warmer {
       for (const [root, camera, screen] of asides) go(root, root, camera, { screen, aside: true });
     }
     if (!this.parallel) return true;                          // nobody to ask: it is waited for as it is drawn
-    this.wanted = this.wanted.filter((w) => !this.ready(w.material, w.thing));
+    const pending = [];
+    for (const w of this.wanted) {
+      const live = this.current(w);
+      if (live && this.ready(w.material, w.thing)) continue;
+      if (!live || !this.asked.get(w.material)?.[KIND(w.thing)]) {
+        this.wanted = null; // rescan the live scene, including any replacement, on the next frame
+        return false;
+      }
+      pending.push(w);
+    }
+    this.wanted = pending;
     return this.wanted.length === 0 && [...this.casts.values()].every((m) => this.ready(m));
   }
 
@@ -176,8 +212,8 @@ export class Warmer {
           let by = this.known.get(o);
           if (!by) this.known.set(o, by = new Map());
           if (!by.has(scene)) by.set(scene, new Map());
-          const e = this.asked.get(material)?.[KIND(o)];
-          if (by.get(scene).has(material) && (by.get(scene).get(material) === material.version || (e && this.fresh(e, material)))) continue;
+          const request = this.asked.get(material), e = request?.[KIND(o)];
+          if (request !== null && by.get(scene).has(material) && (by.get(scene).get(material) === material.version || (e && this.fresh(e, material)))) continue;
           by.get(scene).set(material, material.version);
           if (o.castShadow && this.parallel && this.renderer.shadowMap.enabled && scene.children.some((l) => l.isDirectionalLight && l.castShadow)) this.cast(o, o.customDepthMaterial || new THREE.MeshDepthMaterial({ side: material.shadowSide ?? CAST[material.side], map: material.map, alphaMap: material.alphaMap, alphaTest: material.alphaTest, displacementMap: material.displacementMap }));
           (material.userData.must ? required : shown ? seen : unseen).push({ thing: o, scene, camera, material, shown });
@@ -209,6 +245,8 @@ export class Warmer {
     if (now - this.lookedAt > WARM.lookMs) { this.lookedAt = now; this.look(); }
     const from = performance.now(), spent = () => performance.now() - from;
     // what has its shader now is drawn once, out of sight
+    if (this.waiting.length) this.waiting = this.waiting.filter(w => this.current(w) &&
+      (this.ready(w.material, w.thing) || this.asked.get(w.material)?.[KIND(w.thing)]));
     const k = this.waiting.findIndex((w) => this.fit(w.material, w.thing));
     if (k >= 0) {
       const [w] = this.waiting.splice(k, 1);
@@ -218,7 +256,7 @@ export class Warmer {
     // (one that is there, and waits for what it needs, holds up no other: it might be what it waits for)
     while (this.queue.length && this.waiting.filter((x) => !this.parallel || !this.ready(x.material, x.thing)).length < (this.parallel ? WARM.ahead : 3) && spent() < WARM.spareMs) {
       const w = this.queue.shift();
-      if (!w.aside && !w.thing.parent) continue;   // taken away since
+      if (!this.current(w)) continue;
       this.ask(w);
       this.waiting.push(w);
     }

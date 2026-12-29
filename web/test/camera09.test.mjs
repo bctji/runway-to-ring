@@ -6,6 +6,7 @@ import { existsSync } from 'node:fs';
 import * as THREE from 'three';
 import { Craft } from '../src/craft.js';
 import { fx as effects } from '../src/fx.js';
+import { Rubber17 } from '../src/rubber17.js';
 import { Warmer } from '../src/warm.js';
 import { bodyAxes, RE, unit, three, sub } from '../src/frames.js';
 import { AUTO, SAS } from '../src/core.js';
@@ -163,3 +164,72 @@ test('a real upward RCS request shows no detached jet in the windshield and rema
       craft.dispose();
     }
   });
+
+function warmRig() {
+  const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(),programs=new WeakMap(),sent=[];
+  const renderer={
+    extensions:{has:()=>true},shadowMap:{enabled:false},getRenderTarget:()=>null,setRenderTarget(){},
+    properties:{get:m=>programs.get(m)||{}},
+    compile(mesh){
+      for(const m of [mesh.material].flat())if(!programs.has(m)){
+        programs.set(m,{programs:new Map([[1,{isReady:()=>!!m.userData.ready}]])});
+        m.addEventListener('dispose',()=>programs.delete(m));
+      }
+    }
+  };
+  const w=new Warmer(renderer);w.watch(scene,camera);w.draw=job=>sent.push(job.material);
+  const add=()=>{const o=new THREE.Mesh(new THREE.BoxGeometry(),new THREE.MeshBasicMaterial());scene.add(o);return o};
+  return {w,scene,add,programs,sent};
+}
+
+test('an XR cut discards released programs without blocking the next live draw',()=>{
+  const {w,scene,add,programs,sent}=warmRig(),a=add(),b=add(),c=add();
+  for(let i=0;i<3&&w.waiting.length<3;i++)w.step(i*100);
+  assert.equal(w.waiting.length,3);
+  scene.remove(a);a.material.dispose();
+  // Some transitions drop the renderer's property map before its owner is retired.
+  programs.delete(b.material);scene.remove(b);
+  c.material.userData.ready=true;w.step(300);
+  assert.deepEqual(sent,[c.material]);assert.equal(w.left,0);
+  assert(!w.ready(a.material));assert(!w.ready(b.material));
+  assert(w.ready(c.material));programs.delete(c.material);
+  assert(!w.ready(c.material),'a cached positive cannot outlive its program');
+  scene.add(a);a.material.userData.ready=true;
+  w.step(1000);w.step(1100);w.step(1200);
+  assert(w.ready(a.material,a));assert(w.ready(c.material,c));
+  assert.equal(w.left,0);
+});
+
+test('first-frame work follows replacement materials and cannot revive a detached subtree',()=>{
+  const {w,scene,add,programs,sent}=warmRig(),a=add(),b=add(),group=new THREE.Group();
+  scene.add(group);group.add(a);assert(!w.first());
+  const previous=b.material;scene.remove(group);
+  a.material.dispose();previous.dispose();
+  b.material=new THREE.MeshBasicMaterial();
+  assert(!w.first(),'the replacement must also be warmed');
+  b.material.userData.ready=true;assert(w.first());
+  for(let i=0;i<5;i++)w.step(1000+i*100);
+  assert(!programs.has(previous));assert(!programs.has(a.material));
+  assert(sent.every(m=>m===b.material));assert(w.ready(b.material,b));assert.equal(w.left,0);
+});
+
+test('leaving the headset film drops its own pending tire marks and water while real effects remain',()=>{
+  const {w,scene,sent,programs}=warmRig();
+  const ctx={airport:{group:new THREE.Group()},ring:{spin:new THREE.Group()},xr:{review:{active:true}},core:{s:{t:1}}};
+  scene.add(ctx.airport.group,ctx.ring.spin);
+  const rubber=new Rubber17(ctx);
+  try {
+    rubber.display(ctx);
+    const live=new Set(),film=new Set();
+    scene.traverse(o=>{if(o.material)live.add(o.material)});
+    for(let i=0;i<6&&w.waiting.length<6;i++)w.step(i*100);
+    assert.equal(w.waiting.length,6);
+    ctx.xr.review.active=false;rubber.display(ctx);
+    for(const m of live)if(!programs.has(m))film.add(m);
+    assert.equal(film.size,3);
+    for(const m of live)m.userData.ready=true;
+    for(let i=0;i<6;i++)w.step(800+i*100);
+    assert.equal(w.left,0);assert.equal(sent.length,3);
+    assert(sent.every(m=>live.has(m)&&!film.has(m)));assert([...film].every(m=>!programs.has(m)));
+  } finally {rubber.dispose()}
+});
