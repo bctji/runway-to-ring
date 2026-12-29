@@ -1,4 +1,4 @@
-// node qa/homecoming27-xr.mjs <output> <bundled HTML> en [--smoke|--flight]
+// node qa/homecoming27-xr.mjs <output> <bundled HTML> en [--smoke|--flight] [--sonic]
 // Real browser rendering on the shared simulated XR compositor. The driver
 // owns only the two tracked inputs, the viewer pose and frame timestamps.
 // No console commands, game state writes, scripted flight or saved positions.
@@ -15,9 +15,10 @@ import {path26} from '../web/src/path26.js';
 import {USE} from '../web/src/walk-core.js';
 import {C_OPEN} from '../web/src/sound-ring.js';
 
+const sonic=process.argv.includes('--sonic');
 const smoke=process.argv.includes('--smoke'),flight=process.argv.includes('--flight');
 const url=/^https?:/.test(source)?source:pathToFileURL(resolve(source)).href;
-const report={lang,smoke,flight,simulatedXR:true,errors,shots:{},checks:{},walks:[],ok:false};
+const report={lang,smoke,flight,sonic,simulatedXR:true,errors,shots:{},checks:{},walks:[],ok:false};
 const save=()=>writeFileSync(resolve(dest,'homecoming27-xr.json'),JSON.stringify(report,null,2));
 const near=(a,b,tol=.00001)=>assert.ok(Math.abs(a-b)<=tol,a+' vs '+b+' ± '+tol);
 const wait=(fn,timeout=180000)=>page.waitForFunction(fn,null,{polling:'raf',timeout});
@@ -186,7 +187,7 @@ async function launch(){
     const raf=requestAnimationFrame.bind(window);
     window.requestAnimationFrame=fn=>raf(()=>setTimeout(()=>fn(performance.now()),ms));
   },ms);
-  await page.goto(url+'?homecoming&vr&q=low&res=fixed&lang='+encodeURIComponent(lang));
+  await page.goto(url+'?homecoming'+(sonic?'=sonic':'')+'&vr&q=low&res=fixed&lang='+encodeURIComponent(lang));
   await wait(()=>window.orbitSketch?.ctx.ferry27?.ready&&orbitSketch.state.whole&&
     orbitSketch.ctx.home24.active&&orbitSketch.ctx.home24.area.s.time>.15&&
     orbitSketch.ctx.xr?.button&&!orbitSketch.ctx.xr.button.disabled);
@@ -198,7 +199,7 @@ async function launch(){
   if((await read()).pause)await press(5);
   await frames(4);
   const pool=await shot('Pool');
-  assert.equal(pool.route,'scenic');assert.equal(pool.main,'call27');
+  assert.equal(pool.route,sonic?'sonic':'scenic');assert.equal(pool.main,'call27');
   assert.ok(pool.waiting&&!pool.feed&&!pool.deck&&pool.ground&&!pool.pause&&pool.swim>.75);
   assert.equal(pool.station,0);assert.equal(pool.fuel,30000);
   await head(.21,.18,.145);
@@ -246,20 +247,42 @@ async function landing(){
   const pass=await shot('OverPool',p.pass,true);
   assert.ok(pass.authority&&pass.shown&&pass.track.visible&&pass.pose.air&&!pass.feed);
   sameVisitor(pool,pass);
-  assert.ok(pass.track.range<150&&Math.abs(pass.track.turn)<22&&Math.abs(pass.track.tilt)<15);
+  assert.ok((sonic?pass.track.range>270&&pass.track.range<320:pass.track.range<150)&&Math.abs(pass.track.turn)<22&&Math.abs(pass.track.tilt)<15);
   near(pass.pose.t,pass.station);near(pass.track.t,pass.station);
   near(Math.hypot(...pass.ship),pass.track.range,.15);
-  assert.ok(pass.power>0&&pass.pose.mach>0&&pass.pose.mach<1);
-  const heard=await shot('SoundAtPool',p.pass+.5,true);
-  assert.ok(heard.audio.routed&&heard.audio.voices?.length&&heard.audio.shocks===0);
-  const voice=heard.audio.voices.find(v=>v.drive>0&&v.delay>.3&&v.delay<1);
-  assert.ok(voice,'the emitted jet signal reached the district mix');
-  near(voice.emission+voice.delay,heard.station,.0001);
-  near(voice.distance,C_OPEN*voice.delay,.0001);
-  assert.ok(voice.emission<heard.station&&heard.nearest.range<150);
-  report.checks.sound={at:heard.station,voice,routed:heard.audio.routed,shocks:heard.audio.shocks};
-  await head();await press(4,'L');
-  await wait(()=>orbitSketch.core.s.t>orbitSketch.ctx.ferry27.spec.end+.5);
+  if(sonic){
+    assert.ok(pass.pose.mach>1&&pass.pose.mach<1.2);
+    const heard=await shot('SoundAtPool',p.pass+1.25,true);
+    assert.ok(heard.audio.routed&&heard.audio.shocks===2&&!heard.audio.failed);
+    await head();await press(4,'L');
+    await wait(()=>orbitSketch.core.s.t>orbitSketch.ctx.ferry27.spec.end+.5);
+    await press(4);
+    await wait(()=>orbitSketch.ctx.ferry27.returns?.listening&&orbitSketch.ctx.ferry27.rate===1);
+    const front=await shot('Return1',p.pass+83.6),last=await shot('Return2',p.pass+92.6);
+    assert.equal(front.audio.shocks,4);assert.equal(last.audio.shocks,6);
+    sameVisitor(pool,last);assert.ok(last.rate===1&&last.authority&&!last.feed);
+    const receipts=await page.evaluate(()=>orbitSketch.ctx.ferry27.beacon.shocks.map(({arrival,kind,routed})=>({arrival,kind,routed})));
+    assert.equal(receipts.length,6);
+    for(let i=0;i<6;i+=2){
+      const nose=receipts[i],tail=receipts[i+1];
+      assert.ok(nose.routed&&tail.routed&&nose.kind==='nose'&&tail.kind==='tail');
+      near(tail.arrival-nose.arrival,.38,.0001)
+    }
+    report.checks.sound={at:heard.station,routed:heard.audio.routed,shocks:last.audio.shocks,receipts};
+    await wait(()=>!orbitSketch.ctx.ferry27.returns);
+  }else{
+    assert.ok(pass.power>0&&pass.pose.mach>0&&pass.pose.mach<1);
+    const heard=await shot('SoundAtPool',p.pass+.5,true);
+    assert.ok(heard.audio.routed&&heard.audio.voices?.length&&heard.audio.shocks===0);
+    const voice=heard.audio.voices.find(v=>v.drive>0&&v.delay>.3&&v.delay<1);
+    assert.ok(voice,'the emitted jet signal reached the district mix');
+    near(voice.emission+voice.delay,heard.station,.0001);
+    near(voice.distance,C_OPEN*voice.delay,.0001);
+    assert.ok(voice.emission<heard.station&&heard.nearest.range<150);
+    report.checks.sound={at:heard.station,voice,routed:heard.audio.routed,shocks:heard.audio.shocks};
+    await head();await press(4,'L');
+    await wait(()=>orbitSketch.core.s.t>orbitSketch.ctx.ferry27.spec.end+.5);
+  }
   await press(3);await frames(4);assert.ok((await read()).feed);
   await press(4);
   await wait(()=>orbitSketch.core.s.t>=orbitSketch.ctx.ferry27.spec.touch-12||orbitSketch.ctx.ferry27.d.failed);

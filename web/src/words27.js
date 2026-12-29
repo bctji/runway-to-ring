@@ -1,6 +1,8 @@
 import {locale} from './i18n/registry.js';
 // Human-facing text never participates in flight decisions.
 const lexicon={
+ readySite:['Opening the Ring…','正在加载环城…','Cargando el Anillo…'],
+ readyPool:['Preparing the rooftop pool…','正在加载屋顶泳池…','Preparando la piscina de la azotea…'],
  sonic:['Sonic circuit','超声速环飞','Circuito supersónico'],
  wing:['Wingborne flight','机翼升力飞行','Vuelo aerodinámico'],
  circuit:['Braking lap','环飞减速','Vuelta de frenado'],

@@ -142,6 +142,14 @@ test('language buttons stay inside their own panels and never forward command cl
   assert.equal(opened,5);
 });
 
+test('the current flight menu identifies Web 27 in every language',()=>{
+  const html=readFileSync(new URL('../index.html',import.meta.url),'utf8').replaceAll('&nbsp;',' ').replace(/\s+/g,' ');
+  const name='Web / 27 · Homecoming';
+  assert.ok(html.includes('>'+name+'<'));assert.ok(html.includes('id="homecoming-intro"'));
+  const row=exact.get(name);
+  assert.ok(row&&row.length===2&&row.every(s=>s.includes('/ 27 · ')))
+});
+
 test('pilot addendum targets the selected handbooks and pinned language links', () => {
   const doc = readFileSync(new URL('../../docs/play-27.md', import.meta.url),'utf8');
   const archive = readFileSync(new URL('../../docs/play-20.md', import.meta.url),'utf8');

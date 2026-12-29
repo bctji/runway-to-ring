@@ -1,5 +1,6 @@
 // The same labelled positions and command gates drive both eyes, touch
 // and mouse. The headset shows an instrument attached to the user’s hand.
+import {speech27} from './words27.js';
 import {menu27} from './board27.js';
 import {panel27,style27,show27} from './pool27-display.js';
 import * as T from 'three';
@@ -161,6 +162,16 @@ export class DistrictUI24{
    b('enter')+b('audio')+b('use')+b('menu')+'</div>'+panel27+'<p></p><div class="d24-touch">'+ctrl('KeyW','KeyA','KeyS','KeyD')+
    '<div>'+d('KeyR','R')+d('KeyF','F')+'</div>'+ctrl('ArrowUp','ArrowLeft','ArrowDown','ArrowRight')+'</div></div>'+
    '<div class="d24-panel"><article><header><div><small></small><h2></h2></div>'+b('resume')+'</header><nav></nav><h3></h3><main></main><footer></footer></article></div>';
+  // Cold entry builds the shared Ring before drawing the first
+  // property view. Keep unpopulated buttons out of that interval.
+  el.setAttribute('aria-busy','true');
+  this.opening=document.createElement('div');this.opening.className='opening27';
+  this.opening.setAttribute('role','status');
+  const heading=document.createElement('strong'),line=document.createElement('span');
+  const calling=host.ctx.ferry27?.active;
+  heading.textContent=calling?speech27('title'):w(host.area.home?'homestead':'riviera');
+  line.textContent=speech27(calling?'readyPool':'readySite');
+  this.opening.append(heading,line);el.append(this.opening);
   document.body.classList.add('district24');document.body.append(el);this.controls=new HomeControls24(host,el)
  }
  reset(){this.controls.reset();this.last=''}
@@ -168,6 +179,7 @@ export class DistrictUI24{
  read(now){return this.controls.read(now,this.fields().buttons)}
  draw(host,camera,time,a){
    const e=this.el,x=k=>e.querySelector(k),set=(selector,value)=>label(x(selector),value);
+   if(this.opening){this.opening.remove();this.opening=null;e.removeAttribute('aria-busy')}
    e.hidden=!!a.hd;
    show27(e,host,a,camera);
    if(a.hd){

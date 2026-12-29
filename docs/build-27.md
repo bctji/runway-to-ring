@@ -27,6 +27,7 @@ Run `node tools/web-check.mjs` for all registered suites. Set QUICK07_DOM=1 with
 Run the Playwright checks individually from the root. The second argument below selects the actual standalone. Chrome must have working WebGL. On a Windows PC with a suitable adapter, set RING_QA_D3D=1. Use a fresh output folder per run.
 
 ```text
+node qa/entry27.mjs proof/menu play/runway-to-ring.html
 node qa/homecoming27.mjs proof/pool play/runway-to-ring.html en
 node qa/homecoming27.mjs proof/mobile play/runway-to-ring.html es --phone --direct
 node qa/homecoming27.mjs proof/waves play/runway-to-ring.html en --sonic
@@ -35,6 +36,7 @@ node qa/resume27.mjs proof/return play/runway-to-ring.html zh-Hans
 node qa/acoustics27.mjs proof/ear play/runway-to-ring.html en --onset --track
 node qa/acoustics27.mjs proof/pressure play/runway-to-ring.html en --track --sonic
 node qa/homecoming27-xr.mjs proof/stereo play/runway-to-ring.html en
+node qa/homecoming27-xr.mjs proof/stereo-circuit play/runway-to-ring.html es --sonic --flight
 ```
 
 Inspect the rendered frames as well as the JSON results. The audio tests measure mixer output and independently solve signal timing. A simulated WebXR session exercises two eyes, controller inputs and tracking loss. It cannot establish frame rate, comfort, sound levels or tracking quality on an actual headset.

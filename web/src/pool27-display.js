@@ -14,6 +14,14 @@ export const panel27=`
 </aside><div class="reticle27" hidden><span></span></div>`;
 
 export const style27=`
+#district24[aria-busy=true]{background:#04121fc2;pointer-events:auto;display:grid;place-items:center}
+#district24[aria-busy=true] :is(.d24-live,.d24-panel){display:none}
+#district24 .opening27{border-left:4px solid var(--honey);padding:19px 28px;background:var(--base);box-shadow:0 8px 30px #0003;max-width:90vw}
+#district24 .opening27 strong{display:block;font-size:clamp(20px,2.6vw,32px);font-weight:650;line-height:1.15;margin-bottom:.4em}
+#district24 .opening27 span{color:var(--foam);font-size:15px}
+#district24 .opening27 span:before{content:"";display:inline-block;margin-right:10px;width:8px;height:8px;border-radius:50%;background:var(--foam)}
+@media(prefers-reduced-motion:no-preference){#district24 .opening27 span:before{animation:signal27 1.2s ease-in-out infinite alternate}}
+@keyframes signal27{from{opacity:.3}to{opacity:1}}
 #district24 .d24-panel button[data-home24^="log-row-"]:disabled{opacity:1;color:#edf9ff;background:#102e42;border-color:#31566a}
 #district24 .d24-panel button[data-home24^="log-row-"] small{color:#9cead4;font-variant-numeric:tabular-nums;white-space:pre-wrap}
 #district24 .link27{position:absolute;left:var(--safe);bottom:65px;
