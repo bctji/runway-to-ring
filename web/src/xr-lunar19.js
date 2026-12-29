@@ -81,6 +81,7 @@ export function pressLunar19(xr,L,R,now){
   if(lock){xr.message(lock,now);return;}
   const msg=op.act(id);
   if(op.lastOK){
+    if(xr.ctx.moon21?.active)return;
     if(id==='end'&&!m.owns){
       xr.moonOwned=xr.moonPage=xr.wasAirborne=false;
       xr.outcome=null;xr.reset(msg||'Flight ended');return;

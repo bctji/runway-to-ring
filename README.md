@@ -1,6 +1,18 @@
 # Runway to Ring
 
-**[Play Web Edition 20](https://bctji.github.io/runway-to-ring/)** · **[Open on Quest 3](https://bctji.github.io/runway-to-ring/?vr)** · [Downloads and source](https://github.com/bctji/runway-to-ring/releases/tag/web-20) · [Flight desk](https://bctji.github.io/runway-to-ring/lunar/)
+**[Play Web 21 · First Footprints](https://bctji.github.io/runway-to-ring/)** · [Quest 3](https://bctji.github.io/runway-to-ring/web-21/?vr) · [Surface guide · EN / 中文 / ES](https://bctji.github.io/runway-to-ring/web-21/guide/) · [Downloads and source](https://github.com/bctji/runway-to-ring/releases/tag/web-21)
+
+## Step outside Zero-One
+
+Take a [near-side walk](https://bctji.github.io/runway-to-ring/web-21/?surface=near) or visit the [far side](https://bctji.github.io/runway-to-ring/web-21/?surface=far). On Quest 3 enter VR, open **B → Lunar → Moon walk**. Follow the arrow to the gold lander, deploy the rover and drive to the marked sample. Install a science station, solar array, beacon and habitat shell. Revisit your work in the same browser.
+
+For a flight, [plan a landing](https://bctji.github.io/runway-to-ring/web-21/?moon=land). After touchdown select **Leave the ship**. Watch the last 18 seconds of your descent from the ground, then board the same aircraft and continue to 17C. Practice and expedition sites save separately. The crew flies the existing planar lunar trajectory. The new playable area extends 600 m around each landed ship. The suit has a 42 m height limit.
+
+[Controls in three languages](docs/play-21.md) · [Build and regression checks](docs/build-21.md) · [English](https://bctji.github.io/runway-to-ring/web-21/?lang=en) · [简体中文](https://bctji.github.io/runway-to-ring/web-21/?lang=zh-Hans) · [Español](https://bctji.github.io/runway-to-ring/web-21/?lang=es)
+
+## Web Edition 20 · International
+
+**[Play Web Edition 20](https://bctji.github.io/runway-to-ring/web-20/)** · **[Open on Quest 3](https://bctji.github.io/runway-to-ring/web-20/?vr)** · [Downloads and source](https://github.com/bctji/runway-to-ring/releases/tag/web-20) · [Flight desk](https://bctji.github.io/runway-to-ring/lunar/)
 
 ## International Edition · 国际版 · Edición internacional
 

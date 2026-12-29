@@ -215,7 +215,7 @@ export class Expedition19 {
        return this.result;
      }
    }
-   this.result=advanceLunar19(this.flight,seconds);this.observe();
+   this.result=advanceLunar19(this.flight,seconds,this.ctx.moon21?.record);this.observe();
    const r=this.result;
    if(r.done){
      this.running=false;

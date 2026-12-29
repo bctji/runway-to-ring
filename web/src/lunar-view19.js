@@ -56,6 +56,7 @@ function starFrame(m) {
 // Use a fixed light in the mission frame. It rakes across the chosen site
 // from behind the left wing, leaving Earth above the opposite horizon.
 // This is a lighting choice, not an ephemeris prediction.
+export {sunlight as siteSun21};
 function sunlight(m,s) {
   const a=atan2(s.my,s.mx)+PI+(m.plan.siteLongitude??.756)
     +RATE*((m.plan.landingTime??249868)-(s.absoluteTime-s.epoch));
@@ -308,7 +309,7 @@ export class LunarView19 {
     craft.group.visible=craft.glass.visible=true;
     craft.update(eye.clone().negate().toArray(),body.f.toArray(),body.u.toArray(),body.r.toArray(),
       s,s.absoluteTime,renderer.getPixelRatio());
-    craft.move({...REST,legs:null,wreck:null,gear:s.gear,jet,swivel:s.nozzle,lever:s.throttle,aboard:+inside});
+    craft.move({...REST,legs:null,wreck:null,gear:s.gear,jet,swivel:s.nozzle,lever:s.throttle,aboard:+(inside||m.pilotOutside)});
     const u=craft.uniforms,g=u.uGlow.value,t=u.uGlowTint.value;
     if(inside){instruments(this,s,now);if(this.panel)u.uPanel.value=this.panel;}
     else if(this.panel)u.uPanel.value=this.panel;

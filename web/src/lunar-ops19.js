@@ -1,5 +1,6 @@
 // A single action surface for two eyes or a desktop. UI is never the clock.
 // There is one real tank while the spacecraft is on either native leg. MIT.
+import {word21} from './field21-labels.js';
 import {Expedition19,ROUTES19,CAMERAS19,elapsed19,label19,EVENTS19} from './expedition19.js';
 import {drawLog19} from './lunar-log19.js';
 import {drawChart19} from './trajectory-chart19.js';
@@ -108,6 +109,8 @@ export class MoonOps19 {
  act(id){
    const {m,d,ctx:c}=this;this.lastOK=false;
    const success=(msg='')=>{this.lastOK=true;return msg;};
+   if(c.moon21?.active)return '';
+   if(id==='eva21'||id==='practice21')return c.moon21?.start(id==='practice21')?success():'';
    if(id!=='end')m.confirm=false;
    if(this.warned!==id)this.warned=null;
    const hazardous=(id==='depart'||id==='normal')&&(m.entryMode==='direct'||m.bias&&!m.correct)||
@@ -186,11 +189,12 @@ export class MoonOps19 {
      const entry=key('entry','Return to 17C','Crew reentry',!m.lost&&r.done,true);
      const heads=[['ELAPSED',wait?'T−'+eta:elapsed19(r.t)],['FUEL',tons(r.prop)],[near?'MOON AGL':'EARTH ALT',km(near?r.groundAlt:r.earthAlt)],[near?'LUNAR V/S':'ECI SPEED',speed(near?r.moonRadial:r.earthSpeed)]];
      const note=this.warned?'Select again to confirm a possible loss of Zero-One.':m.confirm?'Confirm End to leave the mission and lose the fuel.':m.lost?m.message:r.done?'Entry at 120 km · crew aligns to the 17C corridor':
-       wait?'Next advances to ignition. Play flies each leg automatically.':r.phase==='surface'?'Wheels down · select Liftoff to leave the Moon.':
+       wait?'Next advances to ignition. Play flies each leg automatically.':r.phase==='surface'?c.moon21?.returnNote||(c.moon21?.landed?word21('go'):'Wheels down · select Liftoff to leave the Moon.'):
        'Next · '+mark+' in '+eta+'   /   '+(m.running?m.rateNow()+'×':'Paused')+'   /   '+cameraNames[m.camera];
      const keys=[r.done&&!m.lost?entry:run,jump,key('camera','View',cameraNames[m.camera]),
         key('rate','Time',m.rate?m.rate+'×':'Adaptive',!r.done),key('map','Chart',m.camera==='chart'?maps[next(Object.keys(maps),m.map)]:maps[m.map]),
         key('end',m.confirm?'Confirm end':'End flight','Forfeit fuel'),...routes,site,...controls];
+     if(c.moon21?.landed)keys.push(key('eva21',word21('explore'),word21('outside'),true,true));
      return {title,sub:routeName,heads,note,keys};
    }
    if(m.staging||m.fueling||m.log.length&&m.message==='17C · stopped'&&c.core.ret?.stopped){
@@ -212,8 +216,9 @@ export class MoonOps19 {
    const depart=key('depart','Depart','Fast to hold',!block,true);
    const keys=[...routes,!m.ok?start:d.open?key('stop','Stop load','Disconnect'):fuel,depart,key('normal','Depart at 1×','Crew flies',!block),
      site,key('bias','Injection',m.bias?(m.bias>0?'+':'')+m.bias+' m/s':'Nominal'),...controls,key('map',this.review?'Hide chart':'Chart','Preview')];
+   if(c.moon21?.canPractice)keys.push(key('practice21',word21('practice'),word21(m.site==='far'?'practiceFar':'practiceNear'),true));
    const fault=m.entryMode==='direct'?'Direct entry tests heating only. No runway handoff.':m.bias&&!m.correct?'Correction disabled · a miss may end the flight.':'';
    return {title:routeName,sub:'Ring to Moon',heads:[['TANK',tons(s.prop)],['DEPOT',tons(d.stock)],['NEED',tons(p.required||0)],['DURATION',elapsed19(p.duration)]],keys,
-     note:this.warned?'Select again to confirm a possible loss of Zero-One.':m.message||fault||(!m.ok?'Choose Pad 2 to start a new parked flight.':block||(s.prop>29999?'Full tank · measured 99.91% peak thrust. Check power.':'Ready to depart · 500 kg minimum at entry.'))};
+     note:this.warned?'Select again to confirm a possible loss of Zero-One.':c.moon21?.returnNote||m.message||fault||(!m.ok?'Choose Pad 2 to start a new parked flight.':block||(s.prop>29999?'Full tank · measured 99.91% peak thrust. Check power.':'Ready to depart · 500 kg minimum at entry.'))};
  }
 }

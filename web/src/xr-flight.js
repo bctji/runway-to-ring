@@ -104,7 +104,9 @@ export class XRFlight {
       this.outcome=this.manual=this.trim=undefined;
       this.hooks.enter();
       this.ctx.front.leave();
-      if(resumeLunar19(this.ctx.moon19)){
+      if(this.ctx.moon21?.active){
+        this.reset('');this.moonPage=false;
+      }else if(resumeLunar19(this.ctx.moon19)){
         this.moonPage=true;
         this.reset('Mission paused · B to return to the view.');
       }else{
@@ -228,6 +230,7 @@ export class XRFlight {
   }
 
   reset(note,interrupted=true,reason=''){
+    if(this.ctx?.moon21?.active)this.ctx.moon21.interrupt();
     this.languagePage=this.languageRelease=false;
     this.noteDevice='xr';
     this.recoveryReason=reason;
@@ -468,8 +471,10 @@ export class XRFlight {
   read(frame,now) {
     const d=this.ctx.direct07, c=this.ctx.core;
     this.readCount++;
+    const outside=this.ctx.moon21?.active;
+    if(outside)this.menu=this.ctx.moon21.paused;
     const lunar=!!this.ctx.moon19?.m?.owns;
-    if(lunar&&!this.moonOwned){
+    if(lunar&&!this.moonOwned&&!outside){
       this.wasAirborne=false;this.outcome=null;
       this.reset('');return;
     }
@@ -484,10 +489,10 @@ export class XRFlight {
     this.lastRead=now;
     const result=d?.everDemo?'Demo used':d?.initial==='transfer'?'Orbit practice':'Hand flown';
     const offset=d?.j?.finished && Number.isFinite(c.deck?.tdOff)?' · '+c.deck.tdOff.toFixed(1)+' m from center':'';
-    const outcome=lunar?null:this.escape.active?(this.escape.terminal?this.escape.current.status+' · Black box or choose a flight':null):c.s.crashed || this.ctx.cityGuard?.hit ? 'Flight ended · Black box to replay, or choose Retry' :
+    const outcome=lunar||outside?null:this.escape.active?(this.escape.terminal?this.escape.current.status+' · Black box or choose a flight':null):c.s.crashed || this.ctx.cityGuard?.hit ? 'Flight ended · Black box to replay, or choose Retry' :
       d?.active && d.j.finished ? 'Parked on Pad 2 · '+result+offset+' · Bookmark or choose a flight' :
       d?.active && d.j.fail ? d.j.fail+' · Retry or exit guide' : null;
-    if(!lunar&&!this.escape.active&&!this.foot&&!review.active&&c.deck&&!c.deck.onDeck)this.wasAirborne=true;
+    if(!lunar&&!outside&&!this.escape.active&&!this.foot&&!review.active&&c.deck&&!c.deck.onDeck)this.wasAirborne=true;
     if(!this.escape.active&&!this.foot&&!review.active&&this.wasAirborne&&c.deck?.onDeck&&!exitReason11(this.ctx)){
       this.wasAirborne=false;
       this.outcome=outcome;
@@ -528,6 +533,7 @@ export class XRFlight {
       this.reset('Controller tracking changed. Release grips, then choose Fly.',true,'controllers');
       return;
     }
+    if(outside)return;
     const delta=(a,b)=>pressEdges(changed(a,b)?null:a,b);
     const L=delta(oldL,this.left),R=delta(oldR,this.right);
     if(now>this.until)this.note='';
@@ -603,6 +609,7 @@ export class XRFlight {
     const ctx=this.ctx,{state,core,input}=ctx;
     if(this.readCount===this.consumed && !this.menu)this.reset('Waiting for fresh controller poses.');
     this.consumed=this.readCount;
+    if(ctx.moon21?.active)return;
     state.view=this.escape.active||this.liveView==='chase'?0:1;
     state.skipping=false;
     state.warp=this.menu?0:1;
@@ -644,7 +651,8 @@ export class XRFlight {
       renderer.render(scene,eye);
     };
     const earthFoot=this.foot?.v.earth14&&this.foot;
-    if(!earthFoot)panel.draw(this.ctx,this,now,waiting);
+    const suit=this.ctx.moon21?.active&&this.ctx.moon21.ui;
+    if(!earthFoot&&!suit)panel.draw(this.ctx,this,now,waiting);
     try {
       renderer.setRenderTargetFramebuffer(target,layer.framebuffer);
       for(const view of this.pose.views){
@@ -680,7 +688,7 @@ export class XRFlight {
         eye=this.hudEye;eye.projectionMatrix.fromArray(view.projectionMatrix);
         eye.position.fromArray(local.pos);eye.quaternion.fromArray(local.quat);
         renderer.clearDepth();
-        render(earthFoot?earthFoot.ui.scene:panel.scene,.022,9);
+        render(suit?suit.group:earthFoot?earthFoot.ui.scene:panel.scene,.022,9);
       }
       this.drawn=true;
     }finally{renderer.setRenderTarget(old);}

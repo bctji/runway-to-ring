@@ -275,6 +275,7 @@ export const report20=[
   // Portable reader. Keep code keys and SI symbols intact.
   ["Flight recorder","飞行记录器","Registrador de vuelo"],
   ["Flight recorder / Web 20","飞行记录器 / Web 20","Registrador de vuelo / Web 20"],
+  ["Flight recorder / Web 21","飞行记录器 / Web 21","Registrador de vuelo / Web 21"],
   ["Read-only recording","只读记录","Grabación de solo lectura"],
   ["E-01 · Rescue cell events","E-01 · 救生舱事件","E-01 · Eventos de la cápsula"],
   ["One occupant. The chart follows the airframe. These timestamps follow the rescue cell, even if the aircraft recorder stopped sooner.","舱内 1 人。图表显示机体轨迹。以下时间以救生舱为准，即使机体已提前停止记录。","Un ocupante. La gráfica sigue a la aeronave. Estos tiempos corresponden a la cápsula, aunque la grabación de la aeronave terminara antes."],

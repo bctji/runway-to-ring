@@ -509,7 +509,7 @@ export function readLunar19(f) {
     eta: nextEvent ? Math.max(0,nextEvent.t-s.t) : 0,
     remaining: f.done ? 0 : Math.max(0, f.predictions.at(-1).t-s.t) };
 }
-export function advanceLunar19(f, seconds) {
+export function advanceLunar19(f, seconds, sample = null) {
   if (!Number.isFinite(seconds) || seconds < 0) throw new RangeError('Invalid lunar interval');
   if (f.done || !seconds) return readLunar19(f);
   const target = f.at + seconds;
@@ -523,6 +523,9 @@ export function advanceLunar19(f, seconds) {
       if (copy.s.t > target) break;
       Object.assign(f, copy);
     } else accept(f, cmd);
+    // Record accepted steps only. A preview of the next step may find an
+    // event beyond the current target. It must never make the film.
+    if (sample && (f.s.phase === 'descent' || f.s.phase === 'surface')) sample(f);
   }
   f.at = f.done ? f.s.t : target;
   return readLunar19(f);

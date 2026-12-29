@@ -18,6 +18,7 @@ if fingerprint != "a3041811a78c361b1de50f953c805e0244951c21c5bd412f7232ef0d899af
 root = web / "src"
 code = "".join(f.read_text(encoding="utf-8") for f in [
     *root.glob("i18n/*.js"), *root.glob("i18n/*.css"),
+    *root.glob("moon-*.js"), *root.glob("field21*.js"),
     *root.glob("xr-*.js"), *root.glob("box-*.js"), web / "index.html"
 ])
 needed = set(re.findall(r"[\u3000-\u303f\u3400-\u9fff\uff01-\uffef]",code))
