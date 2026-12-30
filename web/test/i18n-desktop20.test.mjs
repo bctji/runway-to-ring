@@ -152,11 +152,13 @@ test('the current flight menu identifies Web 31 in every language',()=>{
 });
 
 test('pilot addendum targets the selected handbooks and pinned language links', () => {
-  const doc = readFileSync(new URL('../../docs/play-30.md', import.meta.url),'utf8');
+  const doc = readFileSync(new URL('../../docs/play-31.md', import.meta.url),'utf8');
+  const before = readFileSync(new URL('../../docs/play-30.md', import.meta.url),'utf8');
   const archive = readFileSync(new URL('../../docs/play-20.md', import.meta.url),'utf8');
   for (const lang of ['en','zh-Hans','es']) {
     assert.ok(doc.includes('(' + bookURL(lang) + ')'));
-    assert.ok(doc.includes('https://bctji.github.io/runway-to-ring/web-30/?vr&lang=' + lang + ')'));
+    assert.ok(doc.includes('https://bctji.github.io/runway-to-ring/web-31/?vr&lang=' + lang + ')'));
+    assert.ok(before.includes('https://bctji.github.io/runway-to-ring/web-30/?vr&lang=' + lang + ')'));
     assert.ok(archive.includes('https://bctji.github.io/runway-to-ring/web-20/?vr&lang=' + lang + ')'));
   }
   assert.equal(archive.split('(./play-19.md)').length - 1,3);

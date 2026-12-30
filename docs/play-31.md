@@ -1,6 +1,6 @@
 # Web 31 · Second Chances
 
-[Fly the approach](https://bctji.github.io/runway-to-ring/web-31/?scene=approach) · [Flight history](https://bctji.github.io/runway-to-ring/web-31/?history31) · [Quest 3](https://bctji.github.io/runway-to-ring/web-31/?vr) · [Illustrated guide](https://bctji.github.io/runway-to-ring/web-31/guide/) · [Download](https://github.com/bctji/runway-to-ring/releases/tag/web-31) · [Build](build-31.md)
+[Fly the approach](https://bctji.github.io/runway-to-ring/web-31/?scene=approach) · [Flight history](https://bctji.github.io/runway-to-ring/web-31/?history31) · [Quest 3](https://bctji.github.io/runway-to-ring/web-31/?vr&lang=en) · [Illustrated guide](https://bctji.github.io/runway-to-ring/web-31/guide/) · [Download](https://github.com/bctji/runway-to-ring/releases/tag/web-31) · [Build](build-31.md)
 
 ## English
 
@@ -54,6 +54,14 @@ Guarda el vuelo antes de salir. El historial se conserva en este sitio y perfil 
 
 Prueba **Verificar grabación anterior** con una grabación local antigua. Si el comienzo se reconoce y los datos bastan, puedes tomar los mandos. Se reconstruyen el tráfico y el inventario. Las grabaciones incompletas o ambiguas se pueden consultar. Los ejercicios lunares independientes, las repeticiones fotográficas y la cápsula separada quedan fuera de esta función. Se conservan las ramas fotográficas de la edición 30.
 
-## Handbooks · Web 30
+### Pilot’s handbooks · Web 31 · 176 pages
+
+[English](https://github.com/bctji/runway-to-ring/releases/download/web-31/Runway-to-Ring-Quest-3-Master-Pilots-Handbook-31.pdf) · [简体中文](https://github.com/bctji/runway-to-ring/releases/download/web-31/Runway-to-Ring-Quest-3-Master-Pilots-Handbook-31-zh-Hans.pdf) · [Español](https://github.com/bctji/runway-to-ring/releases/download/web-31/Runway-to-Ring-Quest-3-Master-Pilots-Handbook-31-es.pdf)
+
+### Web 31 field update · 12 pages
+
+[English](https://github.com/bctji/runway-to-ring/releases/download/web-31/Runway-to-Ring-Field-Update-31.pdf) · [简体中文](https://github.com/bctji/runway-to-ring/releases/download/web-31/Runway-to-Ring-Field-Update-31-zh-Hans.pdf) · [Español](https://github.com/bctji/runway-to-ring/releases/download/web-31/Runway-to-Ring-Field-Update-31-es.pdf)
+
+## Earlier handbooks · Web 30
 
 [English](https://github.com/bctji/runway-to-ring/releases/download/web-30/Runway-to-Ring-Quest-3-Master-Pilots-Handbook-30.pdf) · [简体中文](https://github.com/bctji/runway-to-ring/releases/download/web-30/Runway-to-Ring-Quest-3-Master-Pilots-Handbook-30-zh-Hans.pdf) · [Español](https://github.com/bctji/runway-to-ring/releases/download/web-30/Runway-to-Ring-Quest-3-Master-Pilots-Handbook-30-es.pdf)

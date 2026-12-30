@@ -6,9 +6,17 @@
 
 Fly over the lake. Press **Shift+K**, open **Flight history**, choose **Current flight** and select an instant. **Take controls here** puts you in the paused cockpit at that point. Fly a different approach, compare the two paths, test Guard or make another branch from the attempt. Reopen saved flights at home on the 1999 computer.
 
-Select any verified live step in a new aircraft recording. Use **Verify older recording** to try a compatible Black Box clip from a previous edition. Incomplete histories remain available for review. The offline package includes the new illustrated guide and the three Web 30 handbooks with their field updates.
+Select any verified live step in a new aircraft recording. Use **Verify older recording** to try a compatible Black Box clip from a previous edition. Incomplete histories remain available for review. The offline package includes the new illustrated guide and the three Web 31 handbooks with their field updates.
 
 [Compare the flights](https://bctji.github.io/runway-to-ring/web-31/guide/) · [English / 简体中文 / Español](docs/play-31.md) · [Build and test](docs/build-31.md)
+
+### Pilot’s handbooks · Web 31 · 176 pages
+
+[English](https://github.com/bctji/runway-to-ring/releases/download/web-31/Runway-to-Ring-Quest-3-Master-Pilots-Handbook-31.pdf) · [简体中文](https://github.com/bctji/runway-to-ring/releases/download/web-31/Runway-to-Ring-Quest-3-Master-Pilots-Handbook-31-zh-Hans.pdf) · [Español](https://github.com/bctji/runway-to-ring/releases/download/web-31/Runway-to-Ring-Quest-3-Master-Pilots-Handbook-31-es.pdf)
+
+### Web 31 field update · 12 pages
+
+[English](https://github.com/bctji/runway-to-ring/releases/download/web-31/Runway-to-Ring-Field-Update-31.pdf) · [简体中文](https://github.com/bctji/runway-to-ring/releases/download/web-31/Runway-to-Ring-Field-Update-31-zh-Hans.pdf) · [Español](https://github.com/bctji/runway-to-ring/releases/download/web-31/Runway-to-Ring-Field-Update-31-es.pdf)
 
 ## Web 30 · The Flight That Might Have Been
 

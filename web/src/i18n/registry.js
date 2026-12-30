@@ -5,7 +5,7 @@ export const languages = Object.freeze({
   es:{name:'Español',tag:'es',code:'ES',dir:'ltr',edition:'30',suffix:'-es'}
 });
 export const styles = Object.freeze(['aviation','native','bilingual']);
-export const bookURL=(id)=>'https://github.com/bctji/runway-to-ring/releases/download/web-30/Runway-to-Ring-Quest-3-Master-Pilots-Handbook-30'+languages[id].suffix+'.pdf';
+export const bookURL=(id)=>'https://github.com/bctji/runway-to-ring/releases/download/web-31/Runway-to-Ring-Quest-3-Master-Pilots-Handbook-31'+languages[id].suffix+'.pdf';
 export function resolveLanguage(id){
   if(typeof id!=='string'||id.length>80)return null;
   try{
