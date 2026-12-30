@@ -208,7 +208,7 @@ export class DistrictUI24{
        panel30(host,sections[1],a);
        this.last=sig;
      }
-     set('header small',(a.album?'ZERO-ONE    /    30':'HOMESTEAD   /   '+a.clock));set('h2',a.district);set('h3',a.note||a.heading);set('footer',a.help);return
+     set('header small',(a.album?'ZERO-ONE    /    31':'HOMESTEAD   /   '+a.clock));set('h2',a.district);set('h3',a.note||a.heading);set('footer',a.help);return
    }
    const live='.d24-live ';
    set(live+'strong',a.district);set(live+'span',a.info);

@@ -60,7 +60,7 @@ export function install20(){
   if(!doc.body||!doc.querySelector('#first .tools'))return;
   const sheet=doc.createElement('dialog');
   sheet.id='languages20';sheet.setAttribute('data-i18n-skip','');sheet.setAttribute('aria-labelledby','l20heading');
-  sheet.innerHTML='<header><small>RUNWAY TO RING &nbsp; / &nbsp; 20</small><button type="button" class="close-lang" data-close>×</button></header>'+
+  sheet.innerHTML='<header><small>RUNWAY TO RING &nbsp; / &nbsp; 31</small><button type="button" class="close-lang" data-close>×</button></header>'+
     '<h2 id="l20heading"></h2><div class="l20grid" id="l20langs" role="group">'+Object.entries(languages).map(([id,v])=>'<button type="button" data-locale="'+id+'" lang="'+id+'">'+v.name+'</button>').join('')+'</div>'+
     '<button type="button" class="l20auto" data-browser></button>'+
     '<h3 id="l20label"></h3><div class="l20grid" role="group" aria-labelledby="l20label">'+styles.map(id=>'<button type="button" data-style="'+id+'"></button>').join('')+'</div>'+
