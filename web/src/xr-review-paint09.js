@@ -1,3 +1,4 @@
+import {w31} from './words31.js';
 import {ink20} from './xr-text20.js';
 import {drawEntry20,replayEntry20} from './xr-language20.js';
 // Presentation only. A single texture is shared by both headset eyes.
@@ -108,8 +109,9 @@ function clips(g,v,targets,hover){
   const msg=!items.length?'Press B to return to the paused seat.':
     clean(v.notice) || (!targets.some(t=>t.enabled&&t.id.startsWith('clip-'))?
       'No playable clips on this page.':'Choose a recording with the index trigger. Playback opens paused.');
-  fit(g,msg,41,929,29,v.notice&&items.length?amber:ink,1357);
-  text(g,'A   Play / pause      X   Change view      Left stick   Seek      Right stick click   Controls      Y   Recenter',41,978,25,muted,1357);
+  fit(g,msg,41,929,29,v.notice&&items.length?amber:ink,v.box31?947:1357);
+  if(v.box31)key(g,targets.find(t=>t.id==='history31'),w31('history'),hover,true);
+  text(g,'A   Play / pause      X   Change view      Left stick   Seek      Right stick click   Controls      Y   Recenter',41,978,25,muted,v.box31?952:1357);
 }
 
 function small(g,v,t,hover){
@@ -127,10 +129,17 @@ function film(g,v,targets,hover,fraction){
   const [back,seat,seek,reset,play,slower,faster,angle,hide]=targets;
   card(g,1440,336);
   const state=v.paused?'PAUSED':'PLAYING';
-  rect(g,28,22,292,48,'#143c49',null,10);
-  text(g,'REPLAY  /  '+state,174,47,25,mint,273,'center',mono,700);
-  fit(g,v.title||v.items?.[v.selected]?.title||'Recorded flight',345,47,33,ink,v.paused?228:508,700);
-  fit(g,v.notice||v.reading||'Left stick to seek    ·    Y to pause and recenter',35,90,26,v.notice?amber:muted,v.paused?537:818);
+  const branch=targets.find(t=>t.id==='history31');
+  if(branch){
+    key(g,branch,w31('branch'),hover,true);
+    fit(g,v.title||v.items?.[v.selected]?.title||'Recorded flight',344,31,28,ink,224);
+    text(g,'REPLAY  /  '+state,456,64,22,mint,224,'center',mono);
+  }else{
+    rect(g,28,22,292,48,'#143c49',null,10);
+    text(g,'REPLAY  /  '+state,174,47,25,mint,273,'center',mono,700);
+    fit(g,v.title||v.items?.[v.selected]?.title||'Recorded flight',345,47,33,ink,v.paused?228:508,700);
+  }
+  fit(g,v.notice||v.reading||'Left stick to seek    ·    Y to pause and recenter',35,branch?100:90,branch?24:26,v.notice?amber:muted,v.paused?537:818);
   key(g,back,'Recordings',hover);
   key(g,seat,'To seat',hover,false,'B');
   const duration=durationOf(v),at=elapsedOf(v);

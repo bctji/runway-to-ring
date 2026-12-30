@@ -73,6 +73,7 @@ export class FlightStore08{
    if(prior&&prior.enabled&&mode!=='off'&&prior.count)tape.resizeFrom(prior,seconds);
    if(mode==='off')this.pinned=null;
    tape.enabled=mode!=='off';this.mode=mode;this.ctx.core.recorder=tape.enabled?tape:null;
+   this.ctx.box31?.archive?.recording(tape.enabled);
    this.note=tape.enabled?'Recording · '+(seconds===30?'30 seconds':'5 minutes'):'Recording off';
    if(persist){try{localStorage.setItem(key,mode);}catch{}}
  }
@@ -141,6 +142,7 @@ export class FlightStore08{
  add(clip){
    if(clip.cause==='Parked')this.pinArrival(clip);
    if(this.pending.size>=3){this.note='Storage busy · Wait before marking again';return;}
+   this.ctx.box31?.archive?.store(clip);
    this.pending.set(clip.id,clip);this.note='Saving '+clip.cause.toLowerCase();
    this.requests=this.requests.then(async()=>{
      await this.ready;

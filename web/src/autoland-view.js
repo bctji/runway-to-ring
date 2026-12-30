@@ -53,6 +53,14 @@ ${PANEL_CSS}`;
 export const autoland = {
   name: 'autoland',
 
+  borrowView31(ctx,core) {
+    const {ways,heldBy,foretold,flown,score,scoreAt,seen,where,lens,aim}=this;
+    this.o.hand=0;
+    Object.assign(this,{ways:new Ways(),heldBy:new HeldBy(),foretold:new Foretold(),flown:new Flown(),
+      score:null,aim:null,seen:{phase:Math.round(this.o.phase),tdT:core.deck?.tdT||0,flying:false}});
+    return ()=>Object.assign(this,{ways,heldBy,foretold,flown,score,scoreAt,seen,where,lens,aim});
+  },
+
   init(ctx) {
     ctx.autoland = this;
     this.o = ctx.core.addBlock('autoland', '_oc_autoland_out', '_oc_autoland_out_len', AUTOLAND_OUT);
@@ -264,7 +272,7 @@ export const autoland = {
     if (fresh) { this.flown.fresh(); this.path.fresh(); this.heldBy.clear(); this.foretold.clear(); }
     this.seen.flying = flying;
     const coming = phase === AL_PH.capture && al.toGo > 0 && al.toGo < FIX_OUT + 400;   // to the fix, whose gate is the first
-    this.film.take(ctx, flying && (hand || coming || phase >= AL_PH.final), fresh);
+    if (!ctx.box31?.flying) this.film.take(ctx, flying && (hand || coming || phase >= AL_PH.final), fresh);
     if (flying && (hand || coming || phase === AL_PH.final || phase === AL_PH.convert)) {
       this.score = null;
       for (const g of this.flown.see(al, hand)) this.path.light(g.i, g.ok ? 1 : 2);

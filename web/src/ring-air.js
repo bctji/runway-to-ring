@@ -126,6 +126,9 @@ export const ringAir = {
 
   // The wind asked for, in force: a new flight takes the core's away, and in the roofed Ring there is none to have.
   blow(ctx) {
+    // Before the handoff the recording owns wind. Afterward the pilot
+    // inherits that air, independent of the current player's wind preference.
+    if (ctx.box31?.flying) return;
     const ra = ctx.core.ringAir, want = WINDS[this.wind].strength;
     if (ra.open > 0.5 && Math.abs(ra.wind - want) > 1e-9) { ctx.core.m._oc_ring_wind(WIND_SEED, want); ctx.core.read(); }
   },

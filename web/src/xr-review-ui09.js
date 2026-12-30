@@ -15,6 +15,7 @@ export function reviewTargets(view) {
       const item=view.items?.[i];
       result.push(target('clip-'+i,38,202+i*111,1364,99,!!item && item.available!==false));
     }
+    if(view.box31)result.push(target('history31',1030,906,372,91));
     if(view.more)result.push(target('more',741,32,278,86));
     return result;
   }
@@ -27,6 +28,7 @@ export function reviewTargets(view) {
     target('slower',479,218,147,89,!(view.rate<=.25)),
     target('faster',735,218,147,89,!(view.rate>=4)),
     target('angle',904,218,250,89),target('controls',1166,218,247,89),
+    ...(view.box31&&view.paused?[target('history31',26,11,292,67)]:[]),
   ];
 }
 

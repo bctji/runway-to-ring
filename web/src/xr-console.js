@@ -14,6 +14,7 @@ import { fdLabel, fdCues } from './fd-hud.js';
 import { thrusterCue } from './fd-goal.js';
 import { phaseLabel as phaseOfApproach } from './autoland-hud.js';
 import { PANEL,pointing,pointerHit } from './xr-seat.js';
+import {boxHit31,boxWord31,panel31,playback31,drawBox31,owner31} from './xr-box31.js';
 import { reviewPanel,reviewHit,TRANSPORT09 } from './xr-review-ui09.js';
 import { drawReview09 } from './xr-review-paint09.js';
 import { HUD08, owner08, read08, liveIndicator10 } from './xr-hud08.js';
@@ -96,7 +97,7 @@ export class XRConsole {
     const hover=v.hover??hit?.id??null;
     const fraction=hover==='seek'?hit?.fraction:null;
     const notice=waiting||v.notice;
-    const key=JSON.stringify([v.mode,v.page,v.more,v.selected,v.title,v.paused,v.rate,v.angle,v.duration,
+    const key=JSON.stringify([v.mode,v.box31,v.page,v.more,v.selected,v.title,v.paused,v.rate,v.angle,v.duration,
       notice,hover,compact,list?v.items?.slice(0,6).map(o=>[o.title,o.cause,o.duration,o.when,o.available]):null]);
     const tick=list?'':compact?Math.floor(v.at):[Math.round(v.at*20),v.reading,Math.round(fraction*1000)].join('|');
     if(this.mode===v.mode&&this.key===key && (this.tick===tick||(!v.paused&&now-this.last<50)))return;
@@ -118,19 +119,24 @@ export class XRConsole {
       this.transport=plate(this.scene,t.pixelsX,t.pixelsY,t.width,t.height,t.x,t.y,t.z,true);
     }
     if(this.transport)this.transport.mesh.visible=film;
-    const paused=review||xr.menu||!!waiting;
-    const op=!review&&ctx.moon19,lunar=!!op?.m?.owns;
+    // Review's own player must never inspect the live vehicle, even
+    // when a pilot branch is available elsewhere in the same session.
+    const b=!review&&ctx.box31?.active?ctx.box31:null;
+    const history=b&&!language&&panel31(b)?b.view():null;
+    const playing=b?.reviewing&&!panel31(b);
+    const paused=review||xr.menu||!!waiting||!!history;
+    const op=!review&&!b&&ctx.moon19,lunar=!!op?.m?.owns;
     const lunarMenu=!language&&paused&&op?.m&&(lunar||xr.moonPage);
     const chart=lunar&&!paused&&op.m.camera==='chart';
     const moonSeat=lunar&&!paused&&op.m.camera==='cockpit'&&!xr.foot&&!xr.escape?.active;
-    const guided=!review&&!lunar&&!!ctx.direct07?.active;
+    const guided=!review&&!b&&!lunar&&!!ctx.direct07?.active;
     this.hud.mesh.visible=!paused&&!guided;
     // A raised gauntlet lies nearer than the strip. Restore the ordinary
     // flight display's original compositing as soon as we leave this seat.
     this.hud.mesh.material.depthTest=moonSeat;
     this.guide.mesh.visible=this.sight.visible=!paused&&guided;
     this.menu.mesh.visible=chart||paused&&!film;
-    const seated=!!xr.touch&&!paused&&!lunar&&!xr.foot&&!ctx.port17?.freight?.remote&&(xr.liveView==='cockpit'||xr.escape?.active);
+    const seated=!!xr.touch&&!paused&&!playing&&!lunar&&!xr.foot&&!ctx.port17?.freight?.remote&&(xr.liveView==='cockpit'||xr.escape?.active);
     this.feel13.update(ctx,xr,now,seated);
     if(moonSeat){
       this.controls13?.hide();this.cell13?.hide();
@@ -154,7 +160,7 @@ export class XRConsole {
     let focus=null;
     for(const k of ['left','right']){
       const {shell,beam,point,mat}=this.models[k],hand=xr[k];
-      shell.visible=!!hand&&!film&&!seated&&(!lunar||paused);point.visible=beam.visible=false;
+      shell.visible=!!hand&&!film&&!playing&&!seated&&(!lunar||paused);point.visible=beam.visible=false;
       if(!hand)continue;
       shell.position.fromArray(hand.pos);shell.quaternion.fromArray(hand.quat);
       mat.color.setHex(hand.squeeze?0xffbb55:0x79e5d6);
@@ -163,9 +169,10 @@ export class XRConsole {
       // Re-test the current plane after a trigger changes screens. A hit
       // on the previous surface must never mark a different control here.
       const hit=language?pointerHit(ray.pos,pointing(ray.quat)):review?reviewHit(ray.pos,pointing(ray.quat),view):
+        history?boxHit31(ray.pos,pointing(ray.quat),history):
         lunarMenu?lunarHit19(ray.pos,pointing(ray.quat)):
         hand.hit && ('id' in hand.hit||hand.hit.lunar)?pointerHit(ray.pos,pointing(ray.quat)):hand.hit;
-      const choice=languageHit20(hit,language,review?replayEntry20(view):lunarMenu?'lunar':'seat');
+      const choice=languageHit20(hit,language,review?replayEntry20(view):history?'box31':lunarMenu?'lunar':'seat');
       if(film&&!hit?.id&&!choice)continue;
       beam.visible=true;beam.position.fromArray(ray.pos);beam.quaternion.fromArray(ray.quat);
       beam.scale.z=hit?hit.distance:.72;
@@ -174,6 +181,7 @@ export class XRConsole {
         point.visible=true;point.position.set(surface.x+(hit.x/surface.pixelsX-.5)*surface.width,
           surface.y+(.5-hit.y/surface.pixelsY)*surface.height,surface.z+.003);
         if(review&&(choice||hit.id)&&(!focus||choice||hit.id===view.hover))focus=choice?{...hit,id:choice}:hit;
+        if(history&&hit.id&&(!focus||hand.trigger||!focus.trigger))focus={...hit,trigger:hand.trigger};
         if(choice)hover.push(choice);
         else if(hit.index>=0)hover.push(hit.index);
       }
@@ -184,6 +192,22 @@ export class XRConsole {
       this.mode='language';this.key=key;
       drawLanguage20(this.menu.g,hover,1024,language);
       this.menu.map.needsUpdate=true;
+      return;
+    }
+    if(history){
+      const tip=xr.boxInput31?.prompt,notice=tip?boxWord31(tip):waiting;
+      const key=JSON.stringify([history.page,history.title,history.subtitle,history.note,history.slider,
+        history.rows,history.metrics,focus?.id,focus?.id==='seek'?Math.round(focus.fraction*1000):null,notice,!!b.flying,!!b.reviewing,!!b.busy]);
+      if(this.mode==='box31'&&this.key===key)return;
+      this.mode='box31';this.key=key;this.snapshot=null;
+      drawBox31(this.menu.g,b,history,focus?.id,focus?.fraction,notice);
+      this.menu.map.needsUpdate=true;
+      return;
+    }
+    if(playing){
+      this.menu.mesh.visible=this.guide.mesh.visible=this.sight.visible=false;
+      this.hud.mesh.visible=true;
+      playback31(this,b,now);
       return;
     }
     if(seated&&xr.escape?.active)return;
@@ -272,7 +296,7 @@ export class XRConsole {
     this.hud.mesh.position.y=live.chase?-.59:-.147;
     this.hud.mesh.scale.setScalar(live.chase?1.19:1);
     this.hud.mesh.renderOrder=live.chase?6:2;
-    const key=[manual,parked,xr.note,xr.left!=null,xr.right!=null,owner08(ctx),live.name,live.changed,Math.ceil(live.hold*12)].join('|');
+    const key=[b?.active,b?.take?.kind,manual,parked,xr.note,xr.left!=null,xr.right!=null,owner08(ctx),live.name,live.changed,Math.ceil(live.hold*12)].join('|');
     if(this.mode==='classic'&&key===this.key&&now-this.last<65)return;
     this.mode='classic';this.key=key;this.last=now;
     const {g,map}=this.hud;
@@ -301,7 +325,7 @@ export class XRConsole {
       const transit=mission&&(mission.staging||mission.fueling)?
         op.panel().title+'   ·   '+(op.fast?'FAST':'1×')+'   ·   B   Lunar':
         mission?.message?mission.message+'   ·   B   Lunar':'';
-      const text=ctx.pilotHost30?.running?ctx.pilotHost30.ui.labelXR():ctx.cityGuard?.hit?'COLLISION   /   B   New flight':s.crashed>0?'B   Choose a fresh start':warning?'GUARD   /   Recovering':service||transit||sonic||(xr.noteDevice!=='desktop'&&xr.note)||ctx.fdAssist?.text||phase;
+      const text=b?owner31(b):ctx.pilotHost30?.running?ctx.pilotHost30.ui.labelXR():ctx.cityGuard?.hit?'COLLISION   /   B   New flight':s.crashed>0?'B   Choose a fresh start':warning?'GUARD   /   Recovering':service||transit||sonic||(xr.noteDevice!=='desktop'&&xr.note)||ctx.fdAssist?.text||phase;
       label(g,text,244,34,26,amber,'left',600,510);
       label(g,'POWER   '+Math.round((manual&&!warning?input.hands.throttle:s.throttle)*100)+'%'+(onFinal?'    V/S  '+d.vertical.toFixed(1)+' m/s':Number.isFinite(cue?.throttle)?'    FD   '+Math.round(cue.throttle*100)+'%':''),244,80,24,ink);
       label(g,ctx.core.systems?'SYS   '+systemCondition12(ctx.core.systems)+'  ·  '+Math.round(ctx.core.systems.maxSkinK)+' K':(!xr.left?'L missing':active.gripL?'L throttle held':'L squeeze for power')+'    /    '+(!xr.right?'R missing':active.gripR?'R stick held':'R squeeze to fly'),244,123,20,mint,'left',500,511);

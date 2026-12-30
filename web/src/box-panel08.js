@@ -1,5 +1,6 @@
 // Edition 08. The archive is read-only with respect to the simulation.
 // Each report runs in a sandbox with no access to the parent or its storage.
+import {w31} from './words31.js';
 import {FlightStore08} from './flight-store08.js';
 import {expand08,jsonLines08} from './flight-tape08.js';
 import {recordedFilm08} from './recorded-view08.js';
@@ -11,13 +12,15 @@ body.filming :is(#first,#rec-impact08){display:none!important}
 #rec08 {width:min(1420px,96vw);height:min(980px,94dvh);padding:0;border:1px solid #3b5064;border-radius:14px;
   background:#09131e;color:#f0f6fc;font:15px/1.4 var(--sans);box-shadow:0 22px 70px #0009;overflow:hidden;
   max-width:none;max-height:none;color-scheme:dark}
-#rec08[open]{display:flex;flex-direction:column}
+#cinema #from-film31{background:#ffca7a;color:#09131e;font-weight:700}
+ @media(max-width:615px){#cinema header:has(#from-film31) .film-name{display:none}}
+ #rec08[open]{display:flex;flex-direction:column}
 #rec08::backdrop{background:rgba(2,9,17,.78)}
 #rec08 *{box-sizing:border-box}
 #rec08 [hidden],#rec-impact08[hidden]{display:none!important}
 #rec08 header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;padding:13px 18px;border-bottom:1px solid #344455;background:#102131}
 #rec08 header strong{display:block;white-space:nowrap;font-size:17px;font-weight:630}
-#rec08 header .actions{display:flex;gap:6px;min-width:0;flex-wrap:wrap;align-items:center}
+#rec08 header .actions{display:flex;flex-wrap:wrap;gap:6px;min-width:0;flex-wrap:wrap;align-items:center}
 #rec08 header .title{margin-right:auto;min-width:0;flex:1 1 160px}
 #rec08 #rec-language{max-width:100%}
 #rec08 .meta label{flex-wrap:wrap}
@@ -84,13 +87,13 @@ export function mountBox08(ctx){
  const store=ctx.blackbox=new FlightStore08(ctx);
  const dialog=make('dialog','');dialog.id='rec08';dialog.setAttribute('data-i18n-skip','');
  dialog.innerHTML='<header><div class="title"><strong>Black box</strong><div id="rec-note" aria-live="polite"></div></div>'+
-  '<div class="actions" hidden><button id="rec-back">Recordings</button><button id="rec-film" hidden>3D replay</button><button id="rec-html" class="main">Save HTML</button><button id="rec-json">Save JSONL</button></div>'+
+  '<div class="actions" hidden><button id="rec-back">Recordings</button><button id="rec-branch31" class="main"></button><button id="rec-film" hidden>3D replay</button><button id="rec-html" class="main">Save HTML</button><button id="rec-json">Save JSONL</button></div>'+
   '<select id="rec-language" aria-label="Language · 语言 · Idioma" title="Language · 语言 · Idioma"><option value="en" lang="en">English</option><option value="zh-Hans" lang="zh-Hans">简体中文</option><option value="es" lang="es">Español</option></select>'+
-  '<button id="rec-close" autofocus>Close ×</button></header>'+
+  '<button id="rec-history31" class="main"></button><button id="rec-close" autofocus>Close ×</button></header>'+
   '<div class="library"><div class="inside"><div class="tag">Flight data / 50 Hz</div><div class="meta"><h2>Recordings</h2>'+
   '<label>Keep the last <select id="rec-length"><option value="300">5 minutes</option><option value="30">30 seconds</option><option value="off">Recorder off</option></select></label></div>'+
   '<p>Impacts and full stops save automatically. Bookmark the current flight with Shift+M. Opening a recording pauses the flight.</p>'+
-  '<div class="list"></div><p>Stored in this browser only. The newest three impacts, one stop and two bookmarks replace older recordings of the same type. Changing the window affects the current flight. Turning recording off clears the unsaved window.</p>'+
+  '<p class="b31-retention"></p><div class="list"></div><p>Stored in this browser only. The newest three impacts, one stop and two bookmarks replace older recordings of the same type. Changing the window affects the current flight. Turning recording off clears the unsaved window.</p>'+
   '<p>3D replay covers the last 30 seconds in the game. Export a report to keep the measurements. HTML includes interactive playback. JSONL contains measurements and events. A session-only clip disappears when the page closes.</p></div></div>'+
   '<iframe sandbox="allow-scripts" title="Recorded flight data" hidden></iframe>';
  document.head.appendChild(make('style','',css));document.body.append(dialog);
@@ -131,17 +134,33 @@ export function mountBox08(ctx){
  command.title='Review last flight · Shift+K';document.querySelector('#buttons [data-group=view]')?.append(command);
  const oldFocus=()=>{ctx.input.held.clear();ctx.input.commands.length=0;ctx.input.look.dragging=false;ctx.input.pads.letGo();};
  let generation=0,active=null,report='',deleting=null,film=null;
- let returnFromReplay=false;
+ let returnFromReplay=false,selected31=null,tick31=null;
+ function translate31(){
+   find('#rec-history31').textContent=w31('history');
+   find('.b31-retention').textContent=w31('historyNote');
+   find('#rec-branch31').textContent=w31('branch')
+ }
+ onChange(translate31);translate31();
+ // Embedded review may report its cursor. It never requests a takeover,
+ // reads the journal, or writes the aircraft. Exported HTML stays standalone.
+ window.addEventListener('message',event=>{
+   const n=event.data?.cursor31;
+   if(event.source===frame.contentWindow&&active&&dialog.open&&
+      event.data.clip===generation&&Number.isSafeInteger(n)&&n>=active.first&&n<=active.last)tick31=n
+ });
  onChange(translate);translate();
- const clear=()=>{film=null;active=null;report='';noteText=()=>'';language.hidden=false;frame.removeAttribute('srcdoc');frame.hidden=actions.hidden=true;home.hidden=false;};
+ const clear=()=>{film=null;selected31=null;tick31=null;active=null;report='';noteText=()=>'';language.hidden=false;frame.removeAttribute('srcdoc');frame.hidden=actions.hidden=true;home.hidden=false;};
  function show(clip){
    if(!clip||!dialog.open)return;
    try{
+     selected31=clip;tick31=null;
      active=expand08(clip);report=reviewHTML(active,locale());
      film=recordedFilm08(clip,ctx.core);
      find('#rec-film').hidden=!film;
      find('#rec-film').title=say(replayLabel());language.hidden=true;
-     home.hidden=true;actions.hidden=frame.hidden=false;frame.srcdoc=report;
+     home.hidden=true;actions.hidden=frame.hidden=false;
+     const cursor='<script>(()=>{const e=document.getElementById("scrub"),send=()=>parent.postMessage({clip:'+generation+',cursor31:Number(e.value)},"*");new MutationObserver(send).observe(e,{attributes:true,attributeFilter:["aria-valuetext"]});send()})()<'+'/script>';
+     frame.srcdoc=report.replace('</body>',cursor+'</body>');
      message(()=>say(active.title)+' · '+say(active.cause)+' · '+fmtTime((active.last-active.first)/active.hz));
    }catch{clear();message('Unable to read this recording.');}
  }
@@ -166,18 +185,23 @@ export function mountBox08(ctx){
    };
    if(tape.enabled&&tape.count&&!tape.sealed&&!ctx.front?.first){
       const card=row('Live',tape.label,()=>fmtTime((tape.count-1)/50)+(tape.fields.includes('sysTick')?' · '+say('Systems'):'')+' · '+say('Unsaved window'),()=>show(tape.snapshot()));
+      if(ctx.box31)card.append(action(()=>w31('branch'),()=>branch31(ctx.box31.archive.current())));
       card.append(action('Bookmark',async()=>{store.bookmark();await library();}));
    }
    for(const h of list){
       const card=row(h.cause,h.title,()=>new Date(h.created).toLocaleString(locale())+' · '+fmtTime((h.last-h.first)/h.hz)+(h.systemsVersion?' · '+say('Systems'):'')+' · '+say(h.storage),()=>read(h.id));
-      const b=action(()=>say(deleting===h.id?'Confirm removal':'Remove'),async()=>{
+      if(ctx.box31)card.append(action(()=>w31('branch'),()=>branch31(h)));
+       const b=action(()=>say(deleting===h.id?'Confirm removal':'Remove'),async()=>{
         if(deleting!==h.id){deleting=h.id;for(const render of listLabels)render();return;}
         try{await store.forget(h.id);await library();}catch{message('Storage unavailable. Recording retained.');}
       },'remove');card.append(b);
    }
    if(!archive.children.length)archive.append(bind(make('div','empty'),'No recordings yet. Start a flight and use Shift+K to review it here.'));
  }
- const api={dialog,open(incident=false){
+ const api={dialog,review31(id){
+   if(ctx.xr.active||ctx.cinema.playing||dialog.open)return;
+   oldFocus();dialog.showModal();ctx.state.last=performance.now();read(id)
+ },open(incident=false){
    if(ctx.xr?.active||ctx.cinema?.playing||ctx.replay?.playing||ctx.atlas?.box?.open||dialog.open)return;
    oldFocus();dialog.showModal();ctx.state.last=performance.now();
    if(incident&&store.tape.sealed&&store.tape.count){++generation;show(store.tape.snapshot('Impact'));}
@@ -197,6 +221,16 @@ export function mountBox08(ctx){
  // after the pilot clicks Close belongs to the aircraft immediately.
  const dismiss=()=>{oldFocus();ctx.state.last=performance.now();dialog.close();};
  dialog.addEventListener('cancel',oldFocus);
+ const branch31=(row=null,tick=null)=>{
+   if(!ctx.box31||ctx.walk?.v?.on||ctx.pilotHost30?.running)return;
+   dismiss();ctx.box31.open(row,tick)
+ };
+ find('#rec-history31').onclick=()=>branch31();
+ find('#rec-branch31').onclick=()=>{
+   const h=selected31;
+   const live=h?.flight===store.tape.flight&&h.last===store.tape.last&&!store.list().some(x=>x.id===h.id);
+   branch31(live?{...h,live:true}:h,tick31)
+ };
  find('#rec-close').onclick=dismiss;
  find('#rec-back').onclick=library;
  function save(kind){
@@ -209,12 +243,25 @@ export function mountBox08(ctx){
  find('#rec-film').onclick=()=>{
    if(!film||ctx.cinema.playing)return;
    returnFromReplay=true;dismiss();
+   const from=make('button','','');from.textContent=w31('branch');from.type='button';from.id='from-film31';
+   from.setAttribute('data-i18n-skip','');let at=null;
+   from.onclick=()=>{
+     const p=ctx.cinema.playing;
+     if(!p||p.film!==film)return;
+     p.paused=true;at=Math.round((p.film.first+p.at)*50);
+     ctx.cinema.stop()
+   };
+   if(ctx.box31)document.querySelector('#cinema-exit')?.before(from);
    ctx.cinema.start(ctx,film,()=>{
+     from.remove();
      returnFromReplay=false;oldFocus();ctx.state.last=performance.now();
+     if(at!=null&&selected31){
+       tick31=at;find('#rec-branch31').click();clear();return
+     }
      if(!dialog.open)dialog.showModal();
    });
  };
- dialog.addEventListener('close',()=>{if(!dialog.open){++generation;if(!returnFromReplay)clear();}});
+ dialog.addEventListener('close',()=>{if(!dialog.open&&!returnFromReplay){++generation;clear()}});
  const trap=e=>{
    if(dialog.open){e.stopImmediatePropagation();if(e.type==='keydown'&&e.key==='Escape'){e.preventDefault();dismiss();}return;}
    if(ctx.pilot22?.active||ctx.moon21?.active||!e.shiftKey||e.altKey||e.metaKey||e.ctrlKey||!['KeyK','KeyM'].includes(e.code)||ctx.xr?.active||ctx.cinema?.playing||ctx.atlas?.box?.open||e.target?.matches?.('input,select,textarea'))return;
@@ -225,5 +272,5 @@ export function mountBox08(ctx){
    }
  };
  window.addEventListener('keydown',trap,true);window.addEventListener('keyup',trap,true);
- return api;
+ ctx.boxPanel31=api;return api;
 }

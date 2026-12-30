@@ -1,5 +1,6 @@
 // A branch screen deals in original IDs. Reordering, language changes,
 // new titles and other tabs can never silently select a different flight.
+import {w31} from './words31.js';
 import {w30 as w,clock30} from './words30.js';
 import {w29 as old,location29} from './words29.js';
 import {words28 as album,shortTime28} from './words28.js';
@@ -166,7 +167,8 @@ export class Gallery30{
    }
    if(v){this.playback(op,v);return true}
    if(this.b.active||a.busy||m.pending)return true;
-   if(op==='timeline'){this.timeline();return true}
+       if(op==='history31'){if(this.page==='timeline')this.h.ctx.box31?.open();return true}
+    if(op==='timeline'){this.timeline();return true}
    if(!h.paused)return true;
    if(op==='back'){
      const previous=this.page;
@@ -342,7 +344,8 @@ export class Gallery30{
          l.push(key('item'+i,row.name,type30(row)+'  ·  '+clock(row),false,this.row?.id===row.id))
        }
        if(total>1)l.push(key('newer',old('previous')),key('older',old('next')));
-       l.push(raw('a28-film',w('films')),
+               if(l.length<15)l.push(key('history31',w31('history')));
+        l.push(raw('a28-film',w('films')),
          raw('m29-slots',old('slots')),raw('a28-photo',w('photos')))
      }
      return f

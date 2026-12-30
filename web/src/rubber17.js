@@ -69,7 +69,7 @@ export class Rubber17 {
  dispose(){this.replay?.dispose();this.ripples.dispose();this.earth.dispose();this.deck.dispose();}
  display(ctx){
    if(!this.film){
-     const film=!!ctx.core.ground17?.film||!!(ctx.cinema?.playing||ctx.autoland?.film?.on||ctx.replay?.playing||ctx.xr?.review?.active);
+     const film=!!ctx.core.ground17?.film||!!ctx.box31?.flying||!!(ctx.cinema?.playing||ctx.autoland?.film?.on||ctx.replay?.playing||ctx.xr?.review?.active);
      this.earth.mesh.visible=this.deck.mesh.visible=!film;
      if(film){
        this.ripples.clear();

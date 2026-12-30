@@ -40,8 +40,20 @@ const PLUME_LIGHT = [120, 160, 240], LAMP_LIGHT = [9000, 8600, 7700], RUNWAY = [
 
 const FLYBY_VIEW = 'flyby';
 
+const airReaders31 = new WeakMap();
 export const fx = {
   name: 'fx',
+
+  borrowView31(ctx, core) {
+    if (!this.airAt) return;
+    const {airAt,motion,skin,trails,tips,ropes,fire,last,weight,flyby,jolts}=this;
+    if (!airReaders31.has(core.m)) airReaders31.set(core.m, this.airReader(core));
+    const fresh = t => new Track(t);
+    Object.assign(this,{airAt:airReaders31.get(core.m),motion:new Motion(),skin:[300,300,300],
+      trails:trails.map(fresh),tips:tips.map(fresh),ropes:ropes.map(fresh),fire:fresh(fire),
+      last:{t:null,compress:[0,0,0],shed:0,dust:0,wash:0},weight:new Weight(),flyby:new Flyby(),jolts:[]});
+    return ()=>Object.assign(this,{airAt,motion,skin,trails,tips,ropes,fire,last,weight,flyby,jolts});
+  },
 
   init(ctx) {
     ctx.core.addBlock('craft', '_oc_craft_out', '_oc_craft_out_len', CRAFT_OUT);

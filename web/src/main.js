@@ -1,6 +1,9 @@
 import { offerBook20 } from './i18n/kneeboard20.js';
 import { install20 } from './i18n/dom20.js';
 import {installTools25,fence25,requested25} from './tools25.js';
+import {swapFlight31} from './lens31.js';
+import {Box31,key31} from './box31.js';
+import {attach31} from './history31.js';
 import {PilotHost30,pilotKey30} from './sortie30.js';
 import {Gallery30} from './gallery30.js';
 import {Memories29,earlyKeys29} from './memories29.js';
@@ -147,7 +150,8 @@ async function main() {
   // The Earth's maps are begun by the page's other hands (hands.js) while the core is read and the rest is made: nothing
   // else keeps the first picture waiting so long.
   const siteUp = siteAxes(START.lat, START.lon).up, maps = Promise.all(Earth.work(quality.settings, siteUp).map((w) => hands.ask(...w)));
-  const core = await loadCore();
+  let core = await loadCore();
+  attach31(core);
   let s = core.reset(START);
   // ?at=<seconds>: start that far into the crew's flight (for a quick look, and for the page's tests)
   const at = Number(params.get('at'));
@@ -272,8 +276,8 @@ async function main() {
     // whether a material's shader is there, so that drawing with it keeps nobody waiting; and what a feature will want made ahead
     ready: (material) => !ahead || !warmer.parallel || warmer.ready(material), warmer, ahead,   // (before the first picture too: what it waits for is asked for then)
   };
-  const city = ctx.cityGuard = new CityGuard();
-  const traffic15=ctx.traffic15=city.traffic15=new Traffic15(params.get('traffic')!=='off');
+  let city = ctx.cityGuard = new CityGuard();
+  let traffic15=ctx.traffic15=city.traffic15=new Traffic15(params.get('traffic')!=='off');
   city.world = makeAirspace({plain:!!core.note,traffic:traffic15.stationTracks,rails18:[...lineBoxes26,...(traffic15.enabled&&params.get('classic')!=='16'?freightRails18():[])]});
   city.dfw = new DfwGuard(earth.standing,{plain:!!core.note,traffic:traffic15.enabled?traffic15.airportTracks:null});
   const skyline15=ctx.skyline15=new Skyline15(ctx);
@@ -452,6 +456,7 @@ async function main() {
   };
 
   function command(c, now) {
+    if(ctx.box31?.active&&!ctx.box31.flying)return;
     if(ctx.pilotHost30?.running&&!ctx.ferry27.branch.switching){
       if(c==='sound'){sound.command('sound',ctx);return}
       ctx.pilotHost30.action(c);return
@@ -675,6 +680,9 @@ async function main() {
       const saved = previousQuality;
       setQuality(saved.tier, saved.choice, saved.why);
       state.held = null;
+      if(ctx.box31?.active){
+        ctx.box31.interrupt();Object.assign(state,{warp:0,running:0,skipping:false,last:performance.now()});schedule();return
+      }
       if(ctx.pilotHost30?.running){
         ctx.pilotHost30.interrupt();Object.assign(state,{view:1,warp:0,debt:0,last:performance.now(),cut:true});
         schedule();return
@@ -733,6 +741,13 @@ async function main() {
     if (xr.active !== immersive) return;
     if(immersive)renderer.info.reset();
     if(immersive&&xr.adviceClosed25){state.last=now;return}
+    if(ctx.box31?.active&&!ctx.box31.flying){
+      if(!immersive)raf=0;
+      ctx.dt=0;ctx.now=state.last=now;
+      ctx.box31.ui.paint();
+      if(immersive){xr.poll(0);xr.draw(null,[],ctx.camera,now)}
+      schedule();return
+    }
     ctx.pilotHost30?.refresh();
     ctx.mem29?.refresh(now);
     if(!ctx.pilotHost30?.running)requested25(ctx);
@@ -750,7 +765,7 @@ async function main() {
     if(surfaceView&&(!field?.active||field!==surfaceOwner)){
       surfaceView.dispose();surfaceView=surfaceOwner=null
     }
-    if(field?.active) {
+    if(field?.active&&!ctx.box31?.flying) {
       if(!immersive)raf=0;
       releaseLunar();
       // Shader warm-up can skip district-control reads for many XR frames.
@@ -1019,6 +1034,7 @@ async function main() {
       camera.fov = xr.viewFov;
       camera.updateProjectionMatrix();
     }
+    if(!immersive&&ctx.box31?.flying&&VIEWS[state.view]==='chase')pose=ctx.box31.framePair(pose,axes,P);
     if (!feed27 && !film && !immersive && VIEWS[state.view] !== 'cockpit') {
       pose = city.hit ? city.impactPose(core,pose,P,axes) : city.camera(core, pose, P);
     }
@@ -1056,6 +1072,7 @@ async function main() {
     const sunSite = [s.sunE, s.sunN, s.sunU], sun = three(sunSite);
     const shadowed = !inSight(add(P, scale(sunSite, 2e7)), P, 0);             // the craft in the Earth's shadow
 
+    ctx.box31?.overlay(cam);
     const craftRel = rel(P);
     craft.update(craftRel, three(axes.fwd), three(scale(axes.down, -1)), three(axes.right), s, now / 1000, renderer.getPixelRatio(), three(up));
     craft.group.visible = ctx.world29?ctx.world29.visible:!!spot || VIEWS[state.view] !== 'cockpit';
@@ -1160,6 +1177,7 @@ async function main() {
     }
     if (immersive) {
       xr.draw(far, slices, camera, now);
+      if(ctx.box31?.flying)ctx.box31.presented();
       return;
     }
     updateEnv(s.t);
@@ -1188,6 +1206,7 @@ async function main() {
       if(!ctx.world29&&!immersive&&ctx.home24.album?.request)ctx.home24.album.expose(renderer,null,null,camera);
       return
     }
+    if(ctx.box31?.flying)ctx.box31.presented();
     if(!film&&!immersive&&ctx.mem29?.requested)ctx.mem29.expose(renderer,camera);
     if(film){gpuTime.end();schedule();return;}
     // where the craft is going (as a feature has it, over the Ring's floor; relative to the Ring when it is near; or through the
@@ -1270,11 +1289,23 @@ async function main() {
     ctx.ferry27=new Homecoming27(ctx);ctx.ferry27.install(params);
     ctx.gallery30=new Gallery30(ctx);
     ctx.pilotHost30=new PilotHost30(ctx);
+    ctx.box31=new Box31(ctx,world=>{
+      if(ctx.home24?.active&&surfaceView)releaseSurface();
+      swapFlight31(FEATURES,ctx,core,world.core);
+      core=ctx.core=world.core;s=core.s;
+      city=ctx.cityGuard=world.cityGuard;traffic15=ctx.traffic15=world.traffic15;
+      window.orbitSketch.core=core;chaseXR.reset()
+    });
     neighborhood.album.install(params);
     ctx.mem29.install(params);
   }
+  if(!ctx.box31){core.checkpoint31?.stop();core.checkpoint31=null}
   window.orbitSketch = { core, renderer, earth, ring, craft, state, ctx, quality, pipeline, governor, gpuTime, warmer, hands, command: (c) => command(c, performance.now()) };   // for tests
   statusEl.textContent = core.note || '';
+  if(params.has('history31')&&!params.has('vr')&&ctx.box31){
+    const ready=()=>{if(!state.whole)requestAnimationFrame(ready);else ctx.box31.open()};
+    requestAnimationFrame(ready)
+  }
   schedule();
 }
 
@@ -1283,6 +1314,7 @@ if (inWorker) serve(globalThis);
 else {
   window.addEventListener('error', (e) => fail(e.message || String(e)));
   window.addEventListener('unhandledrejection', (e) => fail(e.reason?.message || String(e.reason)));
+  for(const kind of ['keydown','keyup'])window.addEventListener(kind,key31,true);
   for(const kind of ['keydown','keyup'])window.addEventListener(kind,pilotKey30,true);
   for(const kind of ['keydown','keyup'])window.addEventListener(kind,earlyKeys29,true);
   for(const kind of ['keydown','keyup'])window.addEventListener(kind,fence25,true);

@@ -13,6 +13,7 @@ import { pressSystem12 } from './xr-systems12.js';
 import { FootSession11 } from './xr-foot11.js';
 import { XRPilot08, heldReason, hasTrim, pilotOwns, tracked } from './xr-pilot08.js';
 import { XRReview09 } from './xr-review09.js';
+import {readBox31,panel31} from './xr-box31.js';
 import { reviewHit } from './xr-review-ui09.js';
 import { XRConsole } from './xr-console.js';
 import { VR_MENU, exitReason11, inSeat, seatOrigin, pointerHit, pointing, xrButtons, pressEdges, layerDepth, tileEnabled } from './xr-seat.js';
@@ -83,7 +84,7 @@ export class XRFlight {
 
   async start(){
     if(this.active||this.busy)return;
-    const preserve=this.overlay25;
+    const preserve=this.overlay25,boxOpen=!!this.ctx.box31?.active;
     this.busy=true;
     this.button.disabled=true;
     this.entryText('Starting VR…');
@@ -118,8 +119,10 @@ export class XRFlight {
       // A headset request can resolve after the initiating panel has
       // changed. Neither side of that transition may commission a new ship.
       const keep=preserve||this.overlay25;
-      if(!keep)this.ctx.front.leave();
-      if(keep){
+      if(!keep&&!boxOpen&&!this.ctx.box31?.active)this.ctx.front.leave();
+      if(this.ctx.box31?.active||boxOpen){
+        this.reset('');this.moonPage=false;
+      }else if(keep){
         this.interrupt25();
         // The session can end before its first headset frame. Mark that
         // transition now so closing Copilot cannot restore desktop warp.
@@ -148,7 +151,7 @@ export class XRFlight {
           session.requestAnimationFrame(pump);
           if(session.visibilityState && session.visibilityState!=='visible'){this.ctx.state.last=now;return;}
           const pose=frame.getViewerPose(ref);
-          if(!pose?.views?.length||!tracked(pose.transform)||(this.overlay25||this.ctx.ferry27?.active)&&pose.emulatedPosition){
+          if(!pose?.views?.length||!tracked(pose.transform)||(this.overlay25||this.ctx.ferry27?.active||this.ctx.box31?.active)&&pose.emulatedPosition){
             this.reset('Head tracking interrupted. Choose Fly when ready.',true,'head');
             this.ctx.state.last=now;return;
           }
@@ -206,6 +209,7 @@ export class XRFlight {
   // Live camera preference belongs to one headset session. Menus, retry,
   // recentering and the independent black box player do not replace it.
   newSeat(){
+    this.boxInput31=null;
     this.languagePage=this.languageRelease=false;
     this.release25=this.adviceClosed25=false;
     resetWarning14(this);
@@ -263,7 +267,9 @@ export class XRFlight {
   }
 
   reset(note,interrupted=true,reason=''){
-    if(this.ctx?.pilotHost30?.running&&interrupted)this.ctx.pilotHost30.interrupt();
+    this.boxInput31=null;
+    if(this.ctx?.box31?.active&&interrupted)this.ctx.box31.interrupt();
+    else if(this.ctx?.pilotHost30?.running&&interrupted)this.ctx.pilotHost30.interrupt();
     if(this.overlay25){this.interrupt25();return;}
     if(this.ctx?.home24?.active)this.ctx.home24.interrupt();
     if(this.ctx?.moon21?.active)this.ctx.moon21.interrupt();
@@ -559,7 +565,7 @@ export class XRFlight {
       if(!sample.squeeze)this.blocked.delete(k);
       if(this.blocked.has(k))sample.squeeze=false;
     }
-    this.ctx.mem29?.controller(this);
+    if(!this.ctx.box31?.active)this.ctx.mem29?.controller(this);
     return v;
   }
 
@@ -567,6 +573,7 @@ export class XRFlight {
     const d=this.ctx.direct07, c=this.ctx.core;
     this.readCount++;
     this.adviceClosed25=false;
+    if(readBox31(this,frame,now))return;
     if(this.ctx.pilotHost30?.running){this.ctx.pilotHost30.readXR(this,frame,now);return}
     if(this.overlay25||this.release25){
       this.lastRead=now;
@@ -657,7 +664,12 @@ export class XRFlight {
       }
       if(settings(replayEntry20(v)))return;
       const command=review.read(this.left,this.right,L,R,Number.isFinite(elapsed)?elapsed:0);
-      if(command==='seat'){
+      if(command==='history31'&&v.box31){
+        const p=review.player,clip=review.selection31;
+        const tick=p?Math.round((p.film.first+p.at)*50):null;
+        review.close();this.menu=true;this.cancelViewPress();this.touch.cancel(this);
+        this.ctx.box31.open(clip,tick);
+      }else if(command==='seat'){
         review.close();
         this.reset(outcome||'Paused · Release grips, then choose Fly.');
       }else if(command==='center')this.dispatch('center',now);
@@ -700,6 +712,14 @@ export class XRFlight {
 
   poll(dt) {
     const ctx=this.ctx,{state,core,input}=ctx;
+    const box=ctx.box31;
+    if(box?.active&&(panel31(box)||box.reviewing||!ctx.pilotHost30?.armed)){
+      this.consumed=this.readCount;
+      state.skipping=false;
+      if(panel31(box)){state.warp=0;state.debt=0}
+      input.commands.length=0;input.held.clear();
+      return;
+    }
     if(this.overlay25||this.release25){
       if(this.overlay25&&this.readCount===this.consumed)this.interrupt25();
       this.consumed=this.readCount;
@@ -752,11 +772,12 @@ export class XRFlight {
     };
     const {advice25,service25}=this.ctx;
     const overlay=advice25?.active?advice25:service25?.active&&service25.ui;
-    const earthFoot=!overlay&&this.foot?.v.earth14&&this.foot;
-    const suit=overlay||(this.ctx.home24?.active?this.ctx.home24.ui:this.ctx.pilot22?.active?this.ctx.pilot22.ui:this.ctx.moon21?.active&&this.ctx.moon21.ui);
+    const history=!!this.ctx.box31?.active;
+    const earthFoot=!history&&!overlay&&this.foot?.v.earth14&&this.foot;
+    const suit=history?null:overlay||(this.ctx.home24?.active?this.ctx.home24.ui:this.ctx.pilot22?.active?this.ctx.pilot22.ui:this.ctx.moon21?.active&&this.ctx.moon21.ui);
     if(!earthFoot&&!suit)panel.draw(this.ctx,this,now,waiting);
     const ring=this.ctx.ring?.open;
-    const shift=far&&this.origin&&!this.ctx.mem29?.viewer&&this.ctx.home24?.active&&this.ctx.home24.shift26?.(inSeat(this.pose.transform,this.origin).pos);
+    const shift=!history&&far&&this.origin&&!this.ctx.mem29?.viewer&&this.ctx.home24?.active&&this.ctx.home24.shift26?.(inSeat(this.pose.transform,this.origin).pos);
     const scenePos=pos=>shift?pos.map((n,i)=>n+shift[i]):pos;
     try {
       if(far&&ring?.stereoCenter26&&this.origin&&camera){
@@ -816,13 +837,15 @@ export class XRFlight {
     if(!session||this.exiting)return;
     this.exiting=true;
     if(this.overlay25)this.interrupt25();
+    if(this.ctx.box31?.active)this.ctx.box31.interrupt();
     session.end().catch(()=>{this.finish(session);});
   }
   finish(session){
     if(this.session!==session)return;
     this.session=null;
-    const keep=this.overlay25;
-    if(keep)this.interrupt25();
+    const keep=this.overlay25||this.ctx.box31?.active;
+    if(this.ctx.box31?.active)this.ctx.box31.interrupt();
+    else if(keep)this.interrupt25();
     else{
       interruptLunar19(this.ctx.moon19);
       this.ctx.port17?.freight?.leave();

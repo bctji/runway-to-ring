@@ -1,8 +1,18 @@
 # Runway to Ring
 
+## Web 31 · Second Chances
+
+**[Play](https://bctji.github.io/runway-to-ring/)** · [Flight history](https://bctji.github.io/runway-to-ring/web-31/?history31) · [Pad 2 approach](https://bctji.github.io/runway-to-ring/web-31/?scene=approach) · [Quest 3](https://bctji.github.io/runway-to-ring/web-31/?vr) · [Latest downloads](https://github.com/bctji/runway-to-ring/releases/tag/web-31)
+
+Fly over the lake. Press **Shift+K**, open **Flight history**, choose **Current flight** and select an instant. **Take controls here** puts you in the paused cockpit at that point. Fly a different approach, compare the two paths, test Guard or make another branch from the attempt. Reopen saved flights at home on the 1999 computer.
+
+Select any verified live step in a new aircraft recording. Use **Verify older recording** to try a compatible Black Box clip from a previous edition. Incomplete histories remain available for review. The offline package includes the new illustrated guide and the three Web 30 handbooks with their field updates.
+
+[Compare the flights](https://bctji.github.io/runway-to-ring/web-31/guide/) · [English / 简体中文 / Español](docs/play-31.md) · [Build and test](docs/build-31.md)
+
 ## Web 30 · The Flight That Might Have Been
 
-**[Play](https://bctji.github.io/runway-to-ring/web-30/)** · [Photograph a homecoming](https://bctji.github.io/runway-to-ring/web-30/?homecoming) · [Quest 3](https://bctji.github.io/runway-to-ring/web-30/?homecoming&vr) · [Open the album](https://bctji.github.io/runway-to-ring/web-30/?memories) · [Latest downloads](https://github.com/bctji/runway-to-ring/releases/tag/web-30)
+**[Play](https://bctji.github.io/runway-to-ring/web-30/)** · [Photograph a homecoming](https://bctji.github.io/runway-to-ring/web-30/?homecoming) · [Quest 3](https://bctji.github.io/runway-to-ring/web-30/?homecoming&vr) · [Open the album](https://bctji.github.io/runway-to-ring/web-30/?memories) · [Web 30 downloads](https://github.com/bctji/runway-to-ring/releases/tag/web-30)
 
 Photograph Zero-One from the water at Riviera. Choose **Enter photo → Branch as pilot** and take control of the real flight before the pass. The camera stays in the pool and fires again at the same instant. Compare the two tracks, replay your inputs with Guard, and put both photographs over the sofa at Brookhaven.
 

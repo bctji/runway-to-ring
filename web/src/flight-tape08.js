@@ -188,6 +188,7 @@ export class FlightTape08{
      }
      if(!d?.onDeck&&!s.onGround)this.landing=false;
    }
+   C.box31?.archive?.sample(this,c,h||this.submitted,initial);
    c.depot17?.observe(this,ts);
    if(this.fields===fields12)systemsEvents12(this,buf,k,initial?null:old+fields08.length);
    if(s.prop<=0&&(initial||buf[old+index.fuel]>0))this.event('Dry tank','No main propellant');
@@ -202,6 +203,7 @@ export class FlightTape08{
    // Capture the odd final tick now. A later export may be requested
    // hundreds of ticks later from the still-flying rescue cell.
    this.movie?.take(this.ctx.core,this.ctx.input.hands,this.last,true);
+   this.ctx.box31?.archive?.seal(this);
    this.sealed=true;const row=(this.next+this.capacity-1)%this.capacity*this.fields.length;
    this.buf[row+index.crash]=1;
    const target=[hit?.object,hit?.id,hit?.zone].filter(Boolean).join(' · ');

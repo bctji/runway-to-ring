@@ -1,7 +1,7 @@
 // The stationary card can scroll on a small panel. During a walk the centre
 // stays clear for the actual landscape, even on a portrait screen.
 export const homeTheme24=`
-body.district24> :not(#view,#district24,dialog,script,style){display:none!important}
+body.district24:not(.pilot30)> :not(#view,#district24,#history31,dialog,script,style){display:none!important}
 body.district24::after,body.district24::before{display:none!important}
 #district24{--safe:max(18px,env(safe-area-inset-left));--foam:#9cead4;--honey:#ffd190;--line:#82bcd94a;
  --ink:#edf8fe;--dim:#bbd0df;--base:rgba(5,23,37,.92);position:fixed;inset:0;z-index:109;

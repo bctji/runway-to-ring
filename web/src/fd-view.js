@@ -356,7 +356,14 @@ export const fd = {
   wanted() { return this.chosen !== null ? this.chosen : cardOf(scenes.current)?.play ? GOAL.none : GOAL.crew; },
 
   // The core computes the director only while it is wanted (oc_fd), and starts with it on at every reset.
+  borrowView31(ctx) {
+    const {guide,stunt}=this,fdAssist=ctx.fdAssist;
+    this.guide=new PilotGuide();this.stunt=null;ctx.fdAssist=null;
+    return ()=>{Object.assign(this,{guide,stunt});ctx.fdAssist=fdAssist};
+  },
+
   sync(ctx) {
+    if (ctx.box31?.flying) return; // the active recording owns director mode and goal
     const want = this.mode !== 'off' ? 1 : 0;
     if ((ctx.core.s.fdOn > 0.5 ? 1 : 0) !== want && typeof ctx.core.m._oc_fd === 'function') { ctx.core.m._oc_fd(want); ctx.core.read(); }
     // and it forgets the goal at every reset: said again

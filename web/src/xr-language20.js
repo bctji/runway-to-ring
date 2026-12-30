@@ -10,7 +10,7 @@ const button=(x,y,w,h)=>target('language-open',x,y,w,h);
 // Keep these out of the indexed cockpit / lunar / replay command tables.
 export const entry20=Object.freeze({
   seat:button(635,14,270,86),lunar:button(1040,916,330,82),
-  walk:button(523,27,276,86),list:button(448,32,276,86),film:button(589,19,270,76)
+  box31:button(693,26,269,84),walk:button(523,27,276,86),list:button(448,32,276,86),film:button(589,19,270,76)
 });
 const langs=[['en','English'],['zh-Hans','简体中文'],['es','Español']];
 const styles=[['aviation','Aviation','Standard legends'],['native','Native labels','Original on focus'],

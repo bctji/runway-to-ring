@@ -142,13 +142,13 @@ test('language buttons stay inside their own panels and never forward command cl
   assert.equal(opened,5);
 });
 
-test('the current flight menu identifies Web 30 in every language',()=>{
+test('the current flight menu identifies Web 31 in every language',()=>{
   const html=readFileSync(new URL('../index.html',import.meta.url),'utf8').replaceAll('&nbsp;',' ').replace(/\s+/g,' ');
-  const name='Web / 30 · Pilot branches';
+  const name='Web / 31 · Second chances';
   assert.ok(html.includes('>'+name+'<'));assert.ok(html.includes('id="homecoming-intro"'));assert.ok(html.includes('id="album-intro"'));
-  assert.ok(html.includes('id="memories-intro"'));
+  assert.ok(html.includes('id="memories-intro"'));assert.ok(html.includes('id="history-intro"'));
   const row=exact.get(name);
-  assert.ok(row&&row.length===2&&row.every(s=>s.includes('/ 30 · ')))
+  assert.ok(row&&row.length===2&&row.every(s=>s.includes('/ 31 · ')))
 });
 
 test('pilot addendum targets the selected handbooks and pinned language links', () => {

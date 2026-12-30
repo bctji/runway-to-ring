@@ -91,7 +91,7 @@ function brakingCheck(lane,a,t) {
   if((p.phase!=='roll'&&p.phase!=='rollout')||p.s>obstacle.along)return;
   if(p.phase==='roll'&&p.pitch>0)return; // rotation already committed
   if(p.phase==='rollout'&&obstacle.along>a.path.pose(a.path.vacate).s+80)return;
-  a.branch=brake15(p);
+  a.origin31=p;a.branch=brake15(p);
   lane.stopped=a.id;
   report15(lane,a,t,'braking','pilot',p.phase==='roll'?'Rejecting takeoff':'Braking · runway occupied');
   schedule(a,'braking',t,t+a.branch.duration,'restart');
@@ -190,7 +190,7 @@ function decision(lane,a,t) {
       report15(lane,a,t,'release','operations',a.branch.departing?'Resuming departure · '+id:'Taxi to exit · '+id);
       lane.busyUntil=t+departure.clear;
       lane.stopped=null;
-      a.branch=departure;
+      a.departing31=a.branch.departing;a.branch=departure;
       schedule(a,'restart',t,t+departure.duration,departure.join);
       if(departure.join==='outbound')a.reportAt=t+departure.clear-wake;
       break;
@@ -212,7 +212,7 @@ function decision(lane,a,t) {
 function incursion(lane,t) {
   for(const a of lane.aircraft) {
     if(a.next!=='duration'||t>a.base+a.path.threshold)continue;
-    a.branch=climb15(a.path,position(a,t),true);
+    a.origin31=position(a,t);a.branch=climb15(a.path,a.origin31,true);
     report15(lane,a,t,'go-around','pilot','Going around · '+lane.field.id+(lane.arrivalSlot&&!lane.occupied?' reserved':' occupied'));
     schedule(a,'missed',t,t+a.branch.duration,'outbound');
     lane.landing=Infinity;
@@ -327,6 +327,36 @@ export class AirportTraffic15 {
   }
   // Lookahead uses a private copy. Geometry and immutable path segments
   // are shared, decisions and departure queues cannot be shared.
+  // Store the choice and its initial condition. Curves are executable
+  // functions, rebuilt against the same published paths on a new timeline.
+  capture31(){
+    return {t:this.t, lanes:this.lanes.map(({field,aircraft,...lane})=>({...lane,
+      aircraft:aircraft.map(({path,branch,...a})=>({...a,curve:!branch?null:
+        a.mode==='missed'?'climb':a.mode==='restart'?'restart':'brake',departing:branch?.departing}))}))};
+  }
+  restore31(data){
+    this.reset();this.t=data.t;
+    if(data.lanes.length!==this.lanes.length)throw Error('Runway count');
+    this.lanes.forEach((lane,i)=>{
+      const {aircraft,...rest}=data.lanes[i];
+      if(lane.aircraft.length!==aircraft.length)throw Error('Roster changed');
+      for(const key of Object.keys(lane))if(key!=='field'&&key!=='aircraft')lane[key]=rest[key];
+      lane.due=rest.due;
+      lane.aircraft.forEach((a,j)=>{
+        const {curve,departing,...state}=aircraft[j];
+        if(a.id!==state.id||a.track!==state.track)throw Error('Aircraft changed');
+        Object.assign(a,state);
+        if(!curve)return;
+        if(curve==='climb')a.branch=climb15(a.path,a.origin31,true);
+        else{
+          const brake=brake15(a.origin31);
+          brake.departing=curve==='restart'?a.departing31:departing;
+          a.branch=curve==='restart'?restart15(a.path,brake):brake;
+        }
+        if(!a.branch)throw Error('Airport route changed');
+      })
+    });
+  }
   preview(t,own) {
     const copy=Object.create(AirportTraffic15.prototype);
     copy.t=this.t;

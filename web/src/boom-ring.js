@@ -15,6 +15,12 @@ export const boomRing = {
   name: 'boomRing',
   init() { this.wheel = new WheelBoom(); this.travel = 0; this.was = null; this.rings = []; },
 
+  borrowView31(ctx) {
+    const {wheel,travel,was,rings}=this,previous=ctx.boomRings;
+    this.init();ctx.boomRings=this.rings;
+    return ()=>{Object.assign(this,{wheel,travel,was,rings});ctx.boomRings=previous};
+  },
+
   update(ctx) {
     const s = ctx.s, b = ctx.core.boom, ra = ctx.core.ringAir, d = ctx.core.deck;
     if (!b || !ra || !d) return;

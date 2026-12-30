@@ -60,7 +60,7 @@ export class Traffic15 {
       const a=this.air[i],b=before[i];if(b?.id!==a.id)continue;
       a.ve=(a.e-b.e)/dt;a.vn=(a.n-b.n)/dt;a.vh=(a.h-b.h)/dt;
     }
-    this.et=t;return this.air;
+    this.et=t;this.observed31?.(1,t);return this.air;
   }
   airportTracks=(x,y,z,t,reach,send,core)=>{
     if(!this.enabled||!valid(t)||!core)return;
@@ -72,8 +72,15 @@ export class Traffic15 {
   stationStep(core){
     const t=core.s.t;
     if(!this.station||!this.enabled||!valid(t)||t===this.rt)return this.ships;
+    // Record the tower's decision for each member of the fixed roster
+    // before this step changes its wait state. Never archive its closure.
+    let held=0;
+    if(this.observed31&&this.station.reserve27){
+      const tick=Math.round(t*50);
+      this.station.flights.forEach((q,i)=>{if(this.station.reserve27(q,tick))held|=4<<i})
+    }
     this.ships=this.station.sample(t,core.deck,core.s,this.walker16);
-    this.rt=t;return this.ships;
+    this.rt=t;this.observed31?.(2|(this.station.reserve27?held:0),t);return this.ships;
   }
   stationTracks=(s,c,h,t,reach,send,core)=>{
     nearbyShuttles(s,c,h,t,reach,(...args)=>send(...args,'shuttle'));

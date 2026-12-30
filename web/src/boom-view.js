@@ -100,6 +100,24 @@ export const boom = {
 
   get calm() { return Boolean(this.calmQuery && this.calmQuery.matches); },
 
+  // Keep pending arrivals and the listener's movement on their own flight.
+  // Only transient display resources and the live audio device are shared.
+  borrowView31() {
+    if (!this.flown) return;
+    const state = {}, audio = {};
+    for (const k of 'flown last seen event blows hits over_ shells least lastFull home west field eye letGo rate step under1 beside spot heard near eyeWas run gauge shown glare allEars holding fov'.split(' ')) state[k] = this[k];
+    if (this.sound) for (const k of ['log','played','heldTo','last','ready']) audio[k] = this.sound[k];
+    this.flown = new Flown();
+    this.forget();
+    this.allEars = null;
+    this.holding = false;
+    return () => {
+      this.ground?.clear();
+      Object.assign(this, state);
+      if (this.sound) Object.assign(this.sound, audio);
+    };
+  },
+
   // A new flight, or time gone back: nothing of the last one is on its way.
   forget() {
     this.flown.clear();
@@ -279,7 +297,7 @@ export const boom = {
   homeward(ctx) {
     const r = ctx.core.ret, want = r && r.phase > 0 && this.calmDay(ctx) ? WEST : 0;
     this.home = Boolean(r && r.phase > 0);
-    if (this.west !== want && ctx.core.m._oc_boom_air) { ctx.core.m._oc_boom_air(want); this.west = want; }
+    if (!ctx.box31?.reviewing && this.west !== want && ctx.core.m._oc_boom_air) { ctx.core.m._oc_boom_air(want); this.west = want; }
   },
   calmDay(ctx) { const m = ctx.core.m, w = m._oc_wind_out ? m._oc_wind_out() >> 3 : 0; return !(w && m.HEAPF64[w] > 0); },
 
@@ -338,8 +356,10 @@ export const boom = {
     const V = this.last ? this.last.v : [0, 0, 0], vh = Math.hypot(V[0], V[1]);
     const place = (x, y, name, off) => {
       const [lat, lon] = latLonOf([x, y, -(x * x + y * y) / (2 * RE)], start.lat, start.lon);
-      ctx.core.m._oc_boom_ear(1, lat, lon, 1.7);
-      ctx.core.read();
+      if (!ctx.box31?.reviewing) {
+        ctx.core.m._oc_boom_ear(1, lat, lon, 1.7);
+        ctx.core.read();
+      }
       return { p: siteOf(lat, lon, 1.7, start), name, own: 1, t: s.t, off };
     };
     // coming home they stand by the runway, where the boom comes before the craft does

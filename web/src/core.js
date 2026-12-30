@@ -119,6 +119,7 @@ export class Core {
     // Flight remains live if the observation buffer ever fails to allocate.
     const tape=this.recorder;
     this.recorder=null;tape.enabled=false;
+    tape.ctx?.box31?.archive?.recording(false);
     const store=tape.ctx?.blackbox;
     if(store)store.note='Recorder stopped · Review saved clips';
     console.error('Recorder stopped',error);
@@ -163,7 +164,7 @@ export class Core {
     if (typeof this.m[out] !== 'function' || typeof this.m[len] !== 'function') throw new Error(`the flight core has no ${out}: rebuild it`);
     const n = this.m[len]();
     if (n !== names.length) throw new Error(`${out} has ${n} readouts and the page knows ${names.length}: rebuild one of them`);
-    this.blocks.push({ key, out, names });
+    this.blocks.push({ key, out, len, names });
     this[key] = {};
     this.read();
     return this[key];

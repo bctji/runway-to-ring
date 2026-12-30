@@ -129,6 +129,14 @@ export class Trace30{
    mesh.visible=true;
    return true
  }
+  placeSite31(at,fwd,up,right,p){
+    const m=this.mesh;m.position.set(...at);
+    m.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(V(...fwd),V(...up),V(...right)));
+    const bones=poseAll({...REST,gear:p.gear,swivel:p.nozzle*PI/180,lever:p.lever,aboard:1},null);
+    const q=new T.Matrix4();
+    for(let i=0;i<bones.length;i++)q.set(...bones[i],0,0,0,1).toArray(this.skeleton.boneMatrices,16*i);
+    this.skeleton.boneTexture.needsUpdate=true;m.visible=true
+  }
  dispose(){
    this.mesh.removeFromParent();
    this.mesh.material.dispose();this.skeleton.dispose()

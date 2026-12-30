@@ -12,6 +12,7 @@
 // skeleton, for hosts that wrap a page in their own.
 
 import { createRequire } from 'node:module';
+import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -71,7 +72,14 @@ const shaders = {
   setup(build) { build.onLoad({ filter: /[\\/]web[\\/]src[\\/].*\.js$/ }, (args) => ({ contents: thinShaders(readFileSync(args.path, 'utf8')), loader: 'js' })); },
 };
 
+// Pin the exact input buffers used below. An unreviewed linker layout may
+// replay recorded commands, but must never use the optional RAM seek cache.
+const plainPath = option('--core-js', '');
+const nativeBytes = readFileSync(corePath), plainBytes = plainPath ? readFileSync(plainPath) : null;
+const sha31 = bytes => createHash('sha256').update(bytes).digest('hex');
+const ids31 = ['wasm:' + sha31(nativeBytes), plainBytes && 'plain:' + sha31(plainBytes)];
 const page = await esbuild.build({
+  define: { __CHECKPOINT_FACTORY31__: JSON.stringify(ids31) },
   entryPoints: [join(web, 'src', 'main.js')],
   bundle: true,
   format: 'iife',
@@ -102,13 +110,12 @@ function armour(js) {
   const literal = js.slice(from, to).replace(/\0/g, '\\x00').replace(/<(!--|script|\/script)/gi, '\\x3C$1');
   return js.slice(0, from) + literal + js.slice(to);
 }
-const core = armour(readFileSync(corePath, 'utf8'));
+const core = armour(nativeBytes.toString('utf8'));
 if (!core.includes('createOrbitCore')) {
   console.error(`${corePath} is not the orbit core's module (no createOrbitCore in it)`);
   process.exit(2);
 }
-const plainPath = option('--core-js', '');
-const plain = plainPath ? readFileSync(plainPath, 'utf8') : '';
+const plain = plainBytes ? plainBytes.toString('utf8') : '';
 if (plain && !plain.includes('createOrbitCoreJs')) {
   console.error(`${plainPath} is not the orbit core's JavaScript build (no createOrbitCoreJs in it)`);
   process.exit(2);

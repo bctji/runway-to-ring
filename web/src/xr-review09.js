@@ -38,7 +38,7 @@ export class XRReview09 {
   get active(){return this.mode!=='off';}
   release(){
     if(this.player)this.ctx.cinema.restore(this.ctx,this.player);
-    this.player=this.mount=this.meter=null;
+    this.player=this.mount=this.meter=this.selection31=null;
   }
   close(){
     ++this.ticket;
@@ -54,7 +54,7 @@ export class XRReview09 {
         item.when=when(item.created);item.language=locale();
       }
     }
-    return {mode:this.mode,items:this.rows.slice(start,start+pageSize),page:this.page,more:this.rows.length>pageSize,
+    return {mode:this.mode,box31:!!this.ctx.box31?.open&&!this.ctx.xr?.escape?.active&&(!p||!!this.selection31),items:this.rows.slice(start,start+pageSize),page:this.page,more:this.rows.length>pageSize,
       selected:this.selected,title:p?this.title:'',reading:p?this.meter(p.at):'',notice:this.notice,hover:this.hover,
       controls:this.controls,at:p?.at||0,duration:p?.film.duration||0,rate:p?.rate||1,
       angle:p?angles09[p.angle-1]:'Chase',paused:p?.paused??true};
@@ -105,6 +105,7 @@ export class XRReview09 {
       const p=this.player=c.cinema.prepare(c,film);
       p.start=0;p.angle=1;p.seek(0);p.paused=true;
       this.mount=mount;this.meter=reading;
+      this.selection31={id:row.id,live:row.live,flight:clip.flight,first:clip.first,last:clip.last,cause:row.cause,title:row.title};
       this.title=row.cause+'  ·  '+row.title;
       this.selected=i;this.controls=true;this.notice='';this.hover=this.heldRay=null;
       this.stickReady=false;
@@ -145,6 +146,7 @@ export class XRReview09 {
     this.hover=clicked?.hit?.id||right?.hit?.id||left?.hit?.id||null;
     if(R.secondary||clicked?.hit?.id==='seat')return 'seat';
     if(L.secondary)return 'center';
+    if(clicked?.hit?.id==='history31')return 'history31';
     if(clicked)this.heldRay=clicked.hit?.id==='seek'?clicked.source:null;
     const dragging=this.heldRay && [left,right].find(h=>h?.source===this.heldRay && h.trigger);
     if(!dragging?.ray)this.heldRay=null;

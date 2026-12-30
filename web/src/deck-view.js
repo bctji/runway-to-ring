@@ -135,6 +135,13 @@ function drawApproach(g, x0, y0, R, d, glide, live) {
 export const deck = {
   name: 'deck',
 
+  borrowView31(ctx,core) {
+    const {seen,lastCrew}=this;
+    this.seen={tdT:this.d.tdT,phase:Math.round(this.d.phase),auto:Math.round(core.s.auto)};
+    this.lastCrew=AUTO.deck;
+    return ()=>Object.assign(this,{seen,lastCrew});
+  },
+
   init(ctx) {
     this.d = ctx.core.addBlock('deck', '_oc_deck_out', '_oc_deck_out_len', DECK_OUT);
     this.seen = { tdT: this.d.tdT, phase: Math.round(this.d.phase), auto: Math.round(ctx.core.s.auto) };

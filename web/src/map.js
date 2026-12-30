@@ -473,7 +473,16 @@ function next() {
   if (!st.shown) show(true);
 }
 
+const scratch31 = new WeakMap();
 export const map = {
+  borrowView31(ctx, core) {
+    // Map writes two vectors via oc_eci. Every Emscripten module has
+    // its own allocator. An address from the parent must never be reused.
+    const {ptr,past,wheel} = st, m = core.m;
+    if (!scratch31.has(m)) scratch31.set(m, m._oc_eci && m._malloc ? m._malloc(48) : 0);
+    Object.assign(st,{ptr:scratch31.get(m),past:{lat:[],lon:[],t:-1},wheel:[],drawnAt:-1e9});
+    return ()=>Object.assign(st,{ptr,past,wheel,drawnAt:-1e9});
+  },
   name: 'map',
 
   init(ctx) {

@@ -204,6 +204,7 @@ export class PilotHost30{
      return ok
    }
    if(!pilotOwns(c))return false;
+   if(p.repeat&&['gear','brake','cut','full'].includes(id))p.repeat=false;
    if(id==='gear')h.gear=!h.gear;
    else if(id==='brake')h.brake=h.brake?0:1;
    else if(id==='cut'||id==='full'){
@@ -258,7 +259,7 @@ export class PilotHost30{
    if(xr){
      c.xr.menu=!!p.paused;
      c.xr.poll(dt)
-   }else if(!p.paused){
+   }else if(!p.paused&&!p.review){
      const auto=!pilotOwns(c),lever=i.hands.throttle;
      for(const id of i.poll(dt)){
        if(id==='menu'||id==='help'||id==='reset')this.action('pause');

@@ -20,6 +20,12 @@ export const guard = {
   name: 'guard',
   want: true,
 
+  borrowView31(ctx,core) {
+    const was=this.was;
+    this.was={flying:this.g.flying,prop:core.s.prop};
+    return ()=>{this.was=was};
+  },
+
   init(ctx) {
     this.g = ctx.core.addBlock('guard', '_oc_guard_out', '_oc_guard_out_len', GUARD_OUT);
     this.want = wanted(typeof location === 'undefined' ? '' : location.search, kept());
@@ -65,7 +71,8 @@ export const guard = {
     const s = ctx.s, word = guardSays(this.was, this.g, s);
     if (word && !(ctx.game && ctx.game.job)) ctx.say(word);   // in a job the dispatcher speaks of it (game-radio.js)
     this.was = { flying: this.g.flying, prop: s.prop };
-    if (this.button && this.button.getAttribute('aria-pressed') !== String(this.want)) this.button.setAttribute('aria-pressed', String(this.want));
+    const armed=ctx.box31?.flying?this.g.on>0.5:this.want;
+    if (this.button && this.button.getAttribute('aria-pressed') !== String(armed)) this.button.setAttribute('aria-pressed', String(armed));
   },
 
   hud(ctx) { return guardLines(this.g, ctx.s, window.innerWidth < 560); },

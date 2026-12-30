@@ -341,5 +341,13 @@ export function makeAirspace({rails18=[],sites=OBSTACLES,landscape=true,plain=fa
     if(previous?.deck)remember(o,(d.heading||0)*rad);
     return o;
   }
+  // The static index stays local. Only the predictor history and the last
+  // observed moving hulls belong to a recorded flight.
+  world.history31=()=>({previous,accel,low,lastPitch,moving,atTime});
+  world.continue31=data=>{
+    if(!data)return;
+    previous=data.previous;accel=data.accel;low=data.low;lastPitch=data.lastPitch;
+    moving=data.moving;atTime=data.atTime;scanReach=-1;
+  };
   return Object.assign(world,{sweep,cellSweep,senseCell,trafficSweep,nearest,contact,threat,steer,reset,prepare});
 }

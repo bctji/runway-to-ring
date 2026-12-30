@@ -189,6 +189,12 @@ export function homewardNext(was, { auto, phase, t, lastT, onGround, alt, lastPh
 
 export const ret = {
   name: 'ret',
+  borrowView31() {
+    const {skipping,announce,homeward,homePhase,lastT,saidTd}=this;
+    // A pending fast-forward on the parent must never advance this core.
+    Object.assign(this,{skipping:false,announce:false,homeward:false,homePhase:undefined,lastT:undefined,saidTd:undefined});
+    return ()=>Object.assign(this,{skipping,announce,homeward,homePhase,lastT,saidTd});
+  },
   skipping: false,
   announce: false,
   engagedAt: 0,

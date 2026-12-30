@@ -184,6 +184,12 @@ function drawReticle(g, cx, cy, R, d, beside = false, cue = null) {
 export const dock = {
   name: 'dock',
 
+  borrowView31() {
+    const seen=this.seen;
+    this.seen={cT:this.d.cT,hit:this.d.hit};
+    return ()=>{this.seen=seen};
+  },
+
   init(ctx) {
     this.d = ctx.core.addBlock('dock', '_oc_dock_out', '_oc_dock_out_len', DOCK_OUT);
     this.seen = { cT: this.d.cT, hit: this.d.hit };
